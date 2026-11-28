@@ -17,7 +17,7 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 - HOLD_AT_BIRTH laggard, init race fix (built 2026-11-27).  Cause: in
   HartTaskerPrivate::run a hart still walking an epoch's rows with its
   local copy hit the out-hart assert on a row naming a hart that had
-  already gone out, before checking 'already done' (HartTasks.cpp:114,
+  already gone out, before checking 'already done' (HartTasks.cpp:114 in that build,
   run 20261127-122216, hub at023, h0/h1 died, 139/140 acks, no events).
   Fix: test 'already done' first, assert only for an out hart that never
   did the task, EACH there on hb only.  Clean boots since: 18 (141156,
@@ -26,43 +26,32 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   -120208, -123157, -140320, -145139).  Move to
   CLOSED_ISSUES after a few dozen.  May also have been the 2026-11-21
   seam21 laggards.
-
+- First QB run of the occupied-only live AERse (dd08484): the one line
+  `[140/N] AERse:` should read what run 145139 logged as `occ[N]`
+  (finals 11.6, 18.8, 18.8 there), on the overlay, status and LIVEAER.
+- First experiment at `dwell 2 4` (default since 407657c): compare
+  bolts, cycle count and AER with the 4 8 runs of 2026-11-28.
 
 ## Bugs
 
 - CHIP-0 EWP ACKS LOST (run 20261128-111403, ffa15bf: bytecode DReg +
-  Res, `physics dreg`, policy ewsnap10, ONE seed, autoseed off).  DReg
-  and Res ran and spread on chip 0 (the only chip with atoms).  At scy
-  50 bolt RUN_EVENTS(50) timed out: chip 0's 35 HUBS acked, ALL 105 of
-  its EWPs did not (the lamer list is exactly the EWP positions of the
-  2x2 cells); chips 1-3 all acked.  The EWPs were not dead or stuck:
-  each logged NEWACK:102 and BOLTR_2ACK:102.RUN_EVENTS 50 (so
-  _returnBoltToHostNC ran), then kept running events (pewAt 700000,
-  pewPF 0, `.bv:1:0:0:2:1:a52d19fe` on all 810 marks, no BCPBAD /
-  `.pf`).  The host never saw those returns (onPhases 35/140/140/140
-  for 400 s).  So the EWP -> host-RAM bolt write was lost, landed
-  elsewhere, or was overwritten, for every chip-0 EWP at once.  Not
-  known: whether bytecode DReg, ewsnap10, or chip 0 being the only busy
-  chip matters.  Note initiateWriteToHost always returns 1 (no drop
-  path in software), and the post-freeze EWP log lines came via
-  slowscan (host reads), so they do not show the EWPs' writes to the
-  host still worked.  Run 20261128-120208 (0a4d272, the same script
-  under `policy fourcorners`): CLEAN, 173 cycles, 0 timeouts, `.bv` on
-  all 5535 marks, no BCPBAD / `.pf`; the seed landed on chip 1
-  (Seed@1424,84) and the DReg family reached 306 EWP tiles (so it
-  crossed onto most chips).  Run 20261128-123157 (f229455, ewsnap10
-  again, the DReg PLACED on chip 0 by `seed hub at023 1 9`, at
-  Seed@108,39): ALSO CLEAN, 287 cycles, 0 timeouts, `.bv` on all 8355
-  marks (243 tiles), no BCPBAD / `.pf`.  So NOT REPRODUCED: neither
-  ewsnap10 nor bytecode activity on chip 0 is enough.  One difference
-  noticed: 111403's link preflight needed 5 extra chip resets (eth
-  links on bh0/bh1/bh3 slow to come Up); 120208 and 123157 needed
-  none.  Run 20261128-140320 (23a88c6, the same script again, Seed@85,41):
-  clean too, 285 cycles, 0 timeouts, `.bv` on all 10419 marks (312
-  tiles).  Run 20261128-145139 (970317e, same script, Seed@89,45):
-  clean, 293 cycles, 0 timeouts, `.bv` on all 8733 marks (246
-  tiles).  Leave open as a rare event; on a repeat, `cycle retry`
-  before quitting, and note the preflight.
+  Res, `physics dreg`, policy ewsnap10, ONE seed on chip 0, autoseed
+  off).  At scy 50 bolt RUN_EVENTS(50) timed out: chip 0's 35 hubs
+  acked, all 105 of its EWPs did not; chips 1-3 all acked.  The EWPs
+  were alive: each logged NEWACK:102 and BOLTR_2ACK:102.RUN_EVENTS 50
+  (so _returnBoltToHostNC ran), then kept running events (`.bv` on all
+  810 marks, no BCPBAD / `.pf`), yet the host never saw the returns
+  (onPhases 35/140/140/140 for 400 s): the EWP -> host-RAM bolt write
+  was lost, misplaced or overwritten for every chip-0 EWP at once.
+  initiateWriteToHost has no drop path in software; the post-freeze EWP
+  log lines came via slowscan (host reads), so they do not prove EWP
+  writes to the host still worked.  NOT REPRODUCED in four reruns, all
+  clean with 0 timeouts: 120208 (fourcorners, seed on chip 1), 123157,
+  140320 and 145139 (ewsnap10, DReg placed on chip 0 by `seed hub at023
+  1 9`; 285-293 cycles each).  One difference: 111403's link preflight
+  needed 5 extra chip resets; the reruns needed none.  Leave open as a
+  rare event; on a repeat, `cycle retry` before quitting, and note the
+  preflight.
 
 - Single unexplained hang, fastframe10-12 (2026-11-25): at scy 3621,
   3.1 h in, the leader (bh2) went mostly silent; not investigated.  The

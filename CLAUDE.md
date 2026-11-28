@@ -216,14 +216,16 @@ Hub diagnostics and analysis scripts:
 ## 4. WHERE THINGS STAND (2026-11-28)
 
 The work is the BytePhys bytecode physics on the EWPs
-(physics/BYTEPHYS.md; run 20261127-224448: FB4 9423 cycles/event,
-2.88x native, FB1 1695, 3.39x, chunk cache 99.9997% hits).  Cache hits made cheap (run
-20261128-003440: bench call 43 cycles per insn from fast RAM, was
-139); next the start-time loadable physics (OPEN_ISSUES 'Next work').
-Every experiment: config/experiment.cmd, `events shortcut`, `policy
-fourcorners`, `elide on`, `dwell 2 4` (Liv 2026-11-28; 4 8 dated from
-slow consensus, and a shorter dwell turns more often).  Health: recent runs boot clean (the
-HOLD_AT_BIRTH init race fix is counting clean boots), 0 bolt timeouts,
-consensus ~0.13 s, 140 report streams with 0 desynced, feed 150 frames
-per 30 s.  Proven history (seams, 2x2 array, AER, soaks): CLAUDE_ARCHIVE.md
-section 4.
+(physics/BYTEPHYS.md).  A phys loads at start (`physics dreg`): DReg
+and Res, written in xulam, run and spread on the QB (runs 120208 to
+145139, 0 timeouts).  Bytecode FB1/FB4 run at 3.39x / 2.88x native
+(run 20261127-224448); cached calls cost 43 cycles per insn.  The
+repo was cleaned up (physics/ top level, CMake builds the phys, no
+generated files committed) and is GPL-3.0-or-later.  Live AERse is
+the occupied-hub mean.  Every experiment: config/experiment.cmd,
+`events shortcut`, `policy fourcorners` (ewsnap10 while chasing the
+lost-acks freeze), `elide on`, `dwell 2 4` (Liv 2026-11-28; 4 8 dated
+from slow consensus).  Health: clean boots (HOLD_AT_BIRTH fix, 18 so
+far), 0 bolt timeouts, consensus ~0.13 s, 140 report streams with 0
+desynced, feed 150 frames per 30 s.  What first worked when:
+MILESTONES.md.  Proven history in detail: CLAUDE_ARCHIVE.md section 4.

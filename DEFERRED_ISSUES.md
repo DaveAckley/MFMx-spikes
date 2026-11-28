@@ -333,16 +333,15 @@ test; only then (4) an SFPU kernel behind it, xray/nuke as the first bulk user.
 is the host bolt path, about 0.13 s per bolt, plus the dwell.)
 
 - Bolt poll tick 0.05 s instead of 0.2 s (about 2 percent).
-- Longer `dwell` (script only; physics trade-off).  `dwell` is the only knob
-  for event time per cycle; duty is about 97 percent now.
+- `dwell` is the only knob for event time per cycle (duty about 97
+  percent).  Liv went SHORTER on 2026-11-28 (`dwell 2 4`, more turns per
+  unit time); a longer dwell buys a little duty at that cost.
 - `loadPacket` ships every site including EMPTY atoms (full cars regardless
   of occupancy): bandwidth/latency opportunity in the RUN_EVENTS cache load.
-- AER phase 2 (live AER on the video, host tap, no log files): BUILT and
-  VISIBLE on hardware (first run 2026-11-19; layout and wording changed after
-  that look: own line, AER units, `all`).  Still to check: the figures sit
-  near aer.py's wall AER (about 1.57) after a few minutes, and the new
-  overlay layout.  Known limit: .ev marks are LOGPTAG kind and lossy, so the
-  figure is rough.
+- Live AER vs aer.py's wall AER: not compared since the live line
+  became the occupied-hub mean (2026-11-28); aer.py averages every hub.
+  Known limit: .ev marks are LOGPTAG kind and lossy, so the live figure
+  is rough.
 - FEEDSTAT per-tick timing.
 - ACB ship rate (BOGOMS_PER_FRAME, EP_ACacheBlock.cpp) is a low-priority
   knob.  To check ACB is not crowding IH, add a dotted `.ab` mark at the
