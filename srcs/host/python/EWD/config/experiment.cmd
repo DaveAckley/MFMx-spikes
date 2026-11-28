@@ -24,7 +24,7 @@ elide on
 grid off
 autoseed off
 decay 9
-dwell 4 8
+dwell 2 4
 physics dreg
 start
 feed on

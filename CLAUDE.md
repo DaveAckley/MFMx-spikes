@@ -218,7 +218,8 @@ The work is the BytePhys bytecode physics on the EWPs
 20261128-003440: bench call 43 cycles per insn from fast RAM, was
 139); next the start-time loadable physics (OPEN_ISSUES 'Next work').
 Every experiment: config/experiment.cmd, `events shortcut`, `policy
-fourcorners`, `elide on`.  Health: recent runs boot clean (the
+fourcorners`, `elide on`, `dwell 2 4` (Liv 2026-11-28; 4 8 dated from
+slow consensus, and a shorter dwell turns more often).  Health: recent runs boot clean (the
 HOLD_AT_BIRTH init race fix is counting clean boots), 0 bolt timeouts,
 consensus ~0.13 s, 140 report streams with 0 desynced, feed 150 frames
 per 30 s.  Proven history (seams, 2x2 array, AER, soaks): CLAUDE_ARCHIVE.md
