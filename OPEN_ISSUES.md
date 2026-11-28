@@ -20,9 +20,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   already gone out, before checking 'already done' (HartTasks.cpp:114,
   run 20261127-122216, hub at023, h0/h1 died, 139/140 acks, no events).
   Fix: test 'already done' first, assert only for an out hart that never
-  did the task, EACH there on hb only.  Clean boots since: 13 (141156,
+  did the task, EACH there on hb only.  Clean boots since: 18 (141156,
   151122, 154951, 163420, 182009, 200923, 204054, 224448,
-  20261128-003440, -014339, -022755, -030540, -083650).  Move to
+  20261128-003440, -014339, -022755, -030540, -083650, -111403,
+  -120208, -123157, -140320, -145139).  Move to
   CLOSED_ISSUES after a few dozen.  May also have been the 2026-11-21
   seam21 laggards.
 
