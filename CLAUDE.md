@@ -80,6 +80,7 @@ unless the user asks for a rename.
   * Fixed a bug or finished an item: MOVE its entry from OPEN_ISSUES.md to
     CLOSED_ISSUES.md (dated, measured numbers kept, story cut), or just
     update it if still open; any note in HANDOFF.md too, in the SAME commit.
+  * Something worked for the first time: one line in MILESTONES.md.
   * Found a bug or idea and did not fix it: add it to OPEN_ISSUES.md before
     the turn ends; chat is not a record.  Parked on purpose (Liv says
     leave it) or an idea nobody is working on: DEFERRED_ISSUES.md.
@@ -102,6 +103,8 @@ Issue lists:
   work awaiting a go-ahead).  Short on purpose.
 - DEFERRED_ISSUES.md  parked bugs, design explorations, ideas.
 - CLOSED_ISSUES.md  what got done, newest first.
+- MILESTONES.md  one line per thing that first WORKED, dated, newest
+  first; add a line when something works for the first time.
 
 Reference docs:
 - physics/BYTEPHYS.md  bcp, the physics bytecode: machine, instruction
