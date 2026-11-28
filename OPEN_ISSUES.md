@@ -56,8 +56,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   ewsnap10 nor bytecode activity on chip 0 is enough.  One difference
   noticed: 111403's link preflight needed 5 extra chip resets (eth
   links on bh0/bh1/bh3 slow to come Up); 120208 and 123157 needed
-  none.  Leave open as a rare event; on a repeat, `cycle retry` before
-  quitting, and note the preflight.
+  none.  Run 20261128-140320 (23a88c6, the same script again, Seed@85,41):
+  clean too, 285 cycles, 0 timeouts, `.bv` on all 10419 marks (312
+  tiles).  Leave open as a rare event; on a repeat, `cycle retry`
+  before quitting, and note the preflight.
 
 - Single unexplained hang, fastframe10-12 (2026-11-25): at scy 3621,
   3.1 h in, the leader (bh2) went mostly silent; not investigated.  The
