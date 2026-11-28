@@ -16,21 +16,19 @@ AER = mean over hubs of that rate, per site (SITES_PER_HUB), the same
 wall-clock AER that aer.py calls 'wall' (aer.py prints it x1000, as mAER).
 A hub that has not logged for a while is dropped from the mean.
 
-Two means of the same rates (2026-11-28, Liv):
-  all       every reporting hub.  An EMPTY hub burns cheap empty draws at
-            50+ AER, so while most of the grid is empty this mostly
-            measures empty space.
-  occupied  only the hubs whose committed count grew over that span (they
-            hold atoms and ran physics on them): the AER where the action
-            is.  Shown as 'occ[N]' (N = occupied hubs, last minute); maybe
-            the future default.  Needs the 4-field snapshot (a host built
-            from 2026-11-28 on); an older host shows no occ figures.
+The mean is over OCCUPIED hubs only (Liv 2026-11-28): the hubs whose
+committed count grew over that span (they hold atoms and ran physics on
+them), the AER where the action is.  An EMPTY hub burns cheap empty
+draws at 50+ AER, so a mean over every hub mostly measured empty space
+(run 20261128-145139: all hubs 50.5 while the 90 occupied ran 18.8).
+Occupied needs the 4-field snapshot (a host built from 2026-11-28 on);
+an older host gets the mean over every hub, marked by the missing '/N'.
+window_maer() and start_maer() still give the every-hub mean by default
+(occupied=True for the other).
 
-Two lines from those figures: text() for the overlay, short enough for
-the logo block, '[140/37] AERse: 1.52, 1.50, 1.49' (hubs reporting /
-occupied, and the OCCUPIED figures; without committed counts, '[140]
-AERse:' and the all-hub ones); text_full() for logs and status, both
-groups.
+text() is the one line, on the overlay, in status and in the logs:
+'[140/37] AERse: 1.52, 1.50, 1.49' (hubs reporting / occupied hubs, then
+the occupied figures).
 """
 import collections
 import time
@@ -207,7 +205,7 @@ class LiveAER:
         return ", ".join(figs)
 
     def text(self, label="AER"):
-        """The overlay line, '' until any hub has reported:
+        """The live AER line, '' until any hub has reported:
         '[140/37] AERse: 1.52, 1.50, 1.49' = hubs reporting / occupied
         hubs, then the OCCUPIED-hub figures for the last 1 minute, the
         last 5 minutes and since the last cycle start (like top's load
@@ -221,16 +219,3 @@ class LiveAER:
         if occ is None:
             return "[%d] %s: %s" % (n, label, self._figs(False))
         return "[%d/%d] %s: %s" % (n, occ, label, self._figs(True))
-
-    def text_full(self, label="AER"):
-        """Both groups, for logs and status:
-        '[140] AERse: 88.7, 95.0, 90.1  occ[37]: 1.52, 1.50, 1.49' (all
-        hubs, then the occupied ones; the same three spans)."""
-        n = self.hubs()
-        if n == 0:
-            return ""
-        out = "[%d] %s: %s" % (n, label, self._figs(False))
-        occ = self.occupied_hubs()
-        if occ is not None:
-            out += "  occ[%d]: %s" % (occ, self._figs(True))
-        return out

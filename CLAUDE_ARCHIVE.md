@@ -441,7 +441,10 @@ ERISC_NOTES.md) and a one-liner in CLAUDE.md.
   1000 AER, and takes the PLAIN mean over hubs (a trimmed mean read low:
   while the grid fills, sparse hubs run at 50+ AER and full ones at 1.5).  While the grid fills the figure is HIGH (empty
   draws are cheap: about 30 AER at 54% fill after 12 min, about 1.6 at steady
-  state).
+  state).  Since 2026-11-28 (Liv) the mean is over OCCUPIED hubs only
+  (committed count grew), shown `[140/90] AERse: ...` everywhere
+  (overlay, status, LIVEAER log); an older host without committed counts
+  gets the every-hub mean and `[140] AERse:`.
   Self-tests: scripts/aer/liveaer_test.py (python), mock selftest (status
   line), and a standalone g++ check of LiveAER.cpp.
 - scripts/cachecensus/cachecensus.py  per-neighbor cache occupancy from the
