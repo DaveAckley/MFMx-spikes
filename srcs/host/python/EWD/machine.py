@@ -138,5 +138,5 @@ class Machine(BootMixin, SeamMixin, WatchMixin, FrameMixin, BoltMixin):
                          f"{self.frames_real} sim, {self.frames_idle} placeholder")
         if self.liveaer is not None:
             self.liveaer.update()
-            lines.append(f"live: {self.liveaer.text(self.aer_label()) or 'AER: no hub has reported'}")
+            lines.append(f"live: {self.liveaer.text_full(self.aer_label()) or 'AER: no hub has reported'}")
         return "\n".join(lines)

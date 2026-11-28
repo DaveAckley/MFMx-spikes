@@ -64,6 +64,8 @@ check('5 minute figure ~2000', abs(aer.window_maer(300) - 2000) < 30,
 txt = aer.text()
 check('text has the figures (no occ part from a 3-field snapshot)',
       txt == '[2] AER: 2.00, 2.00, 2.00', txt)
+check('full text: the same without committed counts',
+      aer.text_full() == '[2] AER: 2.00, 2.00, 2.00', aer.text_full())
 f = L.LiveAER.fmt_aer
 check('three significant digits',
       [f(x) for x in (123456, 12345, 1234, 123.4, None)]
@@ -164,9 +166,12 @@ check('occupied: all-hub mean unchanged',
       abs(aer.window_maer(60) - want) < want * 0.02, aer.window_maer(60))
 os_ = aer.start_maer(occupied=True)
 check('occupied: since cycle start ~1500', os_ and abs(os_ - 1500) < 30, os_)
-txt = aer.text('AERse')
-check('occupied: text shows occ[30]',
+txt = aer.text_full('AERse')
+check('occupied: full text shows both groups, occ[30]',
       txt.startswith('[40] AERse: ') and '  occ[30]: 1.50, 1.50, 1.50' in txt,
       txt)
+txt = aer.text('AERse')
+check('occupied: overlay text is short, occupied figures',
+      txt == '[40/30] AERse: 1.50, 1.50, 1.50', txt)
 print('FAILURES: %d' % fails)
 sys.exit(1 if fails else 0)

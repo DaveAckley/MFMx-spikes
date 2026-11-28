@@ -266,7 +266,8 @@ def main(argv=None):
                   "run": os.path.basename(str(m.simDir).rstrip("/"))}
             if m.liveaer is not None:
                 m.liveaer.update()
-                st["aer"] = m.liveaer.text(m.aer_label())
+                st["aer"] = m.liveaer.text(m.aer_label())        # as on screen
+                st["aer_full"] = m.liveaer.text_full(m.aer_label())
             return st
 
         allow = netctl.ALLOW_DEFAULT

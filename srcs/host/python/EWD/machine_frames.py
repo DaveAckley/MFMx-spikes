@@ -23,12 +23,13 @@ class FrameMixin:
             return ""
         try:
             self.liveaer.update()
-            text = self.liveaer.text(self.aer_label())
+            text = self.liveaer.text(self.aer_label())   # short: the overlay
             now = time.monotonic()
             if text and (self.live_logged is None
                          or now - self.live_logged >= self.live_log_secs):
                 self.live_logged = now
-                self.logkt("LIVEAER", f"{self._run_secs():.0f}s {text}")
+                full = self.liveaer.text_full(self.aer_label())
+                self.logkt("LIVEAER", f"{self._run_secs():.0f}s {full}")
             return text
         except Exception as e:
             self.liveaer = None

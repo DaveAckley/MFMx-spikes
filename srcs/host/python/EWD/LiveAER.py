@@ -25,6 +25,12 @@ Two means of the same rates (2026-11-28, Liv):
             is.  Shown as 'occ[N]' (N = occupied hubs, last minute); maybe
             the future default.  Needs the 4-field snapshot (a host built
             from 2026-11-28 on); an older host shows no occ figures.
+
+Two lines from those figures: text() for the overlay, short enough for
+the logo block, '[140/37] AERse: 1.52, 1.50, 1.49' (hubs reporting /
+occupied, and the OCCUPIED figures; without committed counts, '[140]
+AERse:' and the all-hub ones); text_full() for logs and status, both
+groups.
 """
 import collections
 import time
@@ -194,24 +200,37 @@ class LiveAER:
             return "%.2f" % v
         return "%.3f" % v
 
+    def _figs(self, occupied):
+        figs = [self.fmt_aer(self.window_maer(w, occupied))
+                for w in self.windows]
+        figs.append(self.fmt_aer(self.start_maer(occupied)))
+        return ", ".join(figs)
+
     def text(self, label="AER"):
-        """One short line for the overlay, '' until any hub has reported:
-        '[140] AERse: 88.7, 95.0, 90.1  occ[37]: 1.52, 1.50, 1.49'.  [N]
-        is the hubs reporting; label names the event counting method
-        (machine.AER_LABELS); the three figures are the last 1 minute,
-        the last 5 minutes and since the last cycle start, in that order,
-        like the load averages of top: first over every hub, then (occ)
-        over the occupied hubs only."""
+        """The overlay line, '' until any hub has reported:
+        '[140/37] AERse: 1.52, 1.50, 1.49' = hubs reporting / occupied
+        hubs, then the OCCUPIED-hub figures for the last 1 minute, the
+        last 5 minutes and since the last cycle start (like top's load
+        averages).  label names the event counting method
+        (machine.AER_LABELS).  Without committed counts (an older host):
+        '[140] AERse:' and the all-hub figures."""
         n = self.hubs()
         if n == 0:
             return ""
-        figs = [self.fmt_aer(self.window_maer(w)) for w in self.windows]
-        figs.append(self.fmt_aer(self.start_maer()))
-        out = "[%d] %s: %s" % (n, label, ", ".join(figs))
+        occ = self.occupied_hubs()
+        if occ is None:
+            return "[%d] %s: %s" % (n, label, self._figs(False))
+        return "[%d/%d] %s: %s" % (n, occ, label, self._figs(True))
+
+    def text_full(self, label="AER"):
+        """Both groups, for logs and status:
+        '[140] AERse: 88.7, 95.0, 90.1  occ[37]: 1.52, 1.50, 1.49' (all
+        hubs, then the occupied ones; the same three spans)."""
+        n = self.hubs()
+        if n == 0:
+            return ""
+        out = "[%d] %s: %s" % (n, label, self._figs(False))
         occ = self.occupied_hubs()
         if occ is not None:
-            ofigs = [self.fmt_aer(self.window_maer(w, True))
-                     for w in self.windows]
-            ofigs.append(self.fmt_aer(self.start_maer(True)))
-            out += "  occ[%d]: %s" % (occ, ", ".join(ofigs))
+            out += "  occ[%d]: %s" % (occ, self._figs(True))
         return out
