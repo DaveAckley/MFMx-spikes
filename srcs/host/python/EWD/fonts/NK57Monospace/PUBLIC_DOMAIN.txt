@@ -1,0 +1,10 @@
+NK57 Monospace Cd Rg.otf
+
+NK57 Monospace is by Raymond Larabie (Typodermic Fonts), introduced
+2015-01-29.  It was first distributed under a free commercial-use
+desktop license; in April 2024 its author moved it into the PUBLIC
+DOMAIN.
+
+Sources (read 2026-11-28):
+  https://typodermicfonts.com/between-the-lines/stories/nk57-monospace/
+  https://typodermicfonts.com/public-domain/#nk57

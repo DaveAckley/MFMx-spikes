@@ -57,4 +57,5 @@ GPLv3-compatible:
 - T1fastlz.h (FastLZ): MIT.  memops.S, FXP.cpp: BSD.  nanoprintf.h:
   0BSD / Unlicense.
 - Fonts: JetBrains Mono, SIL OFL 1.1 (its OFL.txt beside it); NK57
-  Monospace, Typodermic's own license (no copy in the tree).
+  Monospace (Raymond Larabie, Typodermic Fonts), public domain since
+  April 2024 (fonts/NK57Monospace/PUBLIC_DOMAIN.txt).
