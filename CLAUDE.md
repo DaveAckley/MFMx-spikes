@@ -34,16 +34,17 @@ unless the user asks for a rename.
 
 ## 2. WORKFLOW RULES
 
-- Claude commits on LOCAL branch `latest` (ALWAYS Claude's current
-  work, Liv's choice 2026-11-25) and keeps `diagonal-tiles` at the same
-  tip (the EW-lattice line of work lives on latest since 25a522d).  After
-  each commit:  git branch -f diagonal-tiles HEAD,  then
-  sg claude -c 'git bundle create /data/claude/CLAUDES_PLACE/claude.bundle HEAD latest diagonal-tiles'
+- Claude commits on LOCAL branch `develop` (Liv 2026-11-28: the line
+  of work until the next big upheaval; it started at d624f5e, the tip
+  of `latest`).  `latest` follows it for now so old habits still work;
+  `diagonal-tiles` and tag `pre-cleanup` are frozen.  After each
+  commit:  git branch -f latest HEAD,  then
+  sg claude -c 'git bundle create /data/claude/CLAUDES_PLACE/claude.bundle HEAD develop latest diagonal-tiles pre-cleanup'
   and ALWAYS check  git bundle list-heads <bundle>  equals
   `git rev-parse HEAD` (a silent failure once left it stale).  Never
-  push: Liv pushes.  CAUTION for Liv: merging claude/latest into
-  eth-seam brings the diagonal-tiles commits with it.
-- The user runs `git fetch claude`, `git merge --ff-only claude/latest`,
+  push: Liv pushes.
+- The user runs `git fetch claude`, `git merge --ff-only claude/develop`
+  (on their `develop`),
   pushes to GitHub; the QuietBox (QB) builds from GitHub (build_all.sh) and
   the user runs mfmxctl there.  Results reach Claude ONLY if copied into
   /data/claude/CLAUDES_PLACE/ (seamcycle*.out, MFMX-<date>-<time>/ dirs).

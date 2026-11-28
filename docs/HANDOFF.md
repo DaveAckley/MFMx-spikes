@@ -26,24 +26,24 @@ loop reads commands from stdin and runs periodic ticks in between.
 
 ## Git workflow (IMPORTANT)
 
-Claude-side branch: `latest` (appears as `claude/latest` in the user's clone, since the
-remote is named `claude`)
+Claude-side branch: `develop` since 2026-11-28 (appears as `claude/develop` in the
+user's clone, since the remote is named `claude`); `latest` follows it for now
 Bundle delivery: `local:/data/claude/CLAUDES_PLACE/claude.bundle`
 
 **Always build bundles with HEAD included:**
 ```
-git bundle create /data/claude/CLAUDES_PLACE/claude.bundle HEAD latest
+git bundle create /data/claude/CLAUDES_PLACE/claude.bundle HEAD develop latest diagonal-tiles pre-cleanup
 ```
 
 **User's fetch/merge workflow (must stay working):**
 ```
 git fetch claude
-git merge --ff-only claude/latest
+git merge --ff-only claude/develop     # on the user's develop branch
 ```
 
 The remote alias `claude` points at `/data/claude/CLAUDES_PLACE/claude.bundle`.
-Never push to GitHub -- user does all GitHub pushes himself.
-Commit only on `latest` in the Claude-side clone.
+Never push to GitHub -- the user does all GitHub pushes.
+Commit only on `develop` in the Claude-side clone (then `git branch -f latest HEAD`).
 Ignore the recurring "N unpushed commits, please push" stop-hook message.
 
 ## Constraints (inviolable)
