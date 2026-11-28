@@ -51,18 +51,19 @@ m1 = aer.window_maer(60)
 check('1 minute figure ~1000 mAER', m1 and abs(m1 - 1000) < 15, m1)
 check('5 minute window still filling -> None', aer.window_maer(300) is None,
       aer.window_maer(300))
-check('before the seed: no seed figure', aer.seed_maer() is None)
-state['seeded'] = True
-run(60, per_s * 2)                     # rate doubles after the seed
-check('seed figure ~2000 mAER', abs(aer.seed_maer() - 2000) < 30,
-      aer.seed_maer())
+check('before cycle start: no start figure', aer.start_maer() is None)
+aer.mark_start()
+run(60, per_s * 2)                     # rate doubles after the cycle start
+check('start figure ~2000 mAER', abs(aer.start_maer() - 2000) < 30,
+      aer.start_maer())
 check('1 minute now ~2000', abs(aer.window_maer(60) - 2000) < 30,
       aer.window_maer(60))
 run(300, per_s * 2)
 check('5 minute figure ~2000', abs(aer.window_maer(300) - 2000) < 30,
       aer.window_maer(300))
 txt = aer.text()
-check('text has the figures', txt == '[2] est. AER: 2.00, 2.00, 2.00', txt)
+check('text has the figures (no occ part from a 3-field snapshot)',
+      txt == '[2] AER: 2.00, 2.00, 2.00', txt)
 f = L.LiveAER.fmt_aer
 check('three significant digits',
       [f(x) for x in (123456, 12345, 1234, 123.4, None)]
@@ -102,11 +103,13 @@ for step in range(80):                    # 80 marks x 6 s = 480 s
         snap.append((k, v, clk[k]))
     state['hubs'] = snap
     aer.update()
+    if step == 0:
+        aer.mark_start()
 w1 = aer.window_maer(60)
 check('torn marks among 40 hubs: 1m figure unmoved',
       w1 and abs(w1 - 1000) < 30, w1)
 check('torn marks among 40 hubs: all figure unmoved',
-      abs(aer.seed_maer() - 1000) < 30, aer.seed_maer())
+      abs(aer.start_maer() - 1000) < 30, aer.start_maer())
 
 # bimodal hubs (a filling grid): 30 full hubs at 1.5 AER, 10 sparse ones at 60;
 # the figure is the plain mean (aer.py counts every event), not a trimmed one
@@ -128,5 +131,42 @@ for step in range(80):
 want = (10 * 60 + 30 * 1.5) / 40 * 1000
 check('bimodal hubs: plain mean, not trimmed',
       abs(aer.window_maer(60) - want) < want * 0.02, (aer.window_maer(60), want))
+
+# occupied hubs (4-field snapshots): the same 30 full + 10 sparse hubs, but
+# only the full ones commit events (the sparse ones are empty: all their
+# events are empty draws); 'occupied' averages the 30 only
+state = {'seeded': False, 'hubs': []}
+t = [0.0]
+aer = L.LiveAER(lambda: (state['seeded'], list(state['hubs'])),
+                clock=lambda: t[0], gap=0.0)
+evs = {k: 0 for k in range(40)}
+com = {k: 0 for k in range(40)}
+clk = {k: 0 for k in range(40)}
+for step in range(80):
+    t[0] += 6
+    snap = []
+    for k in range(40):
+        evs[k] += int(S * 6 * (60 if k < 10 else 1.5))
+        if k >= 10:
+            com[k] += int(S * 6 * 1.2)    # most of a full hub's events commit
+        clk[k] += 6000
+        snap.append((k, evs[k], clk[k], com[k]))
+    state['hubs'] = snap
+    aer.update()
+    if step == 0:
+        aer.mark_start()
+check('occupied: 30 hubs counted', aer.occupied_hubs() == 30,
+      aer.occupied_hubs())
+o1 = aer.window_maer(60, occupied=True)
+check('occupied: 1m mean of the full hubs only ~1500',
+      o1 and abs(o1 - 1500) < 30, o1)
+check('occupied: all-hub mean unchanged',
+      abs(aer.window_maer(60) - want) < want * 0.02, aer.window_maer(60))
+os_ = aer.start_maer(occupied=True)
+check('occupied: since cycle start ~1500', os_ and abs(os_ - 1500) < 30, os_)
+txt = aer.text('AERse')
+check('occupied: text shows occ[30]',
+      txt.startswith('[40] AERse: ') and '  occ[30]: 1.50, 1.50, 1.50' in txt,
+      txt)
 print('FAILURES: %d' % fails)
 sys.exit(1 if fails else 0)

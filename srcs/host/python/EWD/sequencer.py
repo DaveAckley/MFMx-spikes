@@ -128,6 +128,9 @@ class SuperCycle:
     def start(self):
         self._check_ok()
         self.mode = "run"
+        la = getattr(self.m, "liveaer", None)
+        if la is not None:
+            la.mark_start()               # live AER's 'since start' figures
         return "cycle running"
 
     def hold(self):

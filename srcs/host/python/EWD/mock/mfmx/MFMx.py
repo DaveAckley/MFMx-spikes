@@ -103,11 +103,13 @@ if API not in ("async", "legacy", "fire"):
 
 # ---------------------------------------------------------------- module funcs
 def liveAERSnapshot():
-    """Two fake hubs doing 1000 mAER, seeded after 2 s (see host LiveAER.h)."""
+    """Two fake hubs doing 1000 mAER (see host LiveAER.h); the first one
+    also commits events (occupied), the second only draws empties."""
     t = time.monotonic() - _mock.t_start
     ms = int(t * 1000)
     ev = int(t * HubGeometry.SITES_PER_HUB)
-    return (t > 2.0, [(0x80000203, ev, ms), (0x80010203, ev, ms + 777)])
+    return (t > 2.0, [(0x80000203, ev, ms, ev // 2),
+                      (0x80010203, ev, ms + 777, 0)])
 
 
 def liveAERClear():

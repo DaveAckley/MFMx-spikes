@@ -755,6 +755,13 @@ def scenario_feed_command():
     check("live: hubs counted", "live: [2] " in lout, lout[-600:])
     check("live: final figures logged at shutdown",
           "live AER final: [2] AERse: " in lout, lout[-600:])
+    # occupied-hub figures (4-field snapshot) and 'since cycle start'
+    _rc, cout = run("boot\nstart\ncycle start\nwait 3.0\nstatus\ncycle stop\nquit\n")
+    import re as _re
+    mm = _re.search(r"live: \[2\] AERse: (\S+), (\S+), (\S+)  occ\[\d+\]: (\S+), (\S+), (\S+)", cout)
+    check("live: occ figures shown, 'since cycle start' figures filled",
+          mm is not None and mm.group(3) != "--" and mm.group(6) != "--",
+          cout[-700:])
     check("feed: 'feed off' stops the tick", "feed frames stopped" in out and rc == 0, out[-500:])
 
 

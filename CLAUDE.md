@@ -197,7 +197,8 @@ on|off|edges`; `feed on`; `zhd [all|restart|break]`; `notch ...`;
 
 Hub diagnostics and analysis scripts:
 - scripts/aer/aer.py (AER from `.es`/`.ev`), live AER on the stream
-  [LIVE AER]; scripts/xchg/xchg.py (exchange timing, `--dirs`);
+  [LIVE AER] (LiveAER.py: last 1 min, 5 min, since `cycle start`; all
+  hubs, then `occ[N]` = occupied hubs only); scripts/xchg/xchg.py (exchange timing, `--dirs`);
   scripts/cachecensus/cachecensus.py; scripts/ptrace/README.txt;
   scripts/celllab/celllab.py and scripts/geomlab/geomlab.py (geometry
   labs, GEOMETRY.md); scripts/runsum/runsum.py (runsum by hand on the QB).
