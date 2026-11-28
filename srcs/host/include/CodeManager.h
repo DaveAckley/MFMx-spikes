@@ -1,4 +1,5 @@
 #pragma once        /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "DefinedConstants.h" // for T6_IMAGE_BLOCK_ADDR
 #include "itype.h"

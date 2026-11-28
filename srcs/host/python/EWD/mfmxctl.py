@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """mfmxctl -- command-line controller for the MFMx Blackhole machine.
 
 Replaces the old Textual app (removed; see git history).  One Python thread: a select() loop

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // fallback.ulam -- TEST ONLY: for counters that cannot stay on the
 // operand stack (assigned in the body, read too deep, an outer counter
 // read from an inner loop) and returns from inside stack-counter loops

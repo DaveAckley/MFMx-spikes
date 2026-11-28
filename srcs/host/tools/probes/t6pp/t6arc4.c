@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* t6arc4.c -- t6arc3.c with the return-buffer rule FIXED (image id 0x76500013); t6arc3.c is
  * unchanged.  Diagnosis from the t6arc3 sweep: the NIU puts returned read data at (return
  * address rounded down to 64) + (source address mod 64), i.e. at the return address only if

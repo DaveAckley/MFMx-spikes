@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "FastLocal.h"
 #include "FastT1.h"
 #include "ExtraConstants.h"

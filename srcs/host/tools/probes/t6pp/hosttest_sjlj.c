@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* hosttest_sjlj.c -- native harness for t6sjlj.c: runs the same C tests with
  * the libc setjmp/longjmp (the hand-written RISC-V asm and the registers test
  * exist only on the target).  Checks the verdict words and timing words.

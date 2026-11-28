@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "XMark.h"
 namespace MFM {
   bool XMark::parseFromIStream(std::istream& is, U8C noc0, u8 chipnum, u32 ticksbase) {

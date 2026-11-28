@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Host test of lzmfmx reset()/EOF restartability (no hardware, no pybind).
 # lzmfmx.h includes "Fail.h"/"Debug.h"/"XUtils.h" with quotes, which find the real
 # ones next to it first, so build from a temp copy of the real lzmfmx and its

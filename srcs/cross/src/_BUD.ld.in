@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* _BUD.ld:
   Thu Jan 15 01:58:15 2026 Work for an imageblock section for self-describing T6 code
   Fri Sep 26 15:57:42 2025 Try to add a 'transportblock' section

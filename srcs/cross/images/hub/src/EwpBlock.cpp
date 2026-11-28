@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "EwpBlock.h"
 #include "HartTasks.h" // for HTFuncPtr
 #include "T6CellO.h"

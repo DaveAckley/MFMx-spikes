@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """LiveAER -- a rough, live AER for the video overlay.
 
 Source: MFMx.liveAERSnapshot(), the latest cumulative events (C+E of each

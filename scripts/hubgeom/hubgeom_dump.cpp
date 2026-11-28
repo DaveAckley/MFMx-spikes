@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Prints the hub geometry constants of DemoGlobal.h as NAME=value lines,
 // in the same names HubGeometry.py prints.  Used by hubgeom_check.sh.
 #include "DemoGlobal.h"

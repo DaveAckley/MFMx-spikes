@@ -1,4 +1,5 @@
 /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "HostUtils.h"
 
 using namespace MFM;

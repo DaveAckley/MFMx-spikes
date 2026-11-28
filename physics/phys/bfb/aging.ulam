@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // aging.ulam -- the quark FB1 and FB4 share.  Its layout matches the
 // native FB types, so the host draws both alike: fuse is mStg[0] (state
 // bits 0..31), age is mStg[1] (bits 32..63, the counter the host colors

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "DefinedConstants.h"
         
         /*.equ STACK_CANARY,0x11a2b30d*/

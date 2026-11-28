@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #ifndef DEFINED_CONSTANTS_H
 #define DEFINED_CONSTANTS_H
 

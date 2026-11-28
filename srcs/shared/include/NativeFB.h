@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* NativeFB.h -- the native FB1 and FB4 physics (PHY_FB1 = 4, PHY_FB4 = 5),
    moved out of srcs/cross/images/ewp/src/Physics.cpp unchanged in
    behavior so that the host test (srcs/host/tools/tests/bytephys_test.cpp) can

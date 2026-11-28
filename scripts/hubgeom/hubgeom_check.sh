@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Fails if HubGeometry.py (Python) disagrees with DemoGlobal.h (C++).
 # Run from the repo root: scripts/hubgeom/hubgeom_check.sh
 set -e

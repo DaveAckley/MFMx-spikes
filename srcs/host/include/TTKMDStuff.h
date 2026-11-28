@@ -1,4 +1,5 @@
 #ifndef TTKMDSTUFF_H        /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #define TTKMDSTUFF_H
 
 #include <cstddef>

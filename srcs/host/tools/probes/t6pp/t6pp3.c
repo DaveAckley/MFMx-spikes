@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* t6pp3.c -- t6pp2.c plus: the NoC (NIU0 or NIU1) the image drives for its writes to the ETH tile is a control word (+0x4C: 0 = NIU0 at
  * 0xFFB20000, the default and what every earlier image used; 1 = NIU1 at 0xFFB30000), so the T6 -> ERISC write can be tried over NoC1
  * (expts15.sh, ethfwd21 --t6-noc).  Node ids stay raw NoC0 coordinates, as MFMx does on NIU1.  Image id 0x76500003.  New file; t6pp2.c is

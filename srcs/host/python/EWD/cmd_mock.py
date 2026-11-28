@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Mock-only knobs.
 
 Each command is a module-level function taking (ctx, args); register(ctx)

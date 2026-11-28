@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <thread>
 #include <functional>
 #include "Random.h"

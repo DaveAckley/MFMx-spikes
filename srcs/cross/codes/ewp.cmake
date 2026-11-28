@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 include_guard()
 message("EWPL ${CMAKE_CURRENT_LIST_FILE}")
 message("EWPS ${CMAKE_CURRENT_SOURCE_DIR}")

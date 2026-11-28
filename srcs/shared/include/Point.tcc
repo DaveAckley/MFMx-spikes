@@ -1,4 +1,5 @@
 /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "Fail.h"
 //#include "Util.h"   /* For MAX */
 #include <math.h>   /* For sqrt */

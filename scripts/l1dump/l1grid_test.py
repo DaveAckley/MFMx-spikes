@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for l1grid.py on synthetic dumps.  Run: python3 scripts/l1dump/l1grid_test.py"""
 import os
 import struct

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Self-test of the RTMPFeed keepalive pacing (repeatBase).  Run:
     python3 scripts/feed/keepalive_test.py
 

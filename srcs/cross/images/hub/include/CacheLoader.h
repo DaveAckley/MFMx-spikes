@@ -1,4 +1,5 @@
 #pragma once    /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "NgbCacheMgr.h"  //< for sites-and-caches constants
 #include "Grid.h"         //< for GridManager
 #include "PT_InterHub.h"  //< for InterHubBlock

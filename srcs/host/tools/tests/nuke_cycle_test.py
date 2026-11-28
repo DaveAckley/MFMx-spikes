@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """nuke_cycle_test.py -- native test of the host side of `nuke`: a queued blast
 rides exactly one NEW_LEADER bolt as words 2..4 [x, y, r2]; NEW_LEADER and only
 NEW_LEADER always carries 5 words (unused ones 0: bolt words persist from bolt

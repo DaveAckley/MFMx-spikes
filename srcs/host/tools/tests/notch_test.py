@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """notch_test.py -- native test of the corner notch detector
 (srcs/host/python/EWD/notchwatch.py): a cache-sized square emptied at a
 hub corner is reported once, with its size and a sharp border; the

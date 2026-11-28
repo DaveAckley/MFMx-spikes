@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Hub grid geometry for the Python side, derived the way DemoGlobal.h does.
 
 The C++ source of truth is srcs/shared/include/DemoGlobal.h (namespace

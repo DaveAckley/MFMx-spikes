@@ -1,4 +1,5 @@
 #pragma once   /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** EthLinks.h -- host-side management of the Ethernet-tile E1 router
     cores (the eth-seam), ported from the srcs/host/tools/ethfwd*
     hardware tools (ERISC_NOTES.md, ERISC_SEAM_DESIGN.md).

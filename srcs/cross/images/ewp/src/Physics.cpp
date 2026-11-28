@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "Physics.h"
 #include "FastT2.h" // for oneIn, between, etc
 #include "HostBlock.h"

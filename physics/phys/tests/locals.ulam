@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // locals.ulam -- TEST ONLY: narrow locals saturate, Bool locals,
 // shadowing, an uninitialized local re-zeroed on every pass of a loop,
 // 32-bit saturation.  Results: r0..r2 at bits 0, 16, 32; big at 48..79.

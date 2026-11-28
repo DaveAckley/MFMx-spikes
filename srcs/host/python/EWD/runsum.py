@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """runsum.py -- boil one MFMx run down to a small text file, and bundle it.
 
 mfmxctl calls write_bundle() at shutdown: the run directory then holds

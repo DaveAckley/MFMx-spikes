@@ -1,4 +1,5 @@
 #pragma once /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "TC.h"
 #include "T6EPs.h"
 #include "TCStorage.h"

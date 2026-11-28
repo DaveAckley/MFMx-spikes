@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Host stress test of lzmfmx: long streams of report-like records through the
 // real encoder and decoder, with the source "blocked" (-2) and the sink
 // refusing bytes at random, as on the hub.  Any mismatch is a compressor or

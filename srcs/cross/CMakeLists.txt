@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # srcs/cross/CMakeLists.txt
 # Cross-compiled specific build
 set(S_FILES_LIST

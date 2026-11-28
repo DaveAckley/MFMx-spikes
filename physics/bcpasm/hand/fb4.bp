@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
 ; fb4.bp -- FB4 in BytePhys bytecode: PHY_FB4 in
 ; srcs/cross/images/ewp/src/Physics.cpp (no random draws).  Differs from
 ; native only in that age saturates instead of wrapping.  Not copied:

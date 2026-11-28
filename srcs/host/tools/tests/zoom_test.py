@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """zoom_test.py -- native test of the video zoom (zoomview.py): the ever-seen box
 only grows, the target scale fits it with square sites, the shown view glides
 to the target, one card fills the screen at ~2x, and a frame renders well inside

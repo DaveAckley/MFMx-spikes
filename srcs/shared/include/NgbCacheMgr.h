@@ -1,4 +1,5 @@
 #pragma once   /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "itype.h"
 #include "MDist.h"  // for Dir8
 #include "UxC.h"    // for U16CRange

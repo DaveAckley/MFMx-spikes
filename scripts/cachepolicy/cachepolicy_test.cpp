@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Host test for CachingPolicy.h, run by srcs/host/tools/tests/run_native_tests.sh
 // (cachepolicy_test).  By hand, from the repo root (one line):
 //   g++ -std=c++17 -DBUILD_HOST -Isrcs/shared/include -Isrcs/host/include

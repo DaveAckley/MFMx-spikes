@@ -1,4 +1,5 @@
 #pragma once /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "BlockCode.h"
 #include "HostBlock.h" // for HOST_COMMS_MAP_CHUNK_SIZE 
 #include "T6Image.h" 

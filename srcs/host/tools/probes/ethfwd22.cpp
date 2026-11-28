@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // ethfwd22.cpp -- ethfwd21 plus: the ETH node id the T6 image writes to is now correct for NIU1.  New tool version (ethfwd21 unchanged).
 //   WHY: out15 (expts15, ethfwd21): the T6 -> ETH write over NoC1 delivered nothing.  Cause (tt-isa-documentation BlackholeA0/NoC/Coordinates.md,
 //   NoC_BH_1_Y01Coords.svg): the NIU config has coordinate translation ON (0x6005 bit 14), so Tensix tiles share one translated system on both NoCs,

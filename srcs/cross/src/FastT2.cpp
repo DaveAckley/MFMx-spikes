@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "FastT2.h"
 #include "Printf.h"
 #include "CrossUtils.h"

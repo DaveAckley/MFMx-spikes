@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "T6Neighbor.h"
 #include "Printf.h" // for DP
 #include "Debug.h"

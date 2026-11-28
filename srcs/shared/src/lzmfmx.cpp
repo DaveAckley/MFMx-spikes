@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* Dave's first attempt at a custom LZ(W|SS|??)
    compressor for such as atoms and coords
 

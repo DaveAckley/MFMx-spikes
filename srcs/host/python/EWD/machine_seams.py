@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """machine_seams.py -- Machine methods for the eth-seams and the PKTS.txt
 packet-slot geometry."""
 import os

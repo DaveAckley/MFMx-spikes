@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 include_guard()
 message("ZOTL ${CMAKE_CURRENT_LIST_FILE}")
 message("ZOTS ${CMAKE_CURRENT_SOURCE_DIR}")

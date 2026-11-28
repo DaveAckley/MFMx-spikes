@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "HartTasksLib.h"
 #include "CrossUtils.h"
 #include "FastLocal.h"          // for fAll

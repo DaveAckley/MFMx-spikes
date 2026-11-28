@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Machine lifecycle, configuration and inspection commands.
 
 Each command is a module-level function taking (ctx, args); register(ctx)

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """celllab.py -- what other CELL shapes would mean for hub size and L1.
 
 A cell is a block of CW x CH T6 tiles: one hub plus CW*CH - 1 EWPs.

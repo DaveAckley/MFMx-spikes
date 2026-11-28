@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* BytePhys.h -- a tiny bytecode machine for physics (SPIKE, 2026-11-26).
 
    Manual: physics/BYTEPHYS.md (keep it in step with this file).

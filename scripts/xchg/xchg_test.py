@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Self-test for xchg.py with a synthetic run.  Run:
     python3 scripts/xchg/xchg_test.py"""
 import io

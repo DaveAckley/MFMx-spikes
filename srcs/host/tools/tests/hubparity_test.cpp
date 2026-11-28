@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // hubparity_test.cpp -- checks of the global hub / supercell parity in
 // shared/include/DemoGlobal.h.
 //

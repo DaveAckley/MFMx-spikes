@@ -1,4 +1,5 @@
 #ifndef IMAGEBLOCK_H  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #define IMAGEBLOCK_H
 
 #include "itype.h"

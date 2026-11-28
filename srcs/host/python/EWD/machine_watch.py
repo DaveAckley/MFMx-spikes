@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """machine_watch.py -- Machine methods that watch the running machine: slowscans,
 L1 dumps, painter lookup (who), speck refresh, report-stream health (zhd)."""
 import os

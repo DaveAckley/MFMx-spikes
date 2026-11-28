@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """notchwatch.py -- spot 'corner notches' in the picture as they happen.
 
 Liv's corner notches (OPEN_ISSUES 'CORNER NOTCHES'): square holes at hub

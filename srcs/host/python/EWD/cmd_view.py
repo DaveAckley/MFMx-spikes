@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Picture and report-stream commands: who, zoom, notch, feed, zhd.
 
 Each command is a module-level function taking (ctx, args); register(ctx)

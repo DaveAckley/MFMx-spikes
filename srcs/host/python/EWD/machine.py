@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """machine.py -- the MFMx-facing side of mfmxctl.
 
 Ports what the old Textual apps (nu1010-nu1012, removed; see git history)

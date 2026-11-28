@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Host-side test of HostBlock::packString keeping the LATEST marks.
 // Build and run (from the repo root):
 //   g++ -std=c++17 -DBUILD_HOST -Isrcs/shared/include -Isrcs/host/include \

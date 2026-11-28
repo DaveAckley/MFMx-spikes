@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "EP_Ewp.h"
 #include "PT_Ewp.h"
 #include "Grid.h"

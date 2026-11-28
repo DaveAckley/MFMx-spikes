@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // bytephys_test.cpp -- native test of the bytecode physics spike:
 // srcs/shared/include/BytePhys.h (the machine), BytePrograms.h (BFB1 and
 // BFB4, compiled from physics/phys/bfb/*.ulam by xulam.py, assembled

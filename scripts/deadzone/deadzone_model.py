@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """deadzone_model.py -- dead event centres between two hubs for a fixed ownership boundary.
 
 Model (see OPEN_ISSUES.md, "liv's sawtooth idea"): sites are owned by hub A or hub B for one RUN_EVENTS.

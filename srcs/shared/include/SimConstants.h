@@ -1,4 +1,5 @@
 #pragma once /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 /** Constants associated with simulation business rather than hardware
     directly */

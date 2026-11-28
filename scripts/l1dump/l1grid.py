@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Decode the T6Grid out of a hub L1 dump (from mfmxctl 'dumpl1') and check
 the permanent-edge cache rings.
 

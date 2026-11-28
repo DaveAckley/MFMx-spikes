@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 /* NukeBlast -- the geometry of `nuke`, shared by the hub image and its
  * host-side tests.

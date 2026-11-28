@@ -1,4 +1,5 @@
 #!/data/ackley/PART4/code/D/blackholeSpikes/venv/bin/python
+# SPDX-License-Identifier: GPL-3.0-or-later
 from mfmx import MFMx
 import tomlikey as tomli
 import hashlib

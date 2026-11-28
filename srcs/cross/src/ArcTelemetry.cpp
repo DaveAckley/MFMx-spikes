@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "ArcTelemetry.h"
 #include "NRIUtils.h"
 #include "CrossUtils.h"   // for memoryFence

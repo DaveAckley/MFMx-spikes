@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """machine_util.py -- small helpers for machine.py: integer-range text, the
 mock feed, layout parsing (eth-seams, tile tags) and option parsers."""
 

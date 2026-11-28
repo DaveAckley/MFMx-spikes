@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // ethlinktest14.cpp -- measures, WITH AN E1 DIAGNOSTIC IMAGE, the order in which an Ethernet RX queue commits an
 // incoming TT-link L1-write packet to the receiving tile's L1.  Answers: can MFMx's header/ankle/footer nonce
 // completeness rule (TCBase::isComplete) be reused unchanged on the ETH hop?

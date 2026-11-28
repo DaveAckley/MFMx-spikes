@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 /* USES 'strcmp_s'
    HOST:   #include "HostUtils.h"

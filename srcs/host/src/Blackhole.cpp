@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "Blackhole.h"
 #include "HostCommsMap.h"
 #include "Fail.h"

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Mock of the MFMx pybind11 module -- just the surface mfmxctl needs.
 
 Purpose: develop and test the Python side (REPL, bolt sequencing, timeouts)

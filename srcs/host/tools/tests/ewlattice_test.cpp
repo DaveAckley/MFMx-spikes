@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // ewlattice_test.cpp -- native test of shared/include/EWLattice.h (the
 // perfect EW tiling and the rect-snap hub geometry) over the REAL hub
 // layout (DemoGlobal.h, 14 x 10 hubs, permanent edges at the box border).

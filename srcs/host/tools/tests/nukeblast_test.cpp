@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // nukeblast_test.cpp -- native test of the nuke geometry (shared/include/
 // NukeBlast.h) over the REAL hub layout (DemoGlobal.h): the self regions of the
 // 140 hubs tile the global grid exactly once, and a blast applied hub by hub

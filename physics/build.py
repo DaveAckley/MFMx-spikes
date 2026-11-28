@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """build.py -- build every phys (or the named ones) into a build directory.
 
 A phys is one complete compiled physics with its own type numbering:

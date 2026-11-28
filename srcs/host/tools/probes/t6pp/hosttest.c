@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* hosttest.c -- native harness for t6pp.c (T6 car ping-pong image).
  * Two "T6 tiles" A (initiator) and B (reflector) run as threads with fake L1s.  A fake E1 sits between them: a NoC write to the E1 OUT ring
  * (node E1NODE, address E1OUT0 + c*OSTRIDE + i*CAR) is delivered, word by word in ASCENDING order (header first, footer last, like the TT-link

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // bfb1.ulam -- FB1 in xulam: the same steps and the SAME ORDER OF
 // RANDOM DRAWS as native PHY_FB1 (srcs/shared/include/NativeFB.h);
 // bytephys_test checks that site by site.  Differs from native only

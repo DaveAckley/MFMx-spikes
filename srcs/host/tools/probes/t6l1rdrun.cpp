@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // t6l1rdrun.cpp -- run the t6l1rd image on ONE Tensix tile (A) of ONE card; it
 // reads ANOTHER Tensix tile's (B's) L1 over the NoC at many source / buffer
 // alignments, and this tool prints where the NIU put the data.  New tool.

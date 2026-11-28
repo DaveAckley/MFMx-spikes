@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # This file defines variables for shared sources and includes.
 # It does NOT create any targets itself.
 #message(FORG in ${CMAKE_CURRENT_SOURCE_DIR} do)

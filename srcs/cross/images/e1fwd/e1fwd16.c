@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* e1fwd16.c -- e1fwd15 plus two experiment flags and a NIU command-buffer selector.  New file; versions are never reused.
  *   F_TXQFIX (flags bit 4 = 16): BH-55 workaround from the tt-metal docs ("polling ETH_TXQ_CMD for busy is unreliable on Blackhole; do a
  *     dummy read of ETH_TXQ_CMD, then check bit 16 of ETH_TXQ_STATUS"): tx_send does a dummy read of TXQ2+0x04 before EVERY status poll.

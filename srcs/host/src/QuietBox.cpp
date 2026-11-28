@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "QuietBox.h"
 #include "Blackhole.h"
 #include "HostUtils.h"

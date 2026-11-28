@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """geomlab: compare ways of tiling the 1918 x 1080 MFMx grid onto hubs.
 
 Host-only, no hardware.  Each LAYOUT gives every grid site a PART label

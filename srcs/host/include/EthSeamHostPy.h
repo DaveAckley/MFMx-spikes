@@ -1,4 +1,5 @@
 #pragma once   /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** EthSeamHostPy.h -- python glue for EthSeamHost (the eth-seam E1
     management, EthLinks.h / EthSeamHost.h).  Included only by
     mfmx_wrapper.cpp.

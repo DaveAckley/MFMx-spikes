@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #ifndef _RANDMT_H_
 #define _RANDMT_H_
 

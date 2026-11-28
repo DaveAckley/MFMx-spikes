@@ -1,4 +1,5 @@
 #pragma once         /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "PHASER.h"
 #include "CrossUtils.h" // for memoryFence
 

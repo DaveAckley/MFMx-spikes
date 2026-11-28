@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # GenerateFileIDs.cmake
 
 function(generate_file_ids_header output_header_file)

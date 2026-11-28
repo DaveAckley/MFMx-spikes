@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "ArcTelemetry.h"
 #include "CacheLoader.h"
 #include "Debug.h"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "itype.h"
 #include "HostBlock.h"
 #include "ImageBlock.h"

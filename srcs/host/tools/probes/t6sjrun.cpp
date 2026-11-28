@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // t6sjrun.cpp -- run the t6sjlj image on ONE Tensix tile of ONE card: it
 // tests RISC-V setjmp / longjmp on a T6 BRISC hart (hand-written 14-word
 // version, the build the MFMx images use) and times it.  New tool.  Needs

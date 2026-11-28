@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """machine_bolts.py -- the Bolt record and the Machine methods that fire a
 PHASER bolt, poll its acks and own its timeouts (see machine.py for the
 async/legacy API notes)."""

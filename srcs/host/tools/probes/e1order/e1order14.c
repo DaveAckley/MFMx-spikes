@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* e1order14.c (successor of e1order13.c / e1order.c, which stay as the sources of ethlinktest13/12's embedded images) -- diagnostic RISC-V E1 image for Blackhole Ethernet tiles (eth-seam).
  *
  * PURPOSE: observe, at core speed (L1 loads back-to-back; clock NOT assumed -- reported to be ~800 MHz on the

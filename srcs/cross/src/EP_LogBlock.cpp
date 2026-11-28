@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "EP_LogBlock.h"
 #include "HartTasksLib.h" // for HTFuncPtr
 #include "FastT0.h" // for totalMillisElapsed

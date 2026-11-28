@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """ptrace.py -- first-cut packet-trace analyzer for MFMx per-tile T6 logs.
 
 7-bit ASCII only.  Python 3 stdlib only.  Read-only; never touches hardware.

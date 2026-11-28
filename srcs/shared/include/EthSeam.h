@@ -1,4 +1,5 @@
 #pragma once /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** EthSeam.h -- ONE copy of the eth-seam layout and channel-assignment
     rule, shared by the T6 images, the E1 image and the host tools
     (docs/ERISC_SEAM_DESIGN.md sections 4-7, 13, 15).

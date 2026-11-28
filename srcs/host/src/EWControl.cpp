@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "EWControl.h"
 #include "Fail.h"
 #include <time.h>     /* For time() */

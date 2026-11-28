@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # run_native_tests.sh -- build and run every native (no hardware, no pybind)
 # test of the eth-seam work, from anywhere:
 #

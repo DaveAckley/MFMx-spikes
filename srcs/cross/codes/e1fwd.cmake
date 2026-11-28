@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 include_guard()
 # E1 router images for the Ethernet tiles (eth-seam; docs/ERISC_SEAM_DESIGN.md).
 #

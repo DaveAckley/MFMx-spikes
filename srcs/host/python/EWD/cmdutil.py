@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Shared pieces of the mfmxctl command modules (cmd_*.py)."""
 from shell import Shell
 

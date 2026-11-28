@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "StandardLife.h"
 #include "ExtraConstants.h"
 #include "FastT0.h" // for millisElapsed

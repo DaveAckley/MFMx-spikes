@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* t6l1rd.c -- bare-metal Tensix image that tests how the NIU places the data
  * of a NoC READ from ANOTHER TILE'S L1 into this tile's L1, as a function of
  * the source address and the return-buffer address.  New file

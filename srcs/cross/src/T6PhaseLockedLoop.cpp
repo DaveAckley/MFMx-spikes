@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "T6PhaseLockedLoop.h"
 #include "T6Phaser.h"
 #include "BlockCode.h"

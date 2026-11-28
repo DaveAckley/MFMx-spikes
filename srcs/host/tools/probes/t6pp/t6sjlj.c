@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* t6sjlj.c -- bare-metal Tensix image that tests RISC-V setjmp / longjmp on a
  * T6 BRISC hart.  New file (srcs/host/tools/t6pp/), built by t6pp/build.sh
  * t6sjlj, run by t6sjrun.  Image id 0x76500030.  Touches only its own L1 and

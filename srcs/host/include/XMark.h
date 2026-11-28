@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 //#include "PT_LogBlock.h"
 #include "UxC.h"
 #include <string>

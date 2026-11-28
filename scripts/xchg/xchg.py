@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """xchg -- cache exchange timing of a run, from the hub '.xb' / '.xe' marks.
 
 See also /CLAUDE.md, /OPEN_ISSUES.md (four-corners design, measurement step),

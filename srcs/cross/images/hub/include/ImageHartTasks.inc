@@ -1,4 +1,5 @@
 /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 /*XX(  b,  _,  _,  _,  _,  _,  _,  _, BOOT)  \
   XX(  z,  _,  _,  _,  _,  _,  _,  _, CLOK)   \

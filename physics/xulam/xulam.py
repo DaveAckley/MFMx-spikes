@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """xulam.py -- compile xulam ("MFMx's ulam", a small ulam-like language;
 it was called ulam-lite until 2026-11-28) to bcp assembly (.bp).
 

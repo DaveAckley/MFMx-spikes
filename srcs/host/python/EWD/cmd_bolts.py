@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Bolt commands: shoot, bolt, waitbolt.
 
 Each command is a module-level function taking (ctx, args); register(ctx)

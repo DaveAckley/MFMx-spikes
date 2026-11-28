@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "ZotBlock.h"
 #include "EP_LogBlock.h" // for theLogBlockL1Data
 

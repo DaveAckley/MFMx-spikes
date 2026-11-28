@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """zoomview.py -- host-side zoom for the video feed.
 
 The host keeps one 1920 x 1080 BGR image, a pixel per site.  ZoomView crops

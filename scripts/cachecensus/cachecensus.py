@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """cachecensus -- per-neighbor cache occupancy of the hubs in a run.
 
 See also /CLAUDE.md, docs/ERISC_SEAM_DESIGN.md, scripts/ptrace/README.txt.

@@ -1,4 +1,5 @@
 #!/usr/bin/perl -w
+# SPDX-License-Identifier: GPL-3.0-or-later
 my $line = <>;
 chomp($line);
 $line =~ s/^\s+//; # chew off any leading spaces

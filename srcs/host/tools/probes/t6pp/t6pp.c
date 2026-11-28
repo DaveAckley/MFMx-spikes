@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* t6pp.c -- bare-metal Tensix BRISC "car ping-pong" image for the eth-seam (stage 3a): replaces the host in car management.
  * New file (srcs/host/tools/t6pp/).  Built by t6pp/build.sh with the sfpi gcc toolchain, linked at T6 L1 address 0 (BRISC's fixed
  * reset address), runs ONLY on hart B; the host tool (ethfwd17 --pp) holds the tile's other cores in reset.  Startup mirrors the

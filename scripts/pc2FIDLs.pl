@@ -1,4 +1,5 @@
 #!/usr/bin/perl -w
+# SPDX-License-Identifier: GPL-3.0-or-later
 
 # EXPECTED TO RUN FROM TOP LEVEL OF SPIKE
 

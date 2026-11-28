@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "T6ImageBlock.h"
 #include "Printf.h" // for DP
 #include "T6CellO.h"

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """cornersim.py -- why four-corners corner squares go stale (OPEN_ISSUES
 'CORNER NOTCHES', 2026-11-27).  Usage: cornersim.py [SEED] [on|off|fixed]
 (on/off: the old full-width bands with elision on or off; fixed: the

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Scenario tests for mfmxctl against the mock MFMx.  No hardware needed.
 
     python3 mock/selftest.py          # from srcs/host/python/EWD

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "NRIUtils.h"
 #include "Fail.h"
 #include "Printf.h"

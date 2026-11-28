@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build $B.bin (flat binary linked at T6 L1 address 0, BRISC reset address) with the sfpi gcc cross toolchain.
 # Usage: sh t6pp/build.sh [t6pp]       Override the toolchain with SFPI=/path/to/sfpi/compiler.   Do not commit outputs.
 set -e

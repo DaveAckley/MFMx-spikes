@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """shell.py -- single-threaded command shell with periodic ticks.
 
 No MFMx dependency, so it can be tested on its own.

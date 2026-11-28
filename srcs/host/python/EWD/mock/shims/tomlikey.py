@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Fallback shim so Config.py can run where the real 'tomlikey' is not
 # installed (e.g. the mock/cloud environment).  mfmxctl.py --mock appends this
 # directory to the END of sys.path, so a real tomlikey always wins.

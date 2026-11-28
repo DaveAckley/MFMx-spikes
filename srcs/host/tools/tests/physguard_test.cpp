@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // physguard_test.cpp -- native test of RecoverPoint (cross/include/
 // RecoverPoint.h) with libc setjmp: the install / jump / clear protocol that
 // Physics::guardedPhysics and PrepareToDie rely on (recoverNow on a per-hart

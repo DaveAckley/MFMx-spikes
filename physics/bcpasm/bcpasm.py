@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """bcpasm.py -- the bcp (Byte Code Physics) assembler (srcs/shared/include/
 BytePhys.h is the machine; it was bpasm.py until 2026-11-28).
 

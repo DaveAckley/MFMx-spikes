@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # lzmfmx stress test (see lzstress_test.cpp).  usage: stress.sh [SEED [STREAMS [MB]]]
 set -e
 cd "$(dirname "$0")"

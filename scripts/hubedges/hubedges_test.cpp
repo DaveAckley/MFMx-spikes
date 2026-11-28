@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Host test for HubEdges.h and CachingPolicies::withPermanentEdges.
 // Build and run:
 //   g++ -std=c++17 -DBUILD_HOST -Isrcs/shared/include -Isrcs/host/include \

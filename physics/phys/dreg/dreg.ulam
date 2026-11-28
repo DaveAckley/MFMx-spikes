@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // dreg.ulam -- DReg (the dynamic regulator) in xulam: the same steps
 // and the SAME ORDER OF RANDOM DRAWS as native PHY_DREG (ewp Physics.cpp;
 // bytephys_test checks that site by site).  A whole physics with Res

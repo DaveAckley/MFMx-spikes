@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "HostCommsMap.h"
 #include "SimConstants.h" // for MIN_GTEED_HOST_RAM_PER_BH
 #include "OurTLBs.h" // for AHAX_TLBI_L1_LAST_UNI

@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # expts16.sh -- T6 -> ERISC over NoC1 (t6pp3 + ethfwd22 --t6-noc) for the QuietBox (cards 0 and 1, link 0:1:6, ETH tile X=6).
 #
 # QUESTION: does a Tensix NoC write INTO an ETH tile work over NIU1 (NoC1) when the ETH node is addressed correctly?  expts15 (out15) delivered

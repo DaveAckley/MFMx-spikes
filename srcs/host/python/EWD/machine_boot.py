@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """machine_boot.py -- Machine methods that configure, reset, init, start, stop,
 close and shut down the machine."""
 import os

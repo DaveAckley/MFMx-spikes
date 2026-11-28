@@ -1,4 +1,5 @@
 #pragma once   /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** EthSeamHost.h -- the host-process owner of the eth-seam links
     (EthLinks.h).  One instance per process.
 

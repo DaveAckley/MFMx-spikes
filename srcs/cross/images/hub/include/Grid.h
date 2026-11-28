@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "T6Grid.h"
 #include "HostBlock.h" // everyEventShipped() reads the host flags
 #include "PT_Ewp.h"

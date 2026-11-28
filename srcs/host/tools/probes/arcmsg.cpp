@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // arcmsg.cpp -- send ONE harmless message to the Blackhole ARC tile (the
 // System Management Controller) through its host message queue, and print
 // the reply.  New tool (arcpeek stays strictly read-only).

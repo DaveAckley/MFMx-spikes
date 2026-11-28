@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "utils.h" // for hartChar
 #include "FastLocal.h" // for fAll

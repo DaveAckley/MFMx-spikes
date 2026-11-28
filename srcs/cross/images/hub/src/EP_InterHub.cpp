@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "EP_InterHub.h"
 #include "EwpBlock.h" // for theEwpL1Data
 #include "FastT2.h" // for oneIn

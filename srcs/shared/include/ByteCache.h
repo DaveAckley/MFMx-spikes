@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* ByteCache.h -- a cache of bytecode CHUNKS in fast RAM (2026-11-27).
 
    Manual: BYTEPHYS.md section 12 ('Code cache').

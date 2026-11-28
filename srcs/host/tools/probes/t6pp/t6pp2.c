@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* t6pp2.c -- t6pp.c plus: (a) entry points for BOTH BRISC (address 0) and NCRISC (address 16, via the NCRISC reset-PC override, as
  * srcs/host/src/OurTLBs.cpp resetTheFleet / _BUD.S do), so the same image can run on either hart; (b) the NIU command-buffer index is a
  * control word (+0x48, default 3) instead of a constant.  Image id 0x76500002.  New file; t6pp.c is unchanged.

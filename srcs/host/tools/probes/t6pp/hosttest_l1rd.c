@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* hosttest_l1rd.c -- native harness for t6l1rd.c.  A fake NoC answers read
  * commands from a peer tile whose L1 holds val(a) at address a, landing the
  * data by one of two rules: RULE 0 = at the return address (what an L1

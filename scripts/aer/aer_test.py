@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Self-test for aer.py: builds a small synthetic run directory with known
 event counts and times and checks the rates it reports.  Run:
     python3 scripts/aer/aer_test.py"""

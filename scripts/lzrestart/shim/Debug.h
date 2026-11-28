@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Test shim: the logging/assert macros lzmfmx.cpp uses, as no-ops.
 #define EACH(N, STMT) do { } while (0)

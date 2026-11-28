@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* hub/LiveT1: Run compression only */
 #include "LiveT1.h"
 #include "HostBlock.h"

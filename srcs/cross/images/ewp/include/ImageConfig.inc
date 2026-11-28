@@ -1,4 +1,5 @@
 // -*- C++ -*- THIS FILE IS INCLUDED (MULTIPLE TIMES) BY ImageConfig.h AND ImageConfig.cpp
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifdef DO_IMAGECONFIG_INCLUDES
 #include "EwpBlock.h"

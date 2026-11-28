@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """SuperCycle commands: cycle, dwell, nuke, autonuke.
 
 Each command is a module-level function taking (ctx, args); register(ctx)

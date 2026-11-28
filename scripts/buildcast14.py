@@ -1,4 +1,5 @@
 #!/data/ackley/PART4/code/D/blackholeSpikes/venv/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """buildcast.py - run a command and stream its stdout/stderr text as video to RTMP.
 
 Built by generic AHAXAI (Wed Oct  7 12:33:21 2026)

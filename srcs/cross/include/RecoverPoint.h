@@ -1,4 +1,5 @@
 #pragma once    /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 /* RecoverPoint -- let a FAIL jump back to a known place instead of hanging.
  *

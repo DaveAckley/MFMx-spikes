@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build $B.bin (flat binary linked at L1 0x4000) with the sfpi gcc cross toolchain, the same
 # one used for the T6 images (srcs/cross/toolchain-cross.cmake), and print a C array to embed
 # in the host tool.  Override the toolchain location with SFPI=/path/to/sfpi/compiler.

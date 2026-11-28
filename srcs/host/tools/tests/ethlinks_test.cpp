@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // ethlinks_test.cpp -- native tests of srcs/host/src/EthLinks.cpp and
 // EthSeamHost.cpp against a MOCK pair of cards (no hardware, no pybind).
 //

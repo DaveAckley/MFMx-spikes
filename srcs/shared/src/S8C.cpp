@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "S8C.h"
 #include "UxC.h" // for U8C
 #include "Fail.h"

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # physics.cmake -- build every phys (physics/README.md) as part of the
 # cross build.  physics/build.py writes the generated .bp files and C++
 # headers under ${CMAKE_BINARY_DIR}/physics and each phys's .bcp into

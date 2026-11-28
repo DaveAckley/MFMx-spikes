@@ -1,4 +1,5 @@
 #include <stdio.h>         /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "MDist.h"
 #include "Fail.h"
 //#include "Logger.h"

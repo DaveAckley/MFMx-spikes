@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "EthLinks.h"
 
 #include <sys/ioctl.h>

@@ -1,4 +1,5 @@
 #pragma once /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <sstream>
 #include "itype.h"
 #include "BHTag.h"

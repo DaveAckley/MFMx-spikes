@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* Which neighbor hubs exist, and so which sides of a hub are PERMANENT
    array edges (as opposed to a temporary dead band left by a caching
    policy).  Needs no HostBlock field and no HostFlags bit: the hub

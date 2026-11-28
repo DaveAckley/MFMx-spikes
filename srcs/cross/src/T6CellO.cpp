@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "T6CellO.h"
 #include "T6ImageBlock.h"
 #include "FastLocal.h"  // for fAll

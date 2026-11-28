@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* hosttest_arc4.c -- native harness for t6arc3.c (T6 reads the ARC telemetry).
  * The image runs on the host with L1 as an array, the NIU registers as an
  * array, and a fake NoC (data lands at (ret & ~63) + (addr & 63), as measured on the card) that answers read commands from a fake ARC memory

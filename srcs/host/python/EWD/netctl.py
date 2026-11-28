@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """netctl.py -- mfmxctl's command API over HTTP (`--listen PORT`).
 
 For Stream Deck buttons and other programs that want to drive a running

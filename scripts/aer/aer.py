@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """aer -- average event rate (AER) of a run, from the hub '.es' / '.ev' marks.
 
 See also /CLAUDE.md, scripts/cachecensus/cachecensus.py.

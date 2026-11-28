@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # This is a generic example. You need to adjust it for your specific cross-compiler.
 # For ARM GCC, for instance:
 

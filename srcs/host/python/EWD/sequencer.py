@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """sequencer.py -- the host-side SuperCycle, as an explicit state machine.
 
 Protocol (per the design discussion):

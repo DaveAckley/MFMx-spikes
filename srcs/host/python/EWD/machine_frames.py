@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """machine_frames.py -- Machine methods that draw the video frame: the live AER
 line, the real frame and the idle frame."""
 import time

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "AllImageBlockDecls.h"
 #include "ImageConfig.h"
 #include "utils.h" // for xstr, conc

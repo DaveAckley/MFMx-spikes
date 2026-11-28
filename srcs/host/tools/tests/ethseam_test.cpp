@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // ethseam_test.cpp -- host-side checks of shared/include/EthSeam.h.
 //
 // Build/run: srcs/host/tools/tests/run_native_tests.sh ethseam

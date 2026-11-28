@@ -1,4 +1,5 @@
 #ifndef RINGBUFFER_H  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #define RINGBUFFER_H
 #include "itype.h"
 #include "XUtils.h" // for memset_s

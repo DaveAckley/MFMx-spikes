@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "FastLocal.h"
 #include "FastB.h"
 #include "LiveB.h"

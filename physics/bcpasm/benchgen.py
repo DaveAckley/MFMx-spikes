@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """benchgen.py -- the BytePhys per-opcode microbenchmark programs.
 
 The bench phys (physics/phys/bench, `generator = benchgen` in its

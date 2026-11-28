@@ -1,3 +1,4 @@
+;; SPDX-License-Identifier: GPL-3.0-or-later
 (require 'cl-lib) ;; for cl-block and cl-return-from
 
 (defun advance-to-next-mark-here ()

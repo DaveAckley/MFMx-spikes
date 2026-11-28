@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /*
   gcc -DMAIN -O99 -Wall -pedantic mt19937.c -o mt19937 && ./mt19937
 */

@@ -1,4 +1,5 @@
 #pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* EWLattice.h -- perfect tilings of the plane by Manhattan diamonds
    ('tiles') and the 'rect-snap' hub geometry built on them.  Branch
    diagonal-tiles; design and measurements in GEOMETRY.md sec 10

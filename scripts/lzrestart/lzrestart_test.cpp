@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Host test of lzmfmx restartability: encode to EOF, reset(), encode again;
 // a fresh decoder must read each stream.  Also: an EOF that arrives while the
 // encoder is blocked waiting for input (the hub's drain), and the proof that

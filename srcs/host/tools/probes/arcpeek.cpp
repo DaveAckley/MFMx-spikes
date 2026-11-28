@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // arcpeek.cpp -- READ-ONLY look at the Blackhole ARC tile (the System Management Controller): boot status and
 // the telemetry table, above all the current AI clock (AICLK).  New tool; changes nothing on the chip.
 //

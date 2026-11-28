@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Hub ownership edges as a display overlay (mfmxctl `grid edges on`).
 
 A boolean mask, one entry per pixel of the 1920 x 1080 site image (pixel =

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // t6arcrun4.cpp -- t6arcrun3 for the t6arc4 image (id 0x76500013, the mod-64 return
 // buffer fix); t6arcrun3 is unchanged.
 //

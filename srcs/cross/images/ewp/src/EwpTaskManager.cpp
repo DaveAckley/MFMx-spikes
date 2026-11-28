@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include "TaskWorker.h"
 #include "EwpTaskManager.h"
 #include "Fail.h"

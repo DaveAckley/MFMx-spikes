@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* hosttest16.c -- native harness for e1fwd16.c (the bidirectional car router).
  *
  * Two E1 nodes A and B run as threads with fake L1s and a fake TXQ2 link; each also has a fake T6 per channel reached through

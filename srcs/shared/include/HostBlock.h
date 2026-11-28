@@ -1,4 +1,5 @@
 #ifndef HOSTBLOCK_H  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 #define HOSTBLOCK_H
 
 #include "itype.h"
