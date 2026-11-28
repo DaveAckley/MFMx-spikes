@@ -104,8 +104,9 @@ Issue lists:
 - CLOSED_ISSUES.md  what got done, newest first.
 
 Reference docs:
-- BYTEPHYS.md  the physics bytecode: machine, instruction set, chunks
-  and images, code cache, ulam-lite compiler, measured cost, change log.
+- physics/BYTEPHYS.md  bcp, the physics bytecode: machine, instruction
+  set, chunks and images, code cache, xulam compiler, measured cost,
+  change log.  physics/README.md: the phys words, layout and border.
 - GEOMETRY.md  how the grid is tiled onto the box: cells, rings, bands,
   T6Grid map, caching policies and event bounds, dead bands, permanent
   edges, EW lattice tilings (sec 10), what a geometry change touches.
@@ -147,14 +148,14 @@ Builds and tests:
   scripts/hubgeom/hubgeom_check.sh (build_all.sh runs it).  Guarded
   exception: the T6GRID size literal in BlockCode.h.
 
-Physics on the EWP (BYTEPHYS.md):
-- Bytecode types 7, 8 = FB1, FB4 (native twins 4, 5, NativeFB.h);
-  source scripts/ulamlite/*.ulam -> ulamlite.py -> scripts/bytephys/*.bp
-  -> bpasm.py -> GENERATED srcs/shared/include/BytePrograms.h, which
-  holds the physics as ONE BCP blob, BP_BCP (also the tests set
-  BytePhysTests.h and the bench set ByteBench.h).  Edit the
-  source, rerun the tools, never edit generated files;
-  `bpasm.py --list [tests|bench]` prints an image listing.
+Physics on the EWP (physics/BYTEPHYS.md, physics/README.md):
+- A phys = one complete compiled physics, physics/phys/NAME/ (bfb:
+  types 7, 8 = FB1, FB4, native twins 4, 5 in NativeFB.h, compiled into
+  the EWP; dreg: 9, 10 = DReg, Res; tests; bench).  .ulam -> xulam ->
+  .bp -> bcpasm -> NAME.bcp + a C++ header (bfb: BytePrograms.h, BP_BCP).
+  physics/build.py does it; the cross build runs it (build_cross/
+  physics/, .bcp in build_cross/bin/) and so do the native tests.
+  Generated files are NEVER committed.  `physics NAME` loads a phys.
 - Machine: srcs/shared/include/BytePhys.h (verify once at compile time,
   computed goto); chunk cache ByteCache.h (Physics::mCodeCache, 12 x 256 B
   in hart B fast RAM); EWP glue srcs/cross/images/ewp/src/Physics.cpp.
@@ -163,7 +164,6 @@ Physics on the EWP (BYTEPHYS.md):
 - Marks: `.pt` physics time per type, `.pb` microbenchmark, `.bc` code
   cache, `.sw` hart B stack, `.pf`/`.pw` recovered physics failures
   [PHYSICS FAILURE MARKS].  Bench atoms: type 31.
-- Loadable physics plan: OPEN_ISSUES 'Next work'.
 
 Grid, caching and display:
 - srcs/shared/include/CachingPolicy.h  caching policies: fourcorners
@@ -210,9 +210,9 @@ Hub diagnostics and analysis scripts:
 
 ## 4. WHERE THINGS STAND (2026-11-28)
 
-The work is the BytePhys bytecode physics on the EWPs (BYTEPHYS.md; run
-20261127-224448: FB4 9423 cycles/event, 2.88x native, FB1 1695, 3.39x,
-chunk cache 99.9997% hits).  Cache hits made cheap (run
+The work is the BytePhys bytecode physics on the EWPs
+(physics/BYTEPHYS.md; run 20261127-224448: FB4 9423 cycles/event,
+2.88x native, FB1 1695, 3.39x, chunk cache 99.9997% hits).  Cache hits made cheap (run
 20261128-003440: bench call 43 cycles per insn from fast RAM, was
 139); next the start-time loadable physics (OPEN_ISSUES 'Next work').
 Every experiment: config/experiment.cmd, `events shortcut`, `policy

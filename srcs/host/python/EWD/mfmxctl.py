@@ -50,8 +50,9 @@ def parse_args(argv):
     ap.add_argument("--layout", default=None, metavar="NAME",
                     help="use this [layout.NAME] instead of the config's activeLayout")
     ap.add_argument("--physics", default=None, metavar="BCP",
-                    help="load this BCP physics (physics/NAME[.bcp] next to "
-                         "this script, or a path) into every image whose "
+                    help="load this phys (NAME.bcp in the bindirs, where "
+                         "the cross build puts it, or a path) into every "
+                         "image whose "
                          "config says physics = true; default: their "
                          "compiled-in one (also the 'physics' command)")
     ap.add_argument("--mock", action="store_true",
@@ -135,6 +136,14 @@ def setup_paths(args):
         for n in ("ewp.bin", "hub.bin", "e1fwd16.bin"):
             with open(os.path.join(d, n), "wb") as f:
                 f.write(bytes(range(64)))
+        # real phys .bcp files (physics/build.py), so `physics NAME` works
+        # under --mock as on the QB (where the cross build writes them)
+        import subprocess
+        subprocess.run([sys.executable, "-I",
+                        os.path.join(HERE, "..", "..", "..", "..", "physics",
+                                     "build.py"),
+                        os.path.join(d, "physics"), "--bcpdir", d],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         extra_bindirs.append(d)
     sys.path.insert(0, HERE)
     return extra_bindirs

@@ -99,6 +99,10 @@ add_dependencies(crosslib ${GENERATED_LDSCRIPT_TARGET_NAME})
 # and our hackogack size parser
 set(PERL_SIZER_PATH "${CMAKE_SOURCE_DIR}/srcs/cross/src/formatSize.pl")
 
+# The phys (bytecode physics: physics/README.md), before the images
+# that include their headers
+include(${CMAKE_SOURCE_DIR}/physics/physics.cmake)
+
 # Finally, suck in per-image cmakes
 include(codes/CrossCodes.cmake)
 message("BUILD ${CROSS_CODES_TO_BUILD}")

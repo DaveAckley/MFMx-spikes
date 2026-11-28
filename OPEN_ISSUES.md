@@ -79,11 +79,11 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
-- Repo cleanup, four phases (planned 2026-11-28; phase 1 DONE, tag
-  pre-cleanup): phases 2-4 in DEFERRED_ISSUES 'REPO CLEANUP PLAN'.
+- Repo cleanup (planned 2026-11-28; phases 1 and 3 DONE, tag
+  pre-cleanup): phases 2 and 4 in DEFERRED_ISSUES 'REPO CLEANUP PLAN'.
 - Loadable physics: choosing among several physics at start (Liv
   wants the option kept; one loads today, CLOSED_ISSUES 2026-11-28).
-- Cross-element calls in ulam-lite (the whole-physics image is built,
+- Cross-element calls in xulam (the whole-physics image is built,
   1b19246; the compiler side is not).
 - getm/setm with member pos/len resolved at compile time (~120 / ~160
   cycles net today).

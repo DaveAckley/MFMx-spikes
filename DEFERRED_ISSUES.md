@@ -386,7 +386,7 @@ is the host bolt path, about 0.13 s per bolt, plus the dwell.)
 - FB4's renderer colours by hidden counter mStg[1]; a seed mix (DReg/FB1)
   would add variety.
 
-### REPO CLEANUP PLAN (2026-11-28, planned with Liv; PHASE 1 DONE)
+### REPO CLEANUP PLAN (2026-11-28, planned with Liv; PHASES 1, 3 DONE)
 
 Liv asked for the three ugliest things about the repo, then for a plan;
 parked while chasing CHIP-0 EWP ACKS LOST.  Each phase is one commit;
@@ -445,18 +445,19 @@ Phase 2, split srcs/host/tools/ (paths change):
   built by the cross toolchain); update srcs/cross/codes/e1fwd.cmake.
 - ERISC_NOTES.md, ERISC_SEAM_DESIGN.md to docs/ (phase 4).
 
-Phase 3, a place for generated files (includes change):
-- bpasm headers (BytePrograms.h, ByteBench.h, BytePhysTests.h,
-  ByteDReg.h) to srcs/shared/include/gen/, included as
-  "gen/BytePrograms.h".  NOT a separate include dir: the cross CMake
-  passes -I${SHARED_INCLUDE_DIRS} as a single dir for the ld script.
-- generated .bp to scripts/bytephys/gen/ (ulamlite OUTDIR, bpasm SETS).
-- physics/*.bcp stay (runtime data mfmxctl loads).
-- (Later, bigger: generate at build time instead of committing.)
+Phase 3, REPLACED by Liv (2026-11-28) and DONE: the bytecode physics
+toolchain got its own top-level physics/ with a border to srcs/
+(physics/README.md); ulam-lite renamed xulam, bpasm bcpasm; one dir per
+phys (physics/phys/NAME/ + phys.cfg); physics/build.py builds them;
+CMake runs it (physics/physics.cmake) and generated files are no longer
+committed (headers in build_cross/physics/include, .bcp in
+build_cross/bin, which mfmxctl searches).  BYTEPHYS.md moved to
+physics/.  The old phase 3 plan (gen/ subdirectories) is moot.
 
 Phase 4, docs and paths:
-- docs/: BYTEPHYS, GEOMETRY, HANDOFF, ERISC_*; root keeps README,
-  CLAUDE*, the three *_ISSUES; CLAUDE.md map updated.
+- docs/: GEOMETRY, HANDOFF, ERISC_* (BYTEPHYS is in physics/ now);
+  root keeps README, CLAUDE*, the three *_ISSUES; CLAUDE.md map
+  updated.
 - build_all.sh venv / wheels dirs overridable by environment (current
   values as defaults); FontCache.py demo path relative; AutoWash.sh and
   A1AAutoWash.sh (only removed configs) deleted.

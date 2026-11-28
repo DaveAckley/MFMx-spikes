@@ -21,7 +21,9 @@ target_include_directories(ewp PRIVATE
   allimg/include
   images/ewp/include
   ${CMAKE_CURRENT_SOURCE_DIR}/include
-  ${SHARED_INCLUDE_DIRS})
+  ${SHARED_INCLUDE_DIRS}
+  ${PHYSICS_INCLUDE_DIR})       # BytePrograms.h, ByteBench.h (generated)
+add_dependencies(ewp physics)
 target_compile_options(ewp PRIVATE ${CROSS_COMPILER_OPTIONS})
 
 # --- Link with the GENERATED custom linker script ---

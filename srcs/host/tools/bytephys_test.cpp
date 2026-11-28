@@ -1,7 +1,7 @@
 // bytephys_test.cpp -- native test of the bytecode physics spike:
 // srcs/shared/include/BytePhys.h (the machine), BytePrograms.h (BFB1 and
-// BFB4, compiled from scripts/ulamlite/*.ulam by ulamlite.py, assembled
-// by scripts/bytephys/bpasm.py) against NativeFB.h (the EWP's native
+// BFB4, compiled from physics/phys/bfb/*.ulam by xulam.py, assembled
+// by physics/bcpasm/bcpasm.py) against NativeFB.h (the EWP's native
 // FB1/FB4, the very same code Physics.cpp runs).
 // Build/run: see the bytephys_test line of run_native_tests.sh.
 //
@@ -19,7 +19,7 @@
 //   * frames: recursion through call/ret with locals (each frame's
 //     locals survive its callees), storel/loadl, enter's argument move,
 //     and the frame faults
-//   * the compiler: test-only ulam-lite programs (scripts/ulamlite/tests)
+//   * the compiler: test-only xulam programs (physics/phys/tests)
 //     for what FB1/FB4 do not use -- value methods, recursion, narrow
 //     and Bool params/returns/locals, while/break/continue, || ! and
 //     comparisons as values, shadowing, is, ew copies, short-circuit
@@ -38,9 +38,9 @@
 #include <vector>
 
 #include "BytePrograms.h"
-#include "BytePhysTests.h"   // test-only physics, scripts/ulamlite/tests
-#include "ByteBench.h"       // microbenchmark, scripts/bytephys/benchgen.py
-#include "ByteDReg.h"        // DReg + Res, scripts/ulamlite/dreg
+#include "BytePhysTests.h"   // test-only physics, physics/phys/tests
+#include "ByteBench.h"       // microbenchmark, physics/bcpasm/benchgen.py
+#include "ByteDReg.h"        // DReg + Res, physics/phys/dreg
 #include "NativeFB.h"
 #include "ByteCache.h"         // fast-RAM program cache (EWP)
 
@@ -189,7 +189,7 @@ void testEquivalence() {
          sizeof(BytePhys::Machine));
 }
 
-/* Pack a BCP blob as bpasm.py's pack_bcp does (BytePhys.h 'BCP'), from
+/* Pack a BCP blob as bcpasm.py's pack_bcp does (BytePhys.h 'BCP'), from
    chunks back to back, fchunks[f] = function f's first chunk, a layout
    (or none) and a type table (first type, entry functions). */
 std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
@@ -545,7 +545,7 @@ void testBits() {
 
 }  // namespace
 
-/* Run a test-only ulam-lite program with its element at the center;
+/* Run a test-only xulam program with its element at the center;
    return the center atom afterwards. */
 P4Atom runTest(const BytePhys::Program & p, u16 type, Env & e) {
   BytePhys::Machine vm{};
@@ -828,12 +828,12 @@ void testCodeCache() {
          (unsigned) cache.mBytesCopied, sizeof(cache));
 }
 
-/* BCP blobs (BytePhys.h 'BCP'): bpasm.py and packBCP pack the same
+/* BCP blobs (BytePhys.h 'BCP'): bcpasm.py and packBCP pack the same
    bytes; verifyBCP / openBCP refuse every kind of damage to the blob
    itself, and a flipped code byte under a fixed checksum still fails. */
 void testBCP() {
   using namespace BytePhys;
-  // repack the physics from its opened view: identical to bpasm's blob
+  // repack the physics from its opened view: identical to bcpasm's blob
   {
     std::vector<std::vector<u8>> chunks;
     for (u32 c = 0; c < g_phys.mChunkCount; ++c)
@@ -847,7 +847,7 @@ void testBCP() {
                                        g_phys.mFirstType, tf);
     check(w.size() * 4u == sizeof(BP_BCP) &&
           memcmp(w.data(), BP_BCP, sizeof(BP_BCP)) == 0,
-          "bcp: packBCP == bpasm.py's blob");
+          "bcp: packBCP == bcpasm.py's blob");
   }
   check(g_phys.mTypeCount == BP_TYPE_COUNT &&
         g_phys.mFirstType == BP_FIRST_TYPE, "bcp: the type table");
@@ -939,7 +939,7 @@ bool nativeRes(Env & ew) {
   return true;
 }
 
-/* DReg and Res in ulam-lite (scripts/ulamlite/dreg, physics/dreg.bcp)
+/* DReg and Res in xulam (physics/phys/dreg, physics/dreg.bcp)
    do exactly what the native ones do: same windows, same draws in the
    same order, over windows mixing empty, DReg, Res, another type and
    inaccessible sites.  And OP_NEW: verify refuses INACCESSIBLE, run

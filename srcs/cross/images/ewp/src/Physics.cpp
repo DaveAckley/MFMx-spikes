@@ -3,7 +3,7 @@
 #include "HostBlock.h"
 #include "FastLocal.h" // for fAll
 #include "NativeFB.h"  // native FB1/FB4, shared with the host test
-#include "BytePrograms.h" // bytecode FB1/FB4 (scripts/bytephys)
+#include "BytePrograms.h" // bytecode FB1/FB4 (physics/phys/bfb)
 #include "ByteBench.h"    // per-opcode microbenchmark (benchgen.py)
 #include "Printf.h"    // for snprintf
 
@@ -25,16 +25,16 @@ namespace MFM {
   static constexpr u32 PHY_BFB1 = 7u;
   static constexpr u32 PHY_BFB4 = 8u;
   static constexpr u32 BP_FUEL = 10'000u; // instructions per event
-  // ulamlite.py numbers compiled elements from BP_FIRST_TYPE, sorted by
+  // xulam.py numbers compiled elements from BP_FIRST_TYPE, sorted by
   // name; these two are still seeded and timed by number, so check them
   static_assert(BytePhys::BP_FIRST_TYPE > PHY_BOOM, "compiled types "
                 "must not collide with the native ones");
   static_assert(PHY_BFB1 == BytePhys::BP_TYPE_BFB1,
-                "ulamlite renumbered BFB1: update PHY_BFB1");
+                "xulam renumbered BFB1: update PHY_BFB1");
   static_assert(PHY_BFB4 == BytePhys::BP_TYPE_BFB4,
-                "ulamlite renumbered BFB4: update PHY_BFB4");
+                "xulam renumbered BFB4: update PHY_BFB4");
 
-  // BytePhys per-opcode microbenchmark (scripts/bytephys/benchgen.py,
+  // BytePhys per-opcode microbenchmark (physics/bcpasm/benchgen.py,
   // BYTEPHYS.md section 10): `seed 3 31` puts Bench atoms down; each
   // event on one runs the next bench program (runBench, `.pb` marks),
   // BENCH_ROUNDS times through the list, then the atom erases itself.
@@ -381,7 +381,7 @@ namespace MFM {
     ////// BEGIN "PHYSICS" //////
     switch (cat) {
     default: {
-      // a compiled (bytecode) type?  scripts/ulamlite assigns these
+      // a compiled (bytecode) type?  xulam assigns these
       // numbers; the BCP's type table maps them to entry functions
       if (__builtin_expect(mBCPTried == 0u, 0)) openImages();
       const u32 f = BytePhys::entryFor(mBCP, cat);

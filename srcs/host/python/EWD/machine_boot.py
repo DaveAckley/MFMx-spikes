@@ -119,13 +119,25 @@ class BootMixin:
 
     # ---- loadable physics (physics/README.md) ------------------------------------
     def find_physics(self, name):
-        """A BCP file: a path as given, else a bare name (".bcp" optional)
-        in physics/ next to this script."""
+        """A phys's .bcp file (physics/README.md): a path as given, else a
+        bare name (".bcp" optional) searched in the bindirs like the T6
+        and E1 images (last match wins; the cross build puts NAME.bcp in
+        build_cross/bin).  Not found: the first candidate, so the error
+        names a useful place."""
         if os.sep in name or os.path.isfile(name):
             return os.path.abspath(name)
         if not name.endswith(".bcp"):
             name += ".bcp"
-        return os.path.join(self.scriptDir, "physics", name)
+        if not self.config.hash or "Config" not in self.config.hash:
+            self.config.load()
+        dirs = self.extra_bindirs + list(self.config.hash["Config"]["bindirs"])
+        found = first = None
+        for bindir in dirs:
+            bd = os.path.abspath(bindir.replace("$script_dir", self.scriptDir, 1))
+            first = first or os.path.join(bd, name)
+            if os.path.isfile(os.path.join(bd, name)):
+                found = os.path.join(bd, name)
+        return found or first or os.path.abspath(name)
 
     def _apply_physics(self):
         """Before deploy (start): give every physics = true image the

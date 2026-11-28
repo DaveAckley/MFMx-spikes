@@ -358,7 +358,7 @@ def physics_timing(rundir, window=PT_WINDOW_SECS):
 
 # BytePhys microbenchmark (EWP `.pb:NAME:V:TICKS:INSNS.` marks, TICKS and
 # INSNS hex, from ewp/src/Physics.cpp runBench; programs from
-# scripts/bytephys/benchgen.py).  V: L = program in L1 (as real physics
+# physics/bcpasm/benchgen.py).  V: L = program in L1 (as real physics
 # runs), F = copied into fast RAM, N = a native load probe (INSNS = loads).
 def cache_and_stack(rundir):
     """EWP chunk cache marks (ByteCache.h), hex, every 100,000 events

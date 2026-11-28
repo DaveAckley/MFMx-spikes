@@ -294,8 +294,9 @@ def register(ctx):
         "autoseed [off|on|layout]: whether hubs drop a 'decay' atom of their "
         "own a while after start (layout: its seedchips; before 'start')")
     sh.command("physics", partial(c_physics, ctx),
-        "physics [NAME|none]: the BCP physics file (physics/NAME[.bcp], or a "
-        "path) for images whose config says physics = true; none = their "
+        "physics [NAME|none]: the phys to load (NAME.bcp in the bindirs, as "
+        "the cross build writes it, or a path) for images whose config "
+        "says physics = true; none = their "
         "compiled-in one (before 'start')")
     sh.command("events", partial(c_events, ctx),
         "events [shortcut|honest]: show/set the AER mode (before 'start')")

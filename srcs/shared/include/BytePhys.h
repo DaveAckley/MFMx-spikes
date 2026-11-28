@@ -1,11 +1,11 @@
 #pragma once  /* -*- C++ -*- */
 /* BytePhys.h -- a tiny bytecode machine for physics (SPIKE, 2026-11-26).
 
-   Manual: BYTEPHYS.md (repo root; keep it in step with this file).
+   Manual: physics/BYTEPHYS.md (keep it in step with this file).
 
    Does interpreting physics cost too much on a T6 baby core
    (CLOSED_ISSUES 'BytePhys spike')?  This is the
-   smallest machine that can run FB1 and FB4 (scripts/bytephys/bpasm.py
+   smallest machine that can run FB1 and FB4 (physics/bcpasm/bcpasm.py
    assembles them into BytePrograms.h), so the EWP can run native and
    bytecode versions side by side (types 4/5 native, 7/8 bytecode) and
    time both (the `.pt` mark, ewp/src/Physics.cpp).
@@ -17,7 +17,7 @@
    The Machine also holds a copy of the dispatch table (mOps), so the
    table load of every dispatch comes from fast RAM, not L1.
    A physics is checked ONCE by verifyBCP() (opcodes, immediates, jump
-   targets, fields, member ids, chunk ends, the blob's tables; bpasm's
+   targets, fields, member ids, chunk ends, the blob's tables; bcpasm's
    headers do it at compile time, openBCP again when a blob is opened), then run() checks only what depends on the run: every push,
    pop, call, return, frame, site number and member type.  Every
    instruction burns one unit of fuel, compared at backward jumps and
@@ -33,7 +33,7 @@
      [[noreturn]] void fault(u32 f)   f is a Fault
 
    ENCODING.  One byte opcode, then its immediates, little-endian.
-   Binary ops pop b then a and push (a op b).  See bpasm.py for the
+   Binary ops pop b then a and push (a op b).  See bcpasm.py for the
    assembler.
 
    IMAGES, FUNCTIONS, CHUNKS (2026-11-27).  All the code of a set of .bp
@@ -43,7 +43,7 @@
    (ByteCache.h), so nothing inside one depends on where it sits: JMP,
    JZ and JNZ take a u8 offset WITHIN their chunk; XJMP, XJZ and XJNZ (u16
    chunk, u8 offset) go to another chunk, which is how a function bigger
-   than a chunk continues (bpasm puts an XJMP at the end of a chunk that
+   than a chunk continues (bcpasm puts an XJMP at the end of a chunk that
    would fall through); CALL takes a u16 FUNCTION index (its code starts
    at offset 0 of the function's first chunk) and saves (chunk, return
    offset, frame).  So the interpreter asks where code is only at those
@@ -78,7 +78,7 @@
    ARITHMETIC SATURATES.  ADD and SUB clamp to [0, 2^32-1] instead of
    wrapping, and SETM clamps a value to its member's declared width.
 
-   DECLARED MEMBERS.  bpasm source declares elements and quarks (named
+   DECLARED MEMBERS.  bcpasm source declares elements and quarks (named
    members of given bit widths, packed into the atom's 80 STATE BITS: bits
    0..31 are mStg[0], 32..63 mStg[1], 64..79 mData0).  GETM/SETM name a
    member by a u16 id; the program's Layout maps the id to one (type,
@@ -802,7 +802,7 @@ namespace MFM {
        call needs a next instruction to return to), a bad or read-only
        field (BF_FIELD), a member id past the layout (BF_MEMBER), enter
        with nargs > nlocals or more than all the local slots (BF_FRAME).
-       constexpr: bpasm's headers static_assert it for every blob. */
+       constexpr: bcpasm's headers static_assert it for every blob. */
     constexpr u32 verifyBCP(const u8 * b, u32 size) {
       if (size < BCP_HEADER_BYTES || size > BCP_MAX_BYTES || size % 4u)
         return BCP_BAD_SIZE;

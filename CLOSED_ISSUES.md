@@ -19,8 +19,8 @@ config marks the images (`physics = true`); mfmxctl `--physics NAME` or
 the `physics` command picks a .bcp; the host verifies it (verifyBCP),
 checks the fit, and writes it at the end of the bin file rounded to 16
 (no HostBlock change); the EWP opens it from __hostblock_end, else its
-compiled-in one (BYTEPHYS.md section 9, srcs/host/python/EWD/physics/
-README.md).  Run 20261128-083650: host `EWP: physics .../bfb.bcp, 280
+compiled-in one (BYTEPHYS.md section 9, physics/README.md since the
+2026-11-28 move).  Run 20261128-083650: host `EWP: physics .../bfb.bcp, 280
 bytes, checksum 0x7ed764ec, at 0x23450 (room 1035184)`; every opened
 EWP `.bv:1:0:0:2:1:7ed764ec` (none fell back), no BCPBAD; bench `call`
 43.3 F / 50.6 L, `enter` 49.5 / 58.7; FB4 9403 cycles/event (2.88x),

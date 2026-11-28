@@ -3,7 +3,7 @@
    moved out of srcs/cross/images/ewp/src/Physics.cpp unchanged in
    behavior so that the host test (srcs/host/tools/bytephys_test.cpp) can
    run the very same code against the bytecode versions
-   (scripts/bytephys/fb1.bp, fb4.bp; BytePhys.h).
+   (physics/bcpasm/hand/fb1.bp, fb4.bp; BytePhys.h).
 
    Env (template parameter) provides:
      P4Atom & atom(u32 sn)          site sn of the window (0 = center)

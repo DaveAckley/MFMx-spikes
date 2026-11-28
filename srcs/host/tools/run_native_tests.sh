@@ -56,6 +56,19 @@ run() {
 }
 
 cd "$HERE"
+# The phys (physics/build.py) first: bytephys_test includes their
+# generated headers, which are never in the tree.
+PHYS_OUT="$OUT/physics"
+if python3 -I ../../../physics/build.py "$PHYS_OUT" > "$OUT/physics.log" 2>&1
+then
+  echo "PASS  physics_build   $(grep -c '^phys ' "$OUT/physics.log") phys built"
+  pass=$((pass + 1))
+else
+  echo "FAIL  physics_build (physics/build.py)"
+  sed 's/^/        /' "$OUT/physics.log" | tail -10
+  fail=$((fail + 1))
+fi
+INC="$INC -I$PHYS_OUT/include"
 run ethseam_test g++ $CXXFLAGS $INC ethseam_test.cpp ../src/FATAL.cpp \
   -o "$OUT/ethseam_test"
 run hubparity_test g++ $CXXFLAGS $INC hubparity_test.cpp ../src/FATAL.cpp \
@@ -89,9 +102,6 @@ run physguard_test g++ $CXXFLAGS -I$SRCS/cross/include $INC physguard_test.cpp -
 run nukeblast_test g++ $CXXFLAGS $INC nukeblast_test.cpp ../src/FATAL.cpp -o "$OUT/nukeblast_test"
 # bytecode physics spike: bytecode FB1/FB4 == native FB1/FB4 window by window, machine faults; BytePrograms.h current
 run bytephys_test g++ $CXXFLAGS $INC bytephys_test.cpp ../src/FATAL.cpp -o "$OUT/bytephys_test"
-run bpasm_check sh -c 'printf "#!/bin/sh\npython3 \"%s\" --check\n" "$(pwd)/../../../scripts/bytephys/bpasm.py" > "$1/bpasm_check" && chmod +x "$1/bpasm_check"' x "$OUT"
-run benchgen_check sh -c 'printf "#!/bin/sh\npython3 \"%s\" --check\n" "$(pwd)/../../../scripts/bytephys/benchgen.py" > "$1/benchgen_check" && chmod +x "$1/benchgen_check"' x "$OUT"
-run ulamlite_check sh -c 'printf "#!/bin/sh\npython3 \"%s\" --check\n" "$(pwd)/../../../scripts/ulamlite/ulamlite.py" > "$1/ulamlite_check" && chmod +x "$1/ulamlite_check"' x "$OUT"
 # EW lattice + rect-snap hub geometry (branch diagonal-tiles): tiling, center walk, bands agree at both ends
 run ewlattice_test g++ $CXXFLAGS $INC ewlattice_test.cpp ../src/FATAL.cpp -o "$OUT/ewlattice_test"
 # caching policies: pair agreement, event reach, one borrower per site,

@@ -203,8 +203,8 @@ namespace MFM {
       return true;
     }
 
-    /* Loadable physics (2026-11-28; BytePhys.h 'BCP', srcs/host/python/
-       EWD/physics/README.md).  An image whose layout config says
+    /* Loadable physics (2026-11-28; BytePhys.h 'BCP', physics/
+       README.md).  An image whose layout config says
        `physics = true` gets, written to L1 right after it, a BCP blob
        (attachPhysics) or an empty marker (attachNoPhysics: four zero
        words, so a blob left in L1 by an earlier run is never taken).
