@@ -11,6 +11,29 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-11-28  Repo cleanup (four phases)
+
+Liv asked for the repo's ugliest aspects, then a plan.  Done in four
+commits after tag `pre-cleanup` (290f95c; every removed file is
+`git show pre-cleanup:PATH`).  653 tracked files / 23 MB -> about 470
+files / 8.6 MB.
+1. 0c61c04: 180 superseded numbered copies deleted (ethfwd1-21,
+   seam5-20 .cmd, e1fwd 1-15, t6arc 1-3, ...; fonts down to the two
+   used faces + OFL.txt; README boilerplate).
+2. 76dab65: srcs/host/tools split into tests/ (the native tests,
+   run_native_tests.sh) and probes/ (hardware probes with t6pp/ and
+   e1order/); the E1 image source to srcs/cross/images/e1fwd.
+3. 23a88c6 (replaced the planned gen/ dirs): physics/ for the bcp
+   toolchain and the phys (xulam, bcpasm, phys/NAME + phys.cfg,
+   build.py), built by CMake, generated files no longer committed.
+4. This commit: docs/ (GEOMETRY, HANDOFF, ERISC_NOTES,
+   ERISC_SEAM_DESIGN; BYTEPHYS is in physics/), build_all.sh's venv and
+   wheels dirs overridable (MFMX_VENV, MFMX_WHEELS), FontCache demo
+   path relative, the dead AutoWash scripts deleted, README 'Where
+   things are'.
+Each phase: native tests, mock selftest, a cross build here; the QB built
+3 clean (2 and 4 wait for its next build_all.sh).
+
 ## 2026-11-28  BytePhys physics loaded at start (loadable physics)
 
 Liv's plan, like MFMs loading a .so: steps 1-2 made an image one

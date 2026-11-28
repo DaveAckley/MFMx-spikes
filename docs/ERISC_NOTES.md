@@ -1,6 +1,6 @@
 # ERISC / eth-seam notes (Blackhole QuietBox, MFMx)
 
-See also: /CLAUDE.md (start here, formatting rules), ERISC_SEAM_DESIGN.md (design, slices 1-3), ../python/EWD/HANDOFF.md (mfmxctl), ../../../scripts/ptrace/README.txt.
+See also: /CLAUDE.md (start here, formatting rules), ERISC_SEAM_DESIGN.md (design, slices 1-3), HANDOFF.md (mfmxctl), ../scripts/ptrace/README.txt.
 
 MOVED (2026-11-28 cleanup, phase 2): the tools named below now live in
 srcs/host/tools/probes/ (ethfwd22, arcpeek, arcmsg, the t6*run runners,

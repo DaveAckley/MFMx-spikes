@@ -1,5 +1,5 @@
 include_guard()
-# E1 router images for the Ethernet tiles (eth-seam; host/tools/ERISC_SEAM_DESIGN.md).
+# E1 router images for the Ethernet tiles (eth-seam; docs/ERISC_SEAM_DESIGN.md).
 #
 # Not T6 code: bare-metal rv32im_zicsr for the subordinate ERISC, linked at
 # ETH L1 0x4000 by cross/images/e1fwd/e1fwd.ld.  The same sfpi toolchain builds

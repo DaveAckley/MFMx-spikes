@@ -12,6 +12,21 @@ livcomp makes NO REPRESENTATION that this code is usable for
 _anything_ including instruction. In fact, livcomp explicitly DECLARES
 and REPRESENTS that This Is Bad Code.
 
+## Where things are
+
+- CLAUDE.md: start here (rules, doc map, where things stand).
+- OPEN_ISSUES.md / DEFERRED_ISSUES.md / CLOSED_ISSUES.md: what needs
+  work now, what is parked, what got done.
+- srcs/: the C++ (cross = T6 images, host = the host library and
+  tools, shared = both); srcs/host/python/EWD: mfmxctl.
+- physics/: the bytecode physics toolchain and the phys
+  (physics/README.md).
+- docs/: reference docs (geometry, mfmxctl hand-off, eth-seam notes and
+  design).
+- scripts/: analysis and one-off helpers.
+- notes/: old dated working notes (text dumps), kept for the record;
+  nothing reads them.
+
 ## Notes
 
 LICENSE is the BSD license of the pybind11 example project this repo

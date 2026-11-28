@@ -23,7 +23,7 @@ literals in code.
 
 See also: CLAUDE.md (doc map), CLOSED_ISSUES.md (four corners,
 permanent edges, corner notches), DEFERRED_ISSUES.md (sawtooth,
-diamonds), srcs/host/tools/ERISC_SEAM_DESIGN.md
+diamonds), docs/ERISC_SEAM_DESIGN.md
 (seams, sec 13 "Geometry (cell size) dependence").
 
 ## 1. Words

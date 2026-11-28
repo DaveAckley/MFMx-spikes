@@ -107,13 +107,13 @@ Reference docs:
 - physics/BYTEPHYS.md  bcp, the physics bytecode: machine, instruction
   set, chunks and images, code cache, xulam compiler, measured cost,
   change log.  physics/README.md: the phys words, layout and border.
-- GEOMETRY.md  how the grid is tiled onto the box: cells, rings, bands,
+- docs/GEOMETRY.md  how the grid is tiled onto the box: cells, rings, bands,
   T6Grid map, caching policies and event bounds, dead bands, permanent
   edges, EW lattice tilings (sec 10), what a geometry change touches.
-- srcs/host/python/EWD/HANDOFF.md  mfmxctl usage, command files,
+- docs/HANDOFF.md  mfmxctl usage, command files,
   selftest, ptrace, eth-seam operation.
-- srcs/host/tools/ERISC_SEAM_DESIGN.md  eth-seam design (secs 1-18).
-- srcs/host/tools/ERISC_NOTES.md  hardware facts, ordering lessons,
+- docs/ERISC_SEAM_DESIGN.md  eth-seam design (secs 1-18).
+- docs/ERISC_NOTES.md  hardware facts, ordering lessons,
   running hardware record (9.x).  Cabling: ring 0-1-3-2; E/W links
   x=6,7,10,11; N/S links x=3,4,12,13.
 - CLAUDE_ARCHIVE.md  the old long CLAUDE.md sections 3 and 4.

@@ -50,7 +50,7 @@ class SeamMixin:
         except Exception as e:           # diagnostics must never break start()
             return f"PKTS.txt not written: {e!r}"
 
-    # ---- eth-seams (see host/tools/ERISC_SEAM_DESIGN.md section 15) -------------
+    # ---- eth-seams (see docs/ERISC_SEAM_DESIGN.md section 15) -------------------
     def _seam_text(self):
         names = {v: k for k, v in ETH_DIRS.items()}
         return ", ".join(f"bh{a}-{names[d]}->bh{b} eth{','.join(map(str, xs))}"

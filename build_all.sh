@@ -80,9 +80,10 @@ echo
 echo "= STEP 2: HOST / PYTHON BUILD (USING PIP) ="
 
 # Define Python environment 
-PYTHON_ENV_DIR="/data/ackley/PART4/code/D/blackholeSpikes/venv"
+# (override with MFMX_VENV / MFMX_WHEELS; the defaults are the QB's)
+PYTHON_ENV_DIR="${MFMX_VENV:-/data/ackley/PART4/code/D/blackholeSpikes/venv}"
 PYTHON="${PYTHON_ENV_DIR}/bin/python"
-WHEELS_DIR="/data/ackley/PART4/code/D/blackholeSpikes/wheels"
+WHEELS_DIR="${MFMX_WHEELS:-/data/ackley/PART4/code/D/blackholeSpikes/wheels}"
 
 # Ensure Python virtual environment exists and is activated
 if [ ! -d "${PYTHON_ENV_DIR}" ]; then

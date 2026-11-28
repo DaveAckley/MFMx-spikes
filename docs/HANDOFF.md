@@ -1,6 +1,6 @@
 # mfmxctl Handoff Notes
 
-See also: /CLAUDE.md (start here, formatting rules, doc map), ../../tools/ERISC_SEAM_DESIGN.md, ../../tools/ERISC_NOTES.md, ../../../../scripts/ptrace/README.txt, ../../../../scripts/cachecensus/cachecensus.py.
+See also: /CLAUDE.md (start here, formatting rules, doc map), ERISC_SEAM_DESIGN.md, ERISC_NOTES.md, ../scripts/ptrace/README.txt, ../scripts/cachecensus/cachecensus.py.  mfmxctl itself: srcs/host/python/EWD/ (this file lived there until 2026-11-28).
 
 REMOVED FILES (2026-11-28 cleanup, phase 1): older numbered tools and
 configs named below (ethfwd1-21, ethprobe/11, ethlinktest-13, e1fwd1/11/13-15
@@ -118,7 +118,7 @@ HBF_NO_UTAG; use dotted tags (`.x`, not `.p*` unless PTRACE-gated).
 Separate workstream: moving MFMx cars between cards through the Ethernet tiles' E1
 core, no PCIe in the data path.  Everything learned (hardware facts, TT-link queue
 registers, L0 cache/ordering results, measured latency/throughput, open items) is in
-`srcs/host/tools/ERISC_NOTES.md`.  Tools: `srcs/host/tools/ethfwd12.cpp` with E1 image
+`docs/ERISC_NOTES.md`.  Tools: `srcs/host/tools/ethfwd12.cpp` with E1 image
 source `srcs/host/tools/e1fwd/e1fwd11.c` (only the sfpi gcc cross toolchain is needed, no clang:
 `sh e1fwd/build.sh e1fwd11`).  Versions of these tools are never
 reused (ethfwd13 = ethfwd12 + --image/--boot-only for gcc-built E1 images; ethfwd14 = host tool for the 8-channel e1fwd13/e1fwd14 images, mock-tested only).  Branch `eth-seam` == `latest`.  Status: stages 0,

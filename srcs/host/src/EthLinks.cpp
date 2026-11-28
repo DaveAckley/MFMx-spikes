@@ -19,7 +19,7 @@ namespace MFM {
 
   namespace {
     // Register / L1 addresses of an Ethernet tile.
-    // See srcs/host/tools/ERISC_NOTES.md sections 1, 2, 7.
+    // See docs/ERISC_NOTES.md sections 1, 2, 7.
 
     // Base-FW boot results: +4 is the port status, chip-info
     // records are at +4*240 (own) and +4*248 (peer).

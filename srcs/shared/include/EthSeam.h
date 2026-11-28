@@ -1,7 +1,7 @@
 #pragma once /* -*- C++ -*- */
 /** EthSeam.h -- ONE copy of the eth-seam layout and channel-assignment
     rule, shared by the T6 images, the E1 image and the host tools
-    (srcs/host/tools/ERISC_SEAM_DESIGN.md sections 4-7, 13, 15).
+    (docs/ERISC_SEAM_DESIGN.md sections 4-7, 13, 15).
     Header-only, no dynamic memory.  Directions are MDist.h's Dir4.
 
     PART 1  E1 / ring layout.  These numbers are what e1fwd13..16 and

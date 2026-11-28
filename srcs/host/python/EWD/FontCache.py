@@ -169,7 +169,10 @@ class FontCache:
 if __name__ == "__main__":
     import cv2
     demoSize=18
-    c = CachedFont(("/data/ackley/PART4/code/D/blackholeSpikes/spikes/mpmd10/srcs/host/python/EWD/fonts/JetBrainsMono/ttf/JetBrainsMono-Light.ttf",demoSize,(200,200,0),(0,0,0)),.5)
+    import os
+    font = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts",
+                        "JetBrainsMono", "ttf", "JetBrainsMono-Light.ttf")
+    c = CachedFont((font,demoSize,(200,200,0),(0,0,0)),.5)
     cbox = c.renderBox
     testImg = np.zeros((1024,1024,3), np.uint8)
     for i in range(0,256):

@@ -1,6 +1,6 @@
 # T6 -> E1 seam design (rough draft, session 5, 2026-11-16)
 
-See also: /CLAUDE.md (start here, formatting rules), ERISC_NOTES.md (hardware record), ../python/EWD/HANDOFF.md (mfmxctl), ../../../scripts/ptrace/README.txt, ../../../scripts/cachecensus/cachecensus.py.
+See also: /CLAUDE.md (start here, formatting rules), ERISC_NOTES.md (hardware record), HANDOFF.md (mfmxctl), ../scripts/ptrace/README.txt, ../scripts/cachecensus/cachecensus.py.
 
 REMOVED FILES (2026-11-28 cleanup, phase 1): older numbered tools and
 configs named below (ethfwd1-21, ethprobe/11, ethlinktest-13, e1fwd1/11/13-15
