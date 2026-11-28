@@ -15,8 +15,8 @@ read any with `git show pre-cleanup:PATH`.
 
 Liv asked for the repo's ugliest aspects, then a plan.  Done in four
 commits after tag `pre-cleanup` (290f95c; every removed file is
-`git show pre-cleanup:PATH`).  653 tracked files / 23 MB -> about 470
-files / 8.6 MB.
+`git show pre-cleanup:PATH`).  653 tracked files / 23 MB -> 435
+files / 8.5 MB.
 1. 0c61c04: 180 superseded numbered copies deleted (ethfwd1-21,
    seam5-20 .cmd, e1fwd 1-15, t6arc 1-3, ...; fonts down to the two
    used faces + OFL.txt; README boilerplate).
