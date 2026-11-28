@@ -58,6 +58,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   links on bh0/bh1/bh3 slow to come Up); 120208 and 123157 needed
   none.  Run 20261128-140320 (23a88c6, the same script again, Seed@85,41):
   clean too, 285 cycles, 0 timeouts, `.bv` on all 10419 marks (312
+  tiles).  Run 20261128-145139 (970317e, same script, Seed@89,45):
+  clean, 293 cycles, 0 timeouts, `.bv` on all 8733 marks (246
   tiles).  Leave open as a rare event; on a repeat, `cycle retry`
   before quitting, and note the preflight.
 
