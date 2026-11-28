@@ -23,7 +23,8 @@ set -o pipefail
 OUT=${OUT16:-$HERE/out16}
 X=${EXTRA:-}
 LINK="--link 0:1:6"
-IMG="--image e1fwd/e1fwd16.bin --t6-image t6pp/t6pp3.bin"
+E1=../../../cross/images/e1fwd   # the E1 image source (moved 2026-11-28)
+IMG="--image $E1/e1fwd16.bin --t6-image t6pp/t6pp3.bin"
 T=./ethfwd22
 mkdir -p "$OUT" || { echo "cannot create $OUT"; exit 1; }
 rm -f "$OUT"/*.txt
@@ -39,7 +40,7 @@ fail() {   # $1 = step name
          "Output of the failing step: $OUT/$1.txt   (last lines below)" \
          "STOPPING: later experiments were NOT run.  Do not rerun blindly." \
          "ethfwd22 resets E1 on exit; to double-check, a dry run prints the E1 state:" \
-         "    $T $LINK --image e1fwd/e1fwd14.bin" \
+         "    $T $LINK --image $E1/e1fwd16.bin" \
          "Look for 'soft-reset=0x00047000 (E1 in reset)' on both cards.  Then send ./$OUT to Claude."
   tail -n 15 "$OUT/$1.txt" 2>/dev/null
   exit 1
@@ -85,7 +86,7 @@ try_step() {
 PPC="--nch 2 --ks 4 --sizes 64,576,4160 --csr --t6-hart nc --nri-buf 3"   # common ping-pong options (as expts14 steps 16-17)
 
 step 01_build_tool       g++ -std=c++17 -O2 -Wall -Wextra -Werror ethfwd22.cpp -o ethfwd22 \
-&& step 02_build_e1fwd16 sh e1fwd/build.sh e1fwd16 \
+&& step 02_build_e1fwd16 sh $E1/build.sh e1fwd16 \
 && step 03_build_t6pp3   sh t6pp/build.sh t6pp3 \
 && step 04_dump_niu      $T $LINK --dump-niu $X \
 && step 05_dryrun        $T $LINK $IMG --pp --nch 1 --t6-noc 1 $X \

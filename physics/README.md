@@ -62,7 +62,7 @@ OUTDIR/bin).  It rewrites a file only when its contents change.
   build_cross/physics/, .bcp files in build_cross/bin/ beside ewp.bin.
   It reruns when a phys source, a tool or BytePhys.h changes; the EWP
   gets the include directory and depends on it.
-- srcs/host/tools/run_native_tests.sh runs it into its temporary
+- srcs/host/tools/tests/run_native_tests.sh runs it into its temporary
   directory first (test `physics_build`), for bytephys_test.
 - `xulam.py --print F.ulam` and `bcpasm.py --list DIR` show one step.
 

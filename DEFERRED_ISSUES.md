@@ -386,7 +386,7 @@ is the host bolt path, about 0.13 s per bolt, plus the dwell.)
 - FB4's renderer colours by hidden counter mStg[1]; a seed mix (DReg/FB1)
   would add variety.
 
-### REPO CLEANUP PLAN (2026-11-28, planned with Liv; PHASES 1, 3 DONE)
+### REPO CLEANUP PLAN (2026-11-28, planned with Liv; PHASES 1-3 DONE)
 
 Liv asked for the three ugliest things about the repo, then for a plan;
 parked while chasing CHIP-0 EWP ACKS LOST.  Each phase is one commit;
@@ -438,11 +438,15 @@ mfmxctl uses:
 - ERISC_NOTES / DEFERRED entries naming a dropped version: one line
   "removed, see pre-cleanup".
 
-Phase 2, split srcs/host/tools/ (paths change):
-- tools/tests/: *_test.*, bytephys_test, run_native_tests.sh.
-- tools/probes/: eth*, arc*, t6*run, expts.
-- Device C (e1fwd/, t6pp/, e1order/) under srcs/cross/ (RISC-V code
-  built by the cross toolchain); update srcs/cross/codes/e1fwd.cmake.
+Phase 2, split srcs/host/tools/ (paths change).  DONE 2026-11-28:
+- tools/tests/: the *_test files, bytephys_test, run_native_tests.sh
+  (now path-independent: SRCS / ROOT / PROBES variables).
+- tools/probes/: ethfwd22, ethlinktest14, ethprobe12, arcpeek, arcmsg,
+  t6arcrun4, t6l1rdrun, t6sjrun, expts16.sh, AND t6pp/ and e1order/
+  (changed from the plan: the runners load t6pp/*.bin by relative path
+  and the hosttests #include the image sources, so they stay together).
+- e1fwd/ (the production E1 image) to srcs/cross/images/e1fwd/;
+  e1fwd.cmake, expts16.sh and build.sh's default (e1fwd16) updated.
 - ERISC_NOTES.md, ERISC_SEAM_DESIGN.md to docs/ (phase 4).
 
 Phase 3, REPLACED by Liv (2026-11-28) and DONE: the bytecode physics

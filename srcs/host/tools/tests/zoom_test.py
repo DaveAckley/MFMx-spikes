@@ -12,7 +12,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "..", "python", "EWD"))
+                                "..", "..", "python", "EWD"))
 import zoomview  # noqa: E402
 from zoomview import ZoomView  # noqa: E402
 

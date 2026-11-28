@@ -1,7 +1,7 @@
 #pragma once  /* -*- C++ -*- */
 /* NativeFB.h -- the native FB1 and FB4 physics (PHY_FB1 = 4, PHY_FB4 = 5),
    moved out of srcs/cross/images/ewp/src/Physics.cpp unchanged in
-   behavior so that the host test (srcs/host/tools/bytephys_test.cpp) can
+   behavior so that the host test (srcs/host/tools/tests/bytephys_test.cpp) can
    run the very same code against the bytecode versions
    (physics/bcpasm/hand/fb1.bp, fb4.bp; BytePhys.h).
 

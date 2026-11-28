@@ -79,8 +79,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
-- Repo cleanup (planned 2026-11-28; phases 1 and 3 DONE, tag
-  pre-cleanup): phases 2 and 4 in DEFERRED_ISSUES 'REPO CLEANUP PLAN'.
+- Repo cleanup (planned 2026-11-28; phases 1-3 DONE, tag
+  pre-cleanup): phase 4 in DEFERRED_ISSUES 'REPO CLEANUP PLAN'.
 - Loadable physics: choosing among several physics at start (Liv
   wants the option kept; one loads today, CLOSED_ISSUES 2026-11-28).
 - Cross-element calls in xulam (the whole-physics image is built,

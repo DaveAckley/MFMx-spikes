@@ -10,7 +10,7 @@ namespace MFM {
       read by a T6 over the NoC (hart NC only: NRI3 is NC's).  Values
       are the raw telemetry words; the low 16 bits are MHz.  The ARC
       is only READ.  The read sequence was proven on hardware by
-      srcs/host/tools/t6pp/t6arc4.c (ERISC_NOTES 9.19), including the
+      srcs/host/tools/probes/t6pp/t6arc4.c (ERISC_NOTES 9.19), including the
       rule that the NoC read return buffer must match the source
       address MODULO 64, which NRI3::blockingL1ReadNoC0 does not do. */
   struct ArcClocks {

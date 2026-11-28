@@ -11,7 +11,7 @@
 # OUTDIR under the build tree and installs $B.bin in build_cross/bin.
 set -e
 cd "$(dirname "$0")"
-B=${1:-e1fwd}
+B=${1:-e1fwd16}   # the image the cross build installs (e1fwd.cmake)
 O=${OUTDIR:-.}
 mkdir -p "$O"
 T=${SFPI:-/opt/tenstorrent/sfpi/compiler}/bin/riscv32-tt-elf

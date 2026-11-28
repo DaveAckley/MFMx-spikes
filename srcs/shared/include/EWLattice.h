@@ -40,7 +40,7 @@
 
    Coordinates are GLOBAL sites (0..ACTIVE_GRID_WIDTH-1 etc.); a hub
    converts to its own grid by subtracting its origin.  Pure arithmetic,
-   host-testable: srcs/host/tools/ewlattice_test.cpp (every supported T).
+   host-testable: srcs/host/tools/tests/ewlattice_test.cpp (every supported T).
 */
 #include "itype.h"
 #include "MDist.h"        //< Dir4, Corner4

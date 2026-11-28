@@ -21,11 +21,11 @@ unless the user asks for a rename.
   never `unsigned`/`int`/uint32_t for sized data.  A header that cannot see
   itype.h types is a bug in the header: include "itype.h".  Exceptions:
   extern "C" symbols (declare them INSIDE namespace MFM, the symbol stays
-  unmangled) and the bare-metal C images in srcs/host/tools/t6pp.
+  unmangled) and the bare-metal C images in srcs/host/tools/probes/t6pp.
 - Reformat ONLY when asked.  Do not reformat old files on the side.
   Docs and shell scripts are not covered, but keep them readable.
 - Do not bend MFMx code to support programs that build without MFMx; pull
-  such tools into the tree instead (see srcs/host/tools/run_native_tests.sh).
+  such tools into the tree instead (see srcs/host/tools/tests/run_native_tests.sh).
 - HostBlock (srcs/shared/include/HostBlock.h): change it only extremely
   reluctantly.  _BUD.S hard-codes byte offsets 23/24/25 and +4; _BUD.ld.in
   places .hostblock last.  The eth-seam mask lives in the old RSV2/RSV3
@@ -141,7 +141,7 @@ Builds and tests:
   `make` in its build_cross.  Host pybind glue does not compile here;
   syntax-check host C++ with the recipe in the archive [Syntax-checking
   host C++].
-- srcs/host/tools/run_native_tests.sh  all native tests (ASAN=1, name
+- srcs/host/tools/tests/run_native_tests.sh  all native tests (ASAN=1, name
   filter).  mock selftest: srcs/host/python/EWD/mock/selftest.py.
 - HUB GEOMETRY has ONE source, DemoGlobal.h (Python mirror
   HubGeometry.py); never write 137/108/... as literals;

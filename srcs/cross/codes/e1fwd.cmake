@@ -2,13 +2,13 @@ include_guard()
 # E1 router images for the Ethernet tiles (eth-seam; host/tools/ERISC_SEAM_DESIGN.md).
 #
 # Not T6 code: bare-metal rv32im_zicsr for the subordinate ERISC, linked at
-# ETH L1 0x4000 by host/tools/e1fwd/e1fwd.ld.  The same sfpi toolchain builds
-# them; host/tools/e1fwd/build.sh does the work (including its refusal of
+# ETH L1 0x4000 by cross/images/e1fwd/e1fwd.ld.  The same sfpi toolchain builds
+# them; cross/images/e1fwd/build.sh does the work (including its refusal of
 # .data/.bss).  Each image lands in ${CMAKE_BINARY_DIR}/bin/<name>.bin, next to
 # hub.bin and ewp.bin, which is where mfmxctl's bindirs look.
 #
-# To add an image: put <name>.c in host/tools/e1fwd and list <name> here.
-set(E1FWD_SRC_DIR "${CMAKE_SOURCE_DIR}/srcs/host/tools/e1fwd")
+# To add an image: put <name>.c in cross/images/e1fwd and list <name> here.
+set(E1FWD_SRC_DIR "${CMAKE_SOURCE_DIR}/srcs/cross/images/e1fwd")
 set(E1FWD_IMAGES e1fwd16)
 
 if(NOT DEFINED COMPILER_BASE_DIR)

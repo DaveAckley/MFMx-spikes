@@ -15,7 +15,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "..", "python", "EWD"))
+                                "..", "..", "python", "EWD"))
 import HubGeometry as HG  # noqa: E402
 import notchwatch  # noqa: E402
 

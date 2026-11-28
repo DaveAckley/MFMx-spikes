@@ -2,6 +2,12 @@
 
 See also: /CLAUDE.md (start here, formatting rules), ERISC_SEAM_DESIGN.md (design, slices 1-3), ../python/EWD/HANDOFF.md (mfmxctl), ../../../scripts/ptrace/README.txt.
 
+MOVED (2026-11-28 cleanup, phase 2): the tools named below now live in
+srcs/host/tools/probes/ (ethfwd22, arcpeek, arcmsg, the t6*run runners,
+expts16.sh, t6pp/, e1order/) and srcs/host/tools/tests/ (the *_test
+files, run_native_tests.sh); the E1 image source e1fwd/ is
+srcs/cross/images/e1fwd/.  Older entries keep the old paths.
+
 REMOVED FILES (2026-11-28 cleanup, phase 1): older numbered tools and
 configs named below (ethfwd1-21, ethprobe/11, ethlinktest-13, e1fwd1/11/13-15
 and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20

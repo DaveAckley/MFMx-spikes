@@ -28,7 +28,7 @@ Where things live:
 | Generated .bp, headers (BytePrograms.h, ...) and .bcp (NEVER committed) | build_cross/physics/, build_cross/bin/ |
 | Native twins of the programs | srcs/shared/include/NativeFB.h |
 | EWP glue (types 7, 8; timing marks) | srcs/cross/images/ewp/src/Physics.cpp |
-| Host test (bytecode == native, faults) | srcs/host/tools/bytephys_test.cpp |
+| Host test (bytecode == native, faults) | srcs/host/tools/tests/bytephys_test.cpp |
 | Results per step | sections 10 and 12 here; CLOSED_ISSUES.md 'BytePhys spike' |
 | Open items, next work | OPEN_ISSUES.md |
 
@@ -256,14 +256,14 @@ Then:
    blob header records OP_COUNT, so every old .bcp is refused from now
    on (nothing generated is committed, so there is nothing stale to
    chase).
-6. **srcs/host/tools/bytephys_test.cpp**: a run test, a fault test for
+6. **srcs/host/tools/tests/bytephys_test.cpp**: a run test, a fault test for
    each run-time check (`faultOf`), a verify test for each immediate
    check (`RawImage(...).bad`); and recheck the dispatch-mask tests in
    testCodeCache, whose static_assert fails when the slot count
    changes.
 7. **BYTEPHYS.md**: a row in the section 4 table, an entry in section
    12; section 13 if xulam got syntax for it.
-8. **Check**: `srcs/host/tools/run_native_tests.sh` (its first test,
+8. **Check**: `srcs/host/tools/tests/run_native_tests.sh` (its first test,
    physics_build, builds every phys); a cross build (`__fastram_b_end`
    must leave 2 KB of hart B stack; _BUD.ld.in fails the link if not).
    On the QB it needs `build_all.sh` (shared headers changed), and
@@ -414,7 +414,7 @@ Commands (from the repo root):
   files in DIR (e.g. OUTDIR/gen/bfb), chunk by chunk, with offsets and
   bytes.
 
-After editing a phys: `srcs/host/tools/run_native_tests.sh bytephys`
+After editing a phys: `srcs/host/tools/tests/run_native_tests.sh bytephys`
 (bytecode must still match native), then ./build_all.sh on the QB.
 
 

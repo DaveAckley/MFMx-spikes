@@ -1,9 +1,9 @@
 // hubparity_test.cpp -- checks of the global hub / supercell parity in
 // shared/include/DemoGlobal.h.
 //
-// Build/run (from srcs/host/tools):
+// Build/run (from srcs/host/tools/tests; or run_native_tests.sh hubparity):
 //   FLAGS="-std=c++17 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-parameter"
-//   g++ $FLAGS -I../include -I../../shared/include hubparity_test.cpp
+//   g++ $FLAGS -I../../include -I../../../shared/include hubparity_test.cpp
 //     -o /tmp/hubparity_test && /tmp/hubparity_test   (one command)
 //
 // A supercell is 2x2 hubs and exactly one hub in it leads.  The property

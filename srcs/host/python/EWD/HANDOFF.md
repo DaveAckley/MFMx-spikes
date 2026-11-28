@@ -196,7 +196,7 @@ Module MFMx now has `EthSeamHost` (srcs/host/include/EthSeamHostPy.h; library in
 x/y seam stage (3c): chips opened and T6 images DEPLOYED -> `h = MFMx.EthSeamHost.get(); err = h.bringUpLink(chipA, chipB, ethx, "<bindir>/e1fwd16.bin", channelsA=[(ch, legs,
 t6x, t6y, t6base), ...], channelsB=[...])` for each live link ("" = success) -> THEN startMachine.  `h.status()`, `h.health(chip, ethx)`, `h.channelStat(chip, ethx, ch, word)`,
 `h.tearDownLink(a, b, ethx)`, `h.tearDownAll()`.  Closing a chip (Blackhole.close / step retreat) tears its links down automatically.  Build the image with
-`sh srcs/host/tools/e1fwd/build.sh e1fwd16` (sfpi gcc only).  Channel numbers and link/ETH-tile choice come from shared/include/EthSeam.h (balanced dealing); until the
+`sh srcs/cross/images/e1fwd/build.sh e1fwd16` (sfpi gcc only).  Channel numbers and link/ETH-tile choice come from shared/include/EthSeam.h (balanced dealing); until the
 T6-side wiring exists the t6x/t6y/t6base values must be supplied by the caller.  First thing to do with the new build: `python -c "from mfmx import MFMx; print(MFMx.EthSeamHost.get().status())"`
 (compile/import check of the glue, which was written without pybind11 available).
 
@@ -229,10 +229,10 @@ prints the declarations, link status and health counters (retrain / FEC).
 This needs the firePHASER start path (the real QuietBox has it).  If the
 bring-up fails the T6s are not released and no link is left up.  Select the
 layout with `activeLayout=seamtest`.  The E1 image is built by the normal
-cross build (srcs/cross/codes/e1fwd.cmake runs host/tools/e1fwd/build.sh) and
+cross build (srcs/cross/codes/e1fwd.cmake runs cross/images/e1fwd/build.sh) and
 lands in build_cross/bin next to hub.bin and ewp.bin; `e1image` is searched in
 the same bindirs as the T6 images (a path with a slash is used as given).  To
-add an image, put <name>.c in host/tools/e1fwd and list it in e1fwd.cmake.
+add an image, put <name>.c in cross/images/e1fwd and list it in e1fwd.cmake.
 Test without hardware: `MFMX_MOCK_API=fire` mock plus
 `python3 mock/selftest.py ethseams ethseams_parse`.  The T6s are idle across
 the seam for now (cache loaders and supercell parity are still per card).
@@ -264,7 +264,7 @@ in = seen from the link, noc = written into the local T6, plus failure
 counts).  Corner caches across the seam are stale until the diagonal
 crossings are wired (ERISC_SEAM_DESIGN.md section 16).
 
-Native tests (no hardware, no pybind): `srcs/host/tools/run_native_tests.sh`
+Native tests (no hardware, no pybind): `srcs/host/tools/tests/run_native_tests.sh`
 builds and runs all of them (seam layout / routing, hub parity, the EthLinks
 mock fabric, and the E1 and T6 ping-pong harnesses) and prints one PASS/FAIL
 line each; `ASAN=1` runs the C++ ones under ASan/UBSan, and a name argument

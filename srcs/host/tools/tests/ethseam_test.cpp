@@ -1,6 +1,6 @@
 // ethseam_test.cpp -- host-side checks of shared/include/EthSeam.h.
 //
-// Build/run: srcs/host/tools/run_native_tests.sh ethseam
+// Build/run: srcs/host/tools/tests/run_native_tests.sh ethseam
 //
 // Checks:
 //  - layout constants equal what the E1 images and ethfwd14..20 use;

@@ -266,7 +266,7 @@ The 2x2 CELL is hard-wired here (grep `CELL_C2X2`, `uct6_per_ureg`,
 - srcs/shared/include/HubEdges.h:34, 51, 55.
 - srcs/shared/include/EthSeam.h:124, 395, 402 (CELL_C2X2 defined and
   used) and srcs/host/src/EthSeamHost.cpp:244, 429.
-- Tests: srcs/host/tools/ethseam_test.cpp, ethlinks_test.cpp.
+- Tests: srcs/host/tools/tests/ethseam_test.cpp, ethlinks_test.cpp.
 - Layouts: `cell.all = C2X2_EWP_HUB` in every nu10xx/mpmd18 layout.
   C1X1_ONE, C1X2_EWP_HUB, C2X1_EWP_HUB exist in nu1012.dtoml but are
   untried with the current hub (note C2X1 is fill HUB with one EWP).

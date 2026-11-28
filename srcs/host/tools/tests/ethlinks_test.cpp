@@ -1,7 +1,7 @@
 // ethlinks_test.cpp -- native tests of srcs/host/src/EthLinks.cpp and
 // EthSeamHost.cpp against a MOCK pair of cards (no hardware, no pybind).
 //
-// Build/run: srcs/host/tools/run_native_tests.sh ethlinks
+// Build/run: srcs/host/tools/tests/run_native_tests.sh ethlinks
 //
 // The mock models just enough of an ETH tile: boot-result words, MACs,
 // soft-reset/PC/END registers, the E1 coming up (ready word + image id)

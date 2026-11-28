@@ -357,7 +357,7 @@ def layout_rect_snap(shift=OW, name="rect-snap"):
 
 REPO = os.path.join(HERE, "..", "..")
 EWL_HEADER = os.path.join(REPO, "srcs", "shared", "include", "EWLattice.h")
-EWL_TEST = os.path.join(REPO, "srcs", "host", "tools", "ewlattice_test.cpp")
+EWL_TEST = os.path.join(REPO, "srcs", "host", "tools", "tests", "ewlattice_test.cpp")
 WORK_DIR = "geomlab-out"        # main() points this at --out
 
 

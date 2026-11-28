@@ -5,7 +5,7 @@
 
     NO pybind and no MFMx runtime dependencies here (only itype.h and
     shared/EthSeam.h), so the logic can be tested natively with a mock
-    EthPort (srcs/host/tools/ethlinks_test.cpp).  The pybind glue is
+    EthPort (srcs/host/tools/tests/ethlinks_test.cpp).  The pybind glue is
     EthSeamHostPy.h.
 
     What it manages, per Ethernet link (one ETH tile on each of two
@@ -256,7 +256,7 @@ namespace MFM {
   };
 
   /** Read a flat little-endian E1 image (<= 0x4000 bytes, multiple
-      of 4) built by srcs/host/tools/e1fwd/build.sh. */
+      of 4) built by srcs/cross/images/e1fwd/build.sh. */
   bool ethLoadImageFile(const std::string & path,
                         std::vector<u32> & words,
                         std::string & err) ;

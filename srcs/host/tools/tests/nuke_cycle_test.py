@@ -10,7 +10,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "..", "python", "EWD"))
+                                "..", "..", "python", "EWD"))
 from sequencer import SuperCycle  # noqa: E402
 
 
