@@ -7,19 +7,16 @@ detail lives in CLOSED_ISSUES.md, CLAUDE_ARCHIVE.md section 4,
 docs/ERISC_NOTES.md section 9 and physics/BYTEPHYS.md.  Before
 2026-11-13 the only source is the git log, so that part is thin.
 
-Add a line when something works for the first time (DEFINITION OF DONE
-in CLAUDE.md).
+Add a 'First' line when something works for the first time (DEFINITION
+OF DONE in CLAUDE.md).
 
 ## 2026-11
 
-- 2026-11-28  License is GPL-3.0-or-later (LCF holder); SPDX line in 366 files
-- 2026-11-28  Live AERse is the occupied-hub mean, `[140/90] AERse:` (run 145139 showed why)
-- 2026-11-28  Lost-acks freeze (111403) not reproduced in 4 reruns with ewsnap10 + DReg on chip 0
-- 2026-11-28  `seed hub at023 N TYPE` and `seed at X Y`: seeding exact sites / a named hub
-- 2026-11-28  Repo cleanup, four phases: 653 files / 23 MB -> 435 / 8.5 MB; physics/ top level
-- 2026-11-28  CMake builds every phys; generated files no longer committed
-- 2026-11-28  DReg + Res written in xulam, run as the dreg phys, seen spreading on screen
-- 2026-11-28  Loadable physics: `physics dreg` loads dreg.bcp at start, verified host and EWP side
+- 2026-11-28  First official license selection: GPL-3.0-or-later (LCF holder); SPDX line in 366 files
+- 2026-11-28  First repo cleanup since new physics: 653 files / 23 MB -> 435 / 8.5 MB
+- 2026-11-28  First automated CMake phys build; generated files no longer committed
+- 2026-11-28  First successful QB run of xulam versions of DReg + Res
+- 2026-11-28  First loadable physics QB run: `physics dreg` loaded dreg.bcp at start
 - 2026-11-28  Bytecode calls through the chunk cache cheap: 43 cycles/insn, was 139 (run 003440)
 - 2026-11-28  OPS_SLOTS full: 32 opcodes, OP_NEW last; add-an-opcode steps in BYTEPHYS.md 4.1
 - 2026-11-27  Bytecode FB1/FB4 at 3.39x / 2.88x native, chunk cache 99.9997% hits (run 224448)

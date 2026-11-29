@@ -11,25 +11,35 @@ unless the user asks for a rename.
 ##    substantially edited C/C++/Python code)
 
 - About 80 columns, rarely over.
+
+- Use blank lines judiciously to separate 'stanzas' in code and docs;
+  avoid "walls" of code or text.
+
 - ONE enum value per line.  ONE data member per line.  One thing per line:
   no packed multi-declarations, no long `&&` chains of writes.
+
 - A trailing one-line `//<` comment on a member or enum value is encouraged
   (try to make it fit in 80 columns).  Longer comments go on the lines
   BEFORE the member.
+
 - NEW or substantially edited MFMx C++ lives in `namespace MFM` and uses the
   itype.h aliases (u8 u16 u32 u64, s8 s16 s32 s64, volatile ones uv32 sv32 ...),
   never `unsigned`/`int`/uint32_t for sized data.  A header that cannot see
   itype.h types is a bug in the header: include "itype.h".  Exceptions:
   extern "C" symbols (declare them INSIDE namespace MFM, the symbol stays
   unmangled) and the bare-metal C images in srcs/host/tools/probes/t6pp.
+
 - Reformat ONLY when asked.  Do not reformat old files on the side.
   Docs and shell scripts are not covered, but keep them readable.
+
 - Do not bend MFMx code to support programs that build without MFMx; pull
   such tools into the tree instead (see srcs/host/tools/tests/run_native_tests.sh).
+
 - HostBlock (srcs/shared/include/HostBlock.h): change it only extremely
   reluctantly.  _BUD.S hard-codes byte offsets 23/24/25 and +4; _BUD.ld.in
   places .hostblock last.  The eth-seam mask lives in the old RSV2/RSV3
   bytes (mEthSeamLo/Hi) and layout/size are static_asserted.
+
 - Never reuse tool or image names: give every new version a new name.
 
 ## 2. WORKFLOW RULES
@@ -43,17 +53,23 @@ unless the user asks for a rename.
   and ALWAYS check  git bundle list-heads <bundle>  equals
   `git rev-parse HEAD` (a silent failure once left it stale).  Never
   push: Liv pushes.
+
 - The user runs `git fetch claude`, `git merge --ff-only claude/develop`
   (on their `develop`),
   pushes to GitHub; the QuietBox (QB) builds from GitHub (build_all.sh) and
   the user runs mfmxctl there.  Results reach Claude ONLY if copied into
   /data/claude/CLAUDES_PLACE/ (seamcycle*.out, MFMX-<date>-<time>/ dirs).
+
 - Merged work is effectively published: never rewrite it; fix forward.
+
 - Stage EXPLICIT paths only; never `git add -A` (build outputs are
   untracked and once got committed).
+
 - Do not start new work (new slices, reformatting) without a go-ahead.
+
 - Command files (.cmd, experiment.cmd above all) say `feed on` by
   default, so Liv can watch the stream.
+
 - DOC HYGIENE: at least once per session (a quiet moment, e.g. while a
   QB run is going) revisit OPEN_ISSUES.md and CLAUDE.md:
   * OPEN_ISSUES.md keeps only current work: done items move to
@@ -63,34 +79,50 @@ unless the user asks for a rename.
     state.  Feature notes and run records belong in the doc that owns
     them; refresh section 4.
   * Commit it on its own ("Docs: ...").  No go-ahead needed for this.
+
 - The host pybind glue (EthSeamHostPy.h, QuietBox.cpp, CodeManager.cpp) cannot
   be compiled on the Claude machine (no pybind11); the QB build is its first
   compile.  T6/E1 images CAN be cross-built here: rsync the tree to a scratch
   dir and `make` in its build_cross.
+
 - HUB DIAGNOSTIC MARKS: LOGPTAG (and friends) go to the log block, which
   the hn hart delivers, and slowscan does NOT capture them.  Only HBPTAG
   (and friends) go into the HostBlock buffer that slowscan reads, so it still
   works when hn is sick.  That ring keeps the LATEST
-  marks (packString drops the oldest words when full; a torn mark at the head is OK).  When a mark must survive a hang, emit LOGPTAG and
+  marks (packString drops the oldest words when full; a torn mark at
+  the head is OK).  When a mark must survive a hang, emit LOGPTAG and 
   HBPTAG back to back.  LOG CARS DIED after 65.5 s with no mark before a941d4c (CLOSED_ISSUES
   2026-11-26): a tile silent that long (most EWPs; hubs during a long
   host stall) stopped logging for good.  Fixed and proven; EWP LOGPTAG
   marks now reach tiles/ (560 files per run).  Slowscan prints with Eprintf (stderr): capture
   stderr too when a run may hang.
+
 - DEFINITION OF DONE for a commit (docs are part of the change):
   * Fixed a bug or finished an item: MOVE its entry from OPEN_ISSUES.md to
     CLOSED_ISSUES.md (dated, measured numbers kept, story cut), or just
     update it if still open; any note in HANDOFF.md too, in the SAME commit.
-  * Something worked for the first time: one line in MILESTONES.md.
+
+  * Something SUBSTANTIAL worked for the first time: SUGGEST adding
+    another "one liner" in MILESTONES.md, and propose a "first-based"
+    wording for it. 
+    Examples of substantial things: "First loadable physics successfully
+    run on QB (`physics dreg`)", "First ARC message round-trip from T6",
+    "First auto retry for link bringups succeeded", "First successful
+    recovery of physics FAIL". Examples of NOT
+    substantial things: "Set default packet sleep to 0", "Zoom no
+    longer slows consensus", "Slowscan off", "One-hour seam21 soak".
+
   * Found a bug or idea and did not fix it: add it to OPEN_ISSUES.md before
     the turn ends; chat is not a record.  Parked on purpose (Liv says
     leave it) or an idea nobody is working on: DEFERRED_ISSUES.md.
     OPEN_ISSUES.md stays short and current (trimmed 2026-11-28).
+
   * Changed behavior, an option or a command: update the doc that owns it
     (BYTEPHYS.md, GEOMETRY.md, HANDOFF.md, ERISC_NOTES.md ...), the
     one-line entry in the CLAUDE.md map if there is one, and any .cmd
     header that mentions it.  Keep CLAUDE.md short (it is loaded into
     every session): no run records or feature essays here.
+
   * Before committing, grep the docs for the touched symbols/options, and
     say in the commit message which docs changed (or "no doc impact").
 
