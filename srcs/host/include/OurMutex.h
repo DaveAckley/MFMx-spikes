@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <mutex>
 #include <unistd.h>
+#include <stdio.h>       // for FILE
 
 #include "itype.h"
 
