@@ -34,6 +34,34 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Bugs
 
+- WHOLE-CHIP EWP ACKS LOST, SECOND CASE (run 20261130-003637, c8d811a
+  dirty, config/dave210.cmd: ewsnap10, `physics dreg`, 80 DReg seeds
+  on chips 0-1, interactive nukes then autonuke from scy ~1241).  At
+  scy 1577 (1.5 h in, 49 cycles after the last nuke) NEW_LEADER(3,
+  1577) timed out: chips 0-2 140/140, chip 3 35/140 -- all 35 hubs
+  acked, all 105 EWPs did not, 563 s later still 35.  What the run
+  rules out (Claude 2026-12-04, scripts in local:/data/claude/
+  CLAUDES_PLACE/runs-2026-12/tools/):
+  * EWP side did its part: slowscan shows every sampled EWP on all
+    four chips logged NEWACK:83 and BOLTR_2ACK:83.NEW_LEADER 3,1577
+    identically; HostBlocks of all 140 chip-3 tiles intact (same
+    host base, right TLBI, mFails 0); the L1 PhaserBlock of all 140
+    chip-3 tiles is identical and complete (TC nonce 84 = the host's
+    nonce for bolt 3153, seq 83, header = ankle = footer).
+  * Host side kept looking: the chip-3 transport thread stayed alive
+    (tile logs kept arriving) and updateOnPhase re-reads every
+    unmatched slot every 256 transport passes, so the 105 EWP host-RAM
+    PHASER slots never held a complete block with nonce 84.
+  * The EWP -> host path still worked afterwards: chip-3 EWP log cars
+    reached the host up to 23 s after the bolt (at3c6, host 5506.0;
+    bolt at ~5482.7).
+  So one burst of 105 posted 64-byte NoC writes to the PCIe tile
+  (initiateWriteToHost: no completion check) went missing on one chip
+  while the hubs' identical writes a little later landed.  Not
+  separated by link-preflight resets (clean runs needed 1-2 too).
+  The leader (3) was the failing chip; check the leader of 111403's
+  scy 50.  `cycle retry` was not tried.  Six other dave18/19/210 runs
+  (3.36 h each, ~3500 cycles, 0-1 nukes) were clean.
 - CHIP-0 EWP ACKS LOST (run 20261128-111403, ffa15bf: bytecode DReg +
   Res, `physics dreg`, policy ewsnap10, ONE seed on chip 0, autoseed
   off).  At scy 50 bolt RUN_EVENTS(50) timed out: chip 0's 35 hubs
