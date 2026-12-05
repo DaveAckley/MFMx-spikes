@@ -35,6 +35,21 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Bugs
 
+- WHOLE-CHIP EWP ACKS LOST, THIRD CASE (20261205-032013, a1d4bcf,
+  dave210: ewsnap10, `physics dreg`, ONE DReg on chip 0 hub at023, 80
+  seeds, 0 nukes; preflight needed 1 extra reset).  At scy 1908 (~1.8 h
+  in) NEW_LEADER(1,1908) timed out: chips 1-3 140/140, chip 0 35/140 --
+  all 35 hubs acked, all 105 EWPs did not, frozen for the 5246 s left.
+  The same picture as 003637 below, now with `bolt dump chip` L1s
+  (dumps/10): all 105 chip-0 EWPs read Arrived/Acked/Returned/
+  NewestRcvd/NewestRetd = e9 e9 e9 02 02 at 0x1ee8c (hubs the same at
+  0xf652c; 0xe9 = 233 = bolt #3815's seq, 662 bolts after 003637's 83),
+  and all.mfmk slowscans show NEWACK:233 and BOLTR_2ACK:233 on all 105
+  EWPs of every chip (runs-2026-12/tools/pllfixed.py, ackscan.py).  So
+  the software issued every ack again and the writes never landed.
+  Leader 1 = C4_SW: the "both in NE cycles" coincidence is gone (now
+  NE, NE, SW).  Tally since the lost-acks watch began: 3 freezes (chip
+  0, 3, 0) vs 8 clean multi-hour runs.
 - WHOLE-CHIP EWP ACKS LOST, SECOND CASE (run 20261130-003637, c8d811a
   dirty, config/dave210.cmd: ewsnap10, `physics dreg`, 80 DReg seeds
   on chips 0-1, interactive nukes then autonuke from scy ~1241).  At
@@ -77,10 +92,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   while the hubs' identical writes a little later landed.  Not
   separated by link-preflight resets (clean runs needed 1-2 too).
   Under ewsnap10 the NEW_LEADER argument is a Corner4 (MDist.h: 3 =
-  C4_NE), not a chip.  Both lost-acks freezes came in an NE cycle
-  (111403: NEW_LEADER(3,50) then RUN_EVENTS(50) lost; here NEW_LEADER
-  (3,1577) itself lost): maybe a 1-in-4 coincidence, maybe a clue --
-  compare what NE cycles ask of the EWPs with the other corners.
+  C4_NE), not a chip.  This and 111403 came in NE cycles; the third
+  case (032013, above) came in an SW cycle, so the corner is no clue.
   `cycle retry`
   was not tried here, but Liv has tried it on
   other freezes and it has never helped (see 'cycle retry' below).
