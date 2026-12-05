@@ -60,9 +60,16 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   held the complete new block would have been counted and a page-level
   host fault would have hit hubs too.  Not yet seen: what the lamers'
   host-RAM PHASER slots actually held (old nonce intact = never
-  arrived; torn = arrived partly).  Two cheap next steps: have a bolt
-  timeout print each lamer's host slot (nonce, isComplete), and look
-  for PCIe AER / IOMMU kernel messages on the QB at those times.
+  arrived; torn = arrived partly).  Next cheap step: have a bolt
+  timeout print each lamer's host slot (nonce, isComplete).  QB kernel
+  log (Liv): nothing at all but tailscale from 05:02:49 to 05:17:01,
+  so the lost burst raised no PCIe AER / DPC / IOMMU report.  The only
+  PCIe errors were at 03:20:14 and 03:20:21, exactly the start-up
+  `tt-smi -r` and the preflight's one extra reset: SDES (surprise
+  down) + DPC containment on all four root ports, "no error_detected
+  callback", "recovery failed" -- how a full-ASIC restart looks from
+  the host (ERISC_NOTES 9.24); presumably every run (check a clean
+  run's start once).
   Leader 1 = C4_SW: the "both in NE cycles" coincidence is gone (now
   NE, NE, SW).  Tally since the lost-acks watch began: 3 freezes (chip
   0, 3, 0) vs 8 clean multi-hour runs.
