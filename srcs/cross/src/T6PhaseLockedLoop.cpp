@@ -235,6 +235,20 @@ namespace MFM {
     PhaserBlock & pb = T6Phaser::getPhaserBlock();
     PhaserBolt & pay = pb.payload();
     if (!pay.isValid()) return;
+    // The host writes the whole block to every tile with one multicast;
+    // its words need not land together.  Until header, ankle and footer
+    // all match, the block is still arriving: don't act on it, or we
+    // would echo it back to the host torn (20261205-122746: every EWP
+    // of chip 0 sent its ack with the old footer, and the bolt froze).
+    if (!pb.isComplete()) {
+      static u8 sTornSeqLogged = 0;      // say so once per bolt
+      u8 tseq = pay.getSeqNo();
+      if (tseq != sTornSeqLogged) {
+        sTornSeqLogged = tseq;
+        LOGPTAG(BOLTR_TORN,tseq);
+      }
+      return;
+    }
 
     EACH(10'000'000,LOGPTAG(BOLTR_VAL,__EACHNUM__));
     u8 pseq = pay.getSeqNo();

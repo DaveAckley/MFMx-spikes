@@ -14,6 +14,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Waiting on a QB run
 
+- Lost-acks fix (2026-12-05, Bugs: FOURTH CASE): T6 acts on a PHASER
+  bolt only when the block is complete.  First compiled by the QB
+  build.  Watch: no whole-chip EWP freezes over several multi-hour
+  runs (it was 4 in 12), and grep the tile logs for BOLTR_TORN to see
+  whether torn blocks still arrive (now harmlessly waited out).
+- runsum timing (72cb12f): runsum.txt's last section gives runsum's
+  start, its duration and the tile-log share.  Confirms the SLOW EXIT
+  speedup on the first full-length clean run.
 - HOLD_AT_BIRTH laggard, init race fix (built 2026-11-27).  Cause: in
   HartTaskerPrivate::run a hart still walking an epoch's rows with its
   local copy hit the out-hart assert on a row naming a hart that had
@@ -65,11 +73,16 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   untouched PLL bytes (the software did send).  Not proven: no direct
   measurement of how long word 15 was late, and it needs it to be late
   by tens of ms.
-  Fix, two small parts, NOT started (needs Liv's go-ahead): (1) host:
-  sfence after the PHASER `writeToWords` (or write it ordered: body,
-  sfence, footer, header); (2) T6: _boltDetectorNC accepts a new bolt
-  only when `pb.isComplete()`, so a partial block is never echoed even
-  if the host write is slow.
+  Fix (Liv, 2026-12-05): T6 _boltDetectorNC (EWPs and hubs alike) now
+  acts on a bolt only when `pay.isValid()` AND `pb.isComplete()`
+  (header = ankle = footer), so a block still arriving is never acted
+  on or echoed; a torn block it sees logs BOLTR_TORN:<seq> once per
+  bolt in the tile log, so a QB run shows whether (and how often) the
+  late word happens.  Not done: a host sfence after the PHASER
+  `writeToWords` (or an ordered write, body then markers); with only
+  the T6 check, payload words landing after all three markers would
+  still slip through, which a fenced write would rule out.  See the
+  waiting list.
 - WHOLE-CHIP EWP ACKS LOST, THIRD CASE (20261205-032013, a1d4bcf,
   dave210: ewsnap10, `physics dreg`, ONE DReg on chip 0 hub at023, 80
   seeds, 0 nukes; preflight needed 1 extra reset).  At scy 1908 (~1.8 h
