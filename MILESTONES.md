@@ -20,15 +20,15 @@ Add a line when something important works for the first time
 - 2026-11-28  First automated CMake phys build; generated files no longer committed
 - 2026-11-28  First successful QB run of xulam versions of DReg + Res
 - 2026-11-28  First loadable physics QB run: `physics dreg` loaded dreg.bcp at start
-- 2026-11-27  First bytecode physics run from a fast-RAM code cache: FB1/FB4 at 3.39x / 2.88x native (run 20261127-224448)
+- 2026-11-27  First bytecode physics run from a fast-RAM code cache: FB1/FB4 at 3.39x / 2.88x native (20261127-224448)
 - 2026-11-26  First bytecode physics on the EWPs: FB1/FB4 at 4.5x / 6.6x native
 - 2026-11-25  First EW-lattice caching policy run (ewsnap)
 - 2026-11-22  First recovery from a physics FAIL: all 140 hubs survive (boom10)
 - 2026-11-22  First ARC message round trip (TEST + GET_AICLK), and first T6 read of ARC telemetry over the NoC
 - 2026-11-19  First four-corners cache exchange: +26-32% committed events, default policy since
-- 2026-11-18  First 6-hour unattended run, and first true AER figure (run 20261118-035205)
-- 2026-11-17  First automatic link bring-up retry: tt-smi -r until all 32 link ends are Up (run 20261117-203012)
-- 2026-11-17  First full 2x2 array: all four chips, 44 seam hubs, 72 bolts (run 20261117-142417)
+- 2026-11-18  First 6-hour unattended run, and first true AER figure (20261118-035205)
+- 2026-11-17  First automatic link bring-up retry: tt-smi -r until all 32 link ends are Up (20261117-203012)
+- 2026-11-17  First full 2x2 array: all four chips, 44 seam hubs, 72 bolts (20261117-142417)
 - 2026-11-17  First cache loading across a live E/W eth seam
 - 2026-11-16  First T6 -> T6 transfer across an eth seam, 17/17 steps first try (out13)
 - 2026-11-16  First gcc-built E1 (ERISC) image running on hardware (e1fwd11, ethfwd13)
