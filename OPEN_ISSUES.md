@@ -26,11 +26,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   -120208, -123157, -140320, -145139).  Move to
   CLOSED_ISSUES after a few dozen.  May also have been the 2026-11-21
   seam21 laggards.
-- First QB run of the occupied-only live AERse (dd08484): the one line
-  `[140/N] AERse:` should read what run 145139 logged as `occ[N]`
-  (finals 11.6, 18.8, 18.8 there), on the overlay, status and LIVEAER.
-- First experiment at `dwell 2 4` (default since 407657c): compare
-  bolts, cycle count and AER with the 4 8 runs of 2026-11-28.
+- arcclk, first hardware session (written 2026-12-05, idle box, Liv at
+  the QB): read, force 1000 on card 0, does `tt-smi -r` clear it, all
+  four cards, then runs at 1000 / 1200 / 1300 with `--no-chip-reset`.
+  Steps and firmware facts: ERISC_NOTES 9.23.
 
 ## Bugs
 

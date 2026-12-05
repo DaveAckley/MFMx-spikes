@@ -1,0 +1,694 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// arcclk.cpp -- read and CHANGE the Blackhole AI clock (AICLK) through the
+// ARC tile's host message queue.  New tool: arcpeek stays read-only and
+// arcmsg stays TEST + GET_AICLK only.  ERISC_NOTES 9.23.
+//
+//   g++ -std=c++17 -O2 -Wall -Wextra -Werror arcclk.cpp -o arcclk
+//   ./arcclk --dev 0                 GET: clock, mode, VCORE, power, temp
+//   ./arcclk --dev 0 --force 1000    FORCE_AICLK 1000 MHz, then read back
+//   ./arcclk --dev 0 --unforce       FORCE_AICLK 0: back to the arbiters
+//   ./arcclk --dev 0 --busy          AICLK_GO_BUSY (busy arbiter -> fmax:
+//                                    unless forced, ONE jump to ~1350)
+//   ./arcclk --dev 0 --idle          AICLK_GO_LONG_IDLE (busy arbiter off)
+//   ./arcclk --mock [ACTION]         fake ARC, no hardware
+//
+// SAFETY.  One action per run, on ONE named card.  RUN IT ONLY ON AN IDLE
+// CARD (no mfmxctl, no tt-smi, no other tool): the kernel and tt-smi use
+// the same message queues and there is no locking; queue 3 by default.
+// --force is refused unless:
+//   * MHZ is in [800, LIMIT] where LIMIT = min(1350, telemetry
+//     AICLK_LIMIT_MAX) (the firmware itself takes 200..1400);
+//   * going UP, MHZ is at most 250 above the clock read just before
+//     (step 1000, 1200, 1300; going down is always allowed);
+//   * going UP, ASIC_TEMP is under 60 C.
+// A forced clock overrides every arbiter (busy/idle, TDP, thermal) in the
+// firmware, so watch the temperature yourself; --unforce gives control
+// back.  With DVFS on (GET mode 2 or 3) the firmware also moves VCORE
+// along its V/F curve.  A chip reset (tt-smi -r) probably undoes a force:
+// check with a plain GET afterwards.
+//
+// FIRMWARE (tt-zephyr-platforms main, read 2026-12-05: smc_msg.h,
+// msgqueue.h, aiclk_ppm.c/.h; the dispatcher msgqueue.c not read):
+//   FORCE_AICLK   0x33  word 1 = MHz, 0 = unforce; exit code 1 if MHz is
+//                       not 0 and outside [200, 1400]; no reply data
+//   GET_AICLK     0x34  reply data[1] = MHz, data[2] = mode (1 uncontrolled,
+//                       2 PPM forced, 3 PPM unforced)
+//   AICLK_GO_BUSY 0x52, AICLK_GO_LONG_IDLE 0x54  word 0 only; set or clear
+//                       the busy min-arbiter (fmax / fmin); no reply data
+// Queue protocol and layout: as in arcmsg.cpp (ERISC_NOTES 9.18).
+// Telemetry: as in arcpeek.cpp (ERISC_NOTES 9.17).
+#pragma GCC diagnostic ignored "-Wunused-function"
+#include <cerrno>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <fcntl.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+namespace {
+
+// ---- tt-kmd ioctl ABI (as in arcmsg.cpp) ----
+constexpr unsigned TT_IOCTL_GET_DEVICE_INFO = 0xFA00;
+constexpr unsigned TT_IOCTL_ALLOCATE_TLB    = 0xFA0B;
+constexpr unsigned TT_IOCTL_FREE_TLB        = 0xFA0C;
+constexpr unsigned TT_IOCTL_CONFIGURE_TLB   = 0xFA0D;
+
+struct tt_get_device_info_in  { uint32_t output_size_bytes; };
+struct tt_get_device_info_out {
+  uint32_t output_size_bytes;
+  uint16_t vendor_id, device_id, subsystem_vendor_id, subsystem_id;
+  uint16_t bus_dev_fn;
+  uint16_t max_dma_buf_size_log2;
+  uint16_t pci_domain;
+};
+struct tt_get_device_info {
+  tt_get_device_info_in in;
+  tt_get_device_info_out out;
+};
+struct tt_allocate_tlb_in  { uint64_t size; uint64_t reserved; };
+struct tt_allocate_tlb_out {
+  uint32_t id;
+  uint32_t reserved0;
+  uint64_t mmap_offset_uc;
+  uint64_t mmap_offset_wc;
+  uint64_t reserved1;
+};
+struct tt_allocate_tlb { tt_allocate_tlb_in in; tt_allocate_tlb_out out; };
+struct tt_free_tlb_in  { uint32_t id; };
+struct tt_free_tlb_out { };
+struct tt_free_tlb { tt_free_tlb_in in; tt_free_tlb_out out; };
+struct tt_noc_tlb_config {
+  uint64_t addr;
+  uint16_t x_end, y_end, x_start, y_start;
+  uint8_t noc, mcast, ordering, linked, static_vc;
+  uint8_t reserved0[3];
+  uint32_t reserved1[2];
+};
+struct tt_configure_tlb_in  { uint32_t id; tt_noc_tlb_config config; };
+struct tt_configure_tlb_out { uint64_t reserved; };
+struct tt_configure_tlb {
+  tt_configure_tlb_in in;
+  tt_configure_tlb_out out;
+};
+
+constexpr uint16_t PCI_VENDOR_TENSTORRENT = 0x1E52;
+constexpr uint16_t PCI_DEVICE_BLACKHOLE   = 0xB140;
+constexpr uint64_t TLB_SIZE = 1ull << 21;
+constexpr uint64_t TLB_MASK = TLB_SIZE - 1;
+
+constexpr unsigned ARC_X = 8;
+constexpr unsigned ARC_Y = 0;
+constexpr uint32_t RESET_SCRATCH_BASE = 0x80030400u;
+inline uint32_t scratch(unsigned n) { return RESET_SCRATCH_BASE + 4u * n; }
+constexpr unsigned SC_BOOT_STATUS = 2;
+constexpr unsigned SC_MSG_QCB_PTR = 11;
+constexpr unsigned SC_TELEMETRY_DATA = 12;
+constexpr unsigned SC_TELEMETRY_PTR = 13;
+constexpr uint32_t ARC_MSI_FIFO = 0x800B0000u;
+
+constexpr unsigned NUM_QUEUES = 4;
+constexpr unsigned QUEUE_SLOTS = 4;
+constexpr unsigned PTR_WRAP = 2 * QUEUE_SLOTS;
+constexpr unsigned MSG_WORDS = 8;
+constexpr unsigned Q_HDR_WORDS = 8;
+constexpr unsigned Q_WORDS = Q_HDR_WORDS + 2 * QUEUE_SLOTS * MSG_WORDS;
+constexpr unsigned H_REQ_WPTR = 0;    // host writes
+constexpr unsigned H_RESP_RPTR = 1;   // host writes
+constexpr unsigned H_REQ_RPTR = 4;    // ARC writes
+constexpr unsigned H_RESP_WPTR = 5;   // ARC writes
+constexpr unsigned H_SERIAL = 6;      // ARC writes
+
+// The whitelist.  Nothing else can be sent by this tool.
+constexpr uint32_t MSG_FORCE_AICLK = 0x33;
+constexpr uint32_t MSG_GET_AICLK = 0x34;
+constexpr uint32_t MSG_GO_BUSY = 0x52;
+constexpr uint32_t MSG_GO_LONG_IDLE = 0x54;
+
+// Telemetry tags (tt-kmd telemetry.h, as in arcpeek.cpp).
+constexpr unsigned TAG_VCORE = 6;
+constexpr unsigned TAG_POWER = 7;
+constexpr unsigned TAG_ASIC_TEMP = 11;
+constexpr unsigned TAG_AICLK = 14;
+constexpr unsigned TAG_HEARTBEAT = 32;
+constexpr unsigned TAG_AICLK_LIMIT_MAX = 63;
+
+// Our own limits (stricter than the firmware's 200..1400).
+constexpr uint32_t OUR_MIN_MHZ = 800;
+constexpr uint32_t OUR_MAX_MHZ = 1350;
+constexpr uint32_t MAX_STEP_UP_MHZ = 250;
+constexpr double MAX_TEMP_UP_C = 60.0;
+
+struct Port {
+  virtual ~Port() {}
+  virtual bool rd32(uint32_t addr, uint32_t& v) = 0;
+  virtual bool wr32(uint32_t addr, uint32_t v) = 0;
+};
+
+struct HwPort : Port {
+  struct Win {
+    uint64_t base;
+    uint32_t id;
+    volatile uint8_t* p;
+  };
+  int fd = -1;
+  std::vector<Win> wins;
+  std::string lasterr;
+  bool open_dev(const std::string& path, std::string& err) {
+    fd = ::open(path.c_str(), O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+      err = "open " + path + ": " + strerror(errno);
+      return false;
+    }
+    tt_get_device_info di;
+    memset(&di, 0, sizeof di);
+    di.in.output_size_bytes = sizeof di.out;
+    if (ioctl(fd, TT_IOCTL_GET_DEVICE_INFO, &di) < 0) {
+      err = "GET_DEVICE_INFO failed";
+      return false;
+    }
+    if (di.out.vendor_id != PCI_VENDOR_TENSTORRENT ||
+        di.out.device_id != PCI_DEVICE_BLACKHOLE) {
+      err = "not a Blackhole";
+      return false;
+    }
+    return true;
+  }
+  ~HwPort() override {
+    for (Win& w : wins) {
+      munmap((void*)w.p, TLB_SIZE);
+      tt_free_tlb ft;
+      memset(&ft, 0, sizeof ft);
+      ft.in.id = w.id;
+      (void)ioctl(fd, TT_IOCTL_FREE_TLB, &ft);
+    }
+    if (fd >= 0) ::close(fd);
+  }
+  volatile uint32_t* map(uint32_t a, std::string& err) {
+    if (a & 3u) {
+      err = "unaligned address";
+      return nullptr;
+    }
+    uint64_t base = (uint64_t)a & ~TLB_MASK;
+    uint32_t off = (uint32_t)((uint64_t)a & TLB_MASK);
+    for (Win& w : wins)
+      if (w.base == base) return (volatile uint32_t*)(w.p + off);
+    if (wins.size() >= 4) {
+      err = "too many windows";
+      return nullptr;
+    }
+    tt_allocate_tlb at;
+    memset(&at, 0, sizeof at);
+    at.in.size = TLB_SIZE;
+    if (ioctl(fd, TT_IOCTL_ALLOCATE_TLB, &at) < 0) {
+      err = std::string("ALLOCATE_TLB: ") + strerror(errno) +
+            " (all the card's TLB windows in use, e.g. by mfmxctl?)";
+      return nullptr;
+    }
+    void* p = mmap(nullptr, TLB_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED,
+                   fd, (off_t)at.out.mmap_offset_uc);
+    if (p == MAP_FAILED) {
+      err = std::string("mmap: ") + strerror(errno);
+      return nullptr;
+    }
+    tt_configure_tlb c;
+    memset(&c, 0, sizeof c);
+    c.in.id = at.out.id;
+    c.in.config.addr = base;
+    c.in.config.x_start = ARC_X;
+    c.in.config.x_end = ARC_X;
+    c.in.config.y_start = ARC_Y;
+    c.in.config.y_end = ARC_Y;
+    c.in.config.noc = 0;
+    c.in.config.mcast = 0;
+    c.in.config.ordering = 1;   // strict
+    if (ioctl(fd, TT_IOCTL_CONFIGURE_TLB, &c) < 0) {
+      err = std::string("CONFIGURE_TLB: ") + strerror(errno);
+      return nullptr;
+    }
+    wins.push_back({base, at.out.id, (volatile uint8_t*)p});
+    return (volatile uint32_t*)((volatile uint8_t*)p + off);
+  }
+  bool rd32(uint32_t a, uint32_t& v) override {
+    volatile uint32_t* p = map(a, lasterr);
+    if (!p) {
+      fprintf(stderr, "  read 0x%08x failed: %s\n", a, lasterr.c_str());
+      return false;
+    }
+    v = *p;
+    return true;
+  }
+  bool wr32(uint32_t a, uint32_t v) override {
+    volatile uint32_t* p = map(a, lasterr);
+    if (!p) {
+      fprintf(stderr, "  write 0x%08x failed: %s\n", a, lasterr.c_str());
+      return false;
+    }
+    *p = v;
+    return true;
+  }
+};
+
+// ---- MOCK: a fake ARC with the queue layout, a telemetry table and the
+// four AICLK messages as read in aiclk_ppm.c.  All numbers are FAKE.
+struct MockPort : Port {
+  static constexpr uint32_t QCB = 0x10017a00u;
+  static constexpr uint32_t QBASE = 0x10017b00u;
+  static constexpr uint32_t TTABLE = 0x10030000u;
+  static constexpr uint32_t TDATA = 0x10031000u;
+  std::map<uint32_t, uint32_t> m;
+  unsigned doorbells = 0;
+  uint32_t forced = 0;          // 0 = not forced
+  bool busy = false;
+  uint32_t heartbeat = 1000;
+  double temp_c = 36.0;
+  static constexpr unsigned TEL_IDS[] = {
+      TAG_VCORE, TAG_POWER, TAG_ASIC_TEMP, TAG_AICLK, TAG_HEARTBEAT,
+      TAG_AICLK_LIMIT_MAX};
+  MockPort() {
+    m[scratch(SC_BOOT_STATUS)] = 0x5;     // ready_for_msg, hw_init 2
+    m[scratch(SC_MSG_QCB_PTR)] = QCB;
+    m[QCB] = QBASE;
+    m[QCB + 4] = QUEUE_SLOTS | (NUM_QUEUES << 8);
+    m[scratch(SC_TELEMETRY_PTR)] = TTABLE;
+    m[scratch(SC_TELEMETRY_DATA)] = TDATA;
+    const unsigned n = sizeof TEL_IDS / sizeof TEL_IDS[0];
+    m[TTABLE] = 0x100;
+    m[TTABLE + 4] = n;
+    for (unsigned i = 0; i < n; ++i)
+      m[TTABLE + 8 + 4 * i] = TEL_IDS[i] | ((i + 3) << 16);
+  }
+  // forced wins; busy raises the min arbiter to fmax (1350 here)
+  uint32_t clock() const { return forced ? forced : (busy ? 1350 : 800); }
+  uint32_t tel(unsigned id) {
+    switch (id) {
+      case TAG_VCORE: return 740 + (clock() - 800) / 5;
+      case TAG_POWER: return 37 + (clock() - 800) / 20;
+      case TAG_ASIC_TEMP: return (uint32_t)(int32_t)(temp_c * 65536.0);
+      case TAG_AICLK: return clock();
+      case TAG_HEARTBEAT: return heartbeat += 2;
+      case TAG_AICLK_LIMIT_MAX: return 1350;
+    }
+    return 0;
+  }
+  uint32_t get(uint32_t a) {
+    const unsigned n = sizeof TEL_IDS / sizeof TEL_IDS[0];
+    for (unsigned i = 0; i < n; ++i)
+      if (a == TDATA + 4 * (i + 3)) return tel(TEL_IDS[i]);
+    auto it = m.find(a);
+    return it == m.end() ? 0u : it->second;
+  }
+  uint32_t handle(uint32_t cmd, uint32_t w1, uint32_t* rs) {
+    if (cmd == MSG_GET_AICLK) {
+      rs[1] = clock();
+      rs[2] = forced ? 2 : 3;
+      return 0;
+    }
+    if (cmd == MSG_FORCE_AICLK) {
+      if (w1 != 0 && (w1 < 200 || w1 > 1400)) return 1;
+      forced = w1;
+      return 0;
+    }
+    if (cmd == MSG_GO_BUSY || cmd == MSG_GO_LONG_IDLE) {
+      busy = cmd == MSG_GO_BUSY;
+      return 0;
+    }
+    return 0xff;
+  }
+  void process() {
+    for (unsigned q = 0; q < NUM_QUEUES; ++q) {
+      uint32_t b = QBASE + 4u * Q_WORDS * q;
+      uint32_t reqw = get(b + 4 * H_REQ_WPTR);
+      uint32_t reqr = get(b + 4 * H_REQ_RPTR);
+      uint32_t resw = get(b + 4 * H_RESP_WPTR);
+      while (reqw != reqr) {
+        uint32_t rq = b + 4 * (Q_HDR_WORDS +
+                               (reqr % QUEUE_SLOTS) * MSG_WORDS);
+        uint32_t rs = b + 4 * (Q_HDR_WORDS + QUEUE_SLOTS * MSG_WORDS +
+                               (resw % QUEUE_SLOTS) * MSG_WORDS);
+        uint32_t r[MSG_WORDS] = {0};
+        r[0] = handle(get(rq) & 0xff, get(rq + 4), r);
+        for (unsigned i = 0; i < MSG_WORDS; ++i) m[rs + 4 * i] = r[i];
+        reqr = (reqr + 1) % PTR_WRAP;
+        resw = (resw + 1) % PTR_WRAP;
+        m[b + 4 * H_SERIAL] = get(b + 4 * H_SERIAL) + 1;
+      }
+      m[b + 4 * H_REQ_RPTR] = reqr;
+      m[b + 4 * H_RESP_WPTR] = resw;
+    }
+  }
+  bool rd32(uint32_t a, uint32_t& v) override {
+    v = get(a);
+    return true;
+  }
+  bool wr32(uint32_t a, uint32_t v) override {
+    if (a == ARC_MSI_FIFO) {
+      ++doorbells;
+      process();
+      return true;
+    }
+    m[a] = v;
+    return true;
+  }
+};
+constexpr unsigned MockPort::TEL_IDS[];
+
+bool plausible_ptr(uint32_t p) {
+  return p != 0 && p != 0xFFFFFFFFu && (p & 3u) == 0;
+}
+
+// Send one request (word 0 low byte = command; arg = word 1) on queue q
+// and collect the response.  Refuses to touch a queue that is not empty.
+// (Same as arcmsg.cpp.)
+bool transact(Port& port, uint32_t qbase, unsigned q, uint32_t cmd,
+              uint32_t arg, uint32_t resp[MSG_WORDS], unsigned timeout_ms) {
+  const uint32_t b = qbase + 4u * Q_WORDS * q;
+  uint32_t reqw = 0, reqr = 0, resw = 0, resr = 0;
+  if (!port.rd32(b + 4 * H_REQ_WPTR, reqw) ||
+      !port.rd32(b + 4 * H_REQ_RPTR, reqr) ||
+      !port.rd32(b + 4 * H_RESP_WPTR, resw) ||
+      !port.rd32(b + 4 * H_RESP_RPTR, resr))
+    return false;
+  if (reqw >= PTR_WRAP || reqr >= PTR_WRAP || resw >= PTR_WRAP ||
+      resr >= PTR_WRAP) {
+    printf("  queue %u pointers out of range (%u %u %u %u); stop\n", q,
+           reqw, reqr, resw, resr);
+    return false;
+  }
+  if (reqw != reqr || resw != resr) {
+    printf("  queue %u is not empty (someone else is using it?); stop\n", q);
+    return false;
+  }
+  const uint32_t rq =
+      b + 4 * (Q_HDR_WORDS + (reqw % QUEUE_SLOTS) * MSG_WORDS);
+  for (unsigned i = 0; i < MSG_WORDS; ++i) {
+    uint32_t w = i == 0 ? cmd : (i == 1 ? arg : 0u);
+    if (!port.wr32(rq + 4 * i, w)) return false;
+  }
+  uint32_t nw = (reqw + 1) % PTR_WRAP;
+  uint32_t back = 0;
+  if (!port.wr32(b + 4 * H_REQ_WPTR, nw) ||
+      !port.rd32(b + 4 * H_REQ_WPTR, back))   // read-back orders the doorbell
+    return false;
+  if (back != nw) {
+    printf("  req wptr read back %u, wanted %u; stop\n", back, nw);
+    return false;
+  }
+  if (!port.wr32(ARC_MSI_FIFO, 0)) return false;
+  const auto t0 = std::chrono::steady_clock::now();
+  for (;;) {
+    uint32_t w = 0;
+    if (!port.rd32(b + 4 * H_RESP_WPTR, w)) return false;
+    if (w != resr) break;
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                  std::chrono::steady_clock::now() - t0).count();
+    if (ms > (long)timeout_ms) {
+      printf("  no response after %u ms (request left queued)\n",
+             timeout_ms);
+      return false;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  const uint32_t rs = b + 4 * (Q_HDR_WORDS + QUEUE_SLOTS * MSG_WORDS +
+                               (resr % QUEUE_SLOTS) * MSG_WORDS);
+  for (unsigned i = 0; i < MSG_WORDS; ++i)
+    if (!port.rd32(rs + 4 * i, resp[i])) return false;
+  if (!port.wr32(b + 4 * H_RESP_RPTR, (resr + 1) % PTR_WRAP)) return false;
+  return true;
+}
+
+// ---- telemetry (as in arcpeek.cpp) ----
+struct Tel {
+  bool ok = false;
+  std::map<unsigned, uint32_t> v;
+  uint32_t get(unsigned id) const {
+    auto it = v.find(id);
+    return it == v.end() ? 0u : it->second;
+  }
+  bool has(unsigned id) const { return v.count(id) != 0; }
+  double temp_c() const {
+    return (double)(int32_t)get(TAG_ASIC_TEMP) / 65536.0;
+  }
+};
+
+Tel read_tel(Port& port) {
+  Tel t;
+  uint32_t data = 0, table = 0, count = 0;
+  if (!port.rd32(scratch(SC_TELEMETRY_DATA), data) ||
+      !port.rd32(scratch(SC_TELEMETRY_PTR), table))
+    return t;
+  if (!plausible_ptr(data) || !plausible_ptr(table)) return t;
+  if (!port.rd32(table + 4, count) || count == 0 || count > 256) return t;
+  for (uint32_t i = 0; i < count; ++i) {
+    uint32_t e = 0;
+    if (!port.rd32(table + 8 + 4 * i, e)) return t;
+    unsigned id = e & 0xffffu;
+    unsigned off = e >> 16;
+    if (id != TAG_VCORE && id != TAG_POWER && id != TAG_ASIC_TEMP &&
+        id != TAG_AICLK && id != TAG_HEARTBEAT && id != TAG_AICLK_LIMIT_MAX)
+      continue;
+    uint32_t val = 0;
+    if (!port.rd32(data + 4 * off, val)) return t;
+    t.v[id] = val;
+  }
+  t.ok = true;
+  return t;
+}
+
+const char* mode_name(uint32_t m) {
+  static const char* const MODE[] = {"?", "uncontrolled", "PPM forced",
+                                     "PPM unforced"};
+  return m < 4 ? MODE[m] : "?";
+}
+
+struct Card {
+  Port& port;
+  unsigned q;
+  uint32_t qbase = 0;
+};
+
+bool get_aiclk(Card& c, uint32_t& mhz, uint32_t& mode) {
+  uint32_t r[MSG_WORDS];
+  if (!transact(c.port, c.qbase, c.q, MSG_GET_AICLK, 0, r, 2000))
+    return false;
+  if ((r[0] & 0xff) != 0) {
+    printf("  GET_AICLK exit code 0x%x\n", r[0] & 0xff);
+    return false;
+  }
+  mhz = r[1];
+  mode = r[2];
+  return true;
+}
+
+// One line: GET_AICLK plus the telemetry we care about.
+bool snapshot(Card& c, const char* when, uint32_t* mhz_out, Tel* tel_out) {
+  uint32_t mhz = 0, mode = 0;
+  if (!get_aiclk(c, mhz, mode)) return false;
+  Tel t = read_tel(c.port);
+  printf("  %-7s AICLK %u MHz  mode %u (%s)", when, mhz, mode,
+         mode_name(mode));
+  if (t.ok) {
+    printf("  | tel AICLK %u  VCORE %u mV  POWER %u W  TEMP %.2f C"
+           "  heartbeat %u",
+           t.get(TAG_AICLK) & 0xffffu, t.get(TAG_VCORE), t.get(TAG_POWER),
+           t.temp_c(), t.get(TAG_HEARTBEAT));
+  } else {
+    printf("  | telemetry not readable");
+  }
+  printf("\n");
+  if (mhz_out) *mhz_out = mhz;
+  if (tel_out) *tel_out = t;
+  return true;
+}
+
+enum class Action { GET, FORCE, UNFORCE, BUSY, IDLE };
+
+bool run_card(Port& port, const char* label, unsigned q, Action act,
+              uint32_t target) {
+  printf("== %s  (ARC tile NoC0 (%u,%u), queue %u)\n", label, ARC_X, ARC_Y,
+         q);
+  uint32_t boot = 0, info = 0;
+  if (!port.rd32(scratch(SC_BOOT_STATUS), boot) ||
+      !port.rd32(scratch(SC_MSG_QCB_PTR), info))
+    return false;
+  if (boot == 0xFFFFFFFFu || !(boot & 1u)) {
+    printf("  ARC_BOOT_STATUS 0x%08x: not ready for messages; stop\n", boot);
+    return false;
+  }
+  if (!plausible_ptr(info)) {
+    printf("  queue info pointer 0x%08x looks invalid; stop\n", info);
+    return false;
+  }
+  Card c{port, q};
+  uint32_t geom = 0;
+  if (!port.rd32(info, c.qbase) || !port.rd32(info + 4, geom)) return false;
+  if (!plausible_ptr(c.qbase) ||
+      geom != (QUEUE_SLOTS | (NUM_QUEUES << 8))) {
+    printf("  geometry 0x%08x is not 4 queues of 4 slots; stop\n", geom);
+    return false;
+  }
+  uint32_t before = 0;
+  Tel tb;
+  if (!snapshot(c, "before", &before, &tb)) return false;
+  if (act == Action::GET) return true;
+
+  uint32_t cmd = 0, arg = 0;
+  const char* what = "";
+  if (act == Action::FORCE) {
+    uint32_t limit = OUR_MAX_MHZ;
+    if (tb.ok && tb.has(TAG_AICLK_LIMIT_MAX)) {
+      uint32_t fw = tb.get(TAG_AICLK_LIMIT_MAX) & 0xffffu;
+      if (fw != 0 && fw < limit) limit = fw;
+    }
+    if (target < OUR_MIN_MHZ || target > limit) {
+      printf("  REFUSED: %u MHz is outside [%u, %u]\n", target,
+             OUR_MIN_MHZ, limit);
+      return false;
+    }
+    if (target > before) {
+      if (target - before > MAX_STEP_UP_MHZ) {
+        printf("  REFUSED: %u -> %u is more than %u MHz up; step it\n",
+               before, target, MAX_STEP_UP_MHZ);
+        return false;
+      }
+      if (!tb.ok || !tb.has(TAG_ASIC_TEMP)) {
+        printf("  REFUSED: no ASIC_TEMP reading; will not go up blind\n");
+        return false;
+      }
+      if (tb.temp_c() >= MAX_TEMP_UP_C) {
+        printf("  REFUSED: ASIC_TEMP %.2f C >= %.0f C\n", tb.temp_c(),
+               MAX_TEMP_UP_C);
+        return false;
+      }
+    }
+    cmd = MSG_FORCE_AICLK;
+    arg = target;
+    what = "FORCE_AICLK";
+  } else if (act == Action::UNFORCE) {
+    cmd = MSG_FORCE_AICLK;
+    arg = 0;
+    what = "FORCE_AICLK 0 (unforce)";
+  } else if (act == Action::BUSY) {
+    // Unless forced, busy lifts the clock to fmax in ONE jump.
+    if (!tb.ok || !tb.has(TAG_ASIC_TEMP) || tb.temp_c() >= MAX_TEMP_UP_C) {
+      printf("  REFUSED: GO_BUSY may jump to fmax (AICLK_LIMIT_MAX %u);"
+             " needs ASIC_TEMP < %.0f C\n",
+             tb.get(TAG_AICLK_LIMIT_MAX) & 0xffffu, MAX_TEMP_UP_C);
+      return false;
+    }
+    cmd = MSG_GO_BUSY;
+    what = "AICLK_GO_BUSY (unforced: clock may go to fmax)";
+  } else {
+    cmd = MSG_GO_LONG_IDLE;
+    what = "AICLK_GO_LONG_IDLE";
+  }
+
+  uint32_t r[MSG_WORDS];
+  if (!transact(port, c.qbase, q, cmd, arg, r, 2000)) return false;
+  printf("  sent    %s 0x%02x arg %u: exit code 0x%x%s\n", what, cmd, arg,
+         r[0] & 0xff, (r[0] & 0xff) ? "  (REJECTED by the firmware)" : "");
+  if ((r[0] & 0xff) != 0) return false;
+
+  // Let the PLL (and, with DVFS, the regulator) settle, then read back.
+  uint32_t after = 0;
+  Tel ta;
+  for (unsigned i = 0; i < 10; ++i) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    uint32_t mode = 0;
+    if (!get_aiclk(c, after, mode)) return false;
+    if (act != Action::FORCE || after == target) break;
+  }
+  if (!snapshot(c, "after", &after, &ta)) return false;
+  if (tb.ok && ta.ok && ta.get(TAG_HEARTBEAT) == tb.get(TAG_HEARTBEAT))
+    printf("  WARNING: telemetry heartbeat did not move\n");
+  if (act == Action::FORCE)
+    printf("  %s: asked %u MHz, now %u MHz\n",
+           after == target ? "OK" : "NOT REACHED", target, after);
+  return act != Action::FORCE || after == target;
+}
+
+void usage() {
+  fprintf(stderr,
+          "usage: arcclk (--dev N | --mock) [--queue Q]\n"
+          "              [--force MHZ | --unforce | --busy | --idle]\n"
+          "  no action: read the clock, mode, VCORE, power and temperature.\n"
+          "  --force: %u..%u MHz, at most +%u MHz per step, temp < %.0f C.\n"
+          "  Idle card only (no mfmxctl, no tt-smi).\n",
+          OUR_MIN_MHZ, OUR_MAX_MHZ, MAX_STEP_UP_MHZ, MAX_TEMP_UP_C);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  int dev = -1;
+  unsigned q = 3;
+  bool mock = false;
+  int nact = 0;
+  Action act = Action::GET;
+  uint32_t target = 0;
+  for (int i = 1; i < argc; ++i) {
+    std::string a = argv[i];
+    if (a == "--dev" && i + 1 < argc) {
+      dev = atoi(argv[++i]);
+    } else if (a == "--queue" && i + 1 < argc) {
+      q = (unsigned)atoi(argv[++i]);
+    } else if (a == "--force" && i + 1 < argc) {
+      char* end = nullptr;
+      unsigned long v = strtoul(argv[++i], &end, 10);
+      if (!end || *end || v == 0 || v > 100000) {
+        usage();
+        return 2;
+      }
+      target = (uint32_t)v;
+      act = Action::FORCE;
+      ++nact;
+    } else if (a == "--unforce") {
+      act = Action::UNFORCE;
+      ++nact;
+    } else if (a == "--busy") {
+      act = Action::BUSY;
+      ++nact;
+    } else if (a == "--idle") {
+      act = Action::IDLE;
+      ++nact;
+    } else if (a == "--mock") {
+      mock = true;
+    } else {
+      usage();
+      return 2;
+    }
+  }
+  if (nact > 1 || q >= NUM_QUEUES) {
+    usage();
+    return 2;
+  }
+  if (mock) {
+    MockPort mp;
+    printf("MOCK: all numbers below are FAKE\n");
+    bool ok = run_card(mp, "mock card", q, act, target);
+    printf("mock doorbells: %u\n", mp.doorbells);
+    return ok ? 0 : 1;
+  }
+  if (dev < 0) {
+    fprintf(stderr, "arcclk talks to a card: name one with --dev N\n");
+    return 2;
+  }
+  HwPort hp;
+  std::string err;
+  if (!hp.open_dev("/dev/tenstorrent/" + std::to_string(dev), err)) {
+    fprintf(stderr, "dev%d: %s\n", dev, err.c_str());
+    return 1;
+  }
+  char label[32];
+  snprintf(label, sizeof label, "card %d", dev);
+  return run_card(hp, label, q, act, target) ? 0 : 1;
+}

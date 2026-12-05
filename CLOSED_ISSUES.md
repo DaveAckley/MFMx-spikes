@@ -11,6 +11,20 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-05  Occupied-only live AERse and `dwell 2 4` seen on the QB
+
+- Live AERse (dd08484): the `[140/N] AERse:` line works on the QB.  With
+  DReg filling the box every hub is occupied, so it reads [140/140]:
+  finals 1.43, 1.44, 1.44 (run 20261201-003715), 1.44, 1.43, 1.43 live in
+  the 2026-12-05 run.
+- `dwell 2 4`: every run since 2026-11-29 (dave18/19/210, six clean runs
+  of 3.36 h) used it: ~3500 cycles each, ~1040 cycles/h, 0 timeouts.
+  The 2026-11-28 runs at 4 8 were DReg too (111403: physics dreg,
+  ~20 min) but short and logged the older all-hub AERse (104-110), so
+  there is no like-for-like AER comparison.  Cycle time now 3.44 s
+  (12085 s / 3511 cycles) against ~6.3 s expected at 4 8 (mean dwell
+  6 s + ~0.3 s of bolts): about 1.8x the cycles.
+
 ## 2026-11-28  Repo cleanup (four phases)
 
 Liv asked for the repo's ugliest aspects, then a plan.  Done in four

@@ -190,6 +190,8 @@ Next: a separate, newly named tool for GO_BUSY / FORCE_AICLK, stepping 1000/1200
 Step 3 DONE on NIU0 and NIU1: t6arc4/t6arcrun4 read the ARC telemetry from a Tensix tile (AICLK 800, same as arcpeek); the first runs found the mod-64 return rule.  `t6pp/t6arc.c` + `t6arcrun` read the ARC telemetry from a Tensix tile over NIU0/NIU1 (ERISC_NOTES 9.19), the base for logging AICLK from inside
 MFMx later (a hub `.ck:` mark built on NRI3::blockingL1ReadNoC0).
 Step 4 DONE (run 121809: all 140 hubs `.ck:0:320:3c0:320:546.`): hub `.ck` mark (every hub logs the ARC clocks once at init; ERISC_NOTES 9.20, CLAUDE_ARCHIVE.md).
+Step 5 WRITTEN 2026-12-05 (Liv go-ahead), not yet run: `arcclk` (FORCE_AICLK / GO_BUSY / GO_LONG_IDLE with readback and guards; ERISC_NOTES 9.23 has
+the firmware facts and the step-by-step); now on OPEN_ISSUES 'Waiting on a QB run'.
 Open: does the chip idle below 800 until GO_BUSY (unverified); what the other 800-valued tags (17..20) are; reading the ARC from a T6.  Memory note
 project-aiclk-ideas has the web findings.  Never write soft-reset on an ARC/DRAM/PCIe tile.
 

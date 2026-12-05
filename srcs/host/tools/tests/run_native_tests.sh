@@ -93,6 +93,9 @@ run t6pp_hosttest3 gcc $CFLAGS $PROBES/t6pp/hosttest3.c -o "$OUT/t6pp_hosttest3"
 run arcpeek_mock sh -c 'g++ '"$CXXFLAGS"' "$PROBES"/arcpeek.cpp -o "$1/arcpeek_bin" && printf "#!/bin/sh\n\"%s/arcpeek_bin\" --mock | grep -q \"low16 = 800\" && \"%s/arcpeek_bin\" --mock | grep -q \"ARC alive\" && echo mock-table-walk-ok\n" "$1" "$1" > "$1/arcpeek_mock" && chmod +x "$1/arcpeek_mock"' x "$OUT"
 # arcmsg (TEST + GET_AICLK on the ARC message queue): mock queue round trip, and no-hardware without --dev
 run arcmsg_mock sh -c 'g++ '"$CXXFLAGS"' "$PROBES"/arcmsg.cpp -o "$1/arcmsg_bin" && printf "#!/bin/sh\n\"%s/arcmsg_bin\" --mock | grep -q \"TRANSPORT OK\" && \"%s/arcmsg_bin\" --mock | grep -q \"AICLK 800 MHz\" && ! \"%s/arcmsg_bin\" 2>/dev/null && echo mock-queue-ok\n" "$1" "$1" "$1" > "$1/arcmsg_mock" && chmod +x "$1/arcmsg_mock"' x "$OUT"
+# arcclk (FORCE_AICLK / GO_BUSY / GO_LONG_IDLE + readback): mock force,
+# its refusals (too big a step, out of range), unforce, and no --dev
+run arcclk_mock sh -c 'g++ '"$CXXFLAGS"' "$PROBES"/arcclk.cpp -o "$1/arcclk_bin" && printf "#!/bin/sh\nB=\"%s/arcclk_bin\"\n\"\$B\" --mock --force 1000 | grep -q \"OK: asked 1000 MHz, now 1000 MHz\" && \"\$B\" --mock --force 1000 | grep -q \"PPM forced\" && \"\$B\" --mock --force 1300 | grep -q \"REFUSED: 800 -> 1300\" && \"\$B\" --mock --force 1500 | grep -q \"REFUSED: 1500 MHz is outside\" && \"\$B\" --mock --unforce | grep -q \"PPM unforced\" && ! \"\$B\" --force 1000 2>/dev/null && echo mock-clock-ok\n" "$1" > "$1/arcclk_mock" && chmod +x "$1/arcclk_mock"' x "$OUT"
 # t6arc (T6 reads the ARC telemetry over the NoC): image logic against a fake NoC, then the host runner's mock run
 # (the mock never executes the image, so any small file stands in for the .bin: no riscv toolchain needed)
 # (t6arc 1-3 and t6arcrun 1-3 removed 2026-11-28: git show pre-cleanup:PATH)
