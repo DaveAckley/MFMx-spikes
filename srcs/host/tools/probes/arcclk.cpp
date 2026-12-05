@@ -291,6 +291,18 @@ struct MockPort : Port {
       thermal_cap = (uint32_t)atoi(e);
     if (const char* e = getenv("MOCK_MODE")) mode = (uint32_t)atoi(e);
     if (const char* e = getenv("MOCK_TEMP")) temp_c = atof(e);
+    // MOCK_STATE=FILE keeps busy and host fmax from run to run (a fake
+    // card that remembers, for arcclk_session.sh MOCK=1)
+    if (const char* e = getenv("MOCK_STATE")) {
+      if (FILE* f = fopen(e, "r")) {
+        unsigned b = 0, h = 0;
+        if (fscanf(f, "%u %u", &b, &h) == 2) {
+          busy = b != 0;
+          host_fmax = h;
+        }
+        fclose(f);
+      }
+    }
     m[scratch(SC_BOOT_STATUS)] = 0x5;     // ready_for_msg, hw_init 2
     m[scratch(SC_MSG_QCB_PTR)] = QCB;
     m[QCB] = QBASE;
@@ -302,6 +314,14 @@ struct MockPort : Port {
     m[TTABLE + 4] = n;
     for (unsigned i = 0; i < n; ++i)
       m[TTABLE + 8 + 4 * i] = TEL_IDS[i] | ((i + 3) << 16);
+  }
+  ~MockPort() override {
+    if (const char* e = getenv("MOCK_STATE")) {
+      if (FILE* f = fopen(e, "w")) {
+        fprintf(f, "%u %u\n", busy ? 1u : 0u, host_fmax);
+        fclose(f);
+      }
+    }
   }
   // max over min arbiters, then min over max arbiters
   uint32_t clock() const {

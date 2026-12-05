@@ -755,7 +755,14 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
 - What persists: cap and busy live in the ARC firmware after arcclk exits.  A chip reset (`tt-smi -r`, which mfmxctl's boot and
   link preflight run) very likely restarts the ARC (9.24) and so undoes both.  If so, run mfmxctl with `--no-chip-reset` after
   `--at`; its preflight then cannot retry a link with a reset.  Later: fold into mfmxctl (DEFERRED_ISSUES, AI clock).
-- Steps for the first hardware session (box idle, Liv at the QB; build in srcs/host/tools/probes):
+- ONE SCRIPT does steps 1-3 and more: `srcs/host/tools/probes/arcclk_session.sh` (box idle; refuses if mfmxctl or tt-smi
+  runs).  It builds arcclk, reads every card, takes card 0 to 1000, runs `tt-smi -r` and checks whether that cleared it,
+  takes every card to 1000, soaks 60 s reading clock/VCORE/power/temp every 10 s, then releases every card; with
+  `--leave MHZ` (1000..1350) it instead steps every card up to MHZ and leaves it there for a `--no-chip-reset` run.  Any
+  failure or Ctrl-C releases every card it touched.  Everything goes to arcclk-session-DATE-TIME.log beside it: send that
+  back.  `MOCK=1` (with OUTDIR=, SOAK_S=) is a dry run on fake cards (arcclk --mock with a MOCK_STATE file per card),
+  done here both ways.
+- Steps for the first hardware session, by hand (what the script does; build in srcs/host/tools/probes):
   1. `./arcclk --dev 0`: expect 800 MHz, mode 3, VCORE ~740, POWER ~37, TEMP ~36 (as 9.17/9.18).
   2. `./arcclk --dev 0 --at 1000`, then `./arcclk --dev 0`: 1000 MHz, mode 3, VCORE up a little.  Then `tt-smi -r` and
      `./arcclk --dev 0`: back to 800 after a reset?  `./arcclk --dev 0 --release` if not.

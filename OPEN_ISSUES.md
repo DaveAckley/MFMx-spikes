@@ -29,8 +29,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 - arcclk, first hardware session (written 2026-12-05, idle box, Liv at
   the QB): read, `--at 1000` (host fmax cap + GO_BUSY; NEVER force,
   Liv) on card 0, does `tt-smi -r` clear it, all four cards, then runs
-  at 1000 / 1200 / 1300 with `--no-chip-reset`.  Steps and firmware
-  facts: ERISC_NOTES 9.23.
+  at 1000 / 1200 / 1300 with `--no-chip-reset`.  One script does the
+  first part: srcs/host/tools/probes/arcclk_session.sh (send back its
+  log).  Steps and firmware facts: ERISC_NOTES 9.23.
 
 ## Bugs
 
