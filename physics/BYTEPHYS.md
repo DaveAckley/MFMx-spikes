@@ -217,9 +217,11 @@ The steps, in order (worked out adding `new`, 2026-11-28; ffa15bf is
 a complete example to diff against).  BytePhys.h's `enum Op` points
 here.
 
-**First, the slot limit.**  The dispatch table has `OPS_SLOTS` = 32
-entries, indexed by the opcode byte masked to 5 bits, and since `new`
-all 32 are opcodes.  So the next opcode needs one of:
+**First, the slot limit.**  DONE 2026-12-05 (Liv, aed3cd1): the first
+option below, `OPS_SLOTS` = 64, mask 6 bits, slots 32..63 fault
+BF_OPCODE, so opcodes 32..63 can be added with no further change
+(bytephys_test checks the faulting slots).  Before that the table had
+32 entries, all opcodes since `new`, and the next opcode needed one of:
 - 64 slots: `OPS_SLOTS = 64`.  The Machine's copy of the table (mOps,
   hart B fast RAM) grows by 128 bytes, and the mask widens to 6 bits.
   Entries 32..63 get L_BADOP, so a masked corrupt byte can fault
@@ -636,6 +638,14 @@ attack the second.
 
 
 ## 12. Change log
+
+- **64 dispatch slots (2026-12-05, Liv, aed3cd1):** `OPS_SLOTS` 32 ->
+  64: the opcode byte is masked to 6 bits, slots 32..63 fault
+  BF_OPCODE, room for 32 more opcodes; mOps grows by 128 bytes of hart
+  B fast RAM (the _BUD.ld.in stack check still guards the budget).
+  bytephys_test's mask checks now cover both sizes.  xulam's generated
+  header line now carries a UTC timestamp (3916d60).  Not yet run on
+  the QB.
 
 - **Dispatch rework (2026-11-27):** verify() checks a program once
   (opcodes, immediates, jump targets on instruction starts, fields,

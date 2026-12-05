@@ -388,9 +388,11 @@ namespace MFM {
          corrupted opcode (a bit flipped in a cached copy, ByteCache.h)
          reaches a handler or a fault, never a wild jump.  It costs one
          AND per instruction.  (A flip that stays below OP_COUNT runs
-         another opcode: the mask is safety, not detection.  Since
-         OP_NEW, 2026-11-28, OP_COUNT is 32 and every masked byte is an
-         opcode; L_BADOP stays for a smaller table.) */
+         another opcode: the mask is safety, not detection.  OP_NEW,
+         2026-11-28, made OP_COUNT 32 = OPS_SLOTS; OPS_SLOTS is 64 since
+         2026-12-05 (aed3cd1), so slots OP_COUNT..63 fault BF_OPCODE
+         again and there is room for new opcodes; mOps is 256 bytes of
+         hart B fast RAM.) */
       enum : u32 {
         OPS_SLOTS = 64,                 //< power of two >= OP_COUNT
       };

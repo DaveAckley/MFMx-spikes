@@ -119,6 +119,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   have the tile itself re-send it) rather than rely on the host
   re-bolting.
 
+- FLAKY native test ethlinks_test (2026-12-05, Claude's machine): one
+  full run_native_tests.sh failed it (lines 381 'no longer Up', 386
+  and 429 bringUpSeams not empty, 430 releaseIdlePorts), the next run
+  passed with no change; nothing it tests had changed (aed3cd1 touched
+  only BytePhys.h and xulam.py).  Probably timing in its mock links
+  under load; not investigated.
 - Single unexplained hang, fastframe10-12 (2026-11-25): at scy 3621,
   3.1 h in, the leader (bh2) went mostly silent; not investigated.  The
   `.sc` mark (scy at NEW_LEADER entry) is now in every run for next time.

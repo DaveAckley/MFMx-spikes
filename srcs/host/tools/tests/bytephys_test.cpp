@@ -815,14 +815,24 @@ void testCodeCache() {
     }
     return 0u;
   };
-  // since OP_NEW OP_COUNT is 32: every masked byte is an opcode, and a
-  // byte above the mask runs the opcode it masks to
-  static_assert((u32) OP_COUNT == (u32) BytePhys::Machine::OPS_SLOTS,
-                "update the mask checks: BF_OPCODE slots are back");
-  check(runRaw({(u8) (0x20u | OP_HALT1)}) == 0u,
+  // dispatch masks the byte to OPS_SLOTS (64 since aed3cd1; 32 when
+  // OP_COUNT was 32 = OPS_SLOTS): a masked byte at or past OP_COUNT
+  // faults BF_OPCODE, a byte above the mask runs the slot it masks to
+  constexpr u32 SLOTS = BytePhys::Machine::OPS_SLOTS;
+  static_assert(SLOTS < 256u, "the mask checks need a byte above it");
+  const u8 above = (u8) (~(SLOTS - 1u) & 0xffu);  // the bits past the mask
+  if (SLOTS > (u32) OP_COUNT) {
+    check(runRaw({(u8) OP_COUNT}) == BF_OPCODE,
+          "mask: the first slot past OP_COUNT faults BF_OPCODE");
+    check(runRaw({(u8) (SLOTS - 1u)}) == BF_OPCODE,
+          "mask: the last slot faults BF_OPCODE");
+    check(runRaw({(u8) (above | OP_COUNT)}) == BF_OPCODE,
+          "mask: a byte above the mask landing past OP_COUNT faults");
+  }
+  check(runRaw({(u8) (SLOTS | OP_HALT1)}) == 0u,
         "mask: a flip above the mask runs the masked opcode");
-  check(runRaw({(u8) (0xe0u | BytePhys::OP_HALT0)}) == 0u,
-        "mask: 0xe0 runs halt0");
+  check(runRaw({(u8) (above | BytePhys::OP_HALT0)}) == 0u,
+        "mask: the top bits set still run halt0");
   printf("code cache: %u scans, %u misses, %u bytes copied; "
          "cache<12> %zu bytes\n",
          (unsigned) cache.mScans, (unsigned) cache.mMisses,
