@@ -1,40 +1,45 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// arcclk.cpp -- read and CHANGE the Blackhole AI clock (AICLK) through the
-// ARC tile's host message queue.  New tool: arcpeek stays read-only and
-// arcmsg stays TEST + GET_AICLK only.  ERISC_NOTES 9.23.
+// arcclk.cpp -- run the Blackhole AI clock (AICLK) faster WITHOUT forcing
+// it: cap it with the host fmax limit, then tell the firmware we are busy.
+// Every firmware limit (thermal, TDP, TDC, voltage, droop) stays in
+// charge and can still pull the clock down.  arcpeek stays read-only and
+// arcmsg stays TEST + GET_AICLK.  ERISC_NOTES 9.23.
 //
 //   g++ -std=c++17 -O2 -Wall -Wextra -Werror arcclk.cpp -o arcclk
-//   ./arcclk --dev 0                 GET: clock, mode, VCORE, power, temp
-//   ./arcclk --dev 0 --force 1000    FORCE_AICLK 1000 MHz, then read back
-//   ./arcclk --dev 0 --unforce       FORCE_AICLK 0: back to the arbiters
-//   ./arcclk --dev 0 --busy          AICLK_GO_BUSY (busy arbiter -> fmax:
-//                                    unless forced, ONE jump to ~1350)
-//   ./arcclk --dev 0 --idle          AICLK_GO_LONG_IDLE (busy arbiter off)
-//   ./arcclk --mock [ACTION]         fake ARC, no hardware
+//   ./arcclk --dev 0               read: clock, mode, VCORE, power, temp
+//   ./arcclk --dev 0 --at 1000     host fmax 1000, then GO_BUSY; read back
+//   ./arcclk --dev 0 --release     GO_LONG_IDLE, then host fmax off
+//   ./arcclk --mock [ACTION]       fake ARC, no hardware
+//
+// FORCE_AICLK (0x33) is NOT in this tool and never sent: a forced clock
+// overrides every limit in the firmware (Liv 2026-12-05: no forcing, not
+// even once).  If a read shows mode 2 (PPM forced), someone else forced
+// it: arcclk then refuses to act; `tt-smi -r` restarts the ARC.
 //
 // SAFETY.  One action per run, on ONE named card.  RUN IT ONLY ON AN IDLE
 // CARD (no mfmxctl, no tt-smi, no other tool): the kernel and tt-smi use
 // the same message queues and there is no locking; queue 3 by default.
-// --force is refused unless:
-//   * MHZ is in [800, LIMIT] where LIMIT = min(1350, telemetry
-//     AICLK_LIMIT_MAX) (the firmware itself takes 200..1400);
-//   * going UP, MHZ is at most 250 above the clock read just before
-//     (step 1000, 1200, 1300; going down is always allowed);
-//   * going UP, ASIC_TEMP is under 60 C.
-// A forced clock overrides every arbiter (busy/idle, TDP, thermal) in the
-// firmware, so watch the temperature yourself; --unforce gives control
-// back.  With DVFS on (GET mode 2 or 3) the firmware also moves VCORE
-// along its V/F curve.  A chip reset (tt-smi -r) probably undoes a force:
-// check with a plain GET afterwards.
+// --at MHZ is refused unless MHZ is in [800, min(1350, telemetry
+// AICLK_LIMIT_MAX)], at most 250 above the clock read just before (step
+// 1000, 1200, 1300; down is always allowed) and, going up, ASIC_TEMP is
+// under 60 C.  The cap is sent FIRST and GO_BUSY only if the cap was
+// accepted, so the clock never passes the cap (busy alone means fmax).
+// A chip reset (tt-smi -r) very likely restarts the ARC and so undoes
+// both (ERISC_NOTES 9.24): check with a plain read afterwards.
 //
 // FIRMWARE (tt-zephyr-platforms main, read 2026-12-05: smc_msg.h,
 // msgqueue.h, aiclk_ppm.c/.h; the dispatcher msgqueue.c not read):
-//   FORCE_AICLK   0x33  word 1 = MHz, 0 = unforce; exit code 1 if MHz is
-//                       not 0 and outside [200, 1400]; no reply data
-//   GET_AICLK     0x34  reply data[1] = MHz, data[2] = mode (1 uncontrolled,
-//                       2 PPM forced, 3 PPM unforced)
-//   AICLK_GO_BUSY 0x52, AICLK_GO_LONG_IDLE 0x54  word 0 only; set or clear
-//                       the busy min-arbiter (fmax / fmin); no reply data
+//   target = highest enabled MIN arbiter (fmin; busy = fmax while busy),
+//   capped by the lowest enabled MAX arbiter (fmax, TDP, fast TDC, TDC,
+//   thermal, board power, voltage, GDDR thermal, droop slow/critical,
+//   host fmax), then the host fmin floor.  The host fmax arbiter is OFF
+//   at boot.
+//   SET_ASIC_HOST_FMAX 0x23  word 1 = MHz (exit code 1 unless 800..1400),
+//                            word 2 bit 0 = restore_default (arbiter off)
+//   GET_AICLK          0x34  reply data[1] = MHz, data[2] = mode (1
+//                            uncontrolled, 2 PPM forced, 3 PPM unforced)
+//   AICLK_GO_BUSY      0x52, AICLK_GO_LONG_IDLE 0x54  word 0 only: set or
+//                            clear the busy min arbiter
 // Queue protocol and layout: as in arcmsg.cpp (ERISC_NOTES 9.18).
 // Telemetry: as in arcpeek.cpp (ERISC_NOTES 9.17).
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -128,11 +133,13 @@ constexpr unsigned H_REQ_RPTR = 4;    // ARC writes
 constexpr unsigned H_RESP_WPTR = 5;   // ARC writes
 constexpr unsigned H_SERIAL = 6;      // ARC writes
 
-// The whitelist.  Nothing else can be sent by this tool.
-constexpr uint32_t MSG_FORCE_AICLK = 0x33;
+// The whitelist.  Nothing else can be sent by this tool (no FORCE_AICLK).
+constexpr uint32_t MSG_SET_ASIC_HOST_FMAX = 0x23;
 constexpr uint32_t MSG_GET_AICLK = 0x34;
 constexpr uint32_t MSG_GO_BUSY = 0x52;
 constexpr uint32_t MSG_GO_LONG_IDLE = 0x54;
+
+constexpr uint32_t MODE_FORCED = 2;   // GET_AICLK data[2]
 
 // Telemetry tags (tt-kmd telemetry.h, as in arcpeek.cpp).
 constexpr unsigned TAG_VCORE = 6;
@@ -142,7 +149,7 @@ constexpr unsigned TAG_AICLK = 14;
 constexpr unsigned TAG_HEARTBEAT = 32;
 constexpr unsigned TAG_AICLK_LIMIT_MAX = 63;
 
-// Our own limits (stricter than the firmware's 200..1400).
+// Our own limits (the firmware's host fmax range is 800..1400).
 constexpr uint32_t OUR_MIN_MHZ = 800;
 constexpr uint32_t OUR_MAX_MHZ = 1350;
 constexpr uint32_t MAX_STEP_UP_MHZ = 250;
@@ -259,22 +266,31 @@ struct HwPort : Port {
 };
 
 // ---- MOCK: a fake ARC with the queue layout, a telemetry table and the
-// four AICLK messages as read in aiclk_ppm.c.  All numbers are FAKE.
+// arbiter rule of aiclk_ppm.c (fmin 800, fmax 1350, busy, host fmax,
+// a fake thermal cap).  All numbers are FAKE.
 struct MockPort : Port {
   static constexpr uint32_t QCB = 0x10017a00u;
   static constexpr uint32_t QBASE = 0x10017b00u;
   static constexpr uint32_t TTABLE = 0x10030000u;
   static constexpr uint32_t TDATA = 0x10031000u;
+  static constexpr uint32_t FMIN = 800;
+  static constexpr uint32_t FMAX = 1350;
   std::map<uint32_t, uint32_t> m;
   unsigned doorbells = 0;
-  uint32_t forced = 0;          // 0 = not forced
   bool busy = false;
+  uint32_t host_fmax = 0;       // 0 = arbiter off (boot state)
+  uint32_t thermal_cap = FMAX;  // set by the env var MOCK_THERMAL_CAP
+  uint32_t mode = 3;            // set by the env var MOCK_MODE
   uint32_t heartbeat = 1000;
   double temp_c = 36.0;
   static constexpr unsigned TEL_IDS[] = {
       TAG_VCORE, TAG_POWER, TAG_ASIC_TEMP, TAG_AICLK, TAG_HEARTBEAT,
       TAG_AICLK_LIMIT_MAX};
   MockPort() {
+    if (const char* e = getenv("MOCK_THERMAL_CAP"))
+      thermal_cap = (uint32_t)atoi(e);
+    if (const char* e = getenv("MOCK_MODE")) mode = (uint32_t)atoi(e);
+    if (const char* e = getenv("MOCK_TEMP")) temp_c = atof(e);
     m[scratch(SC_BOOT_STATUS)] = 0x5;     // ready_for_msg, hw_init 2
     m[scratch(SC_MSG_QCB_PTR)] = QCB;
     m[QCB] = QBASE;
@@ -287,8 +303,14 @@ struct MockPort : Port {
     for (unsigned i = 0; i < n; ++i)
       m[TTABLE + 8 + 4 * i] = TEL_IDS[i] | ((i + 3) << 16);
   }
-  // forced wins; busy raises the min arbiter to fmax (1350 here)
-  uint32_t clock() const { return forced ? forced : (busy ? 1350 : 800); }
+  // max over min arbiters, then min over max arbiters
+  uint32_t clock() const {
+    uint32_t t = busy ? FMAX : FMIN;
+    uint32_t cap = FMAX;
+    if (host_fmax && host_fmax < cap) cap = host_fmax;
+    if (thermal_cap < cap) cap = thermal_cap;
+    return t > cap ? cap : t;
+  }
   uint32_t tel(unsigned id) {
     switch (id) {
       case TAG_VCORE: return 740 + (clock() - 800) / 5;
@@ -296,7 +318,7 @@ struct MockPort : Port {
       case TAG_ASIC_TEMP: return (uint32_t)(int32_t)(temp_c * 65536.0);
       case TAG_AICLK: return clock();
       case TAG_HEARTBEAT: return heartbeat += 2;
-      case TAG_AICLK_LIMIT_MAX: return 1350;
+      case TAG_AICLK_LIMIT_MAX: return FMAX;
     }
     return 0;
   }
@@ -307,22 +329,26 @@ struct MockPort : Port {
     auto it = m.find(a);
     return it == m.end() ? 0u : it->second;
   }
-  uint32_t handle(uint32_t cmd, uint32_t w1, uint32_t* rs) {
+  uint32_t handle(uint32_t cmd, const uint32_t* rq, uint32_t* rs) {
     if (cmd == MSG_GET_AICLK) {
       rs[1] = clock();
-      rs[2] = forced ? 2 : 3;
+      rs[2] = mode;
       return 0;
     }
-    if (cmd == MSG_FORCE_AICLK) {
-      if (w1 != 0 && (w1 < 200 || w1 > 1400)) return 1;
-      forced = w1;
+    if (cmd == MSG_SET_ASIC_HOST_FMAX) {
+      if (rq[2] & 1u) {
+        host_fmax = 0;
+        return 0;
+      }
+      if (rq[1] < 800 || rq[1] > 1400) return 1;
+      host_fmax = rq[1];
       return 0;
     }
     if (cmd == MSG_GO_BUSY || cmd == MSG_GO_LONG_IDLE) {
       busy = cmd == MSG_GO_BUSY;
       return 0;
     }
-    return 0xff;
+    return 0xff;              // anything else (e.g. FORCE) is not modeled
   }
   void process() {
     for (unsigned q = 0; q < NUM_QUEUES; ++q) {
@@ -335,8 +361,10 @@ struct MockPort : Port {
                                (reqr % QUEUE_SLOTS) * MSG_WORDS);
         uint32_t rs = b + 4 * (Q_HDR_WORDS + QUEUE_SLOTS * MSG_WORDS +
                                (resw % QUEUE_SLOTS) * MSG_WORDS);
+        uint32_t w[MSG_WORDS];
+        for (unsigned i = 0; i < MSG_WORDS; ++i) w[i] = get(rq + 4 * i);
         uint32_t r[MSG_WORDS] = {0};
-        r[0] = handle(get(rq) & 0xff, get(rq + 4), r);
+        r[0] = handle(w[0] & 0xff, w, r);
         for (unsigned i = 0; i < MSG_WORDS; ++i) m[rs + 4 * i] = r[i];
         reqr = (reqr + 1) % PTR_WRAP;
         resw = (resw + 1) % PTR_WRAP;
@@ -366,11 +394,12 @@ bool plausible_ptr(uint32_t p) {
   return p != 0 && p != 0xFFFFFFFFu && (p & 3u) == 0;
 }
 
-// Send one request (word 0 low byte = command; arg = word 1) on queue q
-// and collect the response.  Refuses to touch a queue that is not empty.
-// (Same as arcmsg.cpp.)
+// Send one request (word 0 low byte = command, words 1 and 2 = w1, w2) on
+// queue q and collect the response.  Refuses to touch a queue that is not
+// empty.  (As arcmsg.cpp, plus word 2.)
 bool transact(Port& port, uint32_t qbase, unsigned q, uint32_t cmd,
-              uint32_t arg, uint32_t resp[MSG_WORDS], unsigned timeout_ms) {
+              uint32_t w1, uint32_t w2, uint32_t resp[MSG_WORDS],
+              unsigned timeout_ms) {
   const uint32_t b = qbase + 4u * Q_WORDS * q;
   uint32_t reqw = 0, reqr = 0, resw = 0, resr = 0;
   if (!port.rd32(b + 4 * H_REQ_WPTR, reqw) ||
@@ -391,7 +420,7 @@ bool transact(Port& port, uint32_t qbase, unsigned q, uint32_t cmd,
   const uint32_t rq =
       b + 4 * (Q_HDR_WORDS + (reqw % QUEUE_SLOTS) * MSG_WORDS);
   for (unsigned i = 0; i < MSG_WORDS; ++i) {
-    uint32_t w = i == 0 ? cmd : (i == 1 ? arg : 0u);
+    uint32_t w = i == 0 ? cmd : i == 1 ? w1 : i == 2 ? w2 : 0u;
     if (!port.wr32(rq + 4 * i, w)) return false;
   }
   uint32_t nw = (reqw + 1) % PTR_WRAP;
@@ -478,7 +507,7 @@ struct Card {
 
 bool get_aiclk(Card& c, uint32_t& mhz, uint32_t& mode) {
   uint32_t r[MSG_WORDS];
-  if (!transact(c.port, c.qbase, c.q, MSG_GET_AICLK, 0, r, 2000))
+  if (!transact(c.port, c.qbase, c.q, MSG_GET_AICLK, 0, 0, r, 2000))
     return false;
   if ((r[0] & 0xff) != 0) {
     printf("  GET_AICLK exit code 0x%x\n", r[0] & 0xff);
@@ -490,10 +519,10 @@ bool get_aiclk(Card& c, uint32_t& mhz, uint32_t& mode) {
 }
 
 // One line: GET_AICLK plus the telemetry we care about.
-bool snapshot(Card& c, const char* when, uint32_t* mhz_out, Tel* tel_out) {
-  uint32_t mhz = 0, mode = 0;
+bool snapshot(Card& c, const char* when, uint32_t& mhz, uint32_t& mode,
+              Tel& t) {
   if (!get_aiclk(c, mhz, mode)) return false;
-  Tel t = read_tel(c.port);
+  t = read_tel(c.port);
   printf("  %-7s AICLK %u MHz  mode %u (%s)", when, mhz, mode,
          mode_name(mode));
   if (t.ok) {
@@ -505,12 +534,21 @@ bool snapshot(Card& c, const char* when, uint32_t* mhz_out, Tel* tel_out) {
     printf("  | telemetry not readable");
   }
   printf("\n");
-  if (mhz_out) *mhz_out = mhz;
-  if (tel_out) *tel_out = t;
   return true;
 }
 
-enum class Action { GET, FORCE, UNFORCE, BUSY, IDLE };
+// Send one whitelisted message and report its exit code.
+bool send(Card& c, const char* what, uint32_t cmd, uint32_t w1,
+          uint32_t w2) {
+  uint32_t r[MSG_WORDS];
+  if (!transact(c.port, c.qbase, c.q, cmd, w1, w2, r, 2000)) return false;
+  const uint32_t ec = r[0] & 0xff;
+  printf("  sent    %s (0x%02x %u %u): exit code 0x%x%s\n", what, cmd, w1,
+         w2, ec, ec ? "  REJECTED by the firmware" : "");
+  return ec == 0;
+}
+
+enum class Action { READ, AT, RELEASE };
 
 bool run_card(Port& port, const char* label, unsigned q, Action act,
               uint32_t target) {
@@ -536,14 +574,17 @@ bool run_card(Port& port, const char* label, unsigned q, Action act,
     printf("  geometry 0x%08x is not 4 queues of 4 slots; stop\n", geom);
     return false;
   }
-  uint32_t before = 0;
+  uint32_t before = 0, mode = 0;
   Tel tb;
-  if (!snapshot(c, "before", &before, &tb)) return false;
-  if (act == Action::GET) return true;
+  if (!snapshot(c, "before", before, mode, tb)) return false;
+  if (act == Action::READ) return true;
+  if (mode == MODE_FORCED) {
+    printf("  REFUSED: the clock is FORCED (not by arcclk, which never"
+           " forces); limits are off.  tt-smi -r restarts the ARC.\n");
+    return false;
+  }
 
-  uint32_t cmd = 0, arg = 0;
-  const char* what = "";
-  if (act == Action::FORCE) {
+  if (act == Action::AT) {
     uint32_t limit = OUR_MAX_MHZ;
     if (tb.ok && tb.has(TAG_AICLK_LIMIT_MAX)) {
       uint32_t fw = tb.get(TAG_AICLK_LIMIT_MAX) & 0xffffu;
@@ -570,59 +611,53 @@ bool run_card(Port& port, const char* label, unsigned q, Action act,
         return false;
       }
     }
-    cmd = MSG_FORCE_AICLK;
-    arg = target;
-    what = "FORCE_AICLK";
-  } else if (act == Action::UNFORCE) {
-    cmd = MSG_FORCE_AICLK;
-    arg = 0;
-    what = "FORCE_AICLK 0 (unforce)";
-  } else if (act == Action::BUSY) {
-    // Unless forced, busy lifts the clock to fmax in ONE jump.
-    if (!tb.ok || !tb.has(TAG_ASIC_TEMP) || tb.temp_c() >= MAX_TEMP_UP_C) {
-      printf("  REFUSED: GO_BUSY may jump to fmax (AICLK_LIMIT_MAX %u);"
-             " needs ASIC_TEMP < %.0f C\n",
-             tb.get(TAG_AICLK_LIMIT_MAX) & 0xffffu, MAX_TEMP_UP_C);
+    // Cap first: busy alone would take the clock to fmax.
+    if (!send(c, "SET_ASIC_HOST_FMAX", MSG_SET_ASIC_HOST_FMAX, target, 0))
       return false;
-    }
-    cmd = MSG_GO_BUSY;
-    what = "AICLK_GO_BUSY (unforced: clock may go to fmax)";
+    if (!send(c, "AICLK_GO_BUSY", MSG_GO_BUSY, 0, 0)) return false;
   } else {
-    cmd = MSG_GO_LONG_IDLE;
-    what = "AICLK_GO_LONG_IDLE";
+    // Idle first, then lift the cap: the clock only goes down.
+    if (!send(c, "AICLK_GO_LONG_IDLE", MSG_GO_LONG_IDLE, 0, 0)) return false;
+    if (!send(c, "SET_ASIC_HOST_FMAX restore_default",
+              MSG_SET_ASIC_HOST_FMAX, 0, 1))
+      return false;
   }
 
-  uint32_t r[MSG_WORDS];
-  if (!transact(port, c.qbase, q, cmd, arg, r, 2000)) return false;
-  printf("  sent    %s 0x%02x arg %u: exit code 0x%x%s\n", what, cmd, arg,
-         r[0] & 0xff, (r[0] & 0xff) ? "  (REJECTED by the firmware)" : "");
-  if ((r[0] & 0xff) != 0) return false;
-
-  // Let the PLL (and, with DVFS, the regulator) settle, then read back.
+  // Let the PLL and the regulator settle, then read back.
   uint32_t after = 0;
-  Tel ta;
   for (unsigned i = 0; i < 10; ++i) {
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    uint32_t mode = 0;
     if (!get_aiclk(c, after, mode)) return false;
-    if (act != Action::FORCE || after == target) break;
+    if (act == Action::AT && after == target) break;
   }
-  if (!snapshot(c, "after", &after, &ta)) return false;
+  Tel ta;
+  if (!snapshot(c, "after", after, mode, ta)) return false;
   if (tb.ok && ta.ok && ta.get(TAG_HEARTBEAT) == tb.get(TAG_HEARTBEAT))
     printf("  WARNING: telemetry heartbeat did not move\n");
-  if (act == Action::FORCE)
-    printf("  %s: asked %u MHz, now %u MHz\n",
-           after == target ? "OK" : "NOT REACHED", target, after);
-  return act != Action::FORCE || after == target;
+  if (act == Action::AT) {
+    if (after == target)
+      printf("  OK: capped at %u MHz and busy, running %u MHz\n", target,
+             after);
+    else
+      printf("  BELOW CAP: capped at %u MHz and busy, running %u MHz (a"
+             " firmware limit holds it down, or it has not settled)\n",
+             target, after);
+  } else {
+    printf("  released: idle, no host cap, running %u MHz\n", after);
+  }
+  return true;
 }
 
 void usage() {
   fprintf(stderr,
-          "usage: arcclk (--dev N | --mock) [--queue Q]\n"
-          "              [--force MHZ | --unforce | --busy | --idle]\n"
+          "usage: arcclk (--dev N | --mock) [--queue Q] [--at MHZ | "
+          "--release]\n"
           "  no action: read the clock, mode, VCORE, power and temperature.\n"
-          "  --force: %u..%u MHz, at most +%u MHz per step, temp < %.0f C.\n"
-          "  Idle card only (no mfmxctl, no tt-smi).\n",
+          "  --at MHZ: host fmax MHZ then GO_BUSY (%u..%u, at most +%u MHz\n"
+          "    per step, up only under %.0f C); every firmware limit stays.\n"
+          "  --release: GO_LONG_IDLE then host fmax off.\n"
+          "  Never sends FORCE_AICLK.  Idle card only (no mfmxctl, no "
+          "tt-smi).\n",
           OUR_MIN_MHZ, OUR_MAX_MHZ, MAX_STEP_UP_MHZ, MAX_TEMP_UP_C);
 }
 
@@ -633,7 +668,7 @@ int main(int argc, char** argv) {
   unsigned q = 3;
   bool mock = false;
   int nact = 0;
-  Action act = Action::GET;
+  Action act = Action::READ;
   uint32_t target = 0;
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
@@ -641,7 +676,7 @@ int main(int argc, char** argv) {
       dev = atoi(argv[++i]);
     } else if (a == "--queue" && i + 1 < argc) {
       q = (unsigned)atoi(argv[++i]);
-    } else if (a == "--force" && i + 1 < argc) {
+    } else if (a == "--at" && i + 1 < argc) {
       char* end = nullptr;
       unsigned long v = strtoul(argv[++i], &end, 10);
       if (!end || *end || v == 0 || v > 100000) {
@@ -649,16 +684,10 @@ int main(int argc, char** argv) {
         return 2;
       }
       target = (uint32_t)v;
-      act = Action::FORCE;
+      act = Action::AT;
       ++nact;
-    } else if (a == "--unforce") {
-      act = Action::UNFORCE;
-      ++nact;
-    } else if (a == "--busy") {
-      act = Action::BUSY;
-      ++nact;
-    } else if (a == "--idle") {
-      act = Action::IDLE;
+    } else if (a == "--release") {
+      act = Action::RELEASE;
       ++nact;
     } else if (a == "--mock") {
       mock = true;

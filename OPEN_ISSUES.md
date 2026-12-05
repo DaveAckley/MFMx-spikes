@@ -27,9 +27,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   CLOSED_ISSUES after a few dozen.  May also have been the 2026-11-21
   seam21 laggards.
 - arcclk, first hardware session (written 2026-12-05, idle box, Liv at
-  the QB): read, force 1000 on card 0, does `tt-smi -r` clear it, all
-  four cards, then runs at 1000 / 1200 / 1300 with `--no-chip-reset`.
-  Steps and firmware facts: ERISC_NOTES 9.23.
+  the QB): read, `--at 1000` (host fmax cap + GO_BUSY; NEVER force,
+  Liv) on card 0, does `tt-smi -r` clear it, all four cards, then runs
+  at 1000 / 1200 / 1300 with `--no-chip-reset`.  Steps and firmware
+  facts: ERISC_NOTES 9.23.
 
 ## Bugs
 

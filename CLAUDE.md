@@ -178,7 +178,8 @@ Builds and tests:
   syntax-check host C++ with the recipe in the archive [Syntax-checking
   host C++].
 - ARC / AI clock probes (idle card only): arcpeek (read), arcmsg (TEST,
-  GET_AICLK), arcclk (FORCE_AICLK, GO_BUSY): ERISC_NOTES 9.17-9.23.
+  GET_AICLK), arcclk (host fmax cap + GO_BUSY; NEVER FORCE_AICLK, Liv:
+  forcing turns off every firmware limit): ERISC_NOTES 9.17-9.24.
 - srcs/host/tools/tests/run_native_tests.sh  all native tests (ASAN=1, name
   filter).  mock selftest: srcs/host/python/EWD/mock/selftest.py.
 - HUB GEOMETRY has ONE source, DemoGlobal.h (Python mirror

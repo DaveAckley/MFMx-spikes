@@ -186,18 +186,19 @@ The chip runs at 800 MHz AICLK (NoCs share it), honest AER 0.97 on FB1; if stabl
 Step 1 DONE: `srcs/host/tools/arcpeek` (read-only) on all four cards: AICLK 800 (= sysfs tt_aiclk), AICLK_LIMIT_MAX 1350, ARC alive, no errors
 (ERISC_NOTES 9.17).  Step 2 DONE (card 0): `srcs/host/tools/arcmsg` sends only TEST (0x90) and GET_AICLK (0x34) through the message queue (SCRATCH 11 info block,
 doorbell ARC_MSI_FIFO), idle card only (ERISC_NOTES 9.18).  Result: TRANSPORT OK, GET_AICLK 800 MHz, mode 3 = PPM unforced (DVFS on, clock not forced).
-Next: a separate, newly named tool for GO_BUSY / FORCE_AICLK, stepping 1000/1200/1300 MHz with honest-mode seam21.
+Next (superseded by step 5): a tool for GO_BUSY / FORCE_AICLK, stepping 1000/1200/1300 MHz.
 Step 3 DONE on NIU0 and NIU1: t6arc4/t6arcrun4 read the ARC telemetry from a Tensix tile (AICLK 800, same as arcpeek); the first runs found the mod-64 return rule.  `t6pp/t6arc.c` + `t6arcrun` read the ARC telemetry from a Tensix tile over NIU0/NIU1 (ERISC_NOTES 9.19), the base for logging AICLK from inside
 MFMx later (a hub `.ck:` mark built on NRI3::blockingL1ReadNoC0).
 Step 4 DONE (run 121809: all 140 hubs `.ck:0:320:3c0:320:546.`): hub `.ck` mark (every hub logs the ARC clocks once at init; ERISC_NOTES 9.20, CLAUDE_ARCHIVE.md).
-Step 5 WRITTEN 2026-12-05 (Liv go-ahead), not yet run: `arcclk` (FORCE_AICLK / GO_BUSY / GO_LONG_IDLE with readback and guards; ERISC_NOTES 9.23 has
-the firmware facts and the step-by-step); now on OPEN_ISSUES 'Waiting on a QB run'.
+Step 5 WRITTEN 2026-12-05 (Liv go-ahead), not yet run: `arcclk` (host fmax cap + GO_BUSY, release; readback and guards;
+NEVER FORCE_AICLK (Liv: a forced clock turns off every firmware limit); ERISC_NOTES 9.23 has the firmware facts and the
+step-by-step); now on OPEN_ISSUES 'Waiting on a QB run'.
 Later, if the clock work settles (Liv 2026-12-05): fold arcclk into mfmxctl (e.g. a `clock MHZ` option applied after its own
 `tt-smi -r` and before the T6s are released, read back into runsum), so there is no second process on the card and no
 --no-chip-reset.  What `tt-smi -r` does (read in the sources, ERISC_NOTES 9.24): per card a vendor config-space "interface
 timer" write (kernel CONFIG_WRITE), a wait for the config space to reset, a state restore that re-sends the ARC handshake,
-then pyluwen re-detects the chips; very likely a whole-ASIC restart (ARC and Ethernet firmware included), so a force is
-expected to be lost.
+then pyluwen re-detects the chips; very likely a whole-ASIC restart (ARC and Ethernet firmware included), so arcclk's cap
+and busy state are expected to be lost.
 Open: does the chip idle below 800 until GO_BUSY (unverified); what the other 800-valued tags (17..20) are; reading the ARC from a T6.  Memory note
 project-aiclk-ideas has the web findings.  Never write soft-reset on an ARC/DRAM/PCIe tile.
 

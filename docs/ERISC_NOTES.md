@@ -730,40 +730,43 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
 - Not covered by this test: a wild pointer or illegal instruction (needs a trap handler), infinite loops, a longjmp across a frame holding a lock, the hub's actual hart configuration (this runs on BRISC of an idle tile, stack at the top of 0xFFB02000).
 - RESULT (card 0, tile 1:2, BRISC): all 7 tests ok, including the asm register/sp check and 20000 rounds with sp stable.  Recursion stack for 21 frames 640 bytes.  Cost per round, wall-clock ticks (0xFFB121F0), loop baseline subtracted: setjmp 19.0, setjmp+longjmp 50.0.  So the hand-written 14-word setjmp/longjmp works in the images' build flags and a per-event guard costs tens of ticks.  Still untested: the hub's real hart configuration, wild pointers/illegal instructions, loops.
 
-### 9.23 arcclk: CHANGE the AI clock (FORCE_AICLK, GO_BUSY, GO_LONG_IDLE) -- written 2026-12-05, NOT yet run on hardware
-- Tool `srcs/host/tools/probes/arcclk.cpp` (`g++ -std=c++17 -O2 -Wall -Wextra -Werror arcclk.cpp -o arcclk`).  New name: arcpeek
-  stays read-only, arcmsg stays TEST + GET_AICLK.  One action per run on one named card: no action = read; `--force MHZ`,
-  `--unforce`, `--busy`, `--idle`; `--queue Q` (default 3), `--mock`.  Same queue transport as arcmsg (9.18), same telemetry walk
-  as arcpeek (9.17).  Every run prints a `before` line (GET_AICLK MHz and mode, telemetry AICLK, VCORE, POWER, ASIC_TEMP,
-  heartbeat); a change prints the firmware's exit code, waits up to 1 s for the clock, then an `after` line and OK / NOT REACHED.
-  IDLE CARD ONLY (no mfmxctl, no tt-smi): no locking on the queues.
-- Firmware facts (tt-zephyr-platforms main, read 2026-12-05: include/tenstorrent/smc_msg.h, msgqueue.h,
-  lib/tenstorrent/bh_arc/aiclk_ppm.c and .h; the dispatcher msgqueue.c and dvfs.c not read):
-  FORCE_AICLK 0x33, request word 1 = MHz, 0 = unforce; exit code 1 if MHz is not 0 and outside [AICLK_FMIN_MIN 200,
-  AICLK_FMAX_MAX 1400]; with DVFS on it sets forced_freq and runs DVFSChange (PLL and, per a msgqueue.h comment, the voltage
-  regulator); no reply data.  A forced clock is applied LAST in CalculateTargAiclk, over every arbiter (busy/idle, TDP, TDC,
-  thermal, voltage, host fmax); only reset_safe caps it (AICLK_RESET_SAFE_FREQ 250).  So a forced chip will NOT throttle itself.
-  GET_AICLK 0x34: data[1] MHz, data[2] mode 1 uncontrolled / 2 PPM forced / 3 PPM unforced.  AICLK_GO_BUSY 0x52 and
-  AICLK_GO_LONG_IDLE 0x54 (word 0 only): set / clear the busy min-arbiter, busy = fmax (the chip's asic_fmax, so one jump to about
-  AICLK_LIMIT_MAX 1350 unless forced).  Others seen, NOT whitelisted: AISWEEP_START/STOP 0x31/0x32, SET_ASIC_HOST_FMAX 0x23,
-  FORCE_VDD 0x39, SET_VOLTAGE 0x12, CHARACTERISATION 0xC6 (host fmin floor).
-- Our own guards, stricter than the firmware: force only in [800, min(1350, telemetry AICLK_LIMIT_MAX)]; going up at most
-  +250 MHz from the clock read just before and only with ASIC_TEMP < 60 C; `--busy` also needs ASIC_TEMP < 60 C (it may jump to
-  fmax).  Going down and `--unforce` are always allowed.
-- What persists: a force lives in the ARC firmware after arcclk exits.  A chip reset (`tt-smi -r`, which mfmxctl's boot and
-  link preflight run) probably reboots the ARC and drops it (unverified: step 2 below checks).  If so, run mfmxctl with
-  `--no-chip-reset` after forcing; its preflight then cannot retry a link with a reset.
+### 9.23 arcclk: a faster AI clock WITHOUT forcing (host fmax cap + GO_BUSY) -- written 2026-12-05, NOT yet run on hardware
+- Tool `srcs/host/tools/probes/arcclk.cpp` (`g++ -std=c++17 -O2 -Wall -Wextra -Werror arcclk.cpp -o arcclk`).  arcpeek stays
+  read-only, arcmsg stays TEST + GET_AICLK.  One action per run on one named card: no action = read (GET_AICLK MHz and mode,
+  telemetry AICLK, VCORE, POWER, ASIC_TEMP, heartbeat); `--at MHZ`; `--release`; `--queue Q` (default 3); `--mock`.  Same queue
+  transport as arcmsg (9.18), telemetry walk as arcpeek (9.17).  IDLE CARD ONLY (no mfmxctl, no tt-smi): no locking.
+- NO FORCING (Liv 2026-12-05: not even once).  FORCE_AICLK (0x33) is not in the tool: in the firmware a forced clock is applied
+  after every limit ("regardless of any limits"), so thermal, TDP, TDC, board power, voltage and both droop limits stop
+  throttling.  The first version of arcclk (2712c73) had --force; it was never run and is replaced.  If a read shows mode 2
+  (PPM forced), arcclk refuses to act.
+- How the firmware picks the clock (tt-zephyr-platforms main, read 2026-12-05: smc_msg.h, msgqueue.h, aiclk_ppm.c/.h; the
+  dispatcher msgqueue.c and dvfs.c not read): target = the highest enabled MIN arbiter (fmin; busy = fmax while busy), capped by
+  the lowest enabled MAX arbiter (fmax, TDP, fast TDC, TDC, thermal, board power, voltage, GDDR thermal, droop slow and critical,
+  host fmax), then the host fmin floor (then sweep and force, which arcclk never uses).  All max arbiters are on at boot except
+  host fmax, which is OFF until SET_ASIC_HOST_FMAX.  With DVFS on (mode 3) a clock change also moves VCORE along the V/F curve.
+- `--at MHZ`: SET_ASIC_HOST_FMAX 0x23 (word 1 = MHz; the firmware rejects anything outside 800..1400 with exit code 1), and only
+  if that was accepted, AICLK_GO_BUSY 0x52 (word 0 only: busy min arbiter -> fmax).  Cap first, so the clock never passes it
+  (busy alone means fmax, ~1350).  Result: the clock goes to min(MHZ, every firmware limit).  The readback prints OK when it runs
+  at MHZ, BELOW CAP when a limit holds it lower (the firmware does not report which one to the host: the reason is only in a
+  firmware trace event).  `--release`: AICLK_GO_LONG_IDLE 0x54, then SET_ASIC_HOST_FMAX with word 2 bit 0 = restore_default
+  (host fmax arbiter off, the boot state); idle first, so the clock only goes down.
+- Our guards on `--at`: MHZ in [800, min(1350, telemetry AICLK_LIMIT_MAX)]; going up at most +250 MHz from the clock read just
+  before; going up only under 60 C.  Down is always allowed.
+- What persists: cap and busy live in the ARC firmware after arcclk exits.  A chip reset (`tt-smi -r`, which mfmxctl's boot and
+  link preflight run) very likely restarts the ARC (9.24) and so undoes both.  If so, run mfmxctl with `--no-chip-reset` after
+  `--at`; its preflight then cannot retry a link with a reset.  Later: fold into mfmxctl (DEFERRED_ISSUES, AI clock).
 - Steps for the first hardware session (box idle, Liv at the QB; build in srcs/host/tools/probes):
   1. `./arcclk --dev 0`: expect 800 MHz, mode 3, VCORE ~740, POWER ~37, TEMP ~36 (as 9.17/9.18).
-  2. `./arcclk --dev 0 --force 1000`, then `./arcclk --dev 0` again: 1000 MHz, mode 2, VCORE up a little.  Then `tt-smi -r`
-     and `./arcclk --dev 0`: does the force survive a reset?  `./arcclk --dev 0 --unforce` if it did.
-  3. Cards 1-3: `--force 1000` each and read back; all four must agree before any run.
-  4. Run: `tt-smi -r` if the links need it, force all four, `python mfmxctl.py ... --no-chip-reset ...`; the hubs' `.ck`
-     mark (9.20) must read 1000 (0x3e8).  Watch tt-smi temps by hand (in another shell only AFTER the run, or the sysfs files,
-     which are safe any time).  Compare AERse and cycle rate with the 800 MHz runs.
-  5. Then 1200, then 1300, one run each.  `--unforce` all four at the end (or a reset, if step 2 showed it clears).
-- Tested here: native `arcclk_mock` (force 1000 OK and mode 2, refused +500 step, refused 1500, unforce), also under ASan.
-  The real message codes and word layout are from the firmware source only: hardware is the first test.
+  2. `./arcclk --dev 0 --at 1000`, then `./arcclk --dev 0`: 1000 MHz, mode 3, VCORE up a little.  Then `tt-smi -r` and
+     `./arcclk --dev 0`: back to 800 after a reset?  `./arcclk --dev 0 --release` if not.
+  3. Cards 1-3: `--at 1000` each and read back; all four must agree before any run.
+  4. Run: `tt-smi -r` if the links need it, `--at 1000` on all four, `python mfmxctl.py ... --no-chip-reset ...`; the hubs'
+     `.ck` mark (9.20) must read 1000 (0x3e8).  The sysfs tt_aiclk files are safe to read during a run; arcclk and tt-smi are
+     not.  Compare AERse and cycle rate with the 800 MHz runs.
+  5. Then 1200, then 1300, one run each.  `--release` all four at the end (or a reset).
+- Tested here: native `arcclk_mock` (at 1000 OK, a fake thermal limit gives BELOW CAP, release, refusals: forced clock, +500
+  step, 1500, 65 C; no --force option; no 0x33 constant in the source), also under ASan.  Message codes and word layout are
+  from the firmware source only: hardware is the first test.
 
 ### 9.24 What `tt-smi -r` does on this QB (read in the sources 2026-12-05, not traced on hardware)
 - Versions read (installed on the QB per 9.17): tt-smi v3.0.27 (tt_smi.py, tt_smi_backend.py), tt-tools-common v1.4.19 (the
@@ -784,6 +787,7 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
      retrain anywhere.  Cards are done one at a time with one shared wait, not in parallel.
 - Reading: the config-space reset in step 2 and the ARC handshake in step 3 mean the endpoint, and very likely the whole ASIC
   with the ARC firmware, restarts.  The Ethernet firmware restarts with it, which is why the links retrain after a reset (and
-  why the preflight's extra resets fix down links).  So a forced AICLK is expected to be LOST; 9.23 step 2 checks it.
+  why the preflight's extra resets fix down links).  So arcclk's host fmax cap and busy state are expected to be LOST;
+  9.23 step 2 checks it.
 - For a later in-mfmxctl reset (DEFERRED_ISSUES AI clock entry): the same three ioctls on /dev/tenstorrent/N are all it
   takes, but the wait for ARC ready and link training would have to be ours (pyluwen does it today).
