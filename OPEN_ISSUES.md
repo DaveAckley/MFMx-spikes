@@ -51,6 +51,18 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   freeze; tools/pcsamples.py) put chip 0's EWP and hub harts in the
   same functions at the same rates as chips 1-3: alive, idle, waiting
   for the next bolt -- nothing about the lost writes themselves.
+  Clock times of the three lost bursts: ~05:14 (this), ~02:08
+  (003637), ~11:20 (111403): no nightly pattern.  Host side (OurTLBs::
+  updateOnPhase): it re-reads every unmatched slot from host RAM on
+  each pass and latches nothing that fails, the host never writes
+  those slots, and each tile has its own 16 KB slab (tlbi * 16 KB;
+  hub slabs 15, 17, ... sit between EWP slabs), so a slot that ever
+  held the complete new block would have been counted and a page-level
+  host fault would have hit hubs too.  Not yet seen: what the lamers'
+  host-RAM PHASER slots actually held (old nonce intact = never
+  arrived; torn = arrived partly).  Two cheap next steps: have a bolt
+  timeout print each lamer's host slot (nonce, isComplete), and look
+  for PCIe AER / IOMMU kernel messages on the QB at those times.
   Leader 1 = C4_SW: the "both in NE cycles" coincidence is gone (now
   NE, NE, SW).  Tally since the lost-acks watch began: 3 freezes (chip
   0, 3, 0) vs 8 clean multi-hour runs.
