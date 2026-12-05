@@ -35,6 +35,41 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Bugs
 
+- WHOLE-CHIP EWP ACKS LOST, FOURTH CASE: THE LAST WORD (20261205-122746,
+  ce938b7; snapshot copied while the run was still going).  Bolt #2008
+  RUN_EVENTS(1004) timed out: chips 1-3 140/140, chip 0 35/140, all 35
+  hubs acked and all 105 EWPs did not (chip 0 again).  This time the
+  host-slot printout ran (its first QB compile was fine).  Every one of
+  the 105 lamer slots in host RAM reads TORN, all torn the same way:
+  words 0-14 hold the new bolt (header 0202db2c, nonce 0xdb = 219,
+  ankle at word 11 too), but word 15, the footer, still holds the
+  previous ack's 0202da2c (nonce 218).  The two ackers shown (at023,
+  at043, both hubs) hold 0202db2c there.  The L1 dumps (dumps/10, all
+  140 chip-0 tiles; runs-2026-12/tools/phaserl1.py) show the PHASER
+  block at L1 0x40 complete on every tile, word 15 = 0202db2c.  So the
+  EWPs sent a 64-byte block whose last word was still the old one, and
+  the L1 copy was fixed afterward.
+  Leading explanation: the host writes the bolt to every tile of a chip
+  with ONE multicast `writeToWords` (firePHASER and shootPHASER, TLB
+  AHAX_TLBI_L1_MULTI) with NO sfence.  The car path's
+  writeToWordsOrdered has one, because the TLB mapping is
+  write-combining.  If the last store (word 15) is left in a
+  write-combining buffer, chip 0 gets words 0-14 first and word 15
+  later.  The EWP does not wait for it: _boltDetectorNC accepts a bolt
+  as soon as `pay.isValid()` (the seq bytes in the payload) and never
+  checks the block's header/ankle/footer (isComplete).  EWPs ack in
+  tens of ms (RUN_EVENTS consensus is 50-160 ms), so they echoed the
+  block from L1 before word 15 landed; the hubs evidently sent theirs
+  later, after it did.  One multicast per chip explains the
+  all-or-nothing, whole-chip pattern of all four cases, and the
+  untouched PLL bytes (the software did send).  Not proven: no direct
+  measurement of how long word 15 was late, and it needs it to be late
+  by tens of ms.
+  Fix, two small parts, NOT started (needs Liv's go-ahead): (1) host:
+  sfence after the PHASER `writeToWords` (or write it ordered: body,
+  sfence, footer, header); (2) T6: _boltDetectorNC accepts a new bolt
+  only when `pb.isComplete()`, so a partial block is never echoed even
+  if the host write is slow.
 - WHOLE-CHIP EWP ACKS LOST, THIRD CASE (20261205-032013, a1d4bcf,
   dave210: ewsnap10, `physics dreg`, ONE DReg on chip 0 hub at023, 80
   seeds, 0 nukes; preflight needed 1 extra reset).  At scy 1908 (~1.8 h
