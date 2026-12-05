@@ -37,7 +37,7 @@
    Binary ops pop b then a and push (a op b).  See bcpasm.py for the
    assembler.
 
-   IMAGES, FUNCTIONS, CHUNKS (2026-11-27).  All the code of a set of .bp
+   IMAGES, FUNCTIONS, CHUNKS (2026-11-27).  All the code of a set of .bcp
    files (one physics) is one Image: its FUNCTIONS (each program's entry,
    every call target) cut into CHUNKS of at most CHUNK_MAX bytes, stored
    back to back.  A chunk is the unit the fast-RAM code cache holds
@@ -392,7 +392,7 @@ namespace MFM {
          OP_NEW, 2026-11-28, OP_COUNT is 32 and every masked byte is an
          opcode; L_BADOP stays for a smaller table.) */
       enum : u32 {
-        OPS_SLOTS = 32,                 //< power of two >= OP_COUNT
+        OPS_SLOTS = 64,                 //< power of two >= OP_COUNT
       };
       static_assert((u32) OP_COUNT <= (u32) OPS_SLOTS &&
                     (OPS_SLOTS & (OPS_SLOTS - 1u)) == 0u,
