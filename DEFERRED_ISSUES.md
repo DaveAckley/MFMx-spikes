@@ -192,6 +192,10 @@ MFMx later (a hub `.ck:` mark built on NRI3::blockingL1ReadNoC0).
 Step 4 DONE (run 121809: all 140 hubs `.ck:0:320:3c0:320:546.`): hub `.ck` mark (every hub logs the ARC clocks once at init; ERISC_NOTES 9.20, CLAUDE_ARCHIVE.md).
 Step 5 WRITTEN 2026-12-05 (Liv go-ahead), not yet run: `arcclk` (FORCE_AICLK / GO_BUSY / GO_LONG_IDLE with readback and guards; ERISC_NOTES 9.23 has
 the firmware facts and the step-by-step); now on OPEN_ISSUES 'Waiting on a QB run'.
+Later, if the clock work settles (Liv 2026-12-05): fold arcclk into mfmxctl (e.g. a `clock MHZ` option applied after its own
+`tt-smi -r` and before the T6s are released, read back into runsum), so there is no second process on the card and no
+--no-chip-reset.  Also worth knowing what `tt-smi -r` really does (ARC reset message? PCIe reset? link retrain?): mfmxctl
+shells out to it at boot and in the link preflight; nobody has looked.
 Open: does the chip idle below 800 until GO_BUSY (unverified); what the other 800-valued tags (17..20) are; reading the ARC from a T6.  Memory note
 project-aiclk-ideas has the web findings.  Never write soft-reset on an ARC/DRAM/PCIe tile.
 
