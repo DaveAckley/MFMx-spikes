@@ -4,7 +4,7 @@ PHASER bolt, poll its acks and own its timeouts (see machine.py for the
 async/legacy API notes)."""
 import time
 
-from machine_util import fmt_ints
+from machine_util import b36, fmt_ints
 
 DEFAULT_TIMEOUTS = {"HOLD_AT_BIRTH": 60.0, "NEW_LEADER": 60.0, "RUN_EVENTS": 10.0}
 FALLBACK_TIMEOUT = 30.0
@@ -138,7 +138,36 @@ class BoltMixin:
         self._diagnose_if_timeout(b)
         return True
 
+    def _dump_lamers(self, b):
+        """On a bolt timeout, dumpl1 the tiles behind it (bolt dump):
+        'lamers' = the tiles that did not ack, 'chip' = every tile of
+        each chip that has a lamer (so lamers can be compared with
+        tiles that acked).  Done before the slowscan, while the state
+        is freshest.  Reads only; never raises."""
+        mode = self.dump_on_timeout
+        if mode == "off":
+            return
+        tags = []
+        for c, tlbis in sorted(b.lamers().items()):
+            if mode == "chip":
+                tlbis = range(self.t6s)
+            for t in tlbis:
+                if not isinstance(t, int):
+                    continue        # '?': chip not reachable
+                x, y = self.tlbi_to_noc(t)
+                tags.append(f"at{c}{b36(x)}{b36(y)}")
+        if not tags:
+            return
+        try:
+            self.say(f"  dumping on timeout ({mode}): {self.dumpl1(tags)}")
+            self.logkt("BOLT", f"DUMP #{b.seq} {mode} {len(tags)} tiles "
+                               f"-> {self.last_dump_dir}")
+        except Exception as e:  # noqa: BLE001 - diagnostics only
+            self.say(f"  dump on timeout failed: {type(e).__name__}: {e}")
+
     def _diagnose_if_timeout(self, b):
+        if b.state == "timeout" and self.released():
+            self._dump_lamers(b)
         if b.state == "timeout" and self.diagnose:
             if not self.released():
                 self.say("  (no diagnosis slowscan: T6s not released yet; 'scan' to force one)")

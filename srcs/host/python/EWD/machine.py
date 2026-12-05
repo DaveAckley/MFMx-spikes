@@ -92,6 +92,7 @@ class Machine(BootMixin, SeamMixin, WatchMixin, FrameMixin, BoltMixin):
         self.t0_ns = time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
         self.timeouts = dict(DEFAULT_TIMEOUTS)
         self.diagnose = True                 # slowscan right after a bolt timeout
+        self.dump_on_timeout = "chip"        # dumpl1 on a timeout: off|lamers|chip
         self.start_scan_ticks = None         # callback: turn the periodic slowscan on
         self.bolt = None
         self.bolt_history = collections.deque(maxlen=20)
@@ -130,7 +131,8 @@ class Machine(BootMixin, SeamMixin, WatchMixin, FrameMixin, BoltMixin):
         b = self.bolt
         lines.append("bolt: " + (b.describe(time.monotonic()) if b else "none yet"))
         lines.append("bolt timeouts: " + " ".join(f"{k}={v:g}s" for k, v in self.timeouts.items())
-                     + f"  diagnose-on-timeout={self.diagnose}")
+                     + f"  diagnose-on-timeout={self.diagnose}"
+                     + f"  dump-on-timeout={self.dump_on_timeout}")
         lines.append(f"slowscans run: {self.scan_count}  last: {self.last_scan}")
         if self.seams:
             lines.append(f"eth-seams: {self._seam_text()}")

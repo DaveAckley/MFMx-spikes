@@ -9,6 +9,10 @@ from functools import partial
 from shell import AbbrevError
 from cmdutil import kw, need
 
+DUMP_MODES = ("off", "lamers", "chip")
+USAGE = ("usage: bolt [hist | timeout CMD SECS | diagnose on|off"
+         " | dump off|lamers|chip]")
+
 
 def c_shoot(ctx, a):
     m = ctx.m
@@ -37,7 +41,8 @@ def c_bolt(ctx, a):
     m, sh = ctx.m, ctx.sh
     if not a:
         return m.bolt.describe(time.monotonic()) if m.bolt else "no bolt yet"
-    a = [sh.resolve(a[0], ("hist", "timeout", "diagnose"), "bolt subcommand")] + a[1:]
+    a = [sh.resolve(a[0], ("hist", "timeout", "diagnose", "dump"),
+                    "bolt subcommand")] + a[1:]
     if a[0] == "hist":
         now = time.monotonic()
         return "\n".join(b.describe(now) for b in m.bolt_history) or "none"
@@ -49,7 +54,11 @@ def c_bolt(ctx, a):
         need(a, 2, "bolt diagnose on|off")
         m.diagnose = kw(a[1], ("on", "off"), "bolt diagnose") == "on"
         return f"diagnose-on-timeout {m.diagnose}"
-    raise ValueError("usage: bolt [hist | timeout CMD SECS | diagnose on|off]")
+    if a[0] == "dump":
+        need(a, 2, "bolt dump off|lamers|chip")
+        m.dump_on_timeout = kw(a[1], DUMP_MODES, "bolt dump")
+        return f"dump-on-timeout {m.dump_on_timeout}"
+    raise ValueError(USAGE)
 
 
 def c_waitbolt(ctx, a):
@@ -70,6 +79,8 @@ def register(ctx):
     sh.command("shoot", partial(c_shoot, ctx),
         "shoot CMD [ARGS]: fire a PHASER bolt (async; completion is reported)")
     sh.command("bolt", partial(c_bolt, ctx),
-        "bolt [hist | timeout CMD SECS | diagnose on|off]: bolt state and policy")
+        "bolt [hist | timeout CMD SECS | diagnose on|off | dump off|lamers|chip]:"
+        " bolt state and policy (dump: dumpl1 on a timeout; default chip ="
+        " every tile of a chip with lamers)")
     sh.command("waitbolt", partial(c_waitbolt, ctx),
                "waitbolt [SECS]: let ticks run until the pending bolt settles (default: its timeout + 5s)")

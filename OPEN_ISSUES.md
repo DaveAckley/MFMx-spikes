@@ -108,7 +108,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   1 9`; 285-293 cycles each).  One difference: 111403's link preflight
   needed 5 extra chip resets; the reruns needed none.  Leave open as a
   rare event; on a repeat, note the preflight (`cycle retry` does not
-  help: see below).
+  help: see below).  A timeout now dumps the lamer chips' L1s by
+  itself (`bolt dump`, default chip; HANDOFF.md): copy the run dir
+  with dumps/, not just the send-*.tgz.
 - `cycle retry` NEVER RECOVERS A FREEZE (Liv, 2026-12-04, several
   tries over several runs): once a tile is a lamer it stays one -- the
   T6 state machines do not come back from a re-sent bolt.  So a freeze

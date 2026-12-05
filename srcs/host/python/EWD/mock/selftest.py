@@ -88,6 +88,45 @@ def scenario_lamers_timeout():
           "slowscan tick turned ON" in out and "slowscan: on every" in out, out[-800:])
 
 
+def scenario_bolt_dump():
+    # default 'chip': a timeout dumps every tile of each chip with lamers
+    rc, out = run("boot\nstart\n" + FAST + "mock lamers 0 12 77 78 79\n"
+                  "bolt timeout RUN_EVENTS 1\nshoot RUN_EVENTS 0\nwait 1.6\n"
+                  "status\nquit\n")
+    check("bolt dump: default chip dumps all 140 tiles of the lamer chip",
+          "dumping on timeout (chip): dumpl1: 140 tile L1s written to " in out
+          and "/dumps/10" in out, out[-900:])
+    check("bolt dump: status shows the mode", "dump-on-timeout=chip" in out,
+          out[-900:])
+    check("bolt dump: dump comes before the diagnosis slowscan",
+          out.find("dumping on timeout") < out.find("diagnosing: slowscan"),
+          out[-900:])
+    # 'lamers': only the tiles that did not ack; abbreviated, case blind
+    rc, out = run("boot\nstart\n" + FAST + "bolt du LA\nmock lamers 0 12 77 78 79\n"
+                  "bolt timeout RUN_EVENTS 1\nshoot RUN_EVENTS 0\nwait 1.6\nquit\n")
+    check("bolt dump: lamers mode dumps just the 4 lamers",
+          "dump-on-timeout lamers" in out
+          and "dumping on timeout (lamers): dumpl1: 4 tile L1s written" in out,
+          out[-900:])
+    # 'off': no dump; junk refused; a clean bolt never dumps
+    rc, out = run("boot\nstart\n" + FAST + "bolt dump off\nbolt dump x\n"
+                  "shoot RUN_EVENTS 0\nwait 0.5\nmock lamers 0 5\n"
+                  "bolt timeout RUN_EVENTS 1\nshoot RUN_EVENTS 1\nwait 1.6\nquit\n")
+    check("bolt dump: off means no dump, junk refused",
+          "dump-on-timeout off" in out and "unknown bolt dump 'x'" in out
+          and "dumping on timeout" not in out
+          and "RUN_EVENTS(1) TIMEOUT" in out, out[-900:])
+    rc, out = run("boot\nstart\n" + FAST + "shoot RUN_EVENTS 0\nwait 0.5\nquit\n")
+    check("bolt dump: no dump without a timeout",
+          "CONSENSUS" in out and "dumping on timeout" not in out, out[-600:])
+    # legacy (blocking) API reaches the same hook
+    rc, out = run("boot\nstart\nmock lamers 0 5\nshoot RUN_EVENTS 0\nquit\n",
+                  api="legacy")
+    check("bolt dump: legacy API dumps too",
+          "dumping on timeout (chip): dumpl1: 140 tile L1s written" in out,
+          out[-900:])
+
+
 def scenario_ticks_during_pending_bolt():
     rc, out = run("boot\nstart\nmock delay NEW_LEADER 1.0 1.2\ntick slowscan period 0.3\n"
                   "shoot NEW_LEADER 1 1\nwait 1.0\nstatus\nwait 0.6\nquit\n",

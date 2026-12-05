@@ -182,7 +182,12 @@ Tensix tile to `<run>/dumps/N/TAG.l1` (TAG as in the logs, prefix required: `at0
 x=2, y=3, x and y base 36; a range runs chip, x and y each from LO to HI, and
 non-Tensix coordinates are skipped and counted; N is a leximited counter, one
 directory per command: 10..19, 210..299, 3100..; reads only, safe while the tiles
-run; needs the code deployed); `zhd [all | restart on|off | break TAG,..]` shows the
+run; needs the code deployed); `bolt dump off|lamers|chip` (default `chip`)
+does a `dumpl1` by itself when a bolt times out, before the diagnosis slowscan:
+`chip` = all 140 tiles of each chip that has lamers (to compare lamers with
+tiles that acked; ~210 MB a chip), `lamers` = just the non-acking tiles; the
+console says where, and BOLT.txt gets a `DUMP #seq` line; the dumps stay in
+the run directory, not in the send-*.tgz; `zhd [all | restart on|off | break TAG,..]` shows the
 health of each hub's compressed report stream (a desynced hub's tile freezes on
 screen while the hub runs; a desynced hub is asked to restart its stream unless
 `zhd restart off`; `zhd break` drops one byte on purpose, a test; see OPEN_ISSUES); `waitbolt [SECS]` runs ticks until the pending bolt settles (a new
