@@ -47,6 +47,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   and all.mfmk slowscans show NEWACK:233 and BOLTR_2ACK:233 on all 105
   EWPs of every chip (runs-2026-12/tools/pllfixed.py, ackscan.py).  So
   the software issued every ack again and the writes never landed.
+  Slowscan PC samples (680 EWP + 224 hub scans per chip, all after the
+  freeze; tools/pcsamples.py) put chip 0's EWP and hub harts in the
+  same functions at the same rates as chips 1-3: alive, idle, waiting
+  for the next bolt -- nothing about the lost writes themselves.
   Leader 1 = C4_SW: the "both in NE cycles" coincidence is gone (now
   NE, NE, SW).  Tally since the lost-acks watch began: 3 freezes (chip
   0, 3, 0) vs 8 clean multi-hour runs.
