@@ -11,9 +11,10 @@ directory.  The same code runs by hand on an old run (ON the QB):
     scripts/runsum/runsum.py NAME.out MFMX-.../ --grep 'FROZEN|\\.sc' --max 80
     scripts/runsum/runsum.py NAME.out MFMX-.../ --bundle
 
-It reads the console (NAME.out, or mfmxctl's own transcript) and the run
-directory's misc/ logs (BOLT, FEEDSTAT, LIVEAER, NUKE, SEED), never the big
-files, and writes: the build and command line, elapsed time, consensus
+It reads the console (NAME.out, or mfmxctl's own transcript), the run
+directory's misc/ logs (BOLT, FEEDSTAT, LIVEAER, NUKE, SEED), the tile
+logs ONCE (scan_tiles: ~3 GB for a 3.4 h run, the slow part) and all.mfmk
+only after a bolt timeout (lamers) or with --grep, and writes: the build and command line, elapsed time, consensus
 times per bolt kind and every timeout, feed pacing, the AER trend, zhd
 health, nukes and seeds, anything that looks like trouble, and the tail
 of the console.
@@ -223,6 +224,128 @@ def grep(outpath, rundir, pat, mx):
     return r
 
 
+# ---- tile logs (tiles/*.mfmk): ONE pass for every section below ----
+# A 3.4 h run has ~3 GB of tile logs; reading them once per section (and
+# twice for the hub marks, which EWP logs never have) took ~7 min on the
+# QB at shutdown (OPEN_ISSUES 'SLOW EXIT').  scan_tiles reads each file
+# once and keeps what hub_marks, physics_timing, cache_and_stack and
+# bench_timing need; they only format.  A mark is ` .TAG:VALUE` (one per
+# line); the value is the rest of the line without `}` and the final `.`.
+TILE_TAG = re.compile(r" \.(pt|bc|sw|bv|pb|cp|ct):")
+PT_WINDOW_SECS = 300            # the physics timing table's time step
+
+
+class TileScan:
+    """What the tile-log sections need, from one read of every file."""
+
+    def __init__(self, window):
+        self.window = window
+        self.files = 0
+        self.hub = {".cp:": [], ".ct:": []}     # first value per file
+        self.pt_tot = {}                        # type -> [events, ticks, insns]
+        self.pt_tiles = {}                      # type -> set of paths
+        self.pt_per = {}                        # window -> {type: events}
+        self.bc = [0, 0, 0, 0, 0]
+        self.bctiles = set()
+        self.bc4 = [0, 0, 0, 0]                 # the 2026-11-28 form
+        self.bc4marks = 0
+        self.bc4tiles = set()
+        self.used = []
+        self.head = []
+        self.bv = {}                            # `.bv:` value -> marks
+        self.pb_runs = {}                       # (name, v) -> [runs, ticks, insns]
+        self.pb_order = []
+
+
+def scan_tiles(rundir, window=PT_WINDOW_SECS):
+    import glob
+    s = TileScan(window)
+    files = sorted(glob.glob(os.path.join(rundir, "tiles", "*.mfmk")))
+    s.files = len(files)
+    for path in files:
+        first = {}
+        now = None
+        try:
+            with open(path, "r", errors="replace") as f:
+                for l in f:
+                    if l.startswith("---"):
+                        try:
+                            now = float(l.strip().strip("-"))
+                        except ValueError:
+                            pass
+                        continue
+                    m = TILE_TAG.search(l)
+                    if m is None:
+                        continue
+                    tag = m.group(1)
+                    v = l[m.end():].strip().rstrip("}")
+                    if tag == "cp" or tag == "ct":
+                        key = "." + tag + ":"
+                        if key not in first:
+                            first[key] = v.rstrip(".")
+                        continue
+                    v = v.rstrip(".")
+                    if tag == "bv":
+                        s.bv[v] = s.bv.get(v, 0) + 1
+                    elif tag == "pt":
+                        _pt(s, path, v, now)
+                    elif tag == "pb":
+                        _pb(s, v)
+                    else:
+                        _bcsw(s, path, tag, v)
+        except OSError:
+            pass
+        for key, v in first.items():
+            s.hub[key].append(v)
+    return s
+
+
+def _pt(s, path, v, now):
+    try:
+        t, n, ticks, ins = (int(x, 16) for x in v.split(":"))
+    except ValueError:
+        return                  # torn mark
+    e = s.pt_tot.setdefault(t, [0, 0, 0])
+    e[0] += n
+    e[1] += ticks
+    e[2] += ins
+    s.pt_tiles.setdefault(t, set()).add(path)
+    if now is not None:
+        w = s.pt_per.setdefault(int(now // s.window), {})
+        w[t] = w.get(t, 0) + n
+
+
+def _pb(s, v):
+    try:
+        name, var, ticks, ins = v.split(":")
+        ticks, ins = int(ticks, 16), int(ins, 16)
+    except ValueError:
+        return                  # torn mark
+    if name not in s.pb_order:
+        s.pb_order.append(name)
+    e = s.pb_runs.setdefault((name, var), [0, 0, 0])
+    e[0] += 1
+    e[1] += ticks
+    e[2] += ins
+
+
+def _bcsw(s, path, tag, v):
+    try:
+        xs = [int(x, 16) for x in v.split(":")]
+    except ValueError:
+        return                  # torn mark
+    if tag == "bc" and len(xs) == 5:
+        s.bc = [a + b for a, b in zip(s.bc, xs)]
+        s.bctiles.add(path)
+    elif tag == "bc" and len(xs) == 4:
+        s.bc4 = [a + b for a, b in zip(s.bc4, xs)]
+        s.bc4marks += 1
+        s.bc4tiles.add(path)
+    elif tag == "sw" and len(xs) == 2:
+        s.used.append(xs[0])
+        s.head.append(xs[1])
+
+
 # Hub init marks worth seeing in every summary (tiles/*.mfmk): per tag,
 # how many hubs logged it and its most common values; for colon-separated
 # hex fields also each field's min..max.  .cp = cache policy id, .ct =
@@ -231,27 +354,14 @@ HUB_MARK_TAGS = (".cp:", ".ct:")
 HUB_MARK_VALUES = 6
 
 
-def hub_marks(rundir):
-    import glob
+def hub_marks(s):
     r = section("hub marks (first per hub, tiles/*.mfmk)")
-    files = sorted(glob.glob(os.path.join(rundir, "tiles", "*.mfmk")))
-    if not files:
+    if not s.files:
         return r + ["[no tile logs]"]
     for tag in HUB_MARK_TAGS:
-        vals = []
-        for path in files:
-            try:
-                with open(path, "r", errors="replace") as f:
-                    for l in f:
-                        i = l.find(" " + tag)
-                        if i >= 0:
-                            v = l[i + 1 + len(tag):].strip().rstrip("}")
-                            vals.append(v.rstrip("."))
-                            break
-            except OSError:
-                pass
+        vals = s.hub[tag]
         if not vals:
-            r.append(f"{tag} none of {len(files)} tiles")
+            r.append(f"{tag} none of {s.files} tiles")
             continue
         common = {}
         for v in vals:
@@ -260,7 +370,7 @@ def hub_marks(rundir):
         shown = ", ".join(f"{v} x{n}" for v, n in top[:HUB_MARK_VALUES])
         more = "" if len(top) <= HUB_MARK_VALUES else \
             f", +{len(top) - HUB_MARK_VALUES} more"
-        r.append(f"{tag} {len(vals)} of {len(files)} tiles: {shown}{more}")
+        r.append(f"{tag} {len(vals)} of {s.files} tiles: {shown}{more}")
         fields = [v.split(":") for v in vals]
         if len(top) > 1 and all(len(f) == len(fields[0]) for f in fields):
             try:
@@ -282,48 +392,12 @@ PT_NAMES = {4: "FB1 native", 5: "FB4 native", 7: "FB1 bytecode",
             8: "FB4 bytecode"}
 
 
-PT_WINDOW_SECS = 300            # the per-window table's time step
-
-
-def physics_timing(rundir, window=PT_WINDOW_SECS):
+def physics_timing(s):
     """The physics timing section, plus a table of events per type per
-    `window` seconds of run time (from the `---SECS---` host time lines
+    s.window seconds of run time (from the `---SECS---` host time lines
     in each tile log), so a contest between types (e.g. 5 vs 8 in rounds
     after whole-grid nukes) can be read window by window."""
-    import glob
-    files = sorted(glob.glob(os.path.join(rundir, "tiles", "*.mfmk")))
-    tot = {}
-    tiles = {}
-    per = {}                    # window index -> {type: events}
-    for path in files:
-        try:
-            with open(path, "r", errors="replace") as f:
-                now = None
-                for l in f:
-                    if l.startswith("---"):
-                        try:
-                            now = float(l.strip().strip("-"))
-                        except ValueError:
-                            pass
-                        continue
-                    i = l.find(" .pt:")
-                    if i < 0:
-                        continue
-                    v = l[i + 5:].strip().rstrip("}").rstrip(".")
-                    try:
-                        t, n, ticks, ins = (int(x, 16) for x in v.split(":"))
-                    except ValueError:
-                        continue    # torn mark
-                    e = tot.setdefault(t, [0, 0, 0])
-                    e[0] += n
-                    e[1] += ticks
-                    e[2] += ins
-                    tiles.setdefault(t, set()).add(path)
-                    if now is not None:
-                        w = per.setdefault(int(now // window), {})
-                        w[t] = w.get(t, 0) + n
-        except OSError:
-            pass
+    tot, tiles, per, window = s.pt_tot, s.pt_tiles, s.pt_per, s.window
     if not tot:
         return []
     r = section("physics timing (EWP .pt marks, AI clock cycles per event)")
@@ -357,55 +431,16 @@ def physics_timing(rundir, window=PT_WINDOW_SECS):
     return r
 
 
-# BytePhys microbenchmark (EWP `.pb:NAME:V:TICKS:INSNS.` marks, TICKS and
-# INSNS hex, from ewp/src/Physics.cpp runBench; programs from
-# physics/bcpasm/benchgen.py).  V: L = program in L1 (as real physics
-# runs), F = copied into fast RAM, N = a native load probe (INSNS = loads).
-def cache_and_stack(rundir):
+def cache_and_stack(s):
     """EWP chunk cache marks (ByteCache.h), hex, every 100,000 events
     per EWP: since 2026-11-28 `.bc:MISSES:SCANS:REFRESHES:BYTES.` (no
     hit count: a hint hit counts nothing), before that
     `.bc:HITS:MISSES:SCANS:REFRESHES:BYTES.` (before 2026-11-27 the third
     field was TOOBIG); and `.sw:USED:HEADROOM.` (hart B stack): cache
     totals and the worst stack seen."""
-    import glob
-    files = sorted(glob.glob(os.path.join(rundir, "tiles", "*.mfmk")))
-    bc = [0, 0, 0, 0, 0]
-    bctiles = set()
-    bc4 = [0, 0, 0, 0]          # the 2026-11-28 form
-    bc4marks = 0
-    bc4tiles = set()
-    used = []
-    head = []
-    bv = {}                     # `.bv:` value -> marks (BCP opens)
-    for path in files:
-        try:
-            with open(path, "r", errors="replace") as f:
-                for l in f:
-                    for tag in (" .bc:", " .sw:", " .bv:"):
-                        i = l.find(tag)
-                        if i < 0:
-                            continue
-                        v = l[i + 5:].strip().rstrip("}").rstrip(".")
-                        if tag == " .bv:":
-                            bv[v] = bv.get(v, 0) + 1
-                            continue
-                        try:
-                            xs = [int(x, 16) for x in v.split(":")]
-                        except ValueError:
-                            continue        # torn mark
-                        if tag == " .bc:" and len(xs) == 5:
-                            bc = [a + b for a, b in zip(bc, xs)]
-                            bctiles.add(path)
-                        elif tag == " .bc:" and len(xs) == 4:
-                            bc4 = [a + b for a, b in zip(bc4, xs)]
-                            bc4marks += 1
-                            bc4tiles.add(path)
-                        elif tag == " .sw:" and len(xs) == 2:
-                            used.append(xs[0])
-                            head.append(xs[1])
-        except OSError:
-            pass
+    bc, bctiles, bc4, bc4marks, bc4tiles = (s.bc, s.bctiles, s.bc4,
+                                            s.bc4marks, s.bc4tiles)
+    used, head, bv = s.used, s.head, s.bv
     if not bctiles and not bc4tiles and not used and not bv:
         return []
     r = section("code cache and hart B stack (EWP .bc and .sw marks)")
@@ -437,31 +472,12 @@ def cache_and_stack(rundir):
     return r
 
 
-def bench_timing(rundir):
-    import glob
-    runs = {}                   # (name, v) -> [runs, ticks, insns]
-    order = []
-    for path in sorted(glob.glob(os.path.join(rundir, "tiles", "*.mfmk"))):
-        try:
-            with open(path, "r", errors="replace") as f:
-                for l in f:
-                    i = l.find(" .pb:")
-                    if i < 0:
-                        continue
-                    v = l[i + 5:].strip().rstrip("}").rstrip(".")
-                    try:
-                        name, var, ticks, ins = v.split(":")
-                        ticks, ins = int(ticks, 16), int(ins, 16)
-                    except ValueError:
-                        continue    # torn mark
-                    if name not in order:
-                        order.append(name)
-                    e = runs.setdefault((name, var), [0, 0, 0])
-                    e[0] += 1
-                    e[1] += ticks
-                    e[2] += ins
-        except OSError:
-            pass
+# BytePhys microbenchmark (EWP `.pb:NAME:V:TICKS:INSNS.` marks, TICKS and
+# INSNS hex, from ewp/src/Physics.cpp runBench; programs from
+# physics/bcpasm/benchgen.py).  V: L = program in L1 (as real physics
+# runs), F = copied into fast RAM, N = a native load probe (INSNS = loads).
+def bench_timing(s):
+    runs, order = s.pb_runs, s.pb_order
     if not runs:
         return []
     r = section("bytecode microbenchmark (EWP .pb marks, AI clock cycles)")
@@ -646,13 +662,14 @@ def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
               outpath=None):
     """The summary as a list of lines.  out: console lines."""
     misc = os.path.join(rundir, "misc")
+    tiles = scan_tiles(rundir)      # one pass over the tile logs
     lines = [f"runsum of {os.path.basename(rundir.rstrip('/'))}"]
     for part in (head_info(out, cmdline, elapsed), bolts(misc),
                  lamer_failures(rundir, misc), feed(misc),
                  aer(misc), misc_counts(misc), notches(misc),
-                 hub_marks(rundir),
-                 physics_timing(rundir), cache_and_stack(rundir),
-                 bench_timing(rundir),
+                 hub_marks(tiles),
+                 physics_timing(tiles), cache_and_stack(tiles),
+                 bench_timing(tiles),
                  console(out), tail(out)):
         lines.extend(part)
     if pat:

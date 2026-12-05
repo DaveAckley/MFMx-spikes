@@ -129,9 +129,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   physics_timing, cache_and_stack, bench_timing) plus all of all.mfmk
   (lamer_failures, grep); here the same took 30 s for 1.3 GB, so the QB
   is far slower at it (or reads cold).  Meanwhile the feed's daemon
-  pacer streams NO DATA.  Fix ideas (needs Liv's go-ahead): one pass
-  over the tile logs for all four sections; skip the all.mfmk scans
-  when there was no timeout; close the feed before the summary.
+  pacer streams NO DATA.  SPEEDUP DONE 2026-12-05 (Liv: speed it up,
+  leave the feed timing alone): runsum.scan_tiles reads each tile log
+  once for all four sections (they read them five times; EWP logs
+  twice for hub marks they never have), one regex per line; output
+  byte-identical on 20261127-122216, 20261128-111403 and
+  20261130-003637, the last 27.5 s -> 9.0 s here.  The all.mfmk scans
+  already ran only after a timeout or with --grep.  Expect ~2-3 min on
+  the QB instead of ~7: confirm on the next run, then CLOSED_ISSUES.
 - FLAKY native test ethlinks_test (2026-12-05, Claude's machine): one
   full run_native_tests.sh failed it (lines 381 'no longer Up', 386
   and 429 bringUpSeams not empty, 430 releaseIdlePorts), the next run
