@@ -62,6 +62,11 @@ unless the user asks for a rename.
 
 - Merged work is effectively published: never rewrite it; fix forward.
 
+- Name a run by its FULL id, YYYYMMDD-HHMMSS (e.g. 20261117-203012),
+  in docs, commit messages and chat: never by the time alone ('run
+  203012'), which repeats every day (Liv, 2026-12-05).  Older docs
+  use short ids; write new text with full ones.
+
 - Stage EXPLICIT paths only; never `git add -A` (build outputs are
   untracked and once got committed).
 
