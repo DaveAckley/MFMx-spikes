@@ -169,7 +169,8 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   tail of all.mfmk); it lands in /data/claude/CLAUDES_PLACE/.
   runsum.txt sections: bolts, feed, AER, nukes/seeds, hub marks, physics
   timing, code cache and stack, microbenchmark, corner notches, lamers
-  (on a bolt timeout), trouble lines (srcs/host/python/EWD/runsum.py).
+  (on a bolt timeout), trouble lines, runsum's own start time and
+  duration (srcs/host/python/EWD/runsum.py).
 - Experiments use `events shortcut` (AERse) unless studying AER itself
   [NO AER CHEATING mode]; AER comparisons need no nukes and equal length.
 - The host loads raw .bin images (L1 from address 0), never ELF.

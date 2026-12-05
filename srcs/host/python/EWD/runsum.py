@@ -659,10 +659,14 @@ def notches(misc):
 
 
 def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
-              outpath=None):
-    """The summary as a list of lines.  out: console lines."""
+              outpath=None, timing=None):
+    """The summary as a list of lines.  out: console lines.  timing, if
+    given, is a dict that gets 'tiles': seconds spent on the tile logs."""
     misc = os.path.join(rundir, "misc")
+    t0 = time.monotonic()
     tiles = scan_tiles(rundir)      # one pass over the tile logs
+    if timing is not None:
+        timing["tiles"] = time.monotonic() - t0
     lines = [f"runsum of {os.path.basename(rundir.rstrip('/'))}"]
     for part in (head_info(out, cmdline, elapsed), bolts(misc),
                  lamer_failures(rundir, misc), feed(misc),
@@ -689,8 +693,16 @@ def write_bundle(rundir, out, cmdline=None, elapsed=None, limit=8 << 20):
     if not os.path.isdir(misc):
         return "run summary skipped: no misc directory"
     sumpath = os.path.join(rundir, "runsum.txt")
+    wall0, t0, timing = time.time(), time.monotonic(), {}
+    lines = summarize(out, rundir, cmdline, elapsed, timing=timing)
+    # The summary's own share of the shutdown delay.  (elapsed, from
+    # mfmxctl, runs from mfmxctl's start to the start of this.)
+    lines += section("runsum timing")
+    when = time.strftime("%Y-%m-%d %H:%M:%S %Z", time.localtime(wall0))
+    lines.append(f"started {when}, took {time.monotonic() - t0:.1f} s "
+                 f"(tile logs {timing.get('tiles', 0.0):.1f} s)")
     with open(sumpath, "w") as f:
-        f.write("\n".join(summarize(out, rundir, cmdline, elapsed)) + "\n")
+        f.write("\n".join(lines) + "\n")
     conpath = os.path.join(rundir, "console.txt")
     with open(conpath, "w") as f:
         f.write("\n".join(l for l in out if not l.startswith("{")) + "\n")
@@ -716,7 +728,8 @@ def write_bundle(rundir, out, cmdline=None, elapsed=None, limit=8 << 20):
             if n.endswith(".txt") and os.path.getsize(p) <= limit:
                 t.add(p, arcname="misc/" + n)
     return (f"run summary: {sumpath}; send {tgz} "
-            f"({os.path.getsize(tgz) / 1024:.0f} KB)")
+            f"({os.path.getsize(tgz) / 1024:.0f} KB; "
+            f"{time.monotonic() - t0:.1f} s in all)")
 
 
 def main(argv=None):

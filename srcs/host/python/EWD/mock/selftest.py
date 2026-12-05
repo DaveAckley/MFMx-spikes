@@ -1110,6 +1110,11 @@ def scenario_runsum():
     text = open(m.group(1)).read()
     check("runsum: summary has consensus times and the command line",
           "NEW_LEADER" in text and "mfmxctl.py --mock" in text, text[:600])
+    check("runsum: summary times itself, report gives the total",
+          re.search(r"== runsum timing\nstarted \d{4}-\d\d-\d\d [0-9:]+.*"
+                    r", took [0-9.]+ s \(tile logs [0-9.]+ s\)", text)
+          is not None and re.search(r"KB; [0-9.]+ s in all\)", out)
+          is not None, text[-300:])
 
 
 def scenario_notch():
