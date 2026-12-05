@@ -48,6 +48,22 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
     host base, right TLBI, mFails 0); the L1 PhaserBlock of all 140
     chip-3 tiles is identical and complete (TC nonce 84 = the host's
     nonce for bolt 3153, seq 83, header = ankle = footer).
+  * The ack WAS issued by software on every lamer: in all 105 chip-3
+    EWP L1s the T6PhaseLockedLoop bytes Arrived/Acked/Returned/
+    NewestRcvd/NewestRetd read 53 53 53 02 02 (L1 0x1ee8c; hubs the
+    same at 0xf652c), and mLastSeqnoReturned is set only after
+    _returnBoltToHostNC -> initiateWriteToHost has programmed and
+    fired NRI cmd buffer 3 (it always returns 1; all NRI3 use is on
+    hn, so no cross-hart interleave).  NEWACK also needs every hart's
+    vote, so no EWP hart was stuck.  This argues against Liv's idea
+    of a hub/EWP IH-car atom-count mismatch stopping the EWP from
+    sending (it would show as a missing vote or a Returned of 82);
+    such a mismatch could still matter only if it upsets the NIU or
+    NoC itself.  The host never clears the slots (resetOnPhase only
+    resets its own counters), so no host overwrite race either.
+    Next time: read the lamers' NIU status counters (posted/non-
+    posted writes sent and acked), or make the ack a tracked write
+    that waits for its completion with a timeout and logs a miss.
   * Host side kept looking: the chip-3 transport thread stayed alive
     (tile logs kept arriving) and updateOnPhase re-reads every
     unmatched slot every 256 transport passes, so the 105 EWP host-RAM
