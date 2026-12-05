@@ -224,8 +224,9 @@ Grid, caching and display:
   stamps; host keeps per-pixel newest stamps [EPOCH-OF-CHANGE STAMP,
   REPORT EPOCHS]; stream health and restarts: `zhd` [Report stream
   health].
-- Bolt timeout: `bolt dump off|lamers|chip` (default chip) dumpl1s the
-  lamer chips by itself (HANDOFF.md, command files).
+- Bolt timeout: prints the lamers' host-RAM PHASER slots (`host
+  slots`, SLOT lines in BOLT.txt); `bolt dump off|lamers|chip`
+  (default chip) dumpl1s the lamer chips (HANDOFF.md, command files).
 - Ghost-pixel tools: `who X Y`, `zoom specks [refresh]`, `dumpl1`,
   scripts/l1dump/l1grid.py [WHO, SPECKS OWNER LOOKUP, PIXEL HISTORY,
   TURD VERDICT, HOST-DIRECTED REFRESH].

@@ -165,7 +165,48 @@ class BoltMixin:
         except Exception as e:  # noqa: BLE001 - diagnostics only
             self.say(f"  dump on timeout failed: {type(e).__name__}: {e}")
 
+    def _report_host_slots(self, b):
+        """On a bolt timeout, show what host RAM holds in each lamer's
+        PHASER slot (plus two tiles that acked, for contrast): old nonce
+        intact = the ack never arrived, TORN = it arrived partly.  Every
+        slot goes to the BOLT log; the console gets one summary line per
+        chip.  Reads only; never raises."""
+        bh_by_chip = {bh.getChipNumber(): bh for bh in self.bhs}
+        for c, lamers in sorted(b.lamers().items()):
+            bh = bh_by_chip.get(c)
+            lamers = [t for t in lamers if isinstance(t, int)]
+            if bh is None or not lamers or \
+               not hasattr(bh, "describePhaserSlots"):
+                continue
+            ackers = [t for t in range(self.t6s) if t not in lamers][:2]
+            try:
+                rows = list(bh.describePhaserSlots(lamers + ackers))
+            except Exception as e:  # noqa: BLE001 - diagnostics only
+                self.say(f"  host slots bh{c} failed: {type(e).__name__}: {e}")
+                continue
+            groups = {"lamers": {}, "acked": {}}
+            for i, (t, row) in enumerate(zip(lamers + ackers, rows)):
+                kind = "lamers" if i < len(lamers) else "acked"
+                x, y = self.tlbi_to_noc(t)
+                self.logkt("BOLT", f"SLOT #{b.seq} at{c}{b36(x)}{b36(y)} "
+                                   f"{kind[:5]} {row}")
+                key = row.split(" words")[0].split(" nonce ")[-1]
+                key = "nonce " + key
+                groups[kind][key] = groups[kind].get(key, 0) + 1
+            parts = []
+            for kind in ("lamers", "acked"):
+                if groups[kind]:
+                    parts.append(kind + ": " + ", ".join(
+                        f"{k} x{n}" for k, n in sorted(groups[kind].items())))
+            self.say(f"  host slots bh{c} (want {rows[0].split()[3]}): "
+                     + "; ".join(parts))
+
     def _diagnose_if_timeout(self, b):
+        if b.state == "timeout":
+            try:
+                self._report_host_slots(b)
+            except Exception as e:  # noqa: BLE001 - diagnostics only
+                self.say(f"  host slots failed: {type(e).__name__}: {e}")
         if b.state == "timeout" and self.released():
             self._dump_lamers(b)
         if b.state == "timeout" and self.diagnose:

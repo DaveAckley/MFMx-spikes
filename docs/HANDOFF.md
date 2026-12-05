@@ -190,7 +190,12 @@ console says where, and BOLT.txt gets a `DUMP #seq` line; the dumps stay in
 the run directory, not in the send-*.tgz (the run directory is /tmp/<spike>-MFMX-<date>-<time>/, wiped at boot:
 copy it after a freeze before anything that may hang the box; or start mfmxctl with MFMX_RUN_BASE=DIR in the
 environment to put the run directory under DIR instead, e.g. a disk dir for a run that may need a reboot; unset or
-empty = /tmp as always); `zhd [all | restart on|off | break TAG,..]` shows the
+empty = /tmp as always); a timed-out bolt also prints, first and always,
+`host slots bhN (want S): lamers: nonce A complete xK; acked: ...`: what host RAM
+holds in each lamer's PHASER slot right now, plus two tiles that acked (nonce
+A = S-1 complete: the ack never arrived; TORN: it arrived partly), and BOLT.txt
+gets one `SLOT #seq TAG lamer|acked seen.. want.. nonce.. words ...` line per
+slot with all 16 words; `zhd [all | restart on|off | break TAG,..]` shows the
 health of each hub's compressed report stream (a desynced hub's tile freezes on
 screen while the hub runs; a desynced hub is asked to restart its stream unless
 `zhd restart off`; `zhd break` drops one byte on purpose, a test; see OPEN_ISSUES); `waitbolt [SECS]` runs ticks until the pending bolt settles (a new

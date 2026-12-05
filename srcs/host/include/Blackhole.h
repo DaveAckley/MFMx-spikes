@@ -130,6 +130,14 @@ namespace MFM {
     /** Return TLBIs that have not yet acked the current phase (empty = all acked). */
     std::vector<u32> getNonPhaseTLBIs() { return mOurTLBs.getNonPhaseTLBIList(); }
 
+    /** For each TLBI, what host RAM holds in its PHASER slot (see
+        OurTLBs::describePhaserSlot); for bolt timeouts. */
+    std::vector<std::string> describePhaserSlots(std::vector<u32> tlbis) {
+      std::vector<std::string> ret;
+      for (u32 t : tlbis) ret.push_back(mOurTLBs.describePhaserSlot(t));
+      return ret;
+    }
+
     /** Return the BHTag string (e.g. "at023") for a TLBI on this chip. */
     std::string getTLBITag(u32 tlbi) { return BHTag::t6adt(mChipNum, tlbi); }
 
@@ -231,6 +239,7 @@ namespace MFM {
       },py::call_guard<py::gil_scoped_release>());
       bh.def("monitorFleet", &Blackhole::monitorFleet,py::call_guard<py::gil_scoped_release>());
       bh.def("getNonPhaseTLBIs", &Blackhole::getNonPhaseTLBIs,py::call_guard<py::gil_scoped_release>());
+      bh.def("describePhaserSlots", &Blackhole::describePhaserSlots,py::call_guard<py::gil_scoped_release>());
       bh.def("getTLBITag", &Blackhole::getTLBITag,py::call_guard<py::gil_scoped_release>());
       bh.def("getTLBIImageName", &Blackhole::getTLBIImageName,py::call_guard<py::gil_scoped_release>());
 

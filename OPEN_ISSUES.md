@@ -60,8 +60,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   held the complete new block would have been counted and a page-level
   host fault would have hit hubs too.  Not yet seen: what the lamers'
   host-RAM PHASER slots actually held (old nonce intact = never
-  arrived; torn = arrived partly).  Next cheap step: have a bolt
-  timeout print each lamer's host slot (nonce, isComplete).  QB kernel
+  arrived; torn = arrived partly).  A bolt timeout now prints exactly
+  that (`host slots bhN ...` on the console, a SLOT line per lamer
+  plus two ackers with all 16 words in BOLT.txt; Blackhole::
+  describePhaserSlots, first compiled by the QB build).  QB kernel
   log (Liv): nothing at all but tailscale from 05:02:49 to 05:17:01,
   so the lost burst raised no PCIe AER / DPC / IOMMU report.  The only
   PCIe errors were at 03:20:14 and 03:20:21, exactly the start-up

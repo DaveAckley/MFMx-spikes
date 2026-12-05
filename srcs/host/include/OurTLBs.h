@@ -220,6 +220,13 @@ namespace MFM {
 
     std::vector<u32> getNonPhaseTLBIList() ; //< non-acking TLBI indices as a vector
 
+    // What host RAM holds in TLBI's PHASER slot right now (a 64-byte
+    // snapshot): the nonce the host last saw and wants, the slot's
+    // header nonce, whether it is complete, and all 16 words in hex.
+    // For a bolt timeout: old nonce intact = the ack never arrived,
+    // torn = it arrived partly.  Reads only.
+    std::string describePhaserSlot(u32 tlbi) ;
+
   private:
     static const u32 AHAX_TLB2M_COUNT = (AHAX_LAST_TLBI_IN_USE + 1);
     static const u32 AHAX_MMAP_SIZE = (AHAX_CONSTANT2M * AHAX_TLB2M_COUNT);

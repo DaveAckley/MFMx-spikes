@@ -574,6 +574,17 @@ class Blackhole:
         non-acking list); here: this chip's lamers."""
         return sorted(_mock.lamers.get(self.chip, set()))
 
+    def describePhaserSlots(self, tlbis):
+        """What host RAM holds in each TLBI's PHASER slot (the real one
+        snapshots 16 words); here: lamers hold the previous nonce (0)
+        and the rest the wanted one (1)."""
+        out = []
+        for t in tlbis:
+            n = 0 if t in _mock.lamers.get(self.chip, set()) else 1
+            out.append(f"seen {n} want 1 nonce {n} complete words"
+                       + " 00000000" * 16)
+        return out
+
     def setStep(self, j):
         if Step.UNINITTED < j <= Step.HAS_T6_CODE_RUNNING:
             if j != self.step:

@@ -1083,6 +1083,44 @@ namespace MFM {
     return ret;
   }
 
+  std::string OurTLBs::describePhaserSlot(u32 tlbi) {
+    AtomicScopeLock guard(mPhaseLock);
+    if (tlbi > AHAX_TLBI_L1_LAST_UNI) return "bad tlbi"; // FIRST_UNI is 0
+
+    // Snapshot the slot word by word (the tile may still write it)
+    constexpr u32 WORDS = sizeof(PhaserBlock) / 4;
+    const volatile u32 * slot = (const volatile u32 *)
+      mHostCommsMap.getHostBlockAddress(tlbi, BlockCode::BC_PHASER);
+    alignas(PhaserBlock) u32 snap[WORDS];
+    for (u32 i = 0; i < WORDS; ++i) snap[i] = slot[i];
+    const PhaserBlock & pb = *(const PhaserBlock *) snap;
+
+    TLBInfo & tinfo = getTLBInfo(tlbi);
+    const TCMarker h = pb.getHeader();
+    bool complete = h.isValid() && pb.isComplete(); // header first:
+                                                    // a junk size asserts
+    char buf[64];
+    std::string ret;
+    if (tinfo.mLastPhaseSeqnoSeen == U32_MAX)
+      snprintf(buf, sizeof buf, "seen - want %u", mPhaseSeqnoToMatch);
+    else
+      snprintf(buf, sizeof buf, "seen %u want %u",
+               tinfo.mLastPhaseSeqnoSeen, mPhaseSeqnoToMatch);
+    ret.append(buf);
+
+    snprintf(buf, sizeof buf, " nonce %u %s",
+             h.getPacketNonce(),
+             complete ? "complete" : (h.isValid() ? "TORN" : "NOHEADER"));
+    ret.append(buf);
+
+    ret.append(" words");
+    for (u32 i = 0; i < WORDS; ++i) {
+      snprintf(buf, sizeof buf, " %08x", snap[i]);
+      ret.append(buf);
+    }
+    return ret;
+  }
+
   u32 OurTLBs::updateOnPhase() {
     AtomicScopeLock guard(mPhaseLock);
     ++mUpdateOnPhaseCount;

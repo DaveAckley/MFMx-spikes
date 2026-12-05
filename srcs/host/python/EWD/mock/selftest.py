@@ -101,6 +101,11 @@ def scenario_bolt_dump():
     check("bolt dump: dump comes before the diagnosis slowscan",
           out.find("dumping on timeout") < out.find("diagnosing: slowscan"),
           out[-900:])
+    check("bolt dump: host slots summarized, lamers vs two that acked",
+          "host slots bh0 (want 1): lamers: nonce 0 complete x4; "
+          "acked: nonce 1 complete x2" in out
+          and out.find("host slots bh0") < out.find("dumping on timeout"),
+          out[max(0, out.find("TIMEOUT") - 200):][:900])
     # 'lamers': only the tiles that did not ack; abbreviated, case blind
     rc, out = run("boot\nstart\n" + FAST + "bolt du LA\nmock lamers 0 12 77 78 79\n"
                   "bolt timeout RUN_EVENTS 1\nshoot RUN_EVENTS 0\nwait 1.6\nquit\n")
