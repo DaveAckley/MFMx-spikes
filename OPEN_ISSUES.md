@@ -119,6 +119,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   have the tile itself re-send it) rather than rely on the host
   re-bolting.
 
+- SLOW EXIT after `quietbox shutdown: ok` (Liv, 2026-12-05, a 3.4 h
+  run): the stream showed NO DATA for 6+ minutes (the feed's pacer is a
+  daemon thread, so it runs until Python is gone).  Not yet known
+  which part: runsum (write_run_summary reads all 560 tile logs four
+  times plus all.mfmk; timed here: 30 s for 20261130-003637's 1.3 GB)
+  or the teardown after it (C++ objects, per-pixel histories, log
+  files, threads).  Next time: note whether the runsum line (ending
+  send-MFMX-<id>.tgz) has printed while it waits.
 - FLAKY native test ethlinks_test (2026-12-05, Claude's machine): one
   full run_native_tests.sh failed it (lines 381 'no longer Up', 386
   and 429 bringUpSeams not empty, 430 releaseIdlePorts), the next run
