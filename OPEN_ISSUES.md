@@ -59,9 +59,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (initiateWriteToHost: no completion check) went missing on one chip
   while the hubs' identical writes a little later landed.  Not
   separated by link-preflight resets (clean runs needed 1-2 too).
-  The leader (3) was the failing chip, but in 111403 the leader was
-  also 3 and chip 0 failed, so 'leader chip loses its acks' is out
-  (both leaders 3: a 1-in-4 coincidence, noted only).  `cycle retry`
+  Under ewsnap10 the NEW_LEADER argument is a Corner4 (MDist.h: 3 =
+  C4_NE), not a chip.  Both lost-acks freezes came in an NE cycle
+  (111403: NEW_LEADER(3,50) then RUN_EVENTS(50) lost; here NEW_LEADER
+  (3,1577) itself lost): maybe a 1-in-4 coincidence, maybe a clue --
+  compare what NE cycles ask of the EWPs with the other corners.
+  `cycle retry`
   was not tried here, but Liv has tried it on
   other freezes and it has never helped (see 'cycle retry' below).
   Liv thinks at least one more failed run exists; not yet looked
@@ -81,8 +84,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   the 30 chip-0 EWPs that log delivered a log car (host LOGBLK line,
   read from host RAM, which the tile wrote) every 30 s from before the
   bolt (366 s, 396 s; RUN_EVENTS(50) fired at ~385 s) until the end
-  (876 s), so the lost writes were one burst, as in 003637.  Leader at
-  scy 50 was chip 3 (NEW_LEADER(3,50)), not the failing chip 0.  No L1
+  (876 s), so the lost writes were one burst, as in 003637.  Scy 50
+  was an NE cycle (NEW_LEADER(3,50), corner 3 = C4_NE).  No L1
   dumps in that run dir.  NOT REPRODUCED in four reruns, all
   clean with 0 timeouts: 120208 (fourcorners, seed on chip 1), 123157,
   140320 and 145139 (ewsnap10, DReg placed on chip 0 by `seed hub at023
