@@ -194,8 +194,10 @@ Step 5 WRITTEN 2026-12-05 (Liv go-ahead), not yet run: `arcclk` (FORCE_AICLK / G
 the firmware facts and the step-by-step); now on OPEN_ISSUES 'Waiting on a QB run'.
 Later, if the clock work settles (Liv 2026-12-05): fold arcclk into mfmxctl (e.g. a `clock MHZ` option applied after its own
 `tt-smi -r` and before the T6s are released, read back into runsum), so there is no second process on the card and no
---no-chip-reset.  Also worth knowing what `tt-smi -r` really does (ARC reset message? PCIe reset? link retrain?): mfmxctl
-shells out to it at boot and in the link preflight; nobody has looked.
+--no-chip-reset.  What `tt-smi -r` does (read in the sources, ERISC_NOTES 9.24): per card a vendor config-space "interface
+timer" write (kernel CONFIG_WRITE), a wait for the config space to reset, a state restore that re-sends the ARC handshake,
+then pyluwen re-detects the chips; very likely a whole-ASIC restart (ARC and Ethernet firmware included), so a force is
+expected to be lost.
 Open: does the chip idle below 800 until GO_BUSY (unverified); what the other 800-valued tags (17..20) are; reading the ARC from a T6.  Memory note
 project-aiclk-ideas has the web findings.  Never write soft-reset on an ARC/DRAM/PCIe tile.
 

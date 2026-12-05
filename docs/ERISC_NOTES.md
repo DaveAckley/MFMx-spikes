@@ -764,3 +764,26 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   5. Then 1200, then 1300, one run each.  `--unforce` all four at the end (or a reset, if step 2 showed it clears).
 - Tested here: native `arcclk_mock` (force 1000 OK and mode 2, refused +500 step, refused 1500, unforce), also under ASan.
   The real message codes and word layout are from the firmware source only: hardware is the first test.
+
+### 9.24 What `tt-smi -r` does on this QB (read in the sources 2026-12-05, not traced on hardware)
+- Versions read (installed on the QB per 9.17): tt-smi v3.0.27 (tt_smi.py, tt_smi_backend.py), tt-tools-common v1.4.19 (the
+  minimum 3.0.27 pins; the installed one may be newer: reset_common/bh_reset.py, utils_common/tools_utils.py), tt-kmd tag
+  ttkmd-2.3.0 (1cef410, chardev.c, pcie.c, blackhole.c, ioctl.h).  NOT read: pyluwen/luwen 0.7.11 (Rust).  tt-smi main (6.x)
+  is a different code path (tt-umd WarmReset): do not read main for this box.
+- Path for `tt-smi -r` with no device list: pci_scan() (all cards) -> pci_board_reset -> BHChipReset().full_lds_reset(all):
+  1. For each card in turn: ioctl RESET_DEVICE flag CONFIG_WRITE (2).  In the kernel this is pcie_timer_interrupt(): two
+     config-space writes, 0x1 to vendor offset 0x934 (INTERFACE_TIMER_TARGET) and 0x11 to 0x930 (INTERFACE_TIMER_EN |
+     INTERFACE_FORCE_PENDING).  Not a PCIe bus reset; no ARC message (0x56 TRIGGER_RESET is only sent with reset_m3, never
+     here).  The firmware that acts on that timer is not in these repos.
+  2. One shared wait, up to 2 s, polling each card's PCI command register until bit 1 (memory space enable) reads 0, i.e.
+     until the card's config space has been reset.
+  3. For each card: RESET_DEVICE flag RESTORE_STATE (0): pci_restore_state, PCIe max payload size, then the driver's
+     init_hardware, which re-sends the ARC handshake (ASIC_STATE0 0xA0, SET_WDT_TIMEOUT 0xC1).
+  4. Re-detect: detect_chips_with_callback() -> pyluwen detect_chips_fallible(noc_safe=False), which prints the ARC / DRAM /
+     ETH status lines; any wait for ARC ready or Ethernet training is inside pyluwen (not read).  No explicit Ethernet
+     retrain anywhere.  Cards are done one at a time with one shared wait, not in parallel.
+- Reading: the config-space reset in step 2 and the ARC handshake in step 3 mean the endpoint, and very likely the whole ASIC
+  with the ARC firmware, restarts.  The Ethernet firmware restarts with it, which is why the links retrain after a reset (and
+  why the preflight's extra resets fix down links).  So a forced AICLK is expected to be LOST; 9.23 step 2 checks it.
+- For a later in-mfmxctl reset (DEFERRED_ISSUES AI clock entry): the same three ioctls on /dev/tenstorrent/N are all it
+  takes, but the wait for ARC ready and link training would have to be ours (pyluwen does it today).
