@@ -16,12 +16,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 - Lost-acks fix (2026-12-05, Bugs: FOURTH CASE): T6 acts on a PHASER
   bolt only when the block is complete, and the host fences its
-  multicast write of the bolt.  Both first compiled by the QB build.  Watch: no whole-chip EWP freezes over several multi-hour
-  runs (it was 4 in 12), and grep the tile logs for BOLTR_TORN to see
-  whether torn blocks still arrive (now harmlessly waited out).
-- runsum timing (72cb12f): runsum.txt's last section gives runsum's
-  start, its duration and the tile-log share.  Confirms the SLOW EXIT
-  speedup on the first full-length clean run.
+  multicast write of the bolt.  Both first compiled by the QB build.
+  Watch: no whole-chip EWP freezes over several multi-hour runs (it
+  was 4 in 12), and grep the tile logs for BOLTR_TORN to see whether
+  torn blocks still arrive (now harmlessly waited out).
+- runsum timing (72cb12f): works (first read on 20261205-122746, see
+  SLOW EXIT).  Still to see: a full-length clean run's numbers.
 - HOLD_AT_BIRTH laggard, init race fix (built 2026-11-27).  Cause: in
   HartTaskerPrivate::run a hart still walking an epoch's rows with its
   local copy hit the out-hart assert on a row naming a hart that had
@@ -56,7 +56,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   140 chip-0 tiles; runs-2026-12/tools/phaserl1.py) show the PHASER
   block at L1 0x40 complete on every tile, word 15 = 0202db2c.  So the
   EWPs sent a 64-byte block whose last word was still the old one, and
-  the L1 copy was fixed afterward.
+  the L1 copy was fixed afterward.  The ack never came in late: onPhases
+  still 35/140/140/140 2440 s after the freeze, at `q c` (the EWP sends
+  its ack once; host RAM kept the torn copy).
   Leading explanation: the host writes the bolt to every tile of a chip
   with ONE multicast `writeToWords` (firePHASER and shootPHASER, TLB
   AHAX_TLBI_L1_MULTI) with NO sfence.  The car path's
@@ -226,8 +228,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (20261205-032013, a1d4bcf, froze at 1.8 h, 1.6 GB of logs): start
   03:20:13 + elapsed 12161 s = 06:42:54, runsum.txt 06:44:43.8 (QB
   full-iso mtime), so <= 110 s from summary start to file vs ~414 s
-  for 3.0 GB before (~69 vs ~138 s/GB).  Confirm on a full-length
-  clean run, then CLOSED_ISSUES.
+  for 3.0 GB before (~69 vs ~138 s/GB).  Second, measured by runsum
+  itself (20261205-122746 quit with `q c` after its freeze, 1.72 h, log
+  883M; mfmxctl ce938b7 but runsum.py from 72cb12f, since the shutdown
+  imports runsum): started 14:11:10 = run start 12:27:46 + elapsed
+  6205 s, so nothing before it; took 69.4 s (tile logs 56.1 s); tgz
+  done 14:12:20.  Confirm on a full-length clean run, then
+  CLOSED_ISSUES.
 - FLAKY native test ethlinks_test (2026-12-05, Claude's machine): one
   full run_native_tests.sh failed it (lines 381 'no longer Up', 386
   and 429 bringUpSeams not empty, 430 releaseIdlePorts), the next run
