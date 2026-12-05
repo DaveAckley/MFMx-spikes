@@ -59,8 +59,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (initiateWriteToHost: no completion check) went missing on one chip
   while the hubs' identical writes a little later landed.  Not
   separated by link-preflight resets (clean runs needed 1-2 too).
-  The leader (3) was the failing chip; check the leader of 111403's
-  scy 50.  `cycle retry` was not tried here, but Liv has tried it on
+  The leader (3) was the failing chip, but in 111403 the leader was
+  also 3 and chip 0 failed, so 'leader chip loses its acks' is out
+  (both leaders 3: a 1-in-4 coincidence, noted only).  `cycle retry`
+  was not tried here, but Liv has tried it on
   other freezes and it has never helped (see 'cycle retry' below).
   Liv thinks at least one more failed run exists; not yet looked
   at.  Six other dave18/19/210 runs
@@ -74,9 +76,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   810 marks, no BCPBAD / `.pf`), yet the host never saw the returns
   (onPhases 35/140/140/140 for 400 s): the EWP -> host-RAM bolt write
   was lost, misplaced or overwritten for every chip-0 EWP at once.
-  initiateWriteToHost has no drop path in software; the post-freeze EWP
-  log lines came via slowscan (host reads), so they do not prove EWP
-  writes to the host still worked.  NOT REPRODUCED in four reruns, all
+  initiateWriteToHost has no drop path in software.  The EWP -> host
+  path still worked afterwards (Claude 2026-12-04, from the run dir):
+  the 30 chip-0 EWPs that log delivered a log car (host LOGBLK line,
+  read from host RAM, which the tile wrote) every 30 s from before the
+  bolt (366 s, 396 s; RUN_EVENTS(50) fired at ~385 s) until the end
+  (876 s), so the lost writes were one burst, as in 003637.  Leader at
+  scy 50 was chip 3 (NEW_LEADER(3,50)), not the failing chip 0.  No L1
+  dumps in that run dir.  NOT REPRODUCED in four reruns, all
   clean with 0 timeouts: 120208 (fourcorners, seed on chip 1), 123157,
   140320 and 145139 (ewsnap10, DReg placed on chip 0 by `seed hub at023
   1 9`; 285-293 cycles each).  One difference: 111403's link preflight
