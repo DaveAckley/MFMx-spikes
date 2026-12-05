@@ -15,8 +15,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 ## Waiting on a QB run
 
 - Lost-acks fix (2026-12-05, Bugs: FOURTH CASE): T6 acts on a PHASER
-  bolt only when the block is complete.  First compiled by the QB
-  build.  Watch: no whole-chip EWP freezes over several multi-hour
+  bolt only when the block is complete, and the host fences its
+  multicast write of the bolt.  Both first compiled by the QB build.  Watch: no whole-chip EWP freezes over several multi-hour
   runs (it was 4 in 12), and grep the tile logs for BOLTR_TORN to see
   whether torn blocks still arrive (now harmlessly waited out).
 - runsum timing (72cb12f): runsum.txt's last section gives runsum's
@@ -78,10 +78,11 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (header = ankle = footer), so a block still arriving is never acted
   on or echoed; a torn block it sees logs BOLTR_TORN:<seq> once per
   bolt in the tile log, so a QB run shows whether (and how often) the
-  late word happens.  Not done: a host sfence after the PHASER
-  `writeToWords` (or an ordered write, body then markers); with only
-  the T6 check, payload words landing after all three markers would
-  still slip through, which a fenced write would rule out.  See the
+  late word happens.  Host, too (Liv): shootPHASER and firePHASER keep
+  the bolt as ONE multicast `writeToWords` but follow it with an
+  sfence (flushPhaserWrite in OurTLBs.cpp), so no tail of the block
+  can sit in a write-combining buffer.  That does not order the words
+  within the block; the T6 completeness check covers that.  See the
   waiting list.
 - WHOLE-CHIP EWP ACKS LOST, THIRD CASE (20261205-032013, a1d4bcf,
   dave210: ewsnap10, `physics dreg`, ONE DReg on chip 0 hub at023, 80

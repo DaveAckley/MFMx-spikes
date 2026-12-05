@@ -885,6 +885,18 @@ namespace MFM {
 
   u8 OurTLBs::phaseIndex() const { return mShadowPHASER.getHeader().getPacketNonce(); }
 
+  // After the PHASER block's single multicast write: push it out of the
+  // write-combining buffers now.  Without this the tail of the block could
+  // sit in the CPU for tens of ms (20261205-122746: every chip-0 EWP echoed
+  // the bolt with the old footer).  The T6 side also waits for a complete
+  // block (T6PhaseLockedLoop::_boltDetectorNC).
+  static inline void flushPhaserWrite() {
+#if defined(__x86_64__) || defined(__i386__)
+    __builtin_ia32_sfence();
+#endif
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+  }
+
   void OurTLBs::shootPHASER(PhaserBolt::Cmd c, std::vector<s32> args) {
     BHTag tag(TagType::HOSTCT,mDevChipNum);
     HTprintf("%s OurTLBs::shootPHASER %u=%s+%u #%u\n",
@@ -929,6 +941,7 @@ namespace MFM {
              );
     pb.reinit(c);
     writeToWords(OurTLBs::AHAX_TLBI_L1_MULTI, T6_PHASER_ADDR, (u32*) &mShadowPHASER, sizeof(mShadowPHASER)/4);
+    flushPhaserWrite();
     resetOnPhase(mShadowPHASER.getHeader().getPacketNonce());
     spin = 0;
     u32 nowOnPhase;
@@ -998,6 +1011,7 @@ namespace MFM {
              PhaserBolt::phaserCmdName(pb.getCmd()));
     pb.reinit(c);
     writeToWords(OurTLBs::AHAX_TLBI_L1_MULTI, T6_PHASER_ADDR, (u32*) &mShadowPHASER, sizeof(mShadowPHASER)/4);
+    flushPhaserWrite();
     resetOnPhase(mShadowPHASER.getHeader().getPacketNonce());
     // No spin loop: caller polls onPhases() / getOnPhase()
   }
