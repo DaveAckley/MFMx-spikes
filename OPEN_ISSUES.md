@@ -60,7 +60,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   while the hubs' identical writes a little later landed.  Not
   separated by link-preflight resets (clean runs needed 1-2 too).
   The leader (3) was the failing chip; check the leader of 111403's
-  scy 50.  `cycle retry` was not tried.  Six other dave18/19/210 runs
+  scy 50.  `cycle retry` was not tried here, but Liv has tried it on
+  other freezes and it has never helped (see 'cycle retry' below).
+  Liv thinks at least one more failed run exists; not yet looked
+  at.  Six other dave18/19/210 runs
   (3.36 h each, ~3500 cycles, 0-1 nukes) were clean.
 - CHIP-0 EWP ACKS LOST (run 20261128-111403, ffa15bf: bytecode DReg +
   Res, `physics dreg`, policy ewsnap10, ONE seed on chip 0, autoseed
@@ -78,8 +81,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   140320 and 145139 (ewsnap10, DReg placed on chip 0 by `seed hub at023
   1 9`; 285-293 cycles each).  One difference: 111403's link preflight
   needed 5 extra chip resets; the reruns needed none.  Leave open as a
-  rare event; on a repeat, `cycle retry` before quitting, and note the
-  preflight.
+  rare event; on a repeat, note the preflight (`cycle retry` does not
+  help: see below).
+- `cycle retry` NEVER RECOVERS A FREEZE (Liv, 2026-12-04, several
+  tries over several runs): once a tile is a lamer it stays one -- the
+  T6 state machines do not come back from a re-sent bolt.  So a freeze
+  ends the run today; a fix has to keep the ack from being lost (or
+  have the tile itself re-send it) rather than rely on the host
+  re-bolting.
 
 - Single unexplained hang, fastframe10-12 (2026-11-25): at scy 3621,
   3.1 h in, the leader (bh2) went mostly silent; not investigated.  The
