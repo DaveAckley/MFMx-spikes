@@ -104,7 +104,16 @@ namespace MFM {
       spike = matches[1].str() + "-";
     }
     
-    hostlogdir = "/tmp/" + std::string(spike) + "MFMX-" + dt + "/";
+    // $MFMX_RUN_BASE picks the parent dir of the run dir (e.g. a disk
+    // dir that survives a reboot, for a run that may need one); unset
+    // or empty: /tmp as always, so the space comes back at boot.
+    std::string base = "/tmp/";
+    const char * envbase = getenv("MFMX_RUN_BASE");
+    if (envbase && envbase[0]) {
+      base = envbase;
+      if (base.back() != '/') base += '/';
+    }
+    hostlogdir = base + std::string(spike) + "MFMX-" + dt + "/";
     // create dirs to hold all the rest.
     std::filesystem::create_directories(hostlogdir+"tiles/"); // for T6TADR BHTags
     std::filesystem::create_directories(hostlogdir+"host/");  // for hc000 BHTags

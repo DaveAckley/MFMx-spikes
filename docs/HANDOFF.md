@@ -187,7 +187,10 @@ does a `dumpl1` by itself when a bolt times out, before the diagnosis slowscan:
 `chip` = all 140 tiles of each chip that has lamers (to compare lamers with
 tiles that acked; ~210 MB a chip), `lamers` = just the non-acking tiles; the
 console says where, and BOLT.txt gets a `DUMP #seq` line; the dumps stay in
-the run directory, not in the send-*.tgz; `zhd [all | restart on|off | break TAG,..]` shows the
+the run directory, not in the send-*.tgz (the run directory is /tmp/<spike>-MFMX-<date>-<time>/, wiped at boot:
+copy it after a freeze before anything that may hang the box; or start mfmxctl with MFMX_RUN_BASE=DIR in the
+environment to put the run directory under DIR instead, e.g. a disk dir for a run that may need a reboot; unset or
+empty = /tmp as always); `zhd [all | restart on|off | break TAG,..]` shows the
 health of each hub's compressed report stream (a desynced hub's tile freezes on
 screen while the hub runs; a desynced hub is asked to restart its stream unless
 `zhd restart off`; `zhd break` drops one byte on purpose, a test; see OPEN_ISSUES); `waitbolt [SECS]` runs ticks until the pending bolt settles (a new
