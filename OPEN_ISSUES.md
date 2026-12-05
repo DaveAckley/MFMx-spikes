@@ -85,7 +85,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   was not tried here, but Liv has tried it on
   other freezes and it has never helped (see 'cycle retry' below).
   Liv thinks at least one more failed run exists; not yet looked
-  at.  Six other dave18/19/210 runs
+  at.  20261204-233816 (dave210 on 27fcfe4 dirty, the first with
+  `bolt dump chip` armed) was clean too: 3508 cycles, 0 timeouts,
+  corners SE 855 SW 877 NW 909 NE 867.  Six other dave18/19/210 runs
   (3.36 h each, ~3500 cycles, 0-1 nukes) were clean.
 - CHIP-0 EWP ACKS LOST (run 20261128-111403, ffa15bf: bytecode DReg +
   Res, `physics dreg`, policy ewsnap10, ONE seed on chip 0, autoseed
@@ -119,14 +121,17 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   have the tile itself re-send it) rather than rely on the host
   re-bolting.
 
-- SLOW EXIT after `quietbox shutdown: ok` (Liv, 2026-12-05, a 3.4 h
-  run): the stream showed NO DATA for 6+ minutes (the feed's pacer is a
-  daemon thread, so it runs until Python is gone).  Not yet known
-  which part: runsum (write_run_summary reads all 560 tile logs four
-  times plus all.mfmk; timed here: 30 s for 20261130-003637's 1.3 GB)
-  or the teardown after it (C++ objects, per-pixel histories, log
-  files, threads).  Next time: note whether the runsum line (ending
-  send-MFMX-<id>.tgz) has printed while it waits.
+- SLOW EXIT after `quietbox shutdown: ok` is RUNSUM (20261204-233816,
+  3.35 h, 3.0 GB of logs): shutdown began 02:59:24 (LIVEAER FINAL),
+  runsum.txt was written 03:06:18, and Liv saw NO DATA pass 371 s after
+  the shutdown line, so ~6-7 min of the wait is write_run_summary.  It
+  reads all 560 tile logs in full four times (hub_marks,
+  physics_timing, cache_and_stack, bench_timing) plus all of all.mfmk
+  (lamer_failures, grep); here the same took 30 s for 1.3 GB, so the QB
+  is far slower at it (or reads cold).  Meanwhile the feed's daemon
+  pacer streams NO DATA.  Fix ideas (needs Liv's go-ahead): one pass
+  over the tile logs for all four sections; skip the all.mfmk scans
+  when there was no timeout; close the feed before the summary.
 - FLAKY native test ethlinks_test (2026-12-05, Claude's machine): one
   full run_native_tests.sh failed it (lines 381 'no longer Up', 386
   and 429 bringUpSeams not empty, 430 releaseIdlePorts), the next run
