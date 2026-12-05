@@ -148,8 +148,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   twice for hub marks they never have), one regex per line; output
   byte-identical on 20261127-122216, 20261128-111403 and
   20261130-003637, the last 27.5 s -> 9.0 s here.  The all.mfmk scans
-  already ran only after a timeout or with --grep.  Expect ~2-3 min on
-  the QB instead of ~7: confirm on the next run, then CLOSED_ISSUES.
+  already ran only after a timeout or with --grep.  First QB number
+  (20261205-032013, a1d4bcf, froze at 1.8 h, 1.6 GB of logs): start
+  03:20:13 + elapsed 12161 s = 06:42:54, runsum.txt 06:44:43.8 (QB
+  full-iso mtime), so <= 110 s from summary start to file vs ~414 s
+  for 3.0 GB before (~69 vs ~138 s/GB).  Confirm on a full-length
+  clean run, then CLOSED_ISSUES.
 - FLAKY native test ethlinks_test (2026-12-05, Claude's machine): one
   full run_native_tests.sh failed it (lines 381 'no longer Up', 386
   and 429 bringUpSeams not empty, 430 releaseIdlePorts), the next run
