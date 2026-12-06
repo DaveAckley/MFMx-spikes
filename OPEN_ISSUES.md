@@ -268,7 +268,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   exchange packets (`.xe`), eth-seam traffic (seam counters), and NoC
   bytes: first ESTIMATED (counts x message sizes, labeled so), later
   MEASURED from the NIU hardware counters read by the host at the end
-  of a run (register map to look up).
+  of a run (register map to look up).  LOCALITY (Liv): split bytes and
+  byte-hops (bytes x NoC hops, the standard measure) by class: local
+  (hub <-> its EWPs), on-chip long (hub <-> hub exchanges), chip to
+  chip (eth seams), host (PCIe); headline 'N% of bytes moved at most K
+  hops'.  Hops from both ends' NoC coords (dimension-order routing;
+  check whether the BH NoC wraps).
 
 - Loadable physics: choosing among several physics at start (Liv
   wants the option kept; one loads today, CLOSED_ISSUES 2026-11-28).
