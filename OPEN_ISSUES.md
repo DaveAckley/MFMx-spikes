@@ -269,7 +269,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   QB-to-QB link, like the paper's HP65).  Per-card numbers may be
   quoted too, labeled as cheating (card mass unknown).  AER is tile-
   free: AERse 1.44 for DReg at 800 is past the paper's hoped-for
-  'alpha_s = 1 for DReg' (AERre to compare).
+  'alpha_s = 1 for DReg' (AERre to compare).  FRAMING (Liv): indefinite
+  scalability is an admissibility test (grow arbitrarily large with
+  no significant reengineering, given only space, power, cooling and
+  tiles); Table 1 numbers are 'ilities' of an admissible machine.  One
+  QB is not yet admissible (no QB-to-QB link: PCV 0), so quote its
+  numbers as what a QB tiling would score; wall power for PPE then
+  includes the cooling (fans, PSU) that card telemetry misses.
 
 - Loadable physics: choosing among several physics at start (Liv
   wants the option kept; one loads today, CLOSED_ISSUES 2026-11-28).
