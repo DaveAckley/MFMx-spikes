@@ -762,6 +762,17 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   (MHz, 200..2000 accepted, else 800 as before) and says so on stderr and in the log (`chip N AI clock M MHz from
   ...`, ` AICLK M MHz`).  A clock change after load (a firmware throttle) is not seen; the hubs' `.ck` mark (9.20)
   shows the clock they really run at.  First compile: the QB build.
+- FIRST 1350 RUN FAILED AT BOOT (20261206-004554): busy set beforehand needs `--no-chip-reset`, and then the link
+  preflight cannot reset: 6 of 32 ends not Up (normal boots often need a second reset too).  So mfmxctl now does it:
+  `clock busy` (command file, after boot and its preflight, before `start`; refused after start) runs `arcclk --dev N
+  --busy` on every chip of the layout (machine_clock.py; arcclk is built with g++ into srcs/host/tools/probes on first
+  use or when its source is newer).  A failure on any chip releases all and raises.  `clock idle` releases every chip;
+  `clock` reads sysfs tt_aiclk (safe during a run).  Idle is reached on every exit short of kill -9: the last step of
+  Machine.shutdown (mfmxctl's finally: quit, --script-exit, abort-on-error, exceptions, SIGTERM/SIGHUP, EOF), plus an
+  atexit hook for anything still busy.  A chip reset (`chipreset`) clears the busy record.  Output lines go to
+  misc/<prefix>-CLOCK.txt; `status` shows `AI clock: ...`.  Mock: arcclk --mock as firmware 18.8, one state file per
+  chip; selftest `clock` covers busy, refusal after start, and release on quit, abort and SIGTERM.  Using arcclk while
+  mfmxctl holds the devices open is new on hardware (nothing else uses the ARC queues at that point).
   Session: `./arcclk_session.sh --busy` (same steps with GO_BUSY; `--busy --leave` leaves every card busy for a
   `--no-chip-reset` run); the soak now stops and releases if any card reaches 70 C.  Options instead of env vars:
   `--mock`, `--mock-fw 18` (fake 18.8 cards), `--soak S`, `--outdir DIR`.  Mock dry runs done here both ways.

@@ -235,6 +235,7 @@ def main(argv=None):
                 layout=args.layout, link_wait=args.link_wait,
                 link_resets=args.link_resets,
                 link_linger=args.link_linger, physics=args.physics)
+    m.clock_mock = args.mock             # `clock` drives arcclk --mock
     dw = args.dwell if len(args.dwell) > 1 else args.dwell * 2
     cyc = SuperCycle(m, sh.say, dwell=tuple(dw[:2]), first_leader=args.first_leader)
     m.scy_fn = lambda: cyc.scy          # the stream's LIVE line shows it

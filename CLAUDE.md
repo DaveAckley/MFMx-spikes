@@ -189,7 +189,8 @@ Builds and tests:
   GET_AICLK), arcclk (host fmax cap + GO_BUSY, needs firmware 19.8+;
   `--busy` = GO_BUSY alone, for the QB's 18.8; acts only on firmware
   versions it knows; NEVER FORCE_AICLK, Liv: forcing turns off every
-  firmware limit): ERISC_NOTES 9.17-9.24.
+  firmware limit): ERISC_NOTES 9.17-9.24.  In a run: mfmxctl `clock
+  busy` before `start`; the shutdown always idles (machine_clock.py).
 - srcs/host/tools/tests/run_native_tests.sh  all native tests (ASAN=1, name
   filter).  mock selftest: srcs/host/python/EWD/mock/selftest.py.
 - HUB GEOMETRY has ONE source, DemoGlobal.h (Python mirror
@@ -244,7 +245,7 @@ tile), `decay TYPE`;
 step|repeat|holdat|waitpause` [CYCLE HOLDAT / WAITPAUSE]; `zoom
 auto|off|SCALE|region|specks|map`, `zoom shrink on` [ZOOM]; `grid
 on|off|edges`; `feed on`; `zhd [all|restart|break]`; `notch ...`;
-`status`; `quit close`.  Commands live in srcs/host/python/EWD/cmd_*.py
+`status`; `clock [busy|idle]`; `quit close`.  Commands live in srcs/host/python/EWD/cmd_*.py
 [PYTHON CLEANUP].
 
 Hub diagnostics and analysis scripts:

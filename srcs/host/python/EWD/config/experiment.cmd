@@ -1,18 +1,19 @@
-# EXPERIMENT: AI clock 1350 (arcclk --busy), dave210 seeding, policy ewsnap10, shortcut (AERse), ~31 min
+# EXPERIMENT: AI clock 1350 (clock busy), dave210 seeding, policy ewsnap10, shortcut (AERse), ~31 min
 # First run with the cards busy at the firmware fmax, 1350 MHz instead
 # of 800 (ERISC_NOTES 9.23).  Same setup and seeding as dave210 (80
 # DRegs, 10 on each of 8 hubs of chips 0 and 1), but six 5-minute
 # blocks instead of six 2000 s ones.
-# BEFORE: box idle, then in srcs/host/tools/probes
-#   ./arcclk_session.sh --busy --leave      (all four cards at 1350)
-# Run it WITH --no-chip-reset (a chip reset puts the cards back to 800):
-#   python mfmxctl.py --layout seam4 --boot --no-chip-reset -s config/experiment.cmd --script-exit --abort-on-error
-# Expect: four `chip N AI clock 1350 MHz from /sys/...` lines at boot
-# (DEFAULT or 800 means that card is not busy); in runsum.txt
-# `hub AI clock at init (.ck, MHz): 1350 x140`.  Compare cycles/h and
-# AERse with the 800 MHz dave210 runs (20261205-141809, -203819: about
-# 1040 cycles/h, AERse 1.44 once the box has filled).
-# AFTER: ./arcclk --dev N --release for N = 0..3 (or tt-smi -r).
+# `clock busy` (below, after boot and its link preflight, before
+# `start`) sends GO_BUSY to every card with arcclk (built on first use);
+# the shutdown always puts them back to idle.  No --no-chip-reset.
+# Always run as:
+#   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
+# Expect: `bh0: OK: busy, running 1350 MHz (the firmware fmax)` for
+# bh0..bh3, then four `chip N AI clock 1350 MHz from /sys/...` lines at
+# start; at the end `AI clock idle: bh0: released: idle ...`; in
+# runsum.txt `hub AI clock at init (.ck, MHz): 1350 x140`.  Compare
+# cycles/h and AERse with the 800 MHz dave210 runs (20261205-141809,
+# -203819: about 1040 cycles/h, AERse 1.44 once the box has filled).
 # IF IT FREEZES: as before, `quit close` and send the run directory
 # with dumps/.
 # The first comment line above is the experiment's name in runsum.txt.
@@ -25,6 +26,7 @@ autoseed off
 decay 9
 dwell 2 4
 physics dreg
+clock busy
 start
 feed on
 zoom auto

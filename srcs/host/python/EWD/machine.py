@@ -29,12 +29,14 @@ from machine_util import (AER_LABELS, CACHE_POLICIES, DEFAULT_E1IMAGE,
 from machine_bolts import (Bolt, BoltMixin, DEFAULT_TIMEOUTS,
                            FALLBACK_TIMEOUT)
 from machine_boot import BootMixin
+from machine_clock import ClockMixin
 from machine_seams import SeamMixin
 from machine_watch import WatchMixin
 from machine_frames import FrameMixin
 
 
-class Machine(BootMixin, SeamMixin, WatchMixin, FrameMixin, BoltMixin):
+class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
+              BoltMixin):
     """The MFMx-facing machine: state, boot, bolts, monitoring and frames
     (the methods live in the machine_*.py mixins)."""
 
@@ -99,6 +101,10 @@ class Machine(BootMixin, SeamMixin, WatchMixin, FrameMixin, BoltMixin):
         self.bolt_seq = 0
         self.scan_count = 0
         self.last_scan = None
+        self.clock_busy = set()              # chips mfmxctl made busy (`clock`)
+        self.clock_mock = False              # arcclk --mock (mfmxctl --mock)
+        self.arcclk_bin = None               # None: build/find it (machine_clock)
+        self.clock_atexit = False            # atexit release registered
 
     # ---- logging ---------------------------------------------------------------
     def logkt(self, key, text):              # RTMPFeed/FontCache call this
@@ -119,6 +125,7 @@ class Machine(BootMixin, SeamMixin, WatchMixin, FrameMixin, BoltMixin):
         lines.append(f"cache elision: {'on' if self.elide else 'off'}")
         lines.append(f"autoseed: {self.autoseed_report()}")
         lines.append(f"physics: {self.physics_report()}")
+        lines.append(f"AI clock: {self.clock_report()}")
         lines.append(f"booted: configured={self.configured} inited={self.inited} "
                      f"api={'async' if self.async_api else 'firePHASER' if self.has_fire_phaser else 'legacy' if self.inited else '-'}")
         if self.bhs:

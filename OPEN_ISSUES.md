@@ -57,8 +57,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   FIRST TRY FAILED at boot (20261206-004554): link preflight, 6 of 32
   ends not Up and no reset allowed (--no-chip-reset).  Normal boots
   often need a second reset too (20261205-141809: 30/32, then 32/32),
-  so busy-before-mfmxctl is fragile: busy belongs after the preflight
-  and before `start` (e.g. a command-file `clock busy`; go-ahead).
+  so busy-before-mfmxctl is fragile.  DONE: mfmxctl `clock busy`
+  (after boot, before `start`; the shutdown always idles).  Next:
+  config/experiment.cmd as is (no --no-chip-reset), check its
+  `bh0: OK: busy, running 1350` lines and the end's `AI clock idle`.
   Afterwards `./arcclk --dev N --release` (or tt-smi -r).  Never
   force.  ERISC_NOTES 9.23.
 

@@ -204,7 +204,8 @@ class BootMixin:
         if not self.do_reset:
             return "chip reset skipped"
         r = subprocess.run([self.tt_smi, "-r"])
-        return f"tt-smi -r exit {r.returncode}"
+        note = self.clock_reset_done()       # the reset undid `clock busy`
+        return f"tt-smi -r exit {r.returncode}" + (f"; {note}" if note else "")
 
     def _seam_ends(self):
         """Every (chip, ethx) end of every declared seam link, sorted."""
@@ -478,4 +479,6 @@ class BootMixin:
                 step("close chips", self.close)
         if self.qb is not None and hasattr(self.qb, "shutdown"):
             step("quietbox shutdown", self.qb.shutdown)
+        if self.clock_busy:                  # last: never leave a card busy
+            step("AI clock idle", self.clock_idle_all)
         return "\n".join(out)

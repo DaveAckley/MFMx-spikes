@@ -63,6 +63,15 @@ def c_physics(ctx, a):
     return f"physics: {m.physics_report()} (applied at next 'start')"
 
 
+def c_clock(ctx, a):
+    """clock [busy|idle]: the AI clock (machine_clock.py)."""
+    m = ctx.m
+    if not a:
+        return m.clock_read() + f"\nAI clock: {m.clock_report()}"
+    what = kw(a[0], ("busy", "idle"), "clock option")
+    return m.clock_busy_all() if what == "busy" else m.clock_idle_all()
+
+
 def c_events(ctx, a):
     m = ctx.m
     from machine import EVENT_MODES, parse_events
@@ -299,6 +308,11 @@ def register(ctx):
         "the cross build writes it, or a path) for images whose config "
         "says physics = true; none = their "
         "compiled-in one (before 'start')")
+    sh.command("clock", partial(c_clock, ctx),
+        "clock [busy|idle]: show each chip's AI clock (sysfs); busy = every "
+        "chip to the firmware fmax (arcclk --busy, firmware limits stay, "
+        "never forced; after boot, before 'start'); idle = back to 800.  "
+        "The shutdown always idles (ERISC_NOTES 9.23)")
     sh.command("events", partial(c_events, ctx),
         "events [shortcut|honest]: show/set the AER mode (before 'start')")
     sh.command("elide", partial(c_elide, ctx),

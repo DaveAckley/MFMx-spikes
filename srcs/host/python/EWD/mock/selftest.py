@@ -1142,6 +1142,56 @@ def scenario_runsum():
           "none in 2 tile logs" in torn, torn)
 
 
+def scenario_clock():
+    """clock busy/idle (machine_clock.py, arcclk --mock as firmware 18.8):
+    busy after boot, refused after start, and idle on the way out
+    whichever way that is (quit, an aborted command file, SIGTERM)."""
+    rc, out = run("boot\nclock busy\nstatus\nclock\nstart\nclock busy\n"
+                  "quit\n")
+    check("clock: busy reaches the firmware fmax on every chip",
+          "bh0: OK: busy, running 1350 MHz (the firmware fmax)" in out
+          and "clock: busy on every chip" in out, out[-1500:])
+    check("clock: status and 'clock' show it",
+          "AI clock: busy on bh0" in out
+          and "AICLK 1350 (mock) MHz  (busy, set by mfmxctl)" in out,
+          out[-1500:])
+    check("clock: busy refused once 'start' has run",
+          "'start' already wrote the clock" in out, out[-1500:])
+    check("clock: quit releases every chip",
+          "AI clock idle: bh0: released: idle" in out and rc == 0,
+          out[-1500:])
+
+    d = tempfile.mkdtemp(prefix="selftest-cmd-")
+    f = os.path.join(d, "t.cmd")
+    with open(f, "w") as fh:
+        fh.write("clock busy\nno_such_command\nstart\n")
+    rc, out = run("", extra_args=("--boot", "-s", f, "--script-exit",
+                                  "--abort-on-error"))
+    check("clock: an aborted command file still releases",
+          rc == 1 and "AI clock idle: bh0: released: idle" in out,
+          out[-1500:])
+
+    with open(f, "w") as fh:
+        fh.write("clock busy\nwait 60\n")
+    env = dict(os.environ, MFMX_MOCK_API="async", PYTHONUNBUFFERED="1",
+               MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
+    p = subprocess.Popen([sys.executable, CTL, "--mock", "--boot", "-s", f,
+                          "--script-exit"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, env=env)
+    seen = []
+    t0 = time.monotonic()
+    for line in p.stdout:
+        seen.append(line)
+        if "clock: busy on every chip" in line or time.monotonic() - t0 > 60:
+            break
+    p.send_signal(signal.SIGTERM)
+    rest, _ = p.communicate(timeout=60)
+    out = "".join(seen) + rest
+    check("clock: SIGTERM mid-run still releases",
+          "AI clock idle: bh0: released: idle" in out, out[-1500:])
+
+
 def scenario_notch():
     """notch on: a corner square that empties is logged, named by its
     owner hub, pauses the cycle with notch hold on, and lands in runsum."""
