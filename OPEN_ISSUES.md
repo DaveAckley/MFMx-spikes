@@ -19,9 +19,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   multicast write of the bolt.  Both first compiled by the QB build.
   Watch: no whole-chip EWP freezes over several multi-hour runs (it
   was 4 in 12), and grep the tile logs for BOLTR_TORN to see whether
-  torn blocks still arrive (now harmlessly waited out).
-- runsum timing (72cb12f): works (first read on 20261205-122746, see
-  SLOW EXIT).  Still to see: a full-length clean run's numbers.
+  torn blocks still arrive (now harmlessly waited out).  Run 1 of
+  several: 20261205-141809 (ea87e38, 3.36 h, 3488 cycles, 0 timeouts,
+  RUN_EVENTS max 0.252 s).  BOLTR_TORN is unknown: it is an EWP
+  LOGPTAG, so it lands in tiles/*.mfmk, and the send tgz carries only
+  all.mfmk's tail (host lines).  Fix in code, not workflow: have
+  runsum count BOLTR_TORN marks from the tile logs (needs go-ahead).
 - HOLD_AT_BIRTH laggard, init race fix (built 2026-11-27).  Cause: in
   HartTaskerPrivate::run a hart still walking an epoch's rows with its
   local copy hit the out-hart assert on a row naming a hart that had
@@ -210,31 +213,6 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   have the tile itself re-send it) rather than rely on the host
   re-bolting.
 
-- SLOW EXIT after `quietbox shutdown: ok` is RUNSUM (20261204-233816,
-  3.35 h, 3.0 GB of logs): shutdown began 02:59:24 (LIVEAER FINAL),
-  runsum.txt was written 03:06:18, and Liv saw NO DATA pass 371 s after
-  the shutdown line, so ~6-7 min of the wait is write_run_summary.  It
-  reads all 560 tile logs in full four times (hub_marks,
-  physics_timing, cache_and_stack, bench_timing) plus all of all.mfmk
-  (lamer_failures, grep); here the same took 30 s for 1.3 GB, so the QB
-  is far slower at it (or reads cold).  Meanwhile the feed's daemon
-  pacer streams NO DATA.  SPEEDUP DONE 2026-12-05 (Liv: speed it up,
-  leave the feed timing alone): runsum.scan_tiles reads each tile log
-  once for all four sections (they read them five times; EWP logs
-  twice for hub marks they never have), one regex per line; output
-  byte-identical on 20261127-122216, 20261128-111403 and
-  20261130-003637, the last 27.5 s -> 9.0 s here.  The all.mfmk scans
-  already ran only after a timeout or with --grep.  First QB number
-  (20261205-032013, a1d4bcf, froze at 1.8 h, 1.6 GB of logs): start
-  03:20:13 + elapsed 12161 s = 06:42:54, runsum.txt 06:44:43.8 (QB
-  full-iso mtime), so <= 110 s from summary start to file vs ~414 s
-  for 3.0 GB before (~69 vs ~138 s/GB).  Second, measured by runsum
-  itself (20261205-122746 quit with `q c` after its freeze, 1.72 h, log
-  883M; mfmxctl ce938b7 but runsum.py from 72cb12f, since the shutdown
-  imports runsum): started 14:11:10 = run start 12:27:46 + elapsed
-  6205 s, so nothing before it; took 69.4 s (tile logs 56.1 s); tgz
-  done 14:12:20.  Confirm on a full-length clean run, then
-  CLOSED_ISSUES.
 - FLAKY native test ethlinks_test (2026-12-05, Claude's machine): one
   full run_native_tests.sh failed it (lines 381 'no longer Up', 386
   and 429 bringUpSeams not empty, 430 releaseIdlePorts), the next run

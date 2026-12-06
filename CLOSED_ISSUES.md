@@ -11,6 +11,19 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-05  SLOW EXIT after `quietbox shutdown: ok` (runsum speedup)
+
+- Cause: write_run_summary read all 560 tile logs four times; on a
+  3.35 h run with 3.0 GB of logs (20261204-233816) it took ~414 s,
+  with the feed sending NO DATA meanwhile.
+- Fix: runsum.scan_tiles reads each tile log once for all four
+  sections, one regex per line; output byte-identical on three old
+  runs.  runsum now times itself (`runsum timing` section, 72cb12f).
+- QB numbers: 20261205-122746 (log 883M) 69.4 s, tile logs 56.1 s;
+  full-length clean 20261205-141809 (3.36 h, log 3.0G) 179.1 s, tile
+  logs 178.6 s.  So ~2.3x faster at the same log size (~60 s/GB); the
+  remaining three minutes are reading the tile logs.
+
 ## 2026-12-05  Occupied-only live AERse and `dwell 2 4` seen on the QB
 
 - Live AERse (dd08484): the `[140/N] AERse:` line works on the QB.  With
