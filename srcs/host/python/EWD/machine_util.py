@@ -144,11 +144,28 @@ def parse_policy(text):
 
 EVENT_MODES = ("shortcut", "honest")
 
-# The overlay's name for the event counting method: AER + a suffix that
-# says what happens to EMPTY draws (not "honest"/"cheating"): "se" =
-# Shortcut Empties (credited as free events), "re" = Run Empties (shipped
-# and run like any other event).
-AER_LABELS = {"shortcut": "AERse", "honest": "AERre"}
+# The live AER's name (Liv 2026-12-06): AER_<grid>, the subscript naming
+# the grid (AER_is indefinitely scalable, AER_16K over 16K sites, AER_HD
+# over 1920x1080, the QB's target), and a prefix for the counting method:
+# none = honest (empties shipped and run like any other event: the plain,
+# comparable AER; was "AERre"), "s" = shortcut (empty draws credited as
+# free events; was "AERse").
+AER_PREFIXES = {"shortcut": "s", "honest": ""}
+
+
+def aer_grid_tag(sites):
+    """HD for the full 1920x1080, else the site count: 518K, 1.04M."""
+    from HubGeometry import DEMO_GLOBAL_GRID_WIDTH, DEMO_GLOBAL_GRID_HEIGHT
+    if sites == DEMO_GLOBAL_GRID_WIDTH * DEMO_GLOBAL_GRID_HEIGHT:
+        return "HD"
+    if sites >= 1000000:
+        return "%.3gM" % (sites / 1e6)
+    return "%dK" % round(sites / 1000.0)
+
+
+def aer_name(events, sites):
+    """'AER_HD', 'sAER_518K', ... (AER_PREFIXES, aer_grid_tag)."""
+    return f"{AER_PREFIXES.get(events, '')}AER_{aer_grid_tag(sites)}"
 
 
 def parse_events(text):

@@ -22,7 +22,7 @@ from zoomview import ZoomView
 
 # Re-exported here: the commands, the sequencer and the selftest take these
 # from `machine`, wherever they now live.
-from machine_util import (AER_LABELS, CACHE_POLICIES, DEFAULT_E1IMAGE,
+from machine_util import (AER_PREFIXES, CACHE_POLICIES, DEFAULT_E1IMAGE,
                           ETH_DIRS, EVENT_MODES, NullFeed, b36, fmt_ints,
                           leximit, parse_ethseams, parse_events, parse_policy,
                           parse_tile_range, parse_tile_tag)

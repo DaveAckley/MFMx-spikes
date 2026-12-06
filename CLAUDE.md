@@ -175,7 +175,12 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   timing, code cache and stack, microbenchmark, corner notches, lamers
   (on a bolt timeout), trouble lines, runsum's own start time and
   duration (srcs/host/python/EWD/runsum.py).
-- Experiments use `events shortcut` (AERse) unless studying AER itself
+- AER NAMES (Liv 2026-12-06): AER_<grid>, the subscript is the grid
+  (AER_is indefinitely scalable, AER_16K, AER_HD = 1920x1080, the QB),
+  the prefix the counting method: plain AER_HD = honest (`events
+  honest`; was AERre), sAER_HD = shortcut (empties free; was AERse).
+  Typeset as a real subscript where possible; `_` in plain text.
+- Experiments use `events shortcut` (sAER) unless studying AER itself
   [NO AER CHEATING mode]; AER comparisons need no nukes and equal length.
 - The host loads raw .bin images (L1 from address 0), never ELF.
 - Never kill a run with -9 (a hung mfmxctl blocks tt-smi and can leave
@@ -254,7 +259,7 @@ on|off|edges`; `feed on`; `zhd [all|restart|break]`; `notch ...`;
 Hub diagnostics and analysis scripts:
 - scripts/aer/aer.py (AER from `.es`/`.ev`), live AER on the stream
   [LIVE AER] (LiveAER.py: last 1 min, 5 min, since `cycle start`;
-  `[hubs/occupied] AERse:`, the mean over occupied hubs only, Liv
+  `[hubs/occupied] sAER_HD:`, the mean over occupied hubs only, Liv
   2026-11-28; since 2026-12-06 the since-start figure is POOLED over
   occupied intervals, so a nuke's empty hubs stop counting: not
   comparable with older runs' third figure; overlay, status and logs
@@ -269,19 +274,18 @@ Hub diagnostics and analysis scripts:
 - Claude's own memory notes live outside the repo
   (~/.claude/projects/.../memory/); the repo docs are the durable record.
 
-## 4. WHERE THINGS STAND (2026-11-28)
+## 4. WHERE THINGS STAND (2026-12-06)
 
 The work is the BytePhys bytecode physics on the EWPs
-(physics/BYTEPHYS.md).  A phys loads at start (`physics dreg`): DReg
-and Res, written in xulam, run and spread on the QB (runs 120208 to
-145139, 0 timeouts).  Bytecode FB1/FB4 run at 3.39x / 2.88x native
-(run 20261127-224448); cached calls cost 43 cycles per insn.  The
-repo was cleaned up (physics/ top level, CMake builds the phys, no
-generated files committed) and is GPL-3.0-or-later.  Live AERse is
-the occupied-hub mean.  Every experiment: config/experiment.cmd,
-`events shortcut`, `policy fourcorners` (ewsnap10 while chasing the
-lost-acks freeze), `elide on`, `dwell 2 4` (Liv 2026-11-28; 4 8 dated
-from slow consensus).  Health: clean boots (HOLD_AT_BIRTH fix, 18 so
-far), 0 bolt timeouts, consensus ~0.13 s, 140 report streams with 0
-desynced, feed 150 frames per 30 s.  What first worked when:
-MILESTONES.md.  Proven history in detail: CLAUDE_ARCHIVE.md section 4.
+(physics/BYTEPHYS.md): `physics dreg` loads DReg and Res (xulam) at
+start.  Since 2026-12-06 runs can go at 1350 MHz (`clock busy` before
+`start`; the shutdown idles): DReg reaches 1.54 AER_HD (honest) and
+2.45 sAER_HD vs 0.915 / 1.44 at 800, the clock ratio.  The lost-acks
+freeze fix (T6 waits for a complete PHASER block, host sfence) has five
+clean runs and no torn bolts so far.  Every experiment:
+config/experiment.cmd, `events shortcut` unless AER is the subject,
+`policy ewsnap10` (fourcorners otherwise), `elide on`, `dwell 2 4`.
+Health: 0 bolt timeouts, consensus ~0.14 s, 140 report streams with 0
+desynced, feed 150 frames per 30 s.  runsum reports torn bolts, hub
+clocks and card temp/power.  What first worked when: MILESTONES.md.
+Proven history in detail: CLAUDE_ARCHIVE.md section 4.

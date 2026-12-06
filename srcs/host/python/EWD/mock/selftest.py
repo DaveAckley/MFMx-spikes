@@ -796,18 +796,28 @@ def scenario_feed_command():
     check("feed: 'feed on' enables frames", "feed on:" in out and "frame tick on" in out, out[-500:])
     # live mAER: the mock MFMx has a fake snapshot; status shows the line
     _rc, lout = run("boot\nstart\nfeed on\nwait 2.5\nstatus\nquit\n")
-    check("live: status shows the AER line", "live: [2/" in lout and "] AERse: " in lout, lout[-600:])
+    # one chip (the mock's default layout) is a quarter of HD: 518K sites
+    check("live: status shows the AER line, named for the grid",
+          "live: [2/" in lout and "] sAER_518K: " in lout, lout[-600:])
     check("live: hubs counted", "live: [2/" in lout, lout[-600:])
     check("live: final figures logged at shutdown",
           "live AER final: [2/" in lout, lout[-600:])
     # occupied-hub figures (4-field snapshot: [hubs/occupied]) and 'since cycle start'
     _rc, cout = run("boot\nstart\ncycle start\nwait 3.0\nstatus\ncycle stop\nquit\n")
     import re as _re
-    mm = _re.search(r"live: \[2/\d+\] AERse: (\S+), (\S+), (\S+)", cout)
+    mm = _re.search(r"live: \[2/\d+\] sAER_518K: (\S+), (\S+), (\S+)", cout)
     check("live: occupied figures shown, 'since cycle start' filled",
           mm is not None and mm.group(3) != "--",
           cout[-700:])
     check("feed: 'feed off' stops the tick", "feed frames stopped" in out and rc == 0, out[-500:])
+    # the AER names: the grid in the subscript, the counting method as
+    # a prefix (honest plain, shortcut 's')
+    sys.path.insert(0, EWD)
+    from machine_util import aer_name
+    names =[aer_name("honest", 1920 * 1080), aer_name("shortcut", 1920 * 1080),
+             aer_name("honest", 518400), aer_name("shortcut", 1036800)]
+    check("live: AER names", names == ["AER_HD", "sAER_HD", "AER_518K",
+                                       "sAER_1.04M"], names)
 
 
 def scenario_events_mode():

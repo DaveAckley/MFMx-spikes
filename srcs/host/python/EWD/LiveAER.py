@@ -36,7 +36,7 @@ window_maer() and start_maer() still give the every-hub mean by default
 (occupied=True for the other).
 
 text() is the one line, on the overlay, in status and in the logs:
-'[140/37] AERse: 1.52, 1.50, 1.49' (hubs reporting / occupied hubs, then
+'[140/37] sAER_HD: 1.52, 1.50, 1.49' (hubs reporting / occupied hubs, then
 the occupied figures).
 """
 import collections
@@ -232,12 +232,13 @@ class LiveAER:
 
     def text(self, label="AER"):
         """The live AER line, '' until any hub has reported:
-        '[140/37] AERse: 1.52, 1.50, 1.49' = hubs reporting / occupied
+        '[140/37] sAER_HD: 1.52, 1.50, 1.49' = hubs reporting / occupied
         hubs, then the OCCUPIED-hub figures for the last 1 minute, the
         last 5 minutes and since the last cycle start (like top's load
         averages).  label names the event counting method
-        (machine.AER_LABELS).  Without committed counts (an older host):
-        '[140] AERse:' and the all-hub figures."""
+        and grid (machine_util.aer_name: AER_HD, sAER_HD, ...).  Without
+        committed counts (an older host): '[140] sAER_HD:' and the
+        all-hub figures."""
         n = self.hubs()
         if n == 0:
             return ""

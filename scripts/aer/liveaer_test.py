@@ -165,9 +165,9 @@ check('occupied: all-hub mean unchanged',
       abs(aer.window_maer(60) - want) < want * 0.02, aer.window_maer(60))
 os_ = aer.start_maer(occupied=True)
 check('occupied: since cycle start ~1500', os_ and abs(os_ - 1500) < 30, os_)
-txt = aer.text('AERse')
+txt = aer.text('sAER_HD')
 check('occupied: text is the occupied figures, [hubs/occupied]',
-      txt == '[40/30] AERse: 1.50, 1.50, 1.50', txt)
+      txt == '[40/30] sAER_HD: 1.50, 1.50, 1.50', txt)
 
 # a big nuke (Liv 2026-12-06): 40 hubs at 1.5 AER, all committing; then 10
 # of them are emptied for a while (free empty draws at 60 AER, nothing
@@ -200,7 +200,7 @@ check('nuke: pooled occupied since start stays ~1500',
 all_ = aer.start_maer()
 check('nuke: the all-interval figure shows the empty draws',
       all_ and all_ > 5000, all_)
-txt = aer.text('AERse')
+txt = aer.text('sAER_HD')
 check('nuke: text ends with the pooled figure',
       txt.endswith(', 1.50'), txt)
 print('FAILURES: %d' % fails)

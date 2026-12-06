@@ -3,7 +3,7 @@
 line, the real frame and the idle frame."""
 import time
 
-from machine_util import AER_LABELS, b36
+from machine_util import aer_name, b36
 
 
 class FrameMixin:
@@ -13,8 +13,17 @@ class FrameMixin:
         return (time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW) - self.t0_ns) / 1e9
 
     def aer_label(self):
-        """AERse / AERre for the event counting method the hubs run now."""
-        return AER_LABELS.get(getattr(self, "events_running", self.events), "AER")
+        """AER_HD / sAER_HD (machine_util.aer_name) for the event counting
+        method the hubs run now, over the grid of the layout's chips (each
+        chip a quarter of 1920x1080; four chips = HD)."""
+        from HubGeometry import (DEMO_GLOBAL_GRID_WIDTH,
+                                 DEMO_GLOBAL_GRID_HEIGHT, CHIP_ARRAY_WIDTH,
+                                 CHIP_ARRAY_HEIGHT)
+        per_chip = (DEMO_GLOBAL_GRID_WIDTH * DEMO_GLOBAL_GRID_HEIGHT
+                    // (CHIP_ARRAY_WIDTH * CHIP_ARRAY_HEIGHT))
+        chips = len(self.bhs) or CHIP_ARRAY_WIDTH * CHIP_ARRAY_HEIGHT
+        return aer_name(getattr(self, "events_running", self.events),
+                        chips * per_chip)
 
     def _live_line(self):
         """The live AER line for the overlay ('' until any hub has
