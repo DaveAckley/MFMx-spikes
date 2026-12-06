@@ -36,7 +36,17 @@ def check(name, cond, detail=""):
         fails.append(name)
 
 
-def run(script, api="async", extra_args=(), timeout=90, env_extra=None):
+# The bolt API a scenario runs unless it names one: "fire", the path the
+# real module takes (firePHASER + onPhases; it has no phaserStatus).
+DEFAULT_API = "fire"
+# Under fire (as on the QB) 'start' fires HOLD_AT_BIRTH before releasing
+# the T6s and settles it there (machine_boot.start), so it is not in
+# 'bolt hist' and the cycle begins at NEW_LEADER; the async mock's cycle
+# fires it as its first bolt.
+HOLD_BOLTS = 0 if DEFAULT_API == "fire" else 1
+
+
+def run(script, api=DEFAULT_API, extra_args=(), timeout=90, env_extra=None):
     env = dict(os.environ, MFMX_MOCK_API=api, MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"),
                **(env_extra or {}))
     p = subprocess.run([sys.executable, CTL, "--mock", *extra_args], input=script,
@@ -69,7 +79,9 @@ def scenario_normal_cycle():
         check(f"normal: {cmd} reaches CONSENSUS", f"{cmd} CONSENSUS" in out, out[-600:])
     check("normal: orderly teardown", "stop events: bh0 -> HAS_T6_CODE_RUNNING" in out
           and "quietbox shutdown: ok" in out)
-    check("normal: async API detected", "async bolt API" in out)
+    want = {"fire": "non-blocking firePHASER available",
+            "async": "async bolt API"}[DEFAULT_API]
+    check(f"normal: {DEFAULT_API} bolt API detected", want in out, out[:800])
 
 
 def scenario_lamers_timeout():
@@ -304,7 +316,7 @@ def run_pty(steps, timeout=60):
     person types).  steps: [(delay_secs, text_to_type), ...].  Returns
     (rc, output, elapsed)."""
     import pty
-    env = dict(os.environ, MFMX_MOCK_API="async",
+    env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API,
                MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
     mfd, sfd = pty.openpty()
     t0 = time.monotonic()
@@ -433,7 +445,7 @@ def scenario_ethseams_parse():
 
 
 def scenario_sigterm():
-    env = dict(os.environ, MFMX_MOCK_API="async", MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
+    env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API, MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
     p = subprocess.Popen([sys.executable, CTL, "--mock"], stdin=subprocess.PIPE,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
     p.stdin.write("boot\nstart\n")
@@ -453,7 +465,7 @@ def scenario_sigterm():
 
 def _listen_start(stdin_text, *extra):
     """mfmxctl --mock --listen 0 ...: (process, port, lines read so far)."""
-    env = dict(os.environ, MFMX_MOCK_API="async",
+    env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API,
                MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
     p = subprocess.Popen([sys.executable, CTL, "--mock", "--listen", "0", *extra],
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -599,7 +611,12 @@ def scenario_cycle_run():
     rc, out = run("boot\nstart\n" + CYC.replace("dwell 0.2", "dwell 0.3") +
                   "cycle start\nwait 3.0\ncycle stop\nbolt hist\nquit\n")
     h = hist(out)
-    check("cycle: HOLD_AT_BIRTH fires first", bool(h) and h[0][0] == "HOLD_AT_BIRTH", str(h[:2]))
+    if HOLD_BOLTS:
+        check("cycle: HOLD_AT_BIRTH fires first", bool(h) and h[0][0] == "HOLD_AT_BIRTH", str(h[:2]))
+    else:
+        check("cycle: start settled HOLD_AT_BIRTH, cycle begins at NEW_LEADER",
+              "HOLD_AT_BIRTH phase pre-settled" in out and bool(h)
+              and h[0][0] == "NEW_LEADER", str(h[:2]))
     nl = [a for c, a, s in h if c == "NEW_LEADER"]
     re_ = [a for c, a, s in h if c == "RUN_EVENTS"]
     check("cycle: at least 2 full cycles", len(nl) >= 2 and len(re_) >= 2, f"nl={nl} re={re_}")
@@ -609,7 +626,8 @@ def scenario_cycle_run():
           all(nl[i][0] != nl[i + 1][0] for i in range(len(nl) - 1)), str(nl))
     check("cycle: RUN_EVENTS carries its cycle's scy", all(re_[i] == [nl[i][1]] for i in range(len(re_))),
           f"nl={nl} re={re_}")
-    check("cycle: order is NL,RE,NL,RE...", [c for c, a, s in h][1:5] == ["NEW_LEADER", "RUN_EVENTS"] * 2,
+    check("cycle: order is NL,RE,NL,RE...",
+          [c for c, a, s in h][HOLD_BOLTS:HOLD_BOLTS + 4] == ["NEW_LEADER", "RUN_EVENTS"] * 2,
           str([c for c, a, s in h]))
 
 
@@ -635,11 +653,13 @@ def scenario_cycle_freeze_retry():
     check("freeze: cycle FROZEN at the failing step, lamers named",
           "FROZEN at scy 1, step RUN_EVENTS" in out and "lamers 5-6" in out, out[-900:])
     check("freeze: stops firing bolts while frozen",
-          len(hist(s.get("A", ""))) == 3 and len(hist(s.get("B", ""))) == 3,
+          len(hist(s.get("A", ""))) == 2 + HOLD_BOLTS
+          and len(hist(s.get("B", ""))) == 2 + HOLD_BOLTS,
           f"A={hist(s.get('A',''))} B={hist(s.get('B',''))}")
     check("freeze: status shows FROZEN", "cycle: frozen" in s.get("B", ""))
     check("freeze: retry re-fires with the SAME args", "re-firing RUN_EVENTS(1)" in out)
-    check("freeze: retry then holds", "cycle: paused" in s.get("C", "") and len(hist(s.get("C", ""))) == 4,
+    check("freeze: retry then holds", "cycle: paused" in s.get("C", "")
+          and len(hist(s.get("C", ""))) == 3 + HOLD_BOLTS,
           s.get("C", ""))
     check("freeze: 'cycle start' continues with the next cycle (scy 2)",
           any(c == "NEW_LEADER" and a[1] == 2 for c, a, st in hist(s.get("D", ""))), s.get("D", ""))
@@ -653,8 +673,10 @@ def scenario_cycle_step_and_hold():
     rc, out = run(script)
     s = sections(out)
     counts = [len(hist(s.get(f"S{i}", ""))) for i in range(1, 6)]
-    check("step: each 'cycle step' runs exactly one step (HOLD, NL, RE, DWELL, NL)",
-          counts == [1, 2, 3, 3, 4], str(counts))
+    # async: HOLD, NL, RE, DWELL, NL; fire: NL, RE, DWELL, NL, RE
+    want = [1, 2, 3, 3, 4] if HOLD_BOLTS else [1, 2, 2, 3, 4]
+    check("step: each 'cycle step' runs exactly one step",
+          counts == want, f"{counts} (want {want})")
     check("hold: stops after the current step and stays stopped",
           len(hist(s.get("A", ""))) == len(hist(s.get("B", ""))) and "cycle: paused" in s.get("A", ""),
           f"A={len(hist(s.get('A','')))} B={len(hist(s.get('B','')))}")
@@ -1406,7 +1428,7 @@ def scenario_clock():
 
     with open(f, "w") as fh:
         fh.write("clock busy\nwait 60\n")
-    env = dict(os.environ, MFMX_MOCK_API="async", PYTHONUNBUFFERED="1",
+    env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API, PYTHONUNBUFFERED="1",
                MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
     p = subprocess.Popen([sys.executable, CTL, "--mock", "--boot", "-s", f,
                           "--script-exit"], stdin=subprocess.DEVNULL,

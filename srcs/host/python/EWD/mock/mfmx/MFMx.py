@@ -4,15 +4,18 @@
 Purpose: develop and test the Python side (REPL, bolt sequencing, timeouts)
 with no Blackhole hardware and no tt-kmd.  Nothing here touches a device.
 
-QuietBox flavours (async, legacy, and fire = async + firePHASER), chosen at
-import time by env var MFMX_MOCK_API:
+QuietBox flavours, chosen at import time by env var MFMX_MOCK_API:
 
-  async  (default)  PROPOSED interface:
+  fire              what the REAL module binds (QuietBox.h): legacy's
+                    blocking shootPHASER plus the non-blocking
+                    firePHASER(cmd, args) and onPhases(); no phaserStatus().
+                    The selftest's default (selftest.DEFAULT_API).
+  async  (default here)  PROPOSED interface, never built in C++:
                       shootPHASER(cmd, args) -> nonce     (returns immediately)
                       phaserStatus() -> [(chip, nonce, onPhase, [lamer tlbis])]
                       shutdown()
-  legacy            CURRENT interface (as of branch terminate-textual-with-
-                    prejudice): shootPHASER(cmd, args) -> None and BLOCKS per
+  legacy            the real module before firePHASER (branch terminate-
+                    textual-with-prejudice): shootPHASER(cmd, args) -> None and BLOCKS per
                     chip until all tiles ack or legacy_timeout elapses; no
                     phaserStatus(), no shutdown().
 
@@ -570,8 +573,10 @@ class Blackhole:
         _mock.last_policy = int(p)
 
     def getNonPhaseTLBIs(self):
-        """TLBIs that never acked the last bolt (the real one returns the
-        non-acking list); here: this chip's lamers."""
+        """TLBIs that have not acked the last bolt (Blackhole.h: a list of
+        ints), from the same simulated acks onPhases counts."""
+        if self.chip in _QB.phasers:
+            return list(_QB._row(self.chip)[3])
         return sorted(_mock.lamers.get(self.chip, set()))
 
     def describePhaserSlots(self, tlbis):
@@ -640,28 +645,32 @@ for _n, _m in PhaserBolt.Cmd.__members__.items():    # export_values()
 class _ChipPhaser:
     def __init__(self):
         self.nonce = 0
-        self.ack_at = {}              # tlbi -> time or None (never)
+        self.delay = {}               # tlbi -> seconds after base, or None (never)
+        self.base = None              # when the T6s could first see the bolt
 
     def fire(self, chip, cmd_name):
+        """A bolt written to L1.  T6s still in reset (before
+        HAS_T6_CODE_RUNNING: start's firePHASER of HOLD_AT_BIRTH) see it
+        when released, as on the QB, so their acks count from then."""
         self.nonce = (self.nonce + 1) & 0xFF
         lo, hi = _mock.delays[cmd_name]
-        now = _mock.clock()
-        runs = chip.step >= Step.HAS_T6_CODE_RUNNING
         bad = (_mock.lamers.get(chip.chip, set())
                | _mock.cmd_lamers.get((cmd_name, chip.chip), set()))
         slow = _mock.slow.get(chip.chip, {})
-        self.ack_at = {}
-        for t in range(_mock.ntiles):
-            if not runs or t in bad:
-                self.ack_at[t] = None
-            else:
-                self.ack_at[t] = (now + lo + (hi - lo) * _mock.rng.random()
-                                  + slow.get(t, 0.0))
+        self.delay = {t: None if t in bad else
+                      lo + (hi - lo) * _mock.rng.random() + slow.get(t, 0.0)
+                      for t in range(_mock.ntiles)}
+        self.base = (_mock.clock() if chip.step >= Step.HAS_T6_CODE_RUNNING
+                     else None)
 
-    def row(self, chipnum):
+    def row(self, chipnum, chip=None):
         now = _mock.clock()
+        if (self.base is None and chip is not None
+                and chip.step >= Step.HAS_T6_CODE_RUNNING):
+            self.base = now           # released since the fire
         lam = sorted(t for t in range(_mock.ntiles)
-                     if self.ack_at.get(t) is None or self.ack_at[t] > now)
+                     if self.base is None or self.delay.get(t) is None
+                     or self.base + self.delay[t] > now)
         return (chipnum, self.nonce, _mock.ntiles - len(lam), lam)
 
 
@@ -712,7 +721,8 @@ class _QBCore:
 
     # -- shared internals --
     def _row(self, c):
-        return self.phasers.setdefault(c, _ChipPhaser()).row(c)
+        return self.phasers.setdefault(c, _ChipPhaser()).row(
+            c, self.chips.get(c))
 
     def _check_args(self, cmd, args):
         if not isinstance(cmd, PhaserBolt.Cmd):
@@ -744,14 +754,6 @@ class _QBAsync(_QBCore):
         self._closed = True
 
 
-class _QBFire(_QBAsync):
-    """The async API plus the non-blocking firePHASER the real QuietBox has;
-    machine.start() then takes its deploy / fire / release path (the one the
-    eth-seam hooks need)."""
-    def firePHASER(self, cmd, args=()):
-        return self.shootPHASER(cmd, args)
-
-
 class _QBLegacy(_QBCore):
     def shootPHASER(self, cmd, args=()):
         self._check_args(cmd, args)
@@ -763,6 +765,21 @@ class _QBLegacy(_QBCore):
             while self._row(c)[2] < _mock.ntiles and _mock.clock() < deadline:
                 _mock.sleep(0.02)
         return None
+
+
+class _QBFire(_QBLegacy):
+    """What the real QuietBox binds (QuietBox.h pybindings): the blocking
+    shootPHASER, the non-blocking firePHASER and onPhases, and NO
+    phaserStatus, so mfmxctl takes its firePHASER path for every bolt,
+    and start's deploy / fire HOLD_AT_BIRTH / release path."""
+    def firePHASER(self, cmd, args=()):
+        self._check_args(cmd, args)
+        for c in sorted(self.chips):
+            self._fire_chip(c, cmd)
+        return None
+
+    def shutdown(self):
+        self._closed = True
 
 
 _QB = {"async": _QBAsync, "fire": _QBFire, "legacy": _QBLegacy}[API]()

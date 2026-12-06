@@ -88,13 +88,25 @@ Rules:
   --mock; only the non-mock fallback would go, becoming an error that
   says "rebuild with build_all.sh".
 
-## Unsure: is this a concession?
+## Not concessions, but decided-against paths still in the code
 
-- The LEGACY (blocking) shootPHASER API (machine.py header, machine_bolts
-  _settle_legacy, the mock's `legacy` flavour, selftest legacy
-  scenarios).  Not tagged: it is not clear whether a real MFMx module
-  can still present that API, or whether only the mock does.  If none
-  can, it is a concession and a candidate for removal.
+Found 2026-12-06 (the selftest's default bolt API is now `fire`, the
+real module's).  What the REAL module binds (QuietBox.h pybindings):
+the blocking shootPHASER, the non-blocking firePHASER, onPhases, and
+no phaserStatus.  So on the QB every bolt goes through firePHASER +
+onPhases (machine_bolts fire / poll_bolt).  The other two paths:
+
+- LEGACY (Python's blocking-shootPHASER path: machine_bolts
+  _settle_legacy, the `legacy` banner, the mock's `legacy` flavour, 3
+  selftest scenarios).  Taken only by a module WITHOUT firePHASER,
+  which no build since firePHASER has been.  The C++ shootPHASER itself
+  is still called by QuietBox::doASuperCycle, on the inter-hub-hack
+  thread, which starts suspended and nothing un-suspends.  A candidate
+  for removal (with that thread), Liv's call.
+- ASYNC (shootPHASER returns a nonce, phaserStatus reports acks):
+  a PROPOSED API the C++ never had; only the mock (`async`, still the
+  mock's own default) and Python's async_api branches have it.  Keep
+  only if it is still the plan.
 
 ## Removed
 

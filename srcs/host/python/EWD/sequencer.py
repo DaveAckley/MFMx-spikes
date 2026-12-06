@@ -362,11 +362,19 @@ class SuperCycle:
         (useful diagnostic: slow vs. dead tiles).  Does NOT unfreeze."""
         f, now = self.frozen, self.clock()
         b = f["bolt"]
-        if (self.late or b is None or not self.m.async_api or b is not self.m.bolt
+        if (self.late or b is None or b is not self.m.bolt
                 or now - self._late_at < self.late_poll):
             return
         self._late_at = now
-        if all(not r[3] for r in self.m.qb.phaserStatus()):
+        if self.m.async_api:
+            done = all(not r[3] for r in self.m.qb.phaserStatus())
+        elif self.m.has_fire_phaser:          # the QB: onPhases, as poll_bolt
+            counts = self.m._parse_on_phases()
+            done = bool(counts) and all(n >= self.m.t6s
+                                        for n in counts.values())
+        else:
+            return                  # legacy: a blocking bolt never comes late
+        if done:
             self.late = True
             self.say(f"[cycle] frozen bolt #{b.seq} {b.cmd} reached consensus LATE "
                      f"({now - b.fired:.1f}s after firing; timeout was {b.timeout:g}s). "
