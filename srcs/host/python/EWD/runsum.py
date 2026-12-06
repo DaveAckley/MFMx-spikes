@@ -165,6 +165,54 @@ def aer(misc):
     return r + [cut(l, 100) for l in pick]
 
 
+def cards(misc):
+    """Every card's AI clock, temperature, power and VCORE from sysfs
+    (machine_clock.py: after `clock busy`, every 5 min, and at shutdown):
+    the range per card, and a flag when the clock moved during the run
+    (a firmware throttle, or `clock idle`)."""
+    ls = [l for l in read_lines(os.path.join(misc, "mfmxctl-SENSORS.txt"))
+          if l.startswith("SENSORS:")]
+    if not ls:
+        return []
+    r = section("cards (sysfs: AI clock, temp, power, VCORE)")
+    per = {}                    # chip -> key -> [values]
+    for l in ls:
+        body = l[len("SENSORS:"):].split(" ", 2)
+        if len(body) < 3:
+            continue
+        for part in body[2].split(" | "):
+            f = part.split()
+            if not f or not f[0].startswith("bh"):
+                continue
+            d = per.setdefault(f[0], {})
+            for kv in f[1:]:
+                k, _, v = kv.partition("=")
+                try:
+                    d.setdefault(k, []).append(float(v))
+                except ValueError:
+                    pass
+    def when(l):
+        f = l[len("SENSORS:"):].split(" ", 2)
+        return f"{f[0]} ({f[1] if len(f) > 1 else '?'})"
+    r.append(f"{len(ls)} samples, {when(ls[0])} to {when(ls[-1])}")
+    units = (("aiclk", "AICLK", "MHz", "{:.0f}"), ("temp", "temp", "C",
+             "{:.1f}"), ("power", "power", "W", "{:.1f}"),
+             ("vcore", "VCORE", "mV", "{:.0f}"))
+    for chip in sorted(per):
+        d = per[chip]
+        bits = []
+        for k, name, unit, fmt in units:
+            if k in d:
+                bits.append(f"{name} {fmt.format(min(d[k]))}.."
+                            f"{fmt.format(max(d[k]))} {unit}")
+        # the final sample is taken before the shutdown's `clock idle`
+        moved = "aiclk" in d and min(d["aiclk"]) != max(d["aiclk"])
+        r.append(f"{chip}: " + (", ".join(bits) or "no readings")
+                 + ("  CLOCK MOVED during the run (throttle?)" if moved
+                    else ""))
+    return r
+
+
 def misc_counts(misc):
     r = section("nukes and seeds")
     nuke = read_lines(os.path.join(misc, "mfmxctl-NUKE.txt"))
@@ -714,7 +762,7 @@ def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
     for part in (head_info(out, cmdline, elapsed), bolts(misc),
                  torn_bolts(tiles),
                  lamer_failures(rundir, misc), feed(misc),
-                 aer(misc), misc_counts(misc), notches(misc),
+                 aer(misc), cards(misc), misc_counts(misc), notches(misc),
                  hub_marks(tiles),
                  physics_timing(tiles), cache_and_stack(tiles),
                  bench_timing(tiles),

@@ -168,7 +168,7 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   send-MFMX-<date>-<time>.tgz (runsum.txt + console + misc/*.txt + the
   tail of all.mfmk); it lands in /data/claude/CLAUDES_PLACE/.
   runsum.txt sections: bolts, torn bolts (T6 BOLTR_TORN marks), feed,
-  AER, nukes/seeds, hub marks (.cp .ct .ck, with the hubs' AI clock), physics
+  AER, cards (clock, temp, power, VCORE every 5 min), nukes/seeds, hub marks (.cp .ct .ck, with the hubs' AI clock), physics
   timing, code cache and stack, microbenchmark, corner notches, lamers
   (on a bolt timeout), trouble lines, runsum's own start time and
   duration (srcs/host/python/EWD/runsum.py).

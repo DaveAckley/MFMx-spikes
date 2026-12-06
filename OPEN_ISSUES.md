@@ -58,9 +58,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   ends not Up and no reset allowed (--no-chip-reset).  Normal boots
   often need a second reset too (20261205-141809: 30/32, then 32/32),
   so busy-before-mfmxctl is fragile.  DONE: mfmxctl `clock busy`
-  (after boot, before `start`; the shutdown always idles).  Next:
-  config/experiment.cmd as is (no --no-chip-reset), check its
-  `bh0: OK: busy, running 1350` lines and the end's `AI clock idle`.
+  (after boot, before `start`; the shutdown always idles).  It WORKS
+  on the QB (2026-12-06, ~31 min experiment.cmd run going: all four
+  at 1350, visibly faster).  Card sensors now logged every 5 min
+  (runsum `cards`).  Next: read that run (cycles/h, AERse vs the 800
+  runs, `.ck`), then an AERre (`events honest`) run at 1350 for a
+  comparative number (AER comparisons: no nukes, equal length).
   Afterwards `./arcclk --dev N --release` (or tt-smi -r).  Never
   force.  ERISC_NOTES 9.23.
 

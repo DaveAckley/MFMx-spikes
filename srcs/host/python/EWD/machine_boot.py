@@ -479,6 +479,9 @@ class BootMixin:
                 step("close chips", self.close)
         if self.qb is not None and hasattr(self.qb, "shutdown"):
             step("quietbox shutdown", self.qb.shutdown)
+        if self.bhs:                         # the cards as the run left them
+            step("card sensors",
+                 lambda: "logged" if self.sensors_sample("final") else None)
         if self.clock_busy:                  # last: never leave a card busy
             step("AI clock idle",
                  lambda: self.clock_idle_all(only_busy=True))

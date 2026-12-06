@@ -777,6 +777,13 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   released, and `clock busy` fails (ending the run under --abort-on-error).  A card is kept marked busy only if
   arcclk printed `sent    AICLK_GO_BUSY` or `MAYBE SENT AICLK_GO_BUSY` (the request went out without a clean answer);
   shutdown and atexit release only those.  Mock: MOCK_NO_OPEN=1 (selftest `clock` covers it).
+- HARDWARE 2026-12-06: `clock busy` inside mfmxctl WORKS (reopening /dev/tenstorrent/N while mfmxctl holds it is
+  fine): `bh0..bh3: OK: busy, running 1350 MHz`, and the run is visibly faster on the feed.  Card 0 hwmon temp1_input
+  read 42715 (42.7 C) mid-run, as in the idle busy soak.
+- CARD SENSORS: mfmxctl logs every card's tt_aiclk and hwmon temp1_input / power1_input / in0_input (sysfs
+  /sys/class/tenstorrent/tenstorrent!N/..., safe during a run) to misc/mfmxctl-SENSORS.txt after `clock busy`, every
+  5 min (tick `sensors`) and at shutdown before the idle; `clock` shows them too.  runsum's `cards` section gives each
+  card's ranges and flags CLOCK MOVED (a throttle).  MFMX_SYSFS_TT points at a fake tree (selftest).
   Session: `./arcclk_session.sh --busy` (same steps with GO_BUSY; `--busy --leave` leaves every card busy for a
   `--no-chip-reset` run); the soak now stops and releases if any card reaches 70 C.  Options instead of env vars:
   `--mock`, `--mock-fw 18` (fake 18.8 cards), `--soak S`, `--outdir DIR`.  Mock dry runs done here both ways.

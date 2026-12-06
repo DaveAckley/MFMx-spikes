@@ -14,8 +14,27 @@ from mfmxctl's finally: quit, --script-exit, abort, an exception,
 SIGTERM/SIGHUP, Ctrl-C) ends with it, and an atexit hook repeats it if
 anything was still left busy."""
 import atexit
+import glob
 import os
 import subprocess
+
+# The kernel's per-card files (tt-kmd): tt_aiclk (MHz) and the hwmon
+# sensors under device/hwmon/hwmon*/ (temp1_input millidegrees C,
+# power1_input microwatts, in0_input mV).  All safe to read during a
+# run.  MFMX_SYSFS_TT points elsewhere (the selftest's fake tree).
+SYSFS_TT = "/sys/class/tenstorrent"
+HWMON_FILES = (("temp", "temp1_input", 1000.0),
+               ("power", "power1_input", 1e6),
+               ("vcore", "in0_input", 1.0))
+SENSOR_SECS = 300.0                 # the `sensors` tick (mfmxctl.py)
+
+
+def _read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return None
 
 PROBES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(
     __file__)), "..", "..", "tools", "probes"))
@@ -118,6 +137,7 @@ class ClockMixin:
             raise RuntimeError(f"clock busy failed on "
                                f"{' '.join(f'bh{c}' for c in bad)}:\n"
                                + "\n".join(out) + "\n" + rel)
+        self.sensors_sample("clock busy")
         return "\n".join(out + ["clock: busy on every chip; 'start' gives "
                                 "the tiles this clock (CodeManager, sysfs)"])
 
@@ -147,20 +167,62 @@ class ClockMixin:
             return "clock: no chips (not configured)"
         out = []
         for c in self._chips():
-            mhz = "?"
+            v = self.card_sensors(c)
             if self.clock_mock:
                 mhz = "1350 (mock)" if c in self.clock_busy else "800 (mock)"
             else:
-                p = f"/sys/class/tenstorrent/tenstorrent!{c}/tt_aiclk"
-                try:
-                    with open(p) as f:
-                        mhz = f.read().strip()
-                except OSError as e:
-                    mhz = f"unreadable ({e.strerror})"
-            out.append(f"bh{c}: AICLK {mhz} MHz"
+                mhz = str(v.get("aiclk", "unreadable"))
+            more = "".join(f"  {k} " + fmt.format(v[k])
+                           for k, fmt in (("temp", "{:.1f} C"),
+                                          ("power", "{:.1f} W"),
+                                          ("vcore", "{:.0f} mV"))
+                           if k in v)
+            out.append(f"bh{c}: AICLK {mhz} MHz{more}"
                        + ("  (busy, set by mfmxctl)" if c in self.clock_busy
                           else ""))
         return "\n".join(out)
+
+    # ---- card sensors: one SENSORS line every SENSOR_SECS and at shutdown
+    def card_sensors(self, chip):
+        """{aiclk MHz, temp C, power W, vcore mV} for one card, whatever of
+        it sysfs has."""
+        base = os.path.join(os.environ.get("MFMX_SYSFS_TT", SYSFS_TT),
+                            f"tenstorrent!{chip}")
+        vals = {}
+        v = _read(os.path.join(base, "tt_aiclk"))
+        if v and v.isdigit():
+            vals["aiclk"] = int(v)
+        for h in sorted(glob.glob(os.path.join(base, "device", "hwmon",
+                                               "hwmon*"))):
+            for key, name, scale in HWMON_FILES:
+                v = _read(os.path.join(h, name))
+                if v is not None and key not in vals:
+                    try:
+                        vals[key] = int(v) / scale
+                    except ValueError:
+                        pass
+        return vals
+
+    def sensors_sample(self, when="tick"):
+        """Log every card's clock, temperature, power and VCORE as one line
+        of misc/<prefix>-SENSORS.txt (runsum's 'cards' section)."""
+        if not self.bhs:
+            return None
+        parts = []
+        for c in self._chips():
+            v = self.card_sensors(c)
+            s = f"bh{c}"
+            for key, fmt in (("aiclk", "{:.0f}"), ("temp", "{:.1f}"),
+                             ("power", "{:.1f}"), ("vcore", "{:.0f}")):
+                if key in v:
+                    s += f" {key}=" + fmt.format(v[key])
+            parts.append(s if v else s + " -")
+        line = f"{self._run_secs():.0f}s {when} " + " | ".join(parts)
+        self.logkt("SENSORS", line)
+        return line
+
+    def tick_sensors(self):
+        self.sensors_sample("tick")
 
     def clock_report(self):
         if not self.clock_busy:

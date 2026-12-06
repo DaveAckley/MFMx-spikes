@@ -1185,6 +1185,38 @@ def scenario_clock():
           and "release FAILED" not in out and "AI clock idle" not in out
           and "AI clock release" not in out, out[-1500:])
 
+    # card sensors: a fake sysfs tree (tt_aiclk + hwmon) for chips 0..3
+    sysfs = tempfile.mkdtemp(prefix="selftest-sysfs-")
+    for c in range(4):
+        hw = os.path.join(sysfs, f"tenstorrent!{c}", "device", "hwmon",
+                          "hwmon1")
+        os.makedirs(hw)
+        for name, val in (("temp1_input", "42715"),
+                          ("power1_input", "68000000"),
+                          ("in0_input", "862")):
+            with open(os.path.join(hw, name), "w") as fh:
+                fh.write(val + "\n")
+        with open(os.path.join(sysfs, f"tenstorrent!{c}", "tt_aiclk"),
+                  "w") as fh:
+            fh.write("1350\n")
+    rc, out = run("boot\nclock busy\nclock\nquit\n",
+                  env_extra={"MFMX_SYSFS_TT": sysfs})
+    m = re.search(r"run summary: (\S+/runsum\.txt)", out)
+    summ = open(m.group(1)).read() if m else ""
+    sens = os.path.join(os.path.dirname(m.group(1)), "misc",
+                        "mfmxctl-SENSORS.txt") if m else ""
+    log = open(sens).read() if m and os.path.isfile(sens) else ""
+    check("clock: 'clock' shows temp, power and VCORE",
+          "temp 42.7 C  power 68.0 W  vcore 862 mV" in out, out[-1500:])
+    check("clock: sensors logged after busy and at shutdown",
+          " clock busy bh0 aiclk=1350 temp=42.7 power=68.0 vcore=862" in log
+          and " final bh0 " in log, log[-800:])
+    check("clock: runsum shows each card's ranges",
+          "== cards (sysfs" in summ
+          and "bh0: AICLK 1350..1350 MHz, temp 42.7..42.7 C, power "
+              "68.0..68.0 W, VCORE 862..862 mV" in summ
+          and "CLOCK MOVED" not in summ, summ[-1500:])
+
     with open(f, "w") as fh:
         fh.write("clock busy\nwait 60\n")
     env = dict(os.environ, MFMX_MOCK_API="async", PYTHONUNBUFFERED="1",
