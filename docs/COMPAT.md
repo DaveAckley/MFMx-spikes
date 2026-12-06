@@ -1,0 +1,101 @@
+# COMPAT: what the code still accepts from the past, and why
+
+Every place the code accepts an OLD form (an old file name, an old log
+line, an old mark layout, an old build) is a debt.  Each one is listed
+here, and each place in the code that pays it carries the tag
+
+    COMPAT(name)
+
+in a comment, so `git grep -n 'COMPAT(name)'` finds every site, and a
+reader wondering "why do we accept .txt here?" finds the tag, then the
+entry.
+
+Rules:
+- ADDING a concession: add an entry below (what, why, since, sites,
+  when it can go, what tests it) and tag every site.  An old form read
+  without a tag is a bug in this list.
+- REMOVING one: delete the code at every tagged site, its tests, and
+  move the entry to REMOVED at the bottom with the commit.
+- "Old runs" here means run directories and send-*.tgz bundles that
+  someone may still feed to runsum, ptrace or the other scripts.  Once
+  nobody will, the entries that serve them can go.
+
+## Open
+
+### COMPAT(misc-txt)  misc/ logs named .txt that now are .mfmk
+- Accepts: misc/mfmxctl-KEY.txt where today's runs write
+  misc/mfmxctl-KEY.mfmk (KEY in Machine.MARK_KEYS: SENSORS CLOCK BOLT
+  CYCLE NUKE SEED LIVEAER FEEDSTAT NOTCH).
+- Why: logs holding records became .mfmk so mfmx-log-jumpr-12.el opens
+  them in its mode (1401a9f, 2026-12-06).  Every run before that has
+  .txt.
+- Sites: runsum.misc_lines; ptrace.parse_bolt.
+- Can go: when no run from before 1401a9f will be summarized again.
+  Then misc_lines reads only .mfmk.
+- Tests: records_test.py runs runsum.feed on both names.
+
+### COMPAT(keytext)  misc/ logs as KEY:text lines instead of records
+- Accepts: the free-text lines programs read before records
+  (docs/MARKS.md): `SENSORS:<secs>s <tag> bh0 k=v ... | bh1 ...`,
+  `BOLT:DONE #N CMD(args) STATE secs` (with `bhN:P acked, lamers
+  1-3,7` on a timeout), `FEEDSTAT:30s: real N dup N maxgap Xs ...`,
+  `LIVEAER:...` (the live line itself), `NUKE:SHOOT ...`, `SEED:...`,
+  `NOTCHPOINTS ...` and `NOTCH ... (x,y) QUAD SIDExSIDE ...`.
+- Why: records replaced them: SENSORS at 03395cf, every other kind at
+  2987e4a (both 2026-12-06).  A reader uses the old lines only when the
+  file has no records of that kind, so a new run never takes this
+  path.
+- Sites: runsum.bolts_before_records (and its call in bolts),
+  runsum.feed (the regex loop), runsum.aer (the fallback),
+  runsum.cards_before_records (and its call in cards),
+  runsum.misc_counts, runsum.lamer_tags, runsum.notches;
+  ptrace.parse_bolt (the `lamers ` form).
+- Can go: when no run from before 2987e4a will be summarized again
+  (checked against 20261130-003637 and 20261206-035735: the same
+  sections as their own runsum.txt).
+- Tests: none automatic (the mock writes only records now); the check
+  was by hand on the runs above.
+
+### COMPAT(notch-controls)  notch logs from before the control points
+- Accepts: a NOTCH log with no point counts; runsum assumes 117
+  corner points and no edge or center rows.
+- Why: `notch on` began logging edge and center control points (and
+  their counts) after the first notch runs.
+- Sites: runsum.notches (`npts = {"corner": 117}`).
+- Can go: with COMPAT(keytext), or sooner: the runs it serves are
+  older still.
+
+### COMPAT(bc-hits)  EWP code-cache marks with a hit count
+- Accepts: tile marks `.bc:HITS:MISSES:SCANS:REFRESHES:BYTES.` (five
+  fields; before 2026-11-27 the third was TOOBIG) beside today's
+  `.bc:MISSES:SCANS:REFRESHES:BYTES.` (four, since 2026-11-28).
+- Why: ByteCache.h dropped the hit count (a hint hit counts nothing).
+- Sites: runsum's tile scan (the five-field `bc` sums) and
+  cache_and_stack (the "uses ... hits" line).
+- Can go: when no tile log from a build before 2026-11-28 will be
+  summarized again.  Then the bc/bctiles counters and their report
+  line go.
+
+### COMPAT(arcclk-build)  an MFMx module with no arcclk beside it
+- Accepts: a module built before arcclk was installed beside it
+  (2026-12-06); mfmxctl then compiles arcclk with g++ into the run
+  directory.
+- Why: so `clock busy` worked on a QB not yet rebuilt.
+- Sites: machine_clock._arcclk_path (the g++ fallback, when not
+  --mock).
+- Can go: now, probably: the QB has rebuilt since (run
+  20261206-122213 used the installed arcclk).  The g++ path stays for
+  --mock; only the non-mock fallback would go, becoming an error that
+  says "rebuild with build_all.sh".
+
+## Unsure: is this a concession?
+
+- The LEGACY (blocking) shootPHASER API (machine.py header, machine_bolts
+  _settle_legacy, the mock's `legacy` flavour, selftest legacy
+  scenarios).  Not tagged: it is not clear whether a real MFMx module
+  can still present that API, or whether only the mock does.  If none
+  can, it is a concession and a candidate for removal.
+
+## Removed
+
+(none yet)

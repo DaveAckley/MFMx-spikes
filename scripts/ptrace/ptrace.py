@@ -85,7 +85,7 @@ def tlbi_to_noc(t):
 def parse_bolt(root):
     """misc/mfmxctl-BOLT.mfmk (.txt before 2026-12-06) -> set of lamer
     NoC0 coords (or None)"""
-    for ext in ('.mfmk', '.txt'):
+    for ext in ('.mfmk', '.txt'):       # COMPAT(misc-txt): the .txt
         path = os.path.join(root, 'misc', 'mfmxctl-BOLT' + ext)
         if os.path.exists(path):
             break
@@ -94,7 +94,8 @@ def parse_bolt(root):
     lam = set()
     for ln in open(path, errors='replace'):
         # 'lamers 1-3,7' (DONE lines before 2026-12-06) or a BOLT record's
-        # 'event=lamers ... tlbis=1-3,7' (docs/MARKS.md)
+        # 'event=lamers ... tlbis=1-3,7' (docs/MARKS.md).
+        # COMPAT(keytext): the 'lamers ' alternative
         m = re.search(r'(?:lamers |tlbis=)([0-9,-]+)', ln)
         if m:
             for part in m.group(1).split(','):

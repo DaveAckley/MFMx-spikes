@@ -49,7 +49,7 @@ def read_lines(path):
 def misc_lines(misc, key):
     """The lines of misc/mfmxctl-KEY.mfmk, or of the .txt a run made
     before 2026-12-06 has instead (docs/MARKS.md sec 4)."""
-    for ext in (".mfmk", ".txt"):
+    for ext in (".mfmk", ".txt"):       # COMPAT(misc-txt): the .txt
         p = os.path.join(misc, f"mfmxctl-{key}{ext}")
         if os.path.isfile(p):
             return read_lines(p)
@@ -127,7 +127,7 @@ def bolts(misc):
             touts.append(cut(f"#{b.get('seq')} {b.get('cmd')}("
                              f"{b.get('args', '')}) TIMEOUT {b.get('secs')} "
                              + "; ".join(lamers.get(b.get("seq"), [])), 240))
-    if not done:
+    if not done:                        # COMPAT(keytext)
         by, touts = bolts_before_records(misc)
     for k in sorted(by):
         n, mean, mx = stats(by[k])
@@ -143,7 +143,7 @@ def bolts(misc):
 
 def bolts_before_records(misc):
     """bolts() for runs before the BOLT records (2026-12-06): the
-    `BOLT:DONE #N CMD(args) STATE secs` lines."""
+    `BOLT:DONE #N CMD(args) STATE secs` lines.  COMPAT(keytext)"""
     by, touts = {}, []
     for l in misc_lines(misc, "BOLT"):
         m = re.match(r"BOLT:DONE #(\d+) (\w+)\(([^)]*)\) CONSENSUS ([0-9.]+)s",
@@ -173,7 +173,8 @@ def feed(misc):
         owed.append(w.num("owed"))
         if gap[-1] > 1.0:
             bad.append(len(tot))
-    # runs before the FEEDSTAT records (2026-12-06): 'FEEDSTAT:30s: ...'
+    # COMPAT(keytext): runs before the FEEDSTAT records (2026-12-06):
+    # 'FEEDSTAT:30s: ...'
     for l in lines if not tot else []:
         m = re.search(r"real (\d+) dup (\d+) maxgap ([0-9.]+)s "
                       r"maxwrite ([0-9.]+)s(?: drop (\d+) resync (\d+) "
@@ -212,6 +213,7 @@ def aer(misc):
     lines = misc_lines(misc, "LIVEAER")
     # the live line as people saw it, from each LIVEAER record; runs
     # before the records (2026-12-06) logged that line itself
+    # (COMPAT(keytext): the `or` branch)
     ls = [liveaer_line(a) for a in Records.records(lines, "LIVEAER")] or \
          [l for l in lines if l.startswith("LIVEAER")]
     if not ls:
@@ -267,7 +269,7 @@ def cards(misc):
     (a firmware throttle, or `clock idle`)."""
     lines = misc_lines(misc, "SENSORS")
     recs = list(Records.records(lines, "SENSORS"))
-    if not recs:
+    if not recs:                        # COMPAT(keytext)
         return cards_before_records(lines)
     r = section("cards (sysfs: AI clock, temp, power, VCORE)")
     per = {}                    # chip -> key -> [values]
@@ -308,7 +310,8 @@ def cards_ranges(per):
 
 def cards_before_records(lines):
     """The 'cards' section for runs before 2026-12-06's SENSORS records:
-    one `SENSORS:<secs>s <tag> bh0 k=v ... | bh1 ...` line per sample."""
+    one `SENSORS:<secs>s <tag> bh0 k=v ... | bh1 ...` line per sample.
+    COMPAT(keytext)"""
     ls = [l for l in lines if l.startswith("SENSORS:")]
     if not ls:
         return []
@@ -341,6 +344,7 @@ def misc_counts(misc):
     nuke = misc_lines(misc, "NUKE")
     seed = misc_lines(misc, "SEED")
     # records since 2026-12-06; the old lines (NUKE:SHOOT, SEED:) before
+    # (COMPAT(keytext): the startswith counts)
     shots = sum(1 for n in Records.records(nuke, "NUKE")
                 if n.get("event") == "shoot")
     shots += sum(1 for l in nuke if l.startswith("NUKE:SHOOT"))
@@ -425,8 +429,8 @@ class TileScan:
         self.pt_tot = {}                        # type -> [events, ticks, insns]
         self.pt_tiles = {}                      # type -> set of paths
         self.pt_per = {}                        # window -> {type: events}
-        self.bc = [0, 0, 0, 0, 0]
-        self.bctiles = set()
+        self.bc = [0, 0, 0, 0, 0]               # COMPAT(bc-hits)
+        self.bctiles = set()                    # COMPAT(bc-hits)
         self.bc4 = [0, 0, 0, 0]                 # the 2026-11-28 form
         self.bc4marks = 0
         self.bc4tiles = set()
@@ -523,7 +527,7 @@ def _bcsw(s, path, tag, v):
         xs = [int(x, 16) for x in v.split(":")]
     except ValueError:
         return                  # torn mark
-    if tag == "bc" and len(xs) == 5:
+    if tag == "bc" and len(xs) == 5:    # COMPAT(bc-hits)
         s.bc = [a + b for a, b in zip(s.bc, xs)]
         s.bctiles.add(path)
     elif tag == "bc" and len(xs) == 4:
@@ -664,7 +668,7 @@ def cache_and_stack(s):
     if not bctiles and not bc4tiles and not used and not bv:
         return []
     r = section("code cache and hart B stack (EWP .bc and .sw marks)")
-    if bctiles:
+    if bctiles:                         # COMPAT(bc-hits)
         uses = bc[0] + bc[1]
         r.append(f"code cache: {uses} uses on {len(bctiles)} tiles; hits "
                  f"{bc[0] / max(uses, 1):.4%}, misses {bc[1]}, hits "
@@ -767,7 +771,8 @@ def lamer_tags(misc):
     named = [(b.get("chip")[2:], b.get("tlbis"))
              for b in bolt_records(misc, "lamers")]
     if not named and not bolt_records(misc, "done"):
-        # runs before the BOLT records: the DONE ... TIMEOUT lines
+        # COMPAT(keytext): runs before the BOLT records: the DONE ...
+        # TIMEOUT lines
         for l in misc_lines(misc, "BOLT"):
             if l.startswith("BOLT:DONE") and "TIMEOUT" in l:
                 named += re.findall(r"bh(\d+):\d+ acked, lamers (\S+)", l)
@@ -835,14 +840,14 @@ def notches(misc):
     kind, notches per point by size, so an excess at corners stands out.
     Nothing if never turned on."""
     lines = misc_lines(misc, "NOTCH")
-    npts = {"corner": 117}              # runs before the controls
+    npts = {"corner": 117}              # COMPAT(notch-controls)
     points = list(Records.records(lines, "NOTCHPOINTS"))
     for p in points:
         npts = {k: int(p.num(k)) for k in p.fields}
     # rows: (kind, quad, side, line to show)
     rows = [(n.get("kind"), n.get("quad"), int(n.num("side")),
              notch_line(n)) for n in Records.records(lines, "NOTCH")]
-    # runs before the NOTCH records (2026-12-06)
+    # COMPAT(keytext): runs before the NOTCH records (2026-12-06)
     for l in lines:
         m = re.search(r"NOTCHPOINTS:? (.*)", l)
         if m and not l.startswith("{"):

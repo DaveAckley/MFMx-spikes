@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory() as d:
 # ---- runsum's feed section from FEEDSTAT records (the real feed writes
 # them; the mock has no feed), with a plain text line mixed in
 import runsum
-for ext in ('.mfmk', '.txt'):     # .txt: runs made before 2026-12-06
+for ext in ('.mfmk', '.txt'):     # COMPAT(misc-txt): the .txt
   with tempfile.TemporaryDirectory() as d:
     with open(os.path.join(d, 'mfmxctl-FEEDSTAT' + ext), 'w') as f:
         for real, dup, gap in ((142, 6, '0.88s'), (146, 4, '1.51s')):

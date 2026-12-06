@@ -88,7 +88,8 @@ class ClockMixin:
         """The arcclk binary: arcclk_bin if set; else the one the build
         installed beside the MFMx module (srcs/host/arc/CMakeLists.txt);
         else (--mock, or a module built before 2026-12-06) compiled with
-        g++ into the run directory, never into the source tree."""
+        g++ into the run directory, never into the source tree.
+        COMPAT(arcclk-build): g++ when not --mock."""
         if self.arcclk_bin:
             return self.arcclk_bin
         if not self.clock_mock:

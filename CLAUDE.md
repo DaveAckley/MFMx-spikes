@@ -161,6 +161,10 @@ Reference docs:
 - docs/ERISC_NOTES.md  hardware facts, ordering lessons,
   running hardware record (9.x).  Cabling: ring 0-1-3-2; E/W links
   x=6,7,10,11; N/S links x=3,4,12,13.
+- docs/COMPAT.md  every place the code still accepts an OLD form (old
+  file names, old log lines, old mark layouts, old builds): why, where
+  (`git grep 'COMPAT(name)'`), and when it can go.  Adding one: an
+  entry there and a COMPAT(name) tag at every site.
 - docs/MARKS.md  the mark line format ({FID:LINE ...}, file ids) and
   records (marks with a key=value body, for host output that programs
   read; Records.py, Machine.rec; since 2026-12-06 every misc/ log a
