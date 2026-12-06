@@ -129,8 +129,9 @@ with tempfile.TemporaryDirectory() as d:
 # ---- runsum's feed section from FEEDSTAT records (the real feed writes
 # them; the mock has no feed), with a plain text line mixed in
 import runsum
-with tempfile.TemporaryDirectory() as d:
-    with open(os.path.join(d, 'mfmxctl-FEEDSTAT.txt'), 'w') as f:
+for ext in ('.mfmk', '.txt'):     # .txt: runs made before 2026-12-06
+  with tempfile.TemporaryDirectory() as d:
+    with open(os.path.join(d, 'mfmxctl-FEEDSTAT' + ext), 'w') as f:
         for real, dup, gap in ((142, 6, '0.88s'), (146, 4, '1.51s')):
             f.write(R.record('FEEDSTAT', ('window', '30s'), ('real', real),
                              ('dup', dup), ('maxgap', gap),
@@ -138,10 +139,10 @@ with tempfile.TemporaryDirectory() as d:
                              ('resync', 1), ('owed', '1.9')) + '\n')
         f.write('FEEDSTAT:pacer: something broke\n')
     feed = runsum.feed(d)
-    check('runsum feed: windows and means',
+    check('runsum feed (%s): windows and means' % ext,
           'windows 2; real+dup mean 149.0 min 148 max 150 (5 Hz = 150)'
           in feed and 'real mean 144.0, dup mean 5.0' in feed, feed)
-    check('runsum feed: drops, gaps',
+    check('runsum feed (%s): drops, gaps' % ext,
           'drops total 14, resyncs 2, owed max 1.9' in feed
           and any('maxgap 1.51 s' in l and 'over 1 s: 1 (first at #2'
                   in l for l in feed), feed)

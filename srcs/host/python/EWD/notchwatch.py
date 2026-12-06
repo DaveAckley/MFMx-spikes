@@ -236,7 +236,7 @@ def record_fields(n, scy=None, owner=None):
 
 
 def describe(n, scy=None, owner=None):
-    """One line for the console and misc/...-NOTCH.txt."""
+    """One line for the console and misc/...-NOTCH.mfmk."""
     w = f"scy {scy} " if scy is not None else ""
     o = f" {owner}" if owner else ""
     return (f"NOTCH {w}{n.kind} ({n.x},{n.y}) {n.quad} {n.side}x{n.side} "

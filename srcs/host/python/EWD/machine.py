@@ -114,22 +114,35 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         self.clock_atexit = False            # atexit release registered
 
     # ---- logging ---------------------------------------------------------------
+    # misc/ logs that hold records are .mfmk, so mfmx-log-jumpr-12.el
+    # opens them in its mode; their text lines (KEY:text) go there too.
+    # Every other key stays .txt.  (docs/MARKS.md sec 4)
+    MARK_KEYS = frozenset(("SENSORS", "CLOCK", "BOLT", "CYCLE", "NUKE",
+                           "SEED", "LIVEAER", "FEEDSTAT", "NOTCH"))
+
+    def logpath(self, key):
+        ext = ".mfmk" if key in self.MARK_KEYS else ".txt"
+        return f"{self.simDir}misc/{self.logprefix}-{key}{ext}"
+
     def logkt(self, key, text):              # RTMPFeed/FontCache call this
-        path = f"{self.simDir}misc/{self.logprefix}-{key}.txt"
+        path = self.logpath(key)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a") as f:
             f.write(f"{key}:{text}\n")
 
     def logrec(self, key, lines):
-        """Records (Records.record lines) to misc/<prefix>-KEY.txt as they
-        are: no KEY: prefix, so each line is a whole mark."""
-        path = f"{self.simDir}misc/{self.logprefix}-{key}.txt"
+        """Records (Records.record lines) to misc/<prefix>-KEY.mfmk as
+        they are: no KEY: prefix, so each line is a whole mark.  `key`
+        must be in MARK_KEYS."""
+        if key not in self.MARK_KEYS:
+            raise ValueError(f"records under {key}: add it to MARK_KEYS")
+        path = self.logpath(key)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a") as f:
             f.writelines(l + "\n" for l in lines)
 
     def rec(self, key, kind, *fields):
-        """One record to misc/<prefix>-KEY.txt, its FID:LINE the CALLER's
+        """One record to misc/<prefix>-KEY.mfmk, its FID:LINE the CALLER's
         (Records.record up=1).  Returns the line."""
         line = Records.record(kind, *fields, up=1)
         self.logrec(key, [line])

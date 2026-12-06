@@ -174,8 +174,9 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
   Claude rewrites config/experiment.cmd per experiment (first comment
   line = its name) and ships it in the bundle.  Liv sends back ONE file,
-  send-MFMX-<date>-<time>.tgz (runsum.txt + console + misc/*.txt + the
-  tail of all.mfmk); it lands in /data/claude/CLAUDES_PLACE/.
+  send-MFMX-<date>-<time>.tgz (runsum.txt + console + misc/*.txt and
+  *.mfmk (logs with records, docs/MARKS.md) + all-tail.mfmk, the tail of
+  all.mfmk); it lands in /data/claude/CLAUDES_PLACE/.
   runsum.txt sections: bolts, torn bolts (T6 BOLTR_TORN marks), feed,
   AER, cards (clock, temp, power, VCORE every 5 min), nukes/seeds, hub marks (.cp .ct .ck, with the hubs' AI clock), physics
   timing, code cache and stack, microbenchmark, corner notches, lamers

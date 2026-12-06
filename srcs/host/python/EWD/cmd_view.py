@@ -144,7 +144,7 @@ def register(ctx):
         "notch [on|off|status|list|hold on|off]: watch every frame for "
         "CORNER NOTCHES (a hub-corner square, up to the cache ring size, "
         "that empties while the other three squares at that corner stay "
-        "full); each is logged as [notch] (misc/...-NOTCH.txt) with its "
+        "full); each is logged as [notch] (misc/...-NOTCH.mfmk) with its "
         "size and a pixel for who; hold on: the first one pauses the "
         "cycle with holdat RUN_EVENTS; grid must be off")
     sh.command("zoom", partial(c_zoom, ctx),

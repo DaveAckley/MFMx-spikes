@@ -8,7 +8,7 @@ USAGE
   RUNDIR is a simulation log root, e.g. MFMX-20261114-010305, containing
     tiles/atXYZ.mfmk   per-tile expanded marks (name: 'at0' + x + y,
                        digits 0-9a-g = base 17, NoC0 coords)
-    misc/mfmxctl-BOLT.txt   lamer TLBIs (used to annotate tile status)
+    misc/mfmxctl-BOLT.mfmk  lamer TLBIs (.txt in runs before 2026-12-06) (used to annotate tile status)
     misc/PKTS.txt      (optional) slot layout dump, see below
   It does NOT read all.mfmk.
 

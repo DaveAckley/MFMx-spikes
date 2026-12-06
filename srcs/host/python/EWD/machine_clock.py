@@ -115,7 +115,7 @@ class ClockMixin:
 
     def _arcclk(self, chip, action):
         """Run arcclk on one chip; (ok, verdict line, all output).  Every
-        output line goes to misc/<prefix>-CLOCK.txt for people, then one
+        output line goes to misc/<prefix>-CLOCK.mfmk for people, then one
         CLOCK record with arcclk's result for programs."""
         how = ["--mock"] if self.clock_mock else ["--dev", str(chip)]
         env = dict(os.environ)
@@ -263,7 +263,7 @@ class ClockMixin:
 
     def sensors_sample(self, when="tick"):
         """Log every card's clock, temperature, power and VCORE as one
-        SENSORS record per card in misc/<prefix>-SENSORS.txt (runsum's
+        SENSORS record per card in misc/<prefix>-SENSORS.mfmk (runsum's
         'cards' section; docs/MARKS.md).  Returns the lines."""
         if not self.bhs:
             return None

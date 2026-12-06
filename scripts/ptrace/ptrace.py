@@ -83,9 +83,13 @@ def tlbi_to_noc(t):
 
 
 def parse_bolt(root):
-    """misc/mfmxctl-BOLT.txt -> set of lamer NoC0 coords (or None)"""
-    path = os.path.join(root, 'misc', 'mfmxctl-BOLT.txt')
-    if not os.path.exists(path):
+    """misc/mfmxctl-BOLT.mfmk (.txt before 2026-12-06) -> set of lamer
+    NoC0 coords (or None)"""
+    for ext in ('.mfmk', '.txt'):
+        path = os.path.join(root, 'misc', 'mfmxctl-BOLT' + ext)
+        if os.path.exists(path):
+            break
+    else:
         return None
     lam = set()
     for ln in open(path, errors='replace'):

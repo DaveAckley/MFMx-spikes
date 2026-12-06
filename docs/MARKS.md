@@ -175,7 +175,13 @@ NEXT, if wanted: `status` (only people read it today); C++ host
 producers (a writer beside makeMark).  The mock selftest checks
 fields, not strings (scenario `records`).
 
-Where records go: the misc/ logs (misc/mfmxctl-SENSORS.txt and so
-on), which send-*.tgz carries.  console.txt in the tgz drops every
+Where records go: the misc/ logs, which send-*.tgz carries.  A misc
+log that holds records is `.mfmk` (misc/mfmxctl-SENSORS.mfmk and so
+on), so mfmx-log-jumpr-12.el opens it in its mode; its text lines
+(`KEY:text`, e.g. CLOCK's arcclk lines) go to the same file.
+Machine.MARK_KEYS lists those keys, and Machine.logrec refuses any
+other.  Text-only logs stay `.txt`.  Runs before 2026-12-06 (2987e4a
+and older) have .txt for everything; runsum and ptrace read either.
+The bundle's tail of all.mfmk is all-tail.mfmk (was all.mfmk.tail).  console.txt in the tgz drops every
 line starting with `{` (runsum.write_bundle), so a record that only
 went to the console would not come back.

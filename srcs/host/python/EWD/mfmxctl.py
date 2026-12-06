@@ -187,7 +187,7 @@ def add_ticks(sh, m, cyc, args):
     from machine_clock import SENSOR_SECS, SENSOR_AFTER_START
     sh.add_tick("sensors", SENSOR_SECS, m.tick_sensors, True,
                 "every card's AI clock, temp, power, VCORE (sysfs) to "
-                "misc/*-SENSORS.txt")
+                "misc/*-SENSORS.mfmk")
     sh.add_tick("sensors30", 1.0, m.tick_sensors_due, True,
                 f"one more sensors sample {SENSOR_AFTER_START:.0f} s after "
                 "'start' (cycles on a still empty grid)")

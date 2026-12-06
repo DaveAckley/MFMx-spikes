@@ -158,7 +158,7 @@ and ETH-tile destination in shipTCTo are the next steps.
 
 ## ptrace (packet-trace analyzer, session 3)
 Offline log analyzer, separate from mfmxctl: `scripts/ptrace/ptrace.py RUNDIR`
-(RUNDIR has tiles/*.mfmk, misc/{PKTS,mfmxctl-BOLT}.txt; avoid all.mfmk, it is big).
+(RUNDIR has tiles/*.mfmk, misc/PKTS.txt, misc/mfmxctl-BOLT.mfmk (.txt before 2026-12-06); avoid all.mfmk, it is big).
 `scripts/ptrace/README.txt` documents usage, mark formats, matching and findings.
 - Tile clocks differ by up to ~25 ticks on one chip; `--eps` defaults to 40.  At
   that setting run 20261114-230036 matched 99.2% of sends with 100% nonce agreement.

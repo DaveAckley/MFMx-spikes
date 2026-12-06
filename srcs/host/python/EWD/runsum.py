@@ -46,6 +46,16 @@ def read_lines(path):
         return []
 
 
+def misc_lines(misc, key):
+    """The lines of misc/mfmxctl-KEY.mfmk, or of the .txt a run made
+    before 2026-12-06 has instead (docs/MARKS.md sec 4)."""
+    for ext in (".mfmk", ".txt"):
+        p = os.path.join(misc, f"mfmxctl-{key}{ext}")
+        if os.path.isfile(p):
+            return read_lines(p)
+    return []
+
+
 def cut(s, n=200):
     return s if len(s) <= n else s[:n - 3] + "..."
 
@@ -97,7 +107,7 @@ def head_info(out, cmdline=None, elapsed=None):
 def bolt_records(misc, event):
     """The BOLT records of one event (fire, done, lamers, dump, slot)."""
     return [b for b in Records.records(
-        read_lines(os.path.join(misc, "mfmxctl-BOLT.txt")), "BOLT")
+        misc_lines(misc, "BOLT"), "BOLT")
         if b.get("event") == event]
 
 
@@ -135,7 +145,7 @@ def bolts_before_records(misc):
     """bolts() for runs before the BOLT records (2026-12-06): the
     `BOLT:DONE #N CMD(args) STATE secs` lines."""
     by, touts = {}, []
-    for l in read_lines(os.path.join(misc, "mfmxctl-BOLT.txt")):
+    for l in misc_lines(misc, "BOLT"):
         m = re.match(r"BOLT:DONE #(\d+) (\w+)\(([^)]*)\) CONSENSUS ([0-9.]+)s",
                      l)
         if m:
@@ -150,7 +160,7 @@ def feed(misc):
     tot, real, dup, drop, owed, gap, wr = [], [], [], [], [], [], []
     resync = 0
     bad = []
-    lines = read_lines(os.path.join(misc, "mfmxctl-FEEDSTAT.txt"))
+    lines = misc_lines(misc, "FEEDSTAT")
     for w in Records.records(lines, "FEEDSTAT"):
         a, b = int(w.num("real")), int(w.num("dup"))
         real.append(a)
@@ -199,7 +209,7 @@ def feed(misc):
 
 def aer(misc):
     r = section("AER (LIVEAER, about 12 samples)")
-    lines = read_lines(os.path.join(misc, "mfmxctl-LIVEAER.txt"))
+    lines = misc_lines(misc, "LIVEAER")
     # the live line as people saw it, from each LIVEAER record; runs
     # before the records (2026-12-06) logged that line itself
     ls = [liveaer_line(a) for a in Records.records(lines, "LIVEAER")] or \
@@ -255,7 +265,7 @@ def cards(misc):
     (machine_clock.py: after `clock busy`, every 5 min, and at shutdown):
     the range per card, and a flag when the clock moved during the run
     (a firmware throttle, or `clock idle`)."""
-    lines = read_lines(os.path.join(misc, "mfmxctl-SENSORS.txt"))
+    lines = misc_lines(misc, "SENSORS")
     recs = list(Records.records(lines, "SENSORS"))
     if not recs:
         return cards_before_records(lines)
@@ -328,8 +338,8 @@ def cards_before_records(lines):
 
 def misc_counts(misc):
     r = section("nukes and seeds")
-    nuke = read_lines(os.path.join(misc, "mfmxctl-NUKE.txt"))
-    seed = read_lines(os.path.join(misc, "mfmxctl-SEED.txt"))
+    nuke = misc_lines(misc, "NUKE")
+    seed = misc_lines(misc, "SEED")
     # records since 2026-12-06; the old lines (NUKE:SHOOT, SEED:) before
     shots = sum(1 for n in Records.records(nuke, "NUKE")
                 if n.get("event") == "shoot")
@@ -748,7 +758,7 @@ def parse_ints(s):
 
 def lamer_tags(misc):
     """[(chip, tlbi, tag)] of the hubs the timed-out bolts named, in
-    order, from misc/mfmxctl-BOLT.txt and misc/PKTS.txt."""
+    order, from misc/mfmxctl-BOLT.mfmk and misc/PKTS.txt."""
     tags = {}
     for l in read_lines(os.path.join(misc, "PKTS.txt")):
         m = re.match(r"TILE chip=(\d+) tlbi=(\d+) .*tag=(\S+)", l)
@@ -758,7 +768,7 @@ def lamer_tags(misc):
              for b in bolt_records(misc, "lamers")]
     if not named and not bolt_records(misc, "done"):
         # runs before the BOLT records: the DONE ... TIMEOUT lines
-        for l in read_lines(os.path.join(misc, "mfmxctl-BOLT.txt")):
+        for l in misc_lines(misc, "BOLT"):
             if l.startswith("BOLT:DONE") and "TIMEOUT" in l:
                 named += re.findall(r"bh(\d+):\d+ acked, lamers (\S+)", l)
     seen = []
@@ -824,7 +834,7 @@ def notches(misc):
     control points (hub edge midpoints and centers) side by side: per
     kind, notches per point by size, so an excess at corners stands out.
     Nothing if never turned on."""
-    lines = read_lines(os.path.join(misc, "mfmxctl-NOTCH.txt"))
+    lines = misc_lines(misc, "NOTCH")
     npts = {"corner": 117}              # runs before the controls
     points = list(Records.records(lines, "NOTCHPOINTS"))
     for p in points:
@@ -919,8 +929,9 @@ MARKS_TAIL_BYTES = 2 << 20      #< how much of the end of all.mfmk to bundle
 
 def write_bundle(rundir, out, cmdline=None, elapsed=None, limit=8 << 20):
     """Write rundir/runsum.txt and rundir/send-<rundir name>.tgz (runsum.txt, console.txt
-    without mark lines, the last 2 MB of all.mfmk, every misc/*.txt up
-    to `limit` bytes, and build/ (FileIDs.py)).  Returns
+    without mark lines, the last 2 MB of all.mfmk as all-tail.mfmk,
+    every misc/*.txt and *.mfmk up to `limit` bytes, and build/
+    (FileIDs.py)).  Returns
     a one-line report."""
     misc = os.path.join(rundir, "misc")
     if not os.path.isdir(misc):
@@ -947,7 +958,8 @@ def write_bundle(rundir, out, cmdline=None, elapsed=None, limit=8 << 20):
         t.add(conpath, arcname="console.txt")
         marks = os.path.join(rundir, "all.mfmk")     # the END of the marks
         if os.path.isfile(marks):
-            tailpath = os.path.join(rundir, "all.mfmk.tail")
+            # .mfmk last, so mfmx-log-jumpr-12.el opens it in its mode
+            tailpath = os.path.join(rundir, "all-tail.mfmk")
             with open(marks, "rb") as f:
                 f.seek(0, os.SEEK_END)
                 f.seek(max(0, f.tell() - MARKS_TAIL_BYTES))
@@ -955,10 +967,11 @@ def write_bundle(rundir, out, cmdline=None, elapsed=None, limit=8 << 20):
             data = data[data.find(b"\n") + 1:]      # whole lines only
             with open(tailpath, "wb") as f:
                 f.write(data)
-            t.add(tailpath, arcname="all.mfmk.tail")
+            t.add(tailpath, arcname="all-tail.mfmk")
         for n in sorted(os.listdir(misc)):
             p = os.path.join(misc, n)
-            if n.endswith(".txt") and os.path.getsize(p) <= limit:
+            if (n.endswith((".txt", ".mfmk"))
+                    and os.path.getsize(p) <= limit):
                 t.add(p, arcname="misc/" + n)
         # the build's file id table, to decode FID:LINE (docs/MARKS.md)
         build = os.path.join(rundir, "build")

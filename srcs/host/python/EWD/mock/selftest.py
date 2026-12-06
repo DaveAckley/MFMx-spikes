@@ -1165,8 +1165,10 @@ def scenario_runsum():
 def scenario_records():
     """Every converted misc log writes records (docs/MARKS.md) that name
     their source line, and runsum reads them: BOLT (fire, done, lamers),
-    CYCLE (begin, done, frozen), NUKE shoot, SEED, CLOCK, LIVEAER."""
+    CYCLE (begin, done, frozen), NUKE shoot, SEED, CLOCK, LIVEAER, in
+    misc/*.mfmk files."""
     import re
+    import tarfile
     sys.path.insert(0, EWD)
     import Records
     # a fake id table: each producer file gets its own id
@@ -1192,7 +1194,7 @@ def scenario_records():
     text = open(m.group(1)).read()
 
     def recs(key, kind):
-        p = os.path.join(misc, f"mfmxctl-{key}.txt")
+        p = os.path.join(misc, f"mfmxctl-{key}.mfmk")
         lines = open(p).read().splitlines() if os.path.isfile(p) else []
         return list(Records.records(lines, kind))
 
@@ -1246,6 +1248,36 @@ def scenario_records():
           and "nukes shot: 1; seeds logged: 2" in text
           and "LIVEAER:" in text and "FINAL [" in text,
           text[:2500])
+    # files holding records are .mfmk (mfmx-log-jumpr-12.el); no record
+    # lands in a .txt; the bundle carries both and all-tail.mfmk
+    misplaced, mfmk = [], []
+    for n in sorted(os.listdir(misc)):
+        lines = open(os.path.join(misc, n), errors="replace").read()
+        has = any(Records.parse(l) for l in lines.splitlines()
+                  if l.startswith("{"))
+        if n.endswith(".mfmk"):
+            mfmk.append(n)
+        elif has:
+            misplaced.append(n)
+    check("records: logs with records are .mfmk, none in a .txt",
+          not misplaced and {"mfmxctl-BOLT.mfmk", "mfmxctl-CYCLE.mfmk",
+                             "mfmxctl-CLOCK.mfmk"} <= set(mfmk),
+          f"misplaced {misplaced}; mfmk {mfmk}")
+    rundir = os.path.dirname(misc)
+    tgz = [os.path.join(rundir, n)
+           for n in os.listdir(rundir) if n.endswith(".tgz")]
+    names = tarfile.open(tgz[0]).getnames() if tgz else []
+    check("records: send-*.tgz has misc/*.mfmk",
+          tgz and all("misc/" + n in names for n in mfmk), str(names))
+    # the mock writes no all.mfmk (the C++ host does): give it one
+    import runsum
+    with open(os.path.join(rundir, "all.mfmk"), "w") as fh:
+        fh.write("pid=1,tid=2\n{1:2 1 5 0,0 ht ->} hello\n")
+    runsum.write_bundle(rundir, [])
+    names = tarfile.open(tgz[0]).getnames() if tgz else []
+    check("records: all.mfmk's tail is bundled as all-tail.mfmk",
+          "all-tail.mfmk" in names and "all.mfmk.tail" not in names,
+          str(names))
 
 
 def scenario_clock():
@@ -1336,7 +1368,7 @@ def scenario_clock():
     m = re.search(r"run summary: (\S+/runsum\.txt)", out)
     summ = open(m.group(1)).read() if m else ""
     rundir = os.path.dirname(m.group(1)) if m else ""
-    sens = os.path.join(rundir, "misc", "mfmxctl-SENSORS.txt") if m else ""
+    sens = os.path.join(rundir, "misc", "mfmxctl-SENSORS.mfmk") if m else ""
     log = open(sens).read() if m and os.path.isfile(sens) else ""
     check("clock: 'clock' shows temp, power and VCORE",
           "temp 42.7 C  power 68.0 W  vcore 862 mV" in out, out[-1500:])

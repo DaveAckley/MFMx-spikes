@@ -119,7 +119,8 @@ def c_policy(ctx, a):
 
 def c_where(ctx, a):
     m = ctx.m
-    return f"sim dir: {m.simDir}\nlog files: {m.simDir}misc/{m.logprefix}-<KEY>.txt"
+    return (f"sim dir: {m.simDir}\nlog files: {m.simDir}misc/"
+            f"{m.logprefix}-<KEY>.mfmk (records) or .txt (text only)")
 
 
 def c_quit(ctx, a):
