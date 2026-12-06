@@ -47,10 +47,11 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   sends GO_BUSY to every card: 1350, every firmware limit intact,
   never forced; the shutdown always idles.  First run 20261206-010933
   (31 min, dave210 seeding, shortcut): clean, AERse 2.45 vs 1.44 at
-  800 (1.70x for a 1.69x clock), cycles/h unchanged.  Next: an AERre
-  (`events honest`) run at 1350 and one at 800 of the same shape (no
-  nukes, equal length) for the comparative number, then the MILESTONES
-  line.  runsum now also shows the clock the host gave the tiles
+  800 (1.70x for a 1.69x clock), cycles/h unchanged.  Next: the AERre
+  pair, config/experiment.cmd (1350) and config/experiment-800.cmd
+  (800), identical but for `clock busy`: honest, dave210 seeding, no
+  nukes, ~46 min each; compare their final 5-minute AERre, then the
+  MILESTONES line.  runsum now also shows the clock the host gave the tiles
   (from all.mfmk's head) and, from 51164be, card temp/power.
 
 ## Bugs
