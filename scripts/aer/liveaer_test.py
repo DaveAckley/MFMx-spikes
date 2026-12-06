@@ -48,20 +48,27 @@ def ev(k, rate_hz):
 per_s = float(S)                       # AER 1.0 = 1000 mAER per hub
 run(30, per_s)
 run(90, per_s)
-m1 = aer.window_maer(60)
+m1 = aer.avg_maer(60)
 check('1 minute figure ~1000 mAER', m1 and abs(m1 - 1000) < 15, m1)
-check('5 minute window still filling -> None', aer.window_maer(300) is None,
-      aer.window_maer(300))
+m5 = aer.avg_maer(300)
+check('5 minute figure right from the start (no start-up bias)',
+      m5 and abs(m5 - 1000) < 15, m5)
 check('before cycle start: no start figure', aer.start_maer() is None)
 aer.mark_start()
 run(60, per_s * 2)                     # rate doubles after the cycle start
 check('start figure ~2000 mAER', abs(aer.start_maer() - 2000) < 30,
       aer.start_maer())
-check('1 minute now ~2000', abs(aer.window_maer(60) - 2000) < 30,
-      aer.window_maer(60))
-run(300, per_s * 2)
-check('5 minute figure ~2000', abs(aer.window_maer(300) - 2000) < 30,
-      aer.window_maer(300))
+# exponential step response: one tau after the doubling, the 1 minute
+# figure is about 1000 + 1000 * (1 - 1/e) (~1665 here, the 1 minute
+# totals not yet at steady state); the 5 minute one has moved less
+m1, m5 = aer.avg_maer(60), aer.avg_maer(300)
+check('1 minute one tau after the step: ~1650', 1550 < m1 < 1750, m1)
+check('5 minute has moved, but less', 1000 < m5 < m1, (m5, m1))
+run(1800, per_s * 2)
+check('5 minute figure ~2000 after 6 tau', abs(aer.avg_maer(300) - 2000) < 30,
+      aer.avg_maer(300))
+check('1 minute figure ~2000', abs(aer.avg_maer(60) - 2000) < 30,
+      aer.avg_maer(60))
 txt = aer.text()
 check('text has the figures (no occ part from a 3-field snapshot)',
       txt == '[2] AER: 2.00, 2.00, 2.00', txt)
@@ -74,8 +81,8 @@ check('three significant digits',
 clk[1] = 100
 evs[1] = 0
 run(30, per_s * 2)
-check('hub restart: still ~2000', abs(aer.window_maer(60) - 2000) < 100,
-      aer.window_maer(60))
+check('hub restart: still ~2000', abs(aer.avg_maer(60) - 2000) < 100,
+      aer.avg_maer(60))
 
 # a silent hub drops out of the mean and the hub count
 state['hubs'] = []
@@ -106,7 +113,7 @@ for step in range(80):                    # 80 marks x 6 s = 480 s
     aer.update()
     if step == 0:
         aer.mark_start()
-w1 = aer.window_maer(60)
+w1 = aer.avg_maer(60)
 check('torn marks among 40 hubs: 1m figure unmoved',
       w1 and abs(w1 - 1000) < 30, w1)
 check('torn marks among 40 hubs: all figure unmoved',
@@ -131,7 +138,7 @@ for step in range(80):
     aer.update()
 want = (10 * 60 + 30 * 1.5) / 40 * 1000
 check('bimodal hubs: plain mean, not trimmed',
-      abs(aer.window_maer(60) - want) < want * 0.02, (aer.window_maer(60), want))
+      abs(aer.avg_maer(60) - want) < want * 0.02, (aer.avg_maer(60), want))
 
 # occupied hubs (4-field snapshots): the same 30 full + 10 sparse hubs, but
 # only the full ones commit events (the sparse ones are empty: all their
@@ -158,11 +165,11 @@ for step in range(80):
         aer.mark_start()
 check('occupied: 30 hubs counted', aer.occupied_hubs() == 30,
       aer.occupied_hubs())
-o1 = aer.window_maer(60, occupied=True)
+o1 = aer.avg_maer(60, occupied=True)
 check('occupied: 1m mean of the full hubs only ~1500',
       o1 and abs(o1 - 1500) < 30, o1)
 check('occupied: all-hub mean unchanged',
-      abs(aer.window_maer(60) - want) < want * 0.02, aer.window_maer(60))
+      abs(aer.avg_maer(60) - want) < want * 0.02, aer.avg_maer(60))
 os_ = aer.start_maer(occupied=True)
 check('occupied: since cycle start ~1500', os_ and abs(os_ - 1500) < 30, os_)
 txt = aer.text('sAER_HD')
@@ -180,6 +187,7 @@ aer = L.LiveAER(lambda: (state['seeded'], list(state['hubs'])),
 evs = {k: 0 for k in range(40)}
 com = {k: 0 for k in range(40)}
 clk = {k: 0 for k in range(40)}
+during = None
 for step in range(90):
     t[0] += 6
     snap = []
@@ -194,6 +202,15 @@ for step in range(90):
     aer.update()
     if step == 0:
         aer.mark_start()
+    if step == 45:                        # mid-nuke
+        during = (aer.avg_maer(60, occupied=True),
+                  aer.avg_maer(300, occupied=True), aer.occupied_hubs())
+# run 20261206-035735: the old boxcar 5 minute figure counted a hub nuked
+# empty mid-window as occupied, empty draws and all
+check('nuke: 1 and 5 minute figures stay ~1500 while 10 hubs are empty',
+      during and all(abs(x - 1500) < 30 for x in during[:2]), during)
+check('nuke: the emptied hubs leave the occupied count', during[2] == 30,
+      during)
 os_ = aer.start_maer(occupied=True)
 check('nuke: pooled occupied since start stays ~1500',
       os_ and abs(os_ - 1500) < 30, os_)
@@ -203,5 +220,29 @@ check('nuke: the all-interval figure shows the empty draws',
 txt = aer.text('sAER_HD')
 check('nuke: text ends with the pooled figure',
       txt.endswith(', 1.50'), txt)
+
+# more time constants (15 minutes, 1 hour): one more figure on the line each
+state = {'seeded': True, 'hubs': []}
+t = [0.0]
+aer = L.LiveAER(lambda: (state['seeded'], list(state['hubs'])),
+                clock=lambda: t[0], gap=0.0, taus=(60, 300, 900, 3600))
+evs = {k: 0 for k in range(4)}
+com = {k: 0 for k in range(4)}
+clk = {k: 0 for k in range(4)}
+for step in range(20):
+    t[0] += 6
+    snap = []
+    for k in range(4):
+        evs[k] += int(S * 6 * 1.5)
+        com[k] += int(S * 6 * 1.2)
+        clk[k] += 6000
+        snap.append((k, evs[k], clk[k], com[k]))
+    state['hubs'] = snap
+    aer.update()
+    if step == 0:
+        aer.mark_start()
+txt = aer.text('sAER_HD')
+check('four time constants: five figures',
+      txt == '[4/4] sAER_HD: 1.50, 1.50, 1.50, 1.50, 1.50', txt)
 print('FAILURES: %d' % fails)
 sys.exit(1 if fails else 0)

@@ -258,12 +258,14 @@ on|off|edges`; `feed on`; `zhd [all|restart|break]`; `notch ...`;
 
 Hub diagnostics and analysis scripts:
 - scripts/aer/aer.py (AER from `.es`/`.ev`), live AER on the stream
-  [LIVE AER] (LiveAER.py: last 1 min, 5 min, since `cycle start`;
-  `[hubs/occupied] sAER_HD:`, the mean over occupied hubs only, Liv
-  2026-11-28; since 2026-12-06 the since-start figure is POOLED over
-  occupied intervals, so a nuke's empty hubs stop counting: not
-  comparable with older runs' third figure; overlay, status and logs
-  alike); scripts/xchg/xchg.py (exchange timing, `--dirs`);
+  [LIVE AER] (LiveAER.py: `[hubs/occupied] sAER_HD: a, b, c`, the
+  occupied figures, Liv 2026-11-28.  Since 2026-12-06 all are POOLED
+  over occupied intervals (a hub's interval between two marks counts if
+  it committed), so a nuke's emptied hubs stop counting at once; a, b
+  are EXPONENTIAL averages, time constants 1 and 5 min like top's load
+  averages (LiveAER.TAUS; add 900, 3600 for 15 min, 1 h), c since
+  `cycle start`.  Not comparable with older runs' figures, which were
+  boxcar windows over per-hub means; overlay, status and logs alike); scripts/xchg/xchg.py (exchange timing, `--dirs`);
   scripts/cachecensus/cachecensus.py; scripts/ptrace/README.txt;
   scripts/celllab/celllab.py and scripts/geomlab/geomlab.py (geometry
   labs, GEOMETRY.md); scripts/runsum/runsum.py (runsum by hand on the QB).

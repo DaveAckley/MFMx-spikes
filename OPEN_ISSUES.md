@@ -31,6 +31,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   Run 3: 20261206-010933 (64e26e9, at 1350, 31 min, 1071 bolts):
   0 timeouts, torn bolts none.  Runs 4-5: 20261206-015132 (800) and
   -024143 (1350), 46 min each, honest: 0 timeouts, torn none.
+  Run 6: 20261206-035735 (52d8163, 1350, 3.02 h, 3169 cycles, FB1
+  with 73 nukes): 0 timeouts, RUN_EVENTS max 0.261 s, torn none.
+  runsum took 345.7 s (the feed shows NO DATA meanwhile; Liv: keep it).
 - HOLD_AT_BIRTH laggard, init race fix (built 2026-11-27).  Cause: in
   HartTaskerPrivate::run a hart still walking an epoch's rows with its
   local copy hit the out-hart assert on a row naming a hart that had
