@@ -262,6 +262,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
+- WOW NUMBERS (Liv 2026-12-06): a runsum 'totals' section for
+  semicasual observers: total EWs committed (sum of each hub's last
+  `.es`/`.ev`), EW books (`.eo`), sites reported (`.dl` POPPED),
+  exchange packets (`.xe`), eth-seam traffic (seam counters), and NoC
+  bytes: first ESTIMATED (counts x message sizes, labeled so), later
+  MEASURED from the NIU hardware counters read by the host at the end
+  of a run (register map to look up).
+
 - Loadable physics: choosing among several physics at start (Liv
   wants the option kept; one loads today, CLOSED_ISSUES 2026-11-28).
 - Cross-element calls in xulam (the whole-physics image is built,
