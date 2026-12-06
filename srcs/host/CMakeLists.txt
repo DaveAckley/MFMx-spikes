@@ -63,6 +63,11 @@ target_compile_options(MFMx PRIVATE
   target_link_libraries(MFMx PRIVATE pybind11::headers)
   install(TARGETS MFMx DESTINATION mfmx)
 
+# The file id table for Python records (docs/MARKS.md), generated with
+# FileIDs.h by the primary build; Records.py finds it beside the module
+install(FILES "${FILE_IDS_HEADER_DIR_FOR_THIS_BUILD}/FileIDs.py"
+  DESTINATION mfmx)
+
 # The host ARC tools (arcclk for `clock`), installed beside the module
 add_subdirectory(arc)
 

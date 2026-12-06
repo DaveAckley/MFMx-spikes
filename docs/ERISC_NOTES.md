@@ -795,7 +795,9 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   event.  Totals in CLOSED_ISSUES 2026-12-06.
 - CARD SENSORS: mfmxctl logs every card's tt_aiclk and hwmon temp1_input / power1_input / in0_input (sysfs
   /sys/class/tenstorrent/tenstorrent!N/..., safe during a run) to misc/mfmxctl-SENSORS.txt after `clock busy`, every
-  5 min (tick `sensors`) and at shutdown before the idle; `clock` shows them too.  runsum's `cards` section gives each
+  5 min (tick `sensors`) and at shutdown before the idle; `clock` shows them too.  Since 2026-12-06 each sample is one
+  SENSORS record per card (docs/MARKS.md: `{FID:LINE ...} SENSORS tag= t= chip= aiclk=..MHz temp=..C power=..W
+  vcore=..mV`), and the start+30s sample is in too.  runsum's `cards` section gives each
   card's ranges and flags CLOCK MOVED (a throttle).  MFMX_SYSFS_TT points at a fake tree (selftest).
 - POWER PUZZLE (QB 2026-12-06, firmware 18.8): BUSY WITH NO CODE DRAWS MORE THAN RUNNING.  At `clock busy` in `start`,
   before any image loads, cards read 68-72 W each at 1350; arcclk's settled reread 2 s later (`--settle`, default

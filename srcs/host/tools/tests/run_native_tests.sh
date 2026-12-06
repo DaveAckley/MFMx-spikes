@@ -131,6 +131,7 @@ run cachepolicy_test g++ $CXXFLAGS -DBUILD_HOST $INC $ROOT/scripts/cachepolicy/c
 run geomlab_crosscheck sh -c 'printf "#!/bin/sh\npython3 \"%s\" --crosscheck --out \"%s\"\n" "$ROOT/scripts/geomlab/geomlab.py" "$1/geomlab" > "$1/geomlab_crosscheck" && chmod +x "$1/geomlab_crosscheck"' x "$OUT"
 run nuke_cycle_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/nuke_cycle_test.py" > "$1/nuke_cycle_test" && chmod +x "$1/nuke_cycle_test"' x "$OUT"
 run liveaer_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$ROOT/scripts/aer/liveaer_test.py" > "$1/liveaer_test" && chmod +x "$1/liveaer_test"' x "$OUT"
+run records_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$ROOT/scripts/records/records_test.py" > "$1/records_test" && chmod +x "$1/records_test"' x "$OUT"
 run zoom_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/zoom_test.py" > "$1/zoom_test" && chmod +x "$1/zoom_test"' x "$OUT"
 run notch_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/notch_test.py" > "$1/notch_test" && chmod +x "$1/notch_test"' x "$OUT"
 

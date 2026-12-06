@@ -30,6 +30,9 @@ import sys
 import tarfile
 import time
 
+import Records
+from machine_clock import SENSOR_UNITS
+
 TROUBLE = re.compile(
     r"FATAL|Aborted|Traceback|FROZEN|TIMEOUT|desync|BORKEN|"
     r"Error|failed|NO DATA", re.I)
@@ -196,8 +199,51 @@ def cards(misc):
     (machine_clock.py: after `clock busy`, every 5 min, and at shutdown):
     the range per card, and a flag when the clock moved during the run
     (a firmware throttle, or `clock idle`)."""
-    ls = [l for l in read_lines(os.path.join(misc, "mfmxctl-SENSORS.txt"))
-          if l.startswith("SENSORS:")]
+    lines = read_lines(os.path.join(misc, "mfmxctl-SENSORS.txt"))
+    recs = list(Records.records(lines, "SENSORS"))
+    if not recs:
+        return cards_before_records(lines)
+    r = section("cards (sysfs: AI clock, temp, power, VCORE)")
+    per = {}                    # chip -> key -> [values]
+    samples = []                # (t, tag), in order, once each
+    for rec in recs:
+        when = (rec.get("t"), rec.get("tag"))
+        if when not in samples:
+            samples.append(when)
+        d = per.setdefault(rec.get("chip"), {})
+        for k, unit, _digits in SENSOR_UNITS:
+            if rec.has(k):
+                d.setdefault(k, []).append(rec.num(k, unit))
+    r.append(f"{len(samples)} samples, {samples[0][0]} ({samples[0][1]}) "
+             f"to {samples[-1][0]} ({samples[-1][1]})")
+    return r + cards_ranges(per)
+
+
+def cards_ranges(per):
+    """One line per card: each sensor's range, CLOCK MOVED if it did."""
+    r = []
+    units = (("aiclk", "AICLK", "MHz", "{:.0f}"), ("temp", "temp", "C",
+             "{:.1f}"), ("power", "power", "W", "{:.1f}"),
+             ("vcore", "VCORE", "mV", "{:.0f}"))
+    for chip in sorted(per):
+        d = per[chip]
+        bits = []
+        for k, name, unit, fmt in units:
+            if k in d:
+                bits.append(f"{name} {fmt.format(min(d[k]))}.."
+                            f"{fmt.format(max(d[k]))} {unit}")
+        # the final sample is taken before the shutdown's `clock idle`
+        moved = "aiclk" in d and min(d["aiclk"]) != max(d["aiclk"])
+        r.append(f"{chip}: " + (", ".join(bits) or "no readings")
+                 + ("  CLOCK MOVED during the run (throttle?)" if moved
+                    else ""))
+    return r
+
+
+def cards_before_records(lines):
+    """The 'cards' section for runs before 2026-12-06's SENSORS records:
+    one `SENSORS:<secs>s <tag> bh0 k=v ... | bh1 ...` line per sample."""
+    ls = [l for l in lines if l.startswith("SENSORS:")]
     if not ls:
         return []
     r = section("cards (sysfs: AI clock, temp, power, VCORE)")
@@ -221,22 +267,7 @@ def cards(misc):
         f = l[len("SENSORS:"):].split(" ", 2)
         return f"{f[0]} ({f[1] if len(f) > 1 else '?'})"
     r.append(f"{len(ls)} samples, {when(ls[0])} to {when(ls[-1])}")
-    units = (("aiclk", "AICLK", "MHz", "{:.0f}"), ("temp", "temp", "C",
-             "{:.1f}"), ("power", "power", "W", "{:.1f}"),
-             ("vcore", "VCORE", "mV", "{:.0f}"))
-    for chip in sorted(per):
-        d = per[chip]
-        bits = []
-        for k, name, unit, fmt in units:
-            if k in d:
-                bits.append(f"{name} {fmt.format(min(d[k]))}.."
-                            f"{fmt.format(max(d[k]))} {unit}")
-        # the final sample is taken before the shutdown's `clock idle`
-        moved = "aiclk" in d and min(d["aiclk"]) != max(d["aiclk"])
-        r.append(f"{chip}: " + (", ".join(bits) or "no readings")
-                 + ("  CLOCK MOVED during the run (throttle?)" if moved
-                    else ""))
-    return r
+    return r + cards_ranges(per)
 
 
 def misc_counts(misc):
@@ -804,8 +835,8 @@ MARKS_TAIL_BYTES = 2 << 20      #< how much of the end of all.mfmk to bundle
 
 def write_bundle(rundir, out, cmdline=None, elapsed=None, limit=8 << 20):
     """Write rundir/runsum.txt and rundir/send-<rundir name>.tgz (runsum.txt, console.txt
-    without mark lines, the last 2 MB of all.mfmk, and every misc/*.txt up
-    to `limit` bytes).  Returns
+    without mark lines, the last 2 MB of all.mfmk, every misc/*.txt up
+    to `limit` bytes, and build/ (FileIDs.py)).  Returns
     a one-line report."""
     misc = os.path.join(rundir, "misc")
     if not os.path.isdir(misc):
@@ -845,6 +876,13 @@ def write_bundle(rundir, out, cmdline=None, elapsed=None, limit=8 << 20):
             p = os.path.join(misc, n)
             if n.endswith(".txt") and os.path.getsize(p) <= limit:
                 t.add(p, arcname="misc/" + n)
+        # the build's file id table, to decode FID:LINE (docs/MARKS.md)
+        build = os.path.join(rundir, "build")
+        if os.path.isdir(build):
+            for n in sorted(os.listdir(build)):
+                p = os.path.join(build, n)
+                if os.path.isfile(p) and os.path.getsize(p) <= limit:
+                    t.add(p, arcname="build/" + n)
     return (f"run summary: {sumpath}; send {tgz} "
             f"({os.path.getsize(tgz) / 1024:.0f} KB; "
             f"{time.monotonic() - t0:.1f} s in all)")

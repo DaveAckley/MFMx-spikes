@@ -18,6 +18,7 @@ import os
 import time
 
 import LiveAER
+import Records
 from zoomview import ZoomView
 
 # Re-exported here: the commands, the sequencer and the selftest take these
@@ -69,6 +70,10 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         self.link_linger = link_linger       # preflight: extra secs a round keeps polling
         self.link_poll = 0.5                 # preflight: secs between polls
         self.simDir = mfmx.getSimDir()
+        # the build's file ids for records, and the run's own copy of
+        # them in build/ (docs/MARKS.md)
+        self.fileids = Records.load_fileids(Records.fileids_beside(mfmx))
+        self.fileids_kept = Records.keep_fileids(self.simDir)
         self.dump_count = 0                   # dumpl1 commands that wrote files
         self.last_dump_dir = None             # newest dumpl1 directory
         self.mfmxVersion = mfmx.getVersion()
@@ -114,6 +119,14 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "a") as f:
             f.write(f"{key}:{text}\n")
+
+    def logrec(self, key, lines):
+        """Records (Records.record lines) to misc/<prefix>-KEY.txt as they
+        are: no KEY: prefix, so each line is a whole mark."""
+        path = f"{self.simDir}misc/{self.logprefix}-{key}.txt"
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a") as f:
+            f.writelines(l + "\n" for l in lines)
 
     def trace(self, *a):
         if self.verbose:

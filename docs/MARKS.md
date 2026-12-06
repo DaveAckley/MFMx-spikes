@@ -1,8 +1,11 @@
 # MARKS AND RECORDS: one line format for people and programs
 
 Status: section 1 describes what exists (read from the code
-2026-12-06).  Sections 2-5 are the AGREED DESIGN (Liv 2026-12-06),
-not built yet.
+2026-12-06).  Sections 2-5 are the design Liv agreed 2026-12-06; BUILT
+the same day for the first producer, SENSORS: Records.py
+(srcs/host/python/EWD; tests scripts/records/records_test.py, run by
+run_native_tests.sh), FileIDs.py from cmake/GenerateFileIDs.cmake, the
+run's build/ copy, runsum's `cards` section.  Not yet on the QB.
 
 ## 1. The mark line today
 
@@ -43,8 +46,9 @@ A RECORD is a mark line whose MESSAGE is a KIND word and then fields:
 
     {FID:LINE TIME DEV X,Y HART KIND key=value key=value ...}
 
-    {412:88 1 5 9a,3c hp SENSORS tag=start+30s t=46.2s chip=bh0 aiclk=1350MHz temp=44.1C power=59W vcore=812mV}
-    {412:88 1 5 9a,3c hp SENSORS tag=clock-busy t=15.0s chip=bh0 aiclk=1350MHz temp=41.2C power=71W vcore=812mV note="no image loaded yet"}
+    {149:255 1 5 2b,9f hp SENSORS tag="clock busy" t=15s chip=bh0 aiclk=1350MHz temp=41.2C power=71.0W vcore=812mV}
+    {149:255 1 5 2b,9f hp SENSORS tag=start+30s t=46s chip=bh0 aiclk=1350MHz temp=44.1C power=59.0W vcore=812mV}
+    {149:255 1 5 2b,9f hp SENSORS tag=tick t=346s chip=bh1 note="no sysfs readings"}
 
 So one line serves both: people read it as it stands, programs split
 it, and FID:LINE says where in the source it came from.
@@ -95,14 +99,16 @@ needs one.
   as today) and a new FileIDs.py (a dict of path -> id and its
   reverse), installed beside the module in mfmx/ like the arc tools.
   Paths have the same form in both (`/srcs/host/python/EWD/...`).
-- A Python record helper finds its caller's file and line
-  (sys._getframe), maps the file to its id once per call site, and
-  writes FID:LINE like C++ does.  A file with no id (not in the build
-  that is running) writes 0, the out-of-bounds id.
-- To check when built: whether a .py edit then rebuilds every C++
-  file (the generator lists every indexed file in DEPENDS).  If so,
-  make the header depend on the file LIST only and rewrite it only
-  when it changes: ids depend on which files exist, not on contents.
+- Records.record() finds its caller's file and line (sys._getframe),
+  maps the file to its id once per call site, and writes FID:LINE like
+  C++ does.  A file with no id (not in the build that is running, or
+  no FileIDs.py found: --mock) writes 0, the out-of-bounds id.
+  Machine loads the table at startup (Records.fileids_beside the MFMx
+  module; MFMX_FILEIDS overrides, the selftest uses it).
+- Rebuilds (checked 2026-12-06 on a cross build): EDITING a .py
+  rebuilds nothing.  ADDING or REMOVING any indexed file renumbers the
+  ids and so rebuilds everything that includes FileIDs.h, as it always
+  did for C++ files.
 
 ## 4. A copy of the id table in every run
 
@@ -119,8 +125,10 @@ with.
 ## 5. Moving over
 
 One producer at a time; the readable output stays until its readers
-use the record.  First: SENSORS (runsum's `cards` section is the
-check).  Then the clock results (arcclk's `ARCCLK ...` line), the bolt
+use the record.  DONE: SENSORS (machine_clock.sensors_sample, one
+record per card per sample; runsum.cards reads them and still reads
+the older `SENSORS:<secs>s <tag> bh0 k=v | bh1 ...` lines of runs made
+before).  NEXT: the clock results (arcclk's `ARCCLK ...` line), the bolt
 timeout summary and `status`.  A shared parser (Python, with tests)
 and one writer per language; the mock selftest checks fields, not
 strings.

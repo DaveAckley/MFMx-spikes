@@ -1239,21 +1239,47 @@ def scenario_clock():
         with open(os.path.join(sysfs, f"tenstorrent!{c}", "tt_aiclk"),
                   "w") as fh:
             fh.write("1350\n")
+    # a fake id table (docs/MARKS.md): machine_clock.py is id 149
+    fids = os.path.join(sysfs, "FileIDs.py")
+    with open(fids, "w") as fh:
+        fh.write('PATHS = {149: "/srcs/host/python/EWD/machine_clock.py"}\n'
+                 'IDS = {p: i for i, p in PATHS.items()}\n')
     # (the wait lets the one-time sample 30 s after 'start' happen)
     rc, out = run("boot\nclock busy\nclock\nstart\nwait 32\nquit\n",
-                  env_extra={"MFMX_SYSFS_TT": sysfs})
+                  env_extra={"MFMX_SYSFS_TT": sysfs, "MFMX_FILEIDS": fids})
     m = re.search(r"run summary: (\S+/runsum\.txt)", out)
     summ = open(m.group(1)).read() if m else ""
-    sens = os.path.join(os.path.dirname(m.group(1)), "misc",
-                        "mfmxctl-SENSORS.txt") if m else ""
+    rundir = os.path.dirname(m.group(1)) if m else ""
+    sens = os.path.join(rundir, "misc", "mfmxctl-SENSORS.txt") if m else ""
     log = open(sens).read() if m and os.path.isfile(sens) else ""
     check("clock: 'clock' shows temp, power and VCORE",
           "temp 42.7 C  power 68.0 W  vcore 862 mV" in out, out[-1500:])
+    sys.path.insert(0, EWD)
+    import Records
+    recs = list(Records.records(log.splitlines(), "SENSORS"))
+    tags = [r.get("tag") for r in recs if r.get("chip") == "bh0"]
+    busy = [r for r in recs if r.get("tag") == "clock busy"
+            and r.get("chip") == "bh0"]
     check("clock: sensors logged after busy, at start, 30 s on, at shutdown",
-          " clock busy bh0 aiclk=1350 temp=42.7 power=68.0 vcore=862" in log
-          and " start bh0 aiclk=1350 " in log
-          and log.count(" start+30s bh0 aiclk=1350 ") == 1
-          and " final bh0 " in log, log[-800:])
+          tags[:2] == ["clock busy", "start"]
+          and tags.count("start+30s") == 1 and tags[-1] == "final"
+          and len(recs) == len({r.get("chip") for r in recs}) * len(tags)
+          and busy and busy[0].num("aiclk", "MHz") == 1350
+          and busy[0].num("temp", "C") == 42.7
+          and busy[0].num("power", "W") == 68.0
+          and busy[0].num("vcore", "mV") == 862, log[-800:])
+    check("clock: SENSORS records carry machine_clock.py's file id",
+          recs and all(r.fid == 149 and r.hart == "hp" for r in recs)
+          and all(l.startswith("{149:") for l in log.splitlines()),
+          log[:400])
+    kept = os.path.join(rundir, "build", "FileIDs.py")
+    tgz = [n for n in os.listdir(rundir) if n.startswith("send-")] if m else []
+    import tarfile
+    names = (tarfile.open(os.path.join(rundir, tgz[0])).getnames()
+             if tgz else [])
+    check("clock: the run keeps build/FileIDs.py and sends it",
+          os.path.isfile(kept) and open(kept).read() == open(fids).read()
+          and "build/FileIDs.py" in names, f"{kept} {names}")
     check("clock: runsum shows each card's ranges",
           "== cards (sysfs" in summ
           and "bh0: AICLK 1350..1350 MHz, temp 42.7..42.7 C, power "

@@ -163,7 +163,8 @@ Reference docs:
   x=6,7,10,11; N/S links x=3,4,12,13.
 - docs/MARKS.md  the mark line format ({FID:LINE ...}, file ids) and
   records (marks with a key=value body, for host output that programs
-  read; design agreed 2026-12-06, not built yet).
+  read; Records.py; SENSORS is the first, 2026-12-06).  Every run
+  keeps the build's file ids in build/FileIDs.py (sent in the tgz).
 - CLAUDE_ARCHIVE.md  the old long CLAUDE.md sections 3 and 4.
 
 Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:

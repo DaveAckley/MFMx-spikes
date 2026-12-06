@@ -19,6 +19,8 @@ import os
 import subprocess
 import time
 
+import Records
+
 # The kernel's per-card files (tt-kmd): tt_aiclk (MHz) and the hwmon
 # sensors under device/hwmon/hwmon*/ (temp1_input millidegrees C,
 # power1_input microwatts, in0_input mV).  All safe to read during a
@@ -28,6 +30,11 @@ HWMON_FILES = (("temp", "temp1_input", 1000.0),
                ("power", "power1_input", 1e6),
                ("vcore", "in0_input", 1.0))
 SENSOR_SECS = 300.0                 # the `sensors` tick (mfmxctl.py)
+# SENSORS record fields: key, unit, decimals (runsum.cards reads them)
+SENSOR_UNITS = (("aiclk", "MHz", 0),
+                ("temp", "C", 1),
+                ("power", "W", 1),
+                ("vcore", "mV", 0))
 # One more sample this long after 'start' (Liv 2026-12-06): the cards
 # running cycles on a still empty (or just seeded) grid, between the
 # 'clock busy' sample (no code yet) and the 5-minute ones (grid full)
@@ -234,22 +241,23 @@ class ClockMixin:
         return vals
 
     def sensors_sample(self, when="tick"):
-        """Log every card's clock, temperature, power and VCORE as one line
-        of misc/<prefix>-SENSORS.txt (runsum's 'cards' section)."""
+        """Log every card's clock, temperature, power and VCORE as one
+        SENSORS record per card in misc/<prefix>-SENSORS.txt (runsum's
+        'cards' section; docs/MARKS.md).  Returns the lines."""
         if not self.bhs:
             return None
-        parts = []
+        t = Records.num(self._run_secs(), "s")
+        lines = []
         for c in self._chips():
             v = self.card_sensors(c)
-            s = f"bh{c}"
-            for key, fmt in (("aiclk", "{:.0f}"), ("temp", "{:.1f}"),
-                             ("power", "{:.1f}"), ("vcore", "{:.0f}")):
-                if key in v:
-                    s += f" {key}=" + fmt.format(v[key])
-            parts.append(s if v else s + " -")
-        line = f"{self._run_secs():.0f}s {when} " + " | ".join(parts)
-        self.logkt("SENSORS", line)
-        return line
+            got = {k: Records.num(v[k], unit, digits)
+                   for k, unit, digits in SENSOR_UNITS if k in v}
+            lines.append(Records.record(
+                "SENSORS", ("tag", when), ("t", t), ("chip", f"bh{c}"),
+                *((k, got.get(k)) for k, _u, _d in SENSOR_UNITS),
+                ("note", None if v else "no sysfs readings")))
+        self.logrec("SENSORS", lines)
+        return lines
 
     def tick_sensors(self):
         self.sensors_sample("tick")
