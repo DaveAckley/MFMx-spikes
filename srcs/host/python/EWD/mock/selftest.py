@@ -1141,6 +1141,16 @@ def scenario_runsum():
     check("runsum: says so when no bolt was torn",
           "none in 2 tile logs" in torn, torn)
 
+    # the clock the host gave the tiles, from the head of all.mfmk
+    with open(os.path.join(d, "all.mfmk"), "w") as fh:
+        for c in range(4):
+            fh.write(f"CodeManager.cpp:200: AICLK 1350 MHz from "
+                     f"/sys/class/tenstorrent/tenstorrent!{c}/tt_aiclk\n")
+    hc = "\n".join(runsum.host_aiclk(d))
+    check("runsum: reports the AI clock the host gave the tiles",
+          "1350 MHz from /sys/class/tenstorrent/tenstorrent!0/tt_aiclk x1"
+          in hc and hc.count(" x1") == 4, hc)
+
 
 def scenario_clock():
     """clock busy/idle (machine_clock.py, arcclk --mock as firmware 18.8):

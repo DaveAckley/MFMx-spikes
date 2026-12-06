@@ -165,6 +165,30 @@ def aer(misc):
     return r + [cut(l, 100) for l in pick]
 
 
+HOST_AICLK = re.compile(r" AICLK (\d+) MHz from (\S+)")
+HOST_AICLK_HEAD = 32 << 20      #< those lines come at deploy, near the start
+
+
+def host_aiclk(rundir):
+    """The AI clock the host wrote into each HostBlock at deploy (tile
+    milliseconds, CodeManager.cpp since e19c45f): its log lines are near
+    the start of all.mfmk, so read only the head."""
+    path = os.path.join(rundir, "all.mfmk")
+    try:
+        with open(path, "r", errors="replace") as f:
+            head = f.read(HOST_AICLK_HEAD)
+    except OSError:
+        return []
+    seen = {}
+    for m in HOST_AICLK.finditer(head):
+        key = f"{m.group(1)} MHz from {m.group(2)}"
+        seen[key] = seen.get(key, 0) + 1
+    r = section("AI clock given to the tiles (HostBlock, all.mfmk head)")
+    if not seen:
+        return r + ["none found (host before e19c45f?)"]
+    return r + [f"{k} x{n}" for k, n in sorted(seen.items())]
+
+
 def cards(misc):
     """Every card's AI clock, temperature, power and VCORE from sysfs
     (machine_clock.py: after `clock busy`, every 5 min, and at shutdown):
@@ -763,7 +787,7 @@ def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
                  torn_bolts(tiles),
                  lamer_failures(rundir, misc), feed(misc),
                  aer(misc), cards(misc), misc_counts(misc), notches(misc),
-                 hub_marks(tiles),
+                 hub_marks(tiles), host_aiclk(rundir),
                  physics_timing(tiles), cache_and_stack(tiles),
                  bench_timing(tiles),
                  console(out), tail(out)):

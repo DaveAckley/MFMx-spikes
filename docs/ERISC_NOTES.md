@@ -780,6 +780,11 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
 - HARDWARE 2026-12-06: `clock busy` inside mfmxctl WORKS (reopening /dev/tenstorrent/N while mfmxctl holds it is
   fine): `bh0..bh3: OK: busy, running 1350 MHz`, and the run is visibly faster on the feed.  Card 0 hwmon temp1_input
   read 42715 (42.7 C) mid-run, as in the idle busy soak.
+- FIRST RUN AT 1350 (20261206-010933, 64e26e9, experiment.cmd: dave210 seeding, ewsnap10, shortcut, 31 min): clean,
+  0 timeouts, consensus mean 0.146 / 0.138 s (NEW_LEADER / RUN_EVENTS), no torn bolts, `.ck` 1350 on all 140 hubs,
+  shutdown released all four to 800.  AERse settled at 2.45 (from ~1100 s) against 1.43-1.44 for the same setup at 800
+  (20261205-141809, -203819): 1.70x for a 1.69x clock, so events scale with the clock.  Cycles/h unchanged (~1030 vs
+  ~1040: the dwell is wall time), so each cycle holds ~1.7x the events; the box filled in about half the time.
 - CARD SENSORS: mfmxctl logs every card's tt_aiclk and hwmon temp1_input / power1_input / in0_input (sysfs
   /sys/class/tenstorrent/tenstorrent!N/..., safe during a run) to misc/mfmxctl-SENSORS.txt after `clock busy`, every
   5 min (tick `sensors`) and at shutdown before the idle; `clock` shows them too.  runsum's `cards` section gives each

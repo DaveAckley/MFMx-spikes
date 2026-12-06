@@ -28,6 +28,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   3510 cycles, 0 timeouts, RUN_EVENTS max 0.264 s), torn bolts: none
   in 560 tile logs.  So with the sfence no T6 saw a partial block in
   ~7000 bolts.  runsum took 214.6 s (tile logs 213.8 s) on 3.0G.
+  Run 3: 20261206-010933 (64e26e9, at 1350, 31 min, 1071 bolts):
+  0 timeouts, torn bolts none.
 - HOLD_AT_BIRTH laggard, init race fix (built 2026-11-27).  Cause: in
   HartTaskerPrivate::run a hart still walking an epoch's rows with its
   local copy hit the out-hart assert on a row naming a hart that had
@@ -40,32 +42,16 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   -120208, -123157, -140320, -145139).  Move to
   CLOSED_ISSUES after a few dozen.  May also have been the 2026-11-21
   seam21 laggards.
-- arcclk, first hardware session RAN 2026-12-06 and STOPPED at step 2:
-  the QB's FW bundle 18.8.0 has no SET_ASIC_HOST_FMAX (0x23 -> 0xff,
-  unknown message; the cap came in firmware v19.8.0).  No harm: the
-  clock never left 800 and GO_LONG_IDLE was accepted.  Liv picked
-  GO_BUSY alone.  Busy session 2026-12-06 CLEAN: all four cards 800 ->
-  1350 (the firmware fmax), 63-71 W, 42.7 C max after 60 s idle;
-  `tt-smi -r` undoes busy, so a run needs `--no-chip-reset`; release
-  back to 800.  HostBlock mAIClockFrequency (tile milliseconds) now
-  comes from sysfs tt_aiclk at code load instead of a constant 800
-  MHz.  Next: pull and build, `./arcclk_session.sh --busy --leave`,
-  then config/experiment.cmd (dave210's seeding, ~31 min) with
-  `--no-chip-reset`; check the console's `chip N AI clock 1350 MHz
-  from /sys/...` lines and runsum's new `hub AI clock at init (.ck,
-  MHz)` line, and compare AERse and cycles/h with the 800 MHz runs.
-  FIRST TRY FAILED at boot (20261206-004554): link preflight, 6 of 32
-  ends not Up and no reset allowed (--no-chip-reset).  Normal boots
-  often need a second reset too (20261205-141809: 30/32, then 32/32),
-  so busy-before-mfmxctl is fragile.  DONE: mfmxctl `clock busy`
-  (after boot, before `start`; the shutdown always idles).  It WORKS
-  on the QB (2026-12-06, ~31 min experiment.cmd run going: all four
-  at 1350, visibly faster).  Card sensors now logged every 5 min
-  (runsum `cards`).  Next: read that run (cycles/h, AERse vs the 800
-  runs, `.ck`), then an AERre (`events honest`) run at 1350 for a
-  comparative number (AER comparisons: no nukes, equal length).
-  Afterwards `./arcclk --dev N --release` (or tt-smi -r).  Never
-  force.  ERISC_NOTES 9.23.
+- AI CLOCK 1350 (ERISC_NOTES 9.23).  The QB's firmware 18.8 has no host
+  fmax cap, so mfmxctl `clock busy` (after boot, before `start`)
+  sends GO_BUSY to every card: 1350, every firmware limit intact,
+  never forced; the shutdown always idles.  First run 20261206-010933
+  (31 min, dave210 seeding, shortcut): clean, AERse 2.45 vs 1.44 at
+  800 (1.70x for a 1.69x clock), cycles/h unchanged.  Next: an AERre
+  (`events honest`) run at 1350 and one at 800 of the same shape (no
+  nukes, equal length) for the comparative number, then the MILESTONES
+  line.  runsum now also shows the clock the host gave the tiles
+  (from all.mfmk's head) and, from 51164be, card temp/power.
 
 ## Bugs
 
