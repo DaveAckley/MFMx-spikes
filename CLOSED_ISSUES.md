@@ -11,6 +11,30 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-06  AI clock 1350 MHz in MFMx runs (ERISC_NOTES 9.23)
+
+- The QB's firmware 18.8 has no host fmax cap (0x23 is unknown, came in
+  v19.8), so the unforced way up is GO_BUSY: every card runs at the
+  firmware fmax, 1350, with every firmware limit in charge; never forced.
+  mfmxctl `clock busy` (after boot and its link preflight, before
+  `start`) runs arcclk --busy on every card; the shutdown always idles
+  them (quit, abort, SIGTERM, EOF; atexit backup).  The host writes the
+  real clock into every HostBlock (tile milliseconds), and mfmxctl logs
+  card clock, temp, power and VCORE every 5 min (runsum `cards`).
+- Results, dave210 seeding (80 DRegs, chips 0-1), ewsnap10, no nukes:
+  shortcut 20261206-010933 (31 min) AERse 2.45 vs 1.43-1.44 at 800
+  (20261205-141809, -203819); honest 20261206-024143 (46 min) AERre
+  1.545 vs 0.915 at 800 (20261206-015132): 1.70x and 1.69x for a 1.69x
+  clock.  Cycles/h unchanged (dwell is wall time).  Honest AERre flat
+  from ~4 min on in both, though DReg filled only part of chips 0-1.
+- Cards while running: 56-62 W each at 1350 (234 W total) vs 31-35 W at
+  800 (129 W): 1.8x the power for 1.69x the events, so ~75 vs ~70 uJ of
+  card energy per event (+7%).  42-44 C at 1350 vs 40-41 C; the clock
+  never moved (no throttle).  Oddly both read MORE at the 'clock busy'
+  and 'final' samples, outside the run (72 W, 39 W).
+- All five runs on the lost-acks fix (2026-12-05/06) clean, no torn
+  bolts.
+
 ## 2026-12-05  SLOW EXIT after `quietbox shutdown: ok` (runsum speedup)
 
 - Cause: write_run_summary read all 560 tile logs four times; on a

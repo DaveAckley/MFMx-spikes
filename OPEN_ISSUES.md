@@ -29,7 +29,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   in 560 tile logs.  So with the sfence no T6 saw a partial block in
   ~7000 bolts.  runsum took 214.6 s (tile logs 213.8 s) on 3.0G.
   Run 3: 20261206-010933 (64e26e9, at 1350, 31 min, 1071 bolts):
-  0 timeouts, torn bolts none.
+  0 timeouts, torn bolts none.  Runs 4-5: 20261206-015132 (800) and
+  -024143 (1350), 46 min each, honest: 0 timeouts, torn none.
 - HOLD_AT_BIRTH laggard, init race fix (built 2026-11-27).  Cause: in
   HartTaskerPrivate::run a hart still walking an epoch's rows with its
   local copy hit the out-hart assert on a row naming a hart that had
@@ -42,22 +43,6 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   -120208, -123157, -140320, -145139).  Move to
   CLOSED_ISSUES after a few dozen.  May also have been the 2026-11-21
   seam21 laggards.
-- AI CLOCK 1350 (ERISC_NOTES 9.23).  The QB's firmware 18.8 has no host
-  fmax cap, so mfmxctl `clock busy` (after boot, before `start`)
-  sends GO_BUSY to every card: 1350, every firmware limit intact,
-  never forced; the shutdown always idles.  First run 20261206-010933
-  (31 min, dave210 seeding, shortcut): clean, AERse 2.45 vs 1.44 at
-  800 (1.70x for a 1.69x clock), cycles/h unchanged.  Next: the AERre
-  pair, config/experiment.cmd (1350) and config/experiment-800.cmd
-  (800), identical but for `clock busy`: honest, dave210 seeding, no
-  nukes, ~46 min each; compare their final 5-minute AERre, then the
-  MILESTONES line.  800 half: 20261206-015132 (46 min, clean): AERre
-  flat at 0.914-0.918 from 222 s to the end while DReg filled only
-  part of chips 0-1 (bh2/bh3 untouched), so honest AER barely depends
-  on fill; cards 31-39 W, 40-41 C (idle-like).  Next: the 1350 half.
-  Then, if wanted, a full-grid pair (`seed N 9` scattered over all
-  four chips) for an AERre with DReg everywhere.  runsum now also shows the clock the host gave the tiles
-  (from all.mfmk's head) and, from 51164be, card temp/power.
 
 ## Bugs
 

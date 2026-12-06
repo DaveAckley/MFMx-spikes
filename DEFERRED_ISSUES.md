@@ -132,6 +132,13 @@ read any with `git show pre-cleanup:PATH`.
 
 ## Design explorations and ideas
 
+### Full-grid AERre pair (2026-12-06, IDEA)
+
+The 2026-12-06 AERre pair (0.915 at 800, 1.545 at 1350) ran with DReg on
+only part of chips 0-1: honest AER was flat anyway.  For an AERre with
+DReg everywhere: the same pair with `seed N 9` scattered over all four
+chips (a few hundred at the start) so the grid fills in minutes.
+
 ### Design idea: tile QBs by recabling the 800G links (2026-12-06, IDEA)
 
 Liv: recable the QBs' 800G Ethernet links between boxes instead of only

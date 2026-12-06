@@ -785,6 +785,9 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   shutdown released all four to 800.  AERse settled at 2.45 (from ~1100 s) against 1.43-1.44 for the same setup at 800
   (20261205-141809, -203819): 1.70x for a 1.69x clock, so events scale with the clock.  Cycles/h unchanged (~1030 vs
   ~1040: the dwell is wall time), so each cycle holds ~1.7x the events; the box filled in about half the time.
+- AERre PAIR (honest, same seeding, 46 min each, no nukes): 20261206-015132 at 800 AERre 0.915, 20261206-024143 at
+  1350 AERre 1.545: 1.69x, the clock ratio.  Card power while running 234 W vs 129 W (4 cards), ~75 vs ~70 uJ per
+  event.  Totals in CLOSED_ISSUES 2026-12-06.
 - CARD SENSORS: mfmxctl logs every card's tt_aiclk and hwmon temp1_input / power1_input / in0_input (sysfs
   /sys/class/tenstorrent/tenstorrent!N/..., safe during a run) to misc/mfmxctl-SENSORS.txt after `clock busy`, every
   5 min (tick `sensors`) and at shutdown before the idle; `clock` shows them too.  runsum's `cards` section gives each
