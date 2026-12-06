@@ -5,9 +5,15 @@ async/legacy API notes)."""
 import time
 
 from machine_util import b36, fmt_ints
+from Records import num
 
 DEFAULT_TIMEOUTS = {"HOLD_AT_BIRTH": 60.0, "NEW_LEADER": 60.0, "RUN_EVENTS": 10.0}
 FALLBACK_TIMEOUT = 30.0
+
+
+def bolt_args(b):
+    """A bolt's arguments as one record value ('2,1,0,0,0'), or None."""
+    return ",".join(map(str, b.args)) or None
 
 
 class Bolt:
@@ -62,7 +68,9 @@ class BoltMixin:
                  timeout if timeout is not None else self.timeout_for(cmd_name), now)
         self.bolt = b
         self.bolt_history.append(b)
-        self.logkt("BOLT", f"FIRE {b.seq} {cmd_name} {b.args} timeout={b.timeout}")
+        self.rec("BOLT", "BOLT", ("event", "fire"), ("seq", b.seq),
+                 ("cmd", cmd_name), ("args", bolt_args(b)),
+                 ("timeout", num(b.timeout, "s", 1)))
         if self.async_api:
             b.nonce = self.qb.shootPHASER(cmd, list(b.args))
             self.poll_bolt()                 # may already be done (e.g. no chips)
@@ -160,8 +168,9 @@ class BoltMixin:
             return
         try:
             self.say(f"  dumping on timeout ({mode}): {self.dumpl1(tags)}")
-            self.logkt("BOLT", f"DUMP #{b.seq} {mode} {len(tags)} tiles "
-                               f"-> {self.last_dump_dir}")
+            self.rec("BOLT", "BOLT", ("event", "dump"), ("seq", b.seq),
+                     ("mode", mode), ("tiles", len(tags)),
+                     ("dir", self.last_dump_dir))
         except Exception as e:  # noqa: BLE001 - diagnostics only
             self.say(f"  dump on timeout failed: {type(e).__name__}: {e}")
 
@@ -188,8 +197,9 @@ class BoltMixin:
             for i, (t, row) in enumerate(zip(lamers + ackers, rows)):
                 kind = "lamers" if i < len(lamers) else "acked"
                 x, y = self.tlbi_to_noc(t)
-                self.logkt("BOLT", f"SLOT #{b.seq} at{c}{b36(x)}{b36(y)} "
-                                   f"{kind[:5]} {row}")
+                self.rec("BOLT", "BOLT", ("event", "slot"), ("seq", b.seq),
+                         ("tile", f"at{c}{b36(x)}{b36(y)}"),
+                         ("group", kind), ("row", row))
                 key = row.split(" words")[0].split(" nonce ")[-1]
                 key = "nonce " + key
                 groups[kind][key] = groups[kind].get(key, 0) + 1
@@ -225,8 +235,18 @@ class BoltMixin:
                 self.say(f"  diagnosis failed: {type(e).__name__}: {e}")
 
     def _report(self, b):
+        """The console line, and BOLT records: one `done`, then one
+        `lamers` per chip that left tiles out (runsum's bolts and lamers
+        sections read them)."""
         now = time.monotonic()
-        self.logkt("BOLT", f"DONE {b.describe(now)}")
+        self.rec("BOLT", "BOLT", ("event", "done"), ("seq", b.seq),
+                 ("cmd", b.cmd), ("args", bolt_args(b)), ("state", b.state),
+                 ("secs", num(b.elapsed(now), "s", 3)))
+        for c, _n, o, l in b.rows:
+            if l:
+                self.rec("BOLT", "BOLT", ("event", "lamers"),
+                         ("seq", b.seq), ("chip", f"bh{c}"),
+                         ("onphase", o), ("tlbis", fmt_ints(l)))
         self.say(f"bolt {b.describe(now)}")
 
     def tick_bolts(self):

@@ -61,14 +61,23 @@ VERDICTS = ("OK:", "BELOW", "NOT UP", "REFUSED", "released:", "REJECTED",
 
 
 def parse_arcclk(text):
-    """arcclk's last-line `ARCCLK key=value ...` (arcclk.cpp RESULT LINE)
-    as a dict, or {} if there is none (it crashed or timed out)."""
+    """arcclk's last-line `ARCCLK key=value ...` (arcclk.cpp RESULT LINE,
+    a record body: docs/MARKS.md) as a dict, or {} if there is none (it
+    crashed or timed out) or it is broken."""
     found = {}
     for line in text.splitlines():
         if line.startswith("ARCCLK "):
-            found = dict(kv.split("=", 1) for kv in line.split()[1:]
-                         if "=" in kv)
+            try:
+                found = Records.parse_body(line).fields
+            except Records.RecordError:
+                found = {}
     return found
+
+
+def _arc_mhz(v):
+    """An ARCCLK MHz field as a record value: '1350MHz', or None (left
+    out) when arcclk did not read it ('-')."""
+    return f"{v}MHz" if v and v.isdigit() else None
 
 
 class ClockMixin:
@@ -106,7 +115,8 @@ class ClockMixin:
 
     def _arcclk(self, chip, action):
         """Run arcclk on one chip; (ok, verdict line, all output).  Every
-        output line goes to misc/<prefix>-CLOCK.txt."""
+        output line goes to misc/<prefix>-CLOCK.txt for people, then one
+        CLOCK record with arcclk's result for programs."""
         how = ["--mock"] if self.clock_mock else ["--dev", str(chip)]
         env = dict(os.environ)
         if self.clock_mock:          # a fake card per chip that remembers
@@ -125,6 +135,17 @@ class ClockMixin:
         picked = [l.strip() for l in lines if any(v in l for v in VERDICTS)]
         verdict = picked[-1] if picked else (lines[-1].strip() if lines
                                              else "no output")
+        res = parse_arcclk(text)
+        dash = lambda k: None if res.get(k, "-") == "-" else res[k]
+        self.rec("CLOCK", "CLOCK", ("chip", f"bh{chip}"),
+                 ("action", res.get("action", " ".join(action) or "read")),
+                 ("ok", "yes" if ok else "no"),
+                 ("result", res.get("result", "none")),
+                 ("sent", res.get("sent", "maybe")),
+                 ("mhz", _arc_mhz(res.get("mhz"))),
+                 ("fmax", _arc_mhz(res.get("fmax"))),
+                 ("mode", dash("mode")), ("fw", dash("fw")),
+                 ("note", None if res else "no ARCCLK line: " + verdict))
         return ok, verdict, text
 
     def _chips(self):

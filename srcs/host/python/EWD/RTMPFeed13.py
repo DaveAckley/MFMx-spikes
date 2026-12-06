@@ -356,13 +356,15 @@ class RTMPFeed:
                 self.statDups += 1
             if t1 >= self.statNextReport:
                 self.statNextReport = t1 + 30.0
-                self.ewd.logkt(
-                    "FEEDSTAT",
-                    f"30s: real {self.statFrames} dup {self.statDups} "
-                    f"maxgap {self.statMaxGap:.2f}s "
-                    f"maxwrite {self.statMaxWrite:.2f}s "
-                    f"drop {self.statDrops} resync {self.statResyncs} "
-                    f"owed {self.statMaxOwed:.1f}")
+                # one FEEDSTAT record per window (docs/MARKS.md; runsum's
+                # feed section); owed is in frames
+                self.ewd.rec(
+                    "FEEDSTAT", "FEEDSTAT", ("window", "30s"),
+                    ("real", self.statFrames), ("dup", self.statDups),
+                    ("maxgap", f"{self.statMaxGap:.2f}s"),
+                    ("maxwrite", f"{self.statMaxWrite:.2f}s"),
+                    ("drop", self.statDrops), ("resync", self.statResyncs),
+                    ("owed", f"{self.statMaxOwed:.1f}"))
                 self.statDrops = 0
                 self.statResyncs = 0
                 self.statMaxOwed = 0.0

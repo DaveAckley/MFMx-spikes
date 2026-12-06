@@ -41,6 +41,9 @@ class FakeMachine:
     def logkt(self, *a):
         pass
 
+    def rec(self, *a):
+        pass
+
     def poll_bolt(self):
         pass
 

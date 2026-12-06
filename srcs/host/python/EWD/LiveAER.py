@@ -220,6 +220,23 @@ class LiveAER:
         figs.append(self.fmt_aer(self.start_maer(occupied)))
         return ", ".join(figs)
 
+    def fields(self, label="AER"):
+        """The live line's numbers as LIVEAER record fields (docs/MARKS.md):
+        hubs, occupied (left out without committed counts), name, pool
+        (occupied|all), one avg_<tau>s per time constant and start, as on
+        the live line ('--' = no data yet).  [] until any hub has
+        reported."""
+        n = self.hubs()
+        if n == 0:
+            return []
+        occ = self.occupied_hubs()
+        o = occ is not None
+        out = [("hubs", n), ("occupied", occ), ("name", label),
+               ("pool", "occupied" if o else "all")]
+        figs = [(f"avg_{t}s", self.avg_maer(t, o)) for t in self.taus]
+        figs.append(("start", self.start_maer(o)))
+        return out + [(k, self.fmt_aer(v)) for k, v in figs]
+
     def text(self, label="AER"):
         """The live AER line, '' until any hub has reported:
         '[140/37] sAER_HD: 1.52, 1.50, 1.49' = hubs reporting / occupied

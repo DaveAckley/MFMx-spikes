@@ -4,6 +4,7 @@
 Each command is a module-level function taking (ctx, args); register(ctx)
 adds them to the shell.  ctx is the cmdutil.Ctx built by mfmxctl.main."""
 import os
+import re
 from functools import partial
 
 from cmdutil import kw
@@ -282,7 +283,10 @@ def c_seed(ctx, a):
     res = []
     for i in range(n):
         r = m.ewc.doSeed(t) if where is None else m.ewc.doSeedAt(t, *where[i])
-        m.logkt("SEED", r)
+        at = re.match(r"Seed@(\d+),(\d+)$", r)
+        m.rec("SEED", "SEED", ("type", t), ("ok", "yes" if at else "no"),
+              ("x", at and at.group(1)), ("y", at and at.group(2)),
+              ("why", None if at else r))
         res.append(r)
     if n == 1:
         return res[0]

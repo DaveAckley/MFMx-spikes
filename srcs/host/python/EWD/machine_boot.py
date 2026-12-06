@@ -479,7 +479,9 @@ class BootMixin:
                 text = self.liveaer.text(self.aer_label())
                 if not text:
                     return "no hub had reported"
-                self.logkt("LIVEAER", f"{self._run_secs():.0f}s FINAL {text}")
+                self.rec("LIVEAER", "LIVEAER",
+                         ("t", f"{self._run_secs():.0f}s"), ("tag", "final"),
+                         *self.liveaer.fields(self.aer_label()))
                 return text
             step("live AER final", final)
 

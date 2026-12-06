@@ -94,17 +94,31 @@ def head_info(out, cmdline=None, elapsed=None):
     return r
 
 
+def bolt_records(misc, event):
+    """The BOLT records of one event (fire, done, lamers, dump, slot)."""
+    return [b for b in Records.records(
+        read_lines(os.path.join(misc, "mfmxctl-BOLT.txt")), "BOLT")
+        if b.get("event") == event]
+
+
 def bolts(misc):
     r = section("bolts (consensus seconds)")
     by = {}
     touts = []
-    for l in read_lines(os.path.join(misc, "mfmxctl-BOLT.txt")):
-        m = re.match(r"BOLT:DONE #(\d+) (\w+)\(([^)]*)\) CONSENSUS ([0-9.]+)s",
-                     l)
-        if m:
-            by.setdefault(m.group(2), []).append(float(m.group(4)))
-        elif "TIMEOUT" in l and l.startswith("BOLT:DONE"):
-            touts.append(cut(l, 240))
+    done = bolt_records(misc, "done")
+    lamers = {}                 # seq -> ['bh1:35 lamers 1-3', ...]
+    for b in bolt_records(misc, "lamers"):
+        lamers.setdefault(b.get("seq"), []).append(
+            f"{b.get('chip')}:{b.get('onphase')} lamers {b.get('tlbis')}")
+    for b in done:
+        if b.get("state") == "consensus":
+            by.setdefault(b.get("cmd"), []).append(b.num("secs", "s"))
+        elif b.get("state") == "timeout":
+            touts.append(cut(f"#{b.get('seq')} {b.get('cmd')}("
+                             f"{b.get('args', '')}) TIMEOUT {b.get('secs')} "
+                             + "; ".join(lamers.get(b.get("seq"), [])), 240))
+    if not done:
+        by, touts = bolts_before_records(misc)
     for k in sorted(by):
         n, mean, mx = stats(by[k])
         over = sum(1 for v in by[k] if v > 0.3)
@@ -117,12 +131,40 @@ def bolts(misc):
     return r
 
 
+def bolts_before_records(misc):
+    """bolts() for runs before the BOLT records (2026-12-06): the
+    `BOLT:DONE #N CMD(args) STATE secs` lines."""
+    by, touts = {}, []
+    for l in read_lines(os.path.join(misc, "mfmxctl-BOLT.txt")):
+        m = re.match(r"BOLT:DONE #(\d+) (\w+)\(([^)]*)\) CONSENSUS ([0-9.]+)s",
+                     l)
+        if m:
+            by.setdefault(m.group(2), []).append(float(m.group(4)))
+        elif "TIMEOUT" in l and l.startswith("BOLT:DONE"):
+            touts.append(cut(l, 240))
+    return by, touts
+
+
 def feed(misc):
     r = section("feed (per 30 s window)")
     tot, real, dup, drop, owed, gap, wr = [], [], [], [], [], [], []
     resync = 0
     bad = []
-    for l in read_lines(os.path.join(misc, "mfmxctl-FEEDSTAT.txt")):
+    lines = read_lines(os.path.join(misc, "mfmxctl-FEEDSTAT.txt"))
+    for w in Records.records(lines, "FEEDSTAT"):
+        a, b = int(w.num("real")), int(w.num("dup"))
+        real.append(a)
+        dup.append(b)
+        tot.append(a + b)
+        gap.append(w.num("maxgap", "s"))
+        wr.append(w.num("maxwrite", "s"))
+        drop.append(int(w.num("drop")))
+        resync += int(w.num("resync"))
+        owed.append(w.num("owed"))
+        if gap[-1] > 1.0:
+            bad.append(len(tot))
+    # runs before the FEEDSTAT records (2026-12-06): 'FEEDSTAT:30s: ...'
+    for l in lines if not tot else []:
         m = re.search(r"real (\d+) dup (\d+) maxgap ([0-9.]+)s "
                       r"maxwrite ([0-9.]+)s(?: drop (\d+) resync (\d+) "
                       r"owed ([0-9.]+))?", l)
@@ -157,8 +199,11 @@ def feed(misc):
 
 def aer(misc):
     r = section("AER (LIVEAER, about 12 samples)")
-    ls = [l for l in read_lines(os.path.join(misc, "mfmxctl-LIVEAER.txt"))
-          if l.startswith("LIVEAER")]
+    lines = read_lines(os.path.join(misc, "mfmxctl-LIVEAER.txt"))
+    # the live line as people saw it, from each LIVEAER record; runs
+    # before the records (2026-12-06) logged that line itself
+    ls = [liveaer_line(a) for a in Records.records(lines, "LIVEAER")] or \
+         [l for l in lines if l.startswith("LIVEAER")]
     if not ls:
         return r + ["(no LIVEAER log)"]
     step = max(1, len(ls) // 12)
@@ -166,6 +211,17 @@ def aer(misc):
     if ls[-1] not in pick:
         pick.append(ls[-1])
     return r + [cut(l, 100) for l in pick]
+
+
+def liveaer_line(a):
+    """'LIVEAER:114s [140/2] sAER_HD: 14.8, 17.7, 18.5' from a record."""
+    keys = [k for k in a.fields if k.startswith("avg_")] + ["start"]
+    figs = [a.get(k) for k in keys]
+    hubs = a.get("hubs") + (f"/{a.get('occupied')}"
+                            if a.has("occupied") else "")
+    return (f"LIVEAER:{a.get('t')} "
+            + ("FINAL " if a.get("tag", "") == "final" else "")
+            + f"[{hubs}] {a.get('name')}: " + ", ".join(figs))
 
 
 HOST_AICLK = re.compile(r" AICLK (\d+) MHz from (\S+)")
@@ -274,9 +330,15 @@ def misc_counts(misc):
     r = section("nukes and seeds")
     nuke = read_lines(os.path.join(misc, "mfmxctl-NUKE.txt"))
     seed = read_lines(os.path.join(misc, "mfmxctl-SEED.txt"))
-    r.append("nukes shot: %d; seeds logged: %d" % (
-        sum(1 for l in nuke if l.startswith("NUKE:SHOOT")),
-        sum(1 for l in seed if l.startswith("SEED:"))))
+    # records since 2026-12-06; the old lines (NUKE:SHOOT, SEED:) before
+    shots = sum(1 for n in Records.records(nuke, "NUKE")
+                if n.get("event") == "shoot")
+    shots += sum(1 for l in nuke if l.startswith("NUKE:SHOOT"))
+    seeds = list(Records.records(seed, "SEED"))
+    bad = sum(1 for s in seeds if s.get("ok") != "yes")
+    n = len(seeds) + sum(1 for l in seed if l.startswith("SEED:"))
+    r.append(f"nukes shot: {shots}; seeds logged: {n}"
+             + (f" ({bad} refused)" if bad else ""))
     return r
 
 
@@ -692,15 +754,19 @@ def lamer_tags(misc):
         m = re.match(r"TILE chip=(\d+) tlbi=(\d+) .*tag=(\S+)", l)
         if m:
             tags[(int(m.group(1)), int(m.group(2)))] = m.group(3)
+    named = [(b.get("chip")[2:], b.get("tlbis"))
+             for b in bolt_records(misc, "lamers")]
+    if not named and not bolt_records(misc, "done"):
+        # runs before the BOLT records: the DONE ... TIMEOUT lines
+        for l in read_lines(os.path.join(misc, "mfmxctl-BOLT.txt")):
+            if l.startswith("BOLT:DONE") and "TIMEOUT" in l:
+                named += re.findall(r"bh(\d+):\d+ acked, lamers (\S+)", l)
     seen = []
-    for l in read_lines(os.path.join(misc, "mfmxctl-BOLT.txt")):
-        if not (l.startswith("BOLT:DONE") and "TIMEOUT" in l):
-            continue
-        for m in re.finditer(r"bh(\d+):\d+ acked, lamers (\S+)", l):
-            for t in parse_ints(m.group(2)) or []:
-                k = (int(m.group(1)), t)
-                if k not in [s[:2] for s in seen]:
-                    seen.append(k + (tags.get(k, f"bh{k[0]}:tlbi{t}"),))
+    for chip, tlbis in named:
+        for t in parse_ints(tlbis) or []:
+            k = (int(chip), t)
+            if k not in [s[:2] for s in seen]:
+                seen.append(k + (tags.get(k, f"bh{k[0]}:tlbi{t}"),))
     return seen
 
 
@@ -760,19 +826,26 @@ def notches(misc):
     Nothing if never turned on."""
     lines = read_lines(os.path.join(misc, "mfmxctl-NOTCH.txt"))
     npts = {"corner": 117}              # runs before the controls
+    points = list(Records.records(lines, "NOTCHPOINTS"))
+    for p in points:
+        npts = {k: int(p.num(k)) for k in p.fields}
+    # rows: (kind, quad, side, line to show)
+    rows = [(n.get("kind"), n.get("quad"), int(n.num("side")),
+             notch_line(n)) for n in Records.records(lines, "NOTCH")]
+    # runs before the NOTCH records (2026-12-06)
     for l in lines:
-        m = re.search(r"NOTCHPOINTS (.*)", l)
-        if m:
+        m = re.search(r"NOTCHPOINTS:? (.*)", l)
+        if m and not l.startswith("{"):
             w = m.group(1).split()
             npts = {w[i]: int(w[i + 1]) for i in range(0, len(w) - 1, 2)}
     rx = re.compile(r"NOTCH (?:scy \d+ )?(corner|edge|center) \(\d+,\d+\) "
                     r"(NW|NE|SW|SE) (\d+)x\d+ ")
-    rows = []
     for l in lines:
-        m = rx.search(l)
+        m = rx.search(l) if not l.startswith("{") else None
         if m:
             rows.append((m.group(1), m.group(2), int(m.group(3)), l))
-    if not rows and not any("NOTCHPOINTS" in l for l in lines):
+    if not rows and not points and \
+            not any("NOTCHPOINTS" in l for l in lines):
         return []
     r = section("corner notches (notch on; OPEN_ISSUES 'CORNER NOTCHES')")
     r.append("notches per point by largest empty side (count in "
@@ -804,6 +877,17 @@ def notches(misc):
     r.append(f"corner notches of side 20 or more: {len(big)} (first 12)")
     r.extend(cut(l) for l in big[:12])
     return r
+
+
+def notch_line(n):
+    """A NOTCH record in notchwatch.describe's words, for the list."""
+    pct = lambda k: f"{round(n.num(k) * 100)}%"
+    scy = f"scy {n.get('scy')} " if n.has("scy") else ""
+    own = f" owner {n.get('owner')}" if n.has("owner") else ""
+    return (f"{n.get('t', '')} NOTCH {scy}{n.get('kind')} ({n.get('x')},"
+            f"{n.get('y')}) {n.get('quad')} {n.get('side')}x{n.get('side')}"
+            f" fill {pct('before')} -> {pct('fill')}, outside band "
+            f"{pct('outside')}; who {n.get('px')} {n.get('py')}{own}")
 
 
 def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,

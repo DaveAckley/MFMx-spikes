@@ -169,7 +169,8 @@ Offline log analyzer, separate from mfmxctl: `scripts/ptrace/ptrace.py RUNDIR`
 - ACB health: the "host ACB stream" section reports per-tile spinner desync (see bug 7 in HANDOFF).
 - Atom census section: `.ae/.an/.at/.as/.ak` marks (see README) show per-tile
   occupancy by region, SAVE effect, DL backlog and liveness checksums.
-- Reading a run: BOLT.txt/CYCLE.txt first (bolt results, lamers), then the
+- Reading a run: BOLT.txt/CYCLE.txt first (bolt results, lamers; since
+  2026-12-06 key=value records, docs/MARKS.md sec 5), then the
   analyzer summary, then per-tile detail.  Log ticks ~1ms; tiles log the whole
   run without overflow at current flag settings.
 
@@ -186,7 +187,7 @@ run; needs the code deployed); `bolt dump off|lamers|chip` (default `chip`)
 does a `dumpl1` by itself when a bolt times out, before the diagnosis slowscan:
 `chip` = all 140 tiles of each chip that has lamers (to compare lamers with
 tiles that acked; ~210 MB a chip), `lamers` = just the non-acking tiles; the
-console says where, and BOLT.txt gets a `DUMP #seq` line; the dumps stay in
+console says where, and BOLT.txt gets a BOLT `event=dump` record; the dumps stay in
 the run directory, not in the send-*.tgz (the run directory is /tmp/<spike>-MFMX-<date>-<time>/, wiped at boot:
 copy it after a freeze before anything that may hang the box; or start mfmxctl with MFMX_RUN_BASE=DIR in the
 environment to put the run directory under DIR instead, e.g. a disk dir for a run that may need a reboot; unset or
@@ -194,8 +195,8 @@ empty = /tmp as always); a timed-out bolt also prints, first and always,
 `host slots bhN (want S): lamers: nonce A complete xK; acked: ...`: what host RAM
 holds in each lamer's PHASER slot right now, plus two tiles that acked (nonce
 A = S-1 complete: the ack never arrived; TORN: it arrived partly), and BOLT.txt
-gets one `SLOT #seq TAG lamer|acked seen.. want.. nonce.. words ...` line per
-slot with all 16 words; `zhd [all | restart on|off | break TAG,..]` shows the
+gets one BOLT `event=slot seq= tile=TAG group=lamers|acked row="seen.. want..
+nonce.. words ..."` record per slot with all 16 words; `zhd [all | restart on|off | break TAG,..]` shows the
 health of each hub's compressed report stream (a desynced hub's tile freezes on
 screen while the hub runs; a desynced hub is asked to restart its stream unless
 `zhd restart off`; `zhd break` drops one byte on purpose, a test; see OPEN_ISSUES); `waitbolt [SECS]` runs ticks until the pending bolt settles (a new

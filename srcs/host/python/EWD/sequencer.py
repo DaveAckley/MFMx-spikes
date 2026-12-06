@@ -268,7 +268,9 @@ class SuperCycle:
         # If start() already fired and settled HOLD_AT_BIRTH via firePHASER,
         # skip it here: T6s are already blocked waiting for the first NEW_LEADER phase.
         if step == "HOLD_AT_BIRTH" and self.m.consume_hold_settled():
-            self.m.logkt("CYCLE", "SKIP HOLD_AT_BIRTH (pre-settled by start())")
+            self.m.rec("CYCLE", "CYCLE", ("event", "skip"),
+                       ("step", "HOLD_AT_BIRTH"),
+                       ("why", "pre-settled by start()"))
             self.say("[cycle] HOLD_AT_BIRTH phase pre-settled by start(); skipping to NEW_LEADER")
             self.held = True
             return   # next tick() will begin NEW_LEADER
@@ -288,7 +290,9 @@ class SuperCycle:
                 nx, ny, nr2 = self.pending_nuke or (0, 0, 0)
                 if self.pending_nuke:
                     self.say(f"[cycle] scy {self.scy}: NUKE ({nx},{ny}) radius {int(nr2 ** 0.5)}")
-                    self.m.logkt("NUKE", f"SHOOT scy={self.scy} x={nx} y={ny} r2={nr2}")
+                    self.m.rec("NUKE", "NUKE", ("event", "shoot"),
+                               ("scy", self.scy), ("x", nx), ("y", ny),
+                               ("r2", nr2))
                     self.pending_nuke = None
                 self.say(f"[cycle] scy {self.scy}: NEW_LEADER leader={leader}")
                 # always 5 words: the unused ones must be written as 0, bolt
@@ -304,7 +308,8 @@ class SuperCycle:
         if self.mode == "hold" and self.credits > 0:
             self.credits -= 1
         self.active = dict(step=step, since=now, bolt=bolt, end=end)
-        self.m.logkt("CYCLE", f"BEGIN {step} scy={self.scy} leader={self.leader}")
+        self.m.rec("CYCLE", "CYCLE", ("event", "begin"), ("step", step),
+                   ("scy", self.scy), ("leader", self.leader))
         self._progress()            # e.g. legacy blocking bolts are already settled
 
     def _progress(self):
@@ -326,7 +331,9 @@ class SuperCycle:
 
     def _complete(self):
         step = self.active["step"]
-        self.m.logkt("CYCLE", f"DONE {step} scy={self.scy} in {self.clock() - self.active['since']:.3f}s")
+        self.m.rec("CYCLE", "CYCLE", ("event", "done"), ("step", step),
+                   ("scy", self.scy),
+                   ("secs", f"{self.clock() - self.active['since']:.3f}s"))
         self.active = None
         if step == "HOLD_AT_BIRTH":
             self.held = True
@@ -344,7 +351,8 @@ class SuperCycle:
     def _freeze(self, step, reason, bolt):
         self.frozen = dict(step=step, reason=reason, bolt=bolt, since=self.clock())
         self.active, self.late, self._late_at = None, False, self.clock()
-        self.m.logkt("CYCLE", f"FROZEN {step} scy={self.scy}: {reason}")
+        self.m.rec("CYCLE", "CYCLE", ("event", "frozen"), ("step", step),
+                   ("scy", self.scy), ("why", reason))
         self.say(f"[cycle] FROZEN at scy {self.scy}, step {step}: {reason}\n"
                  "        nothing further will be fired; slowscans keep running.\n"
                  "        'cycle status' for detail; 'cycle retry' to re-fire once; 'cycle stop' to abandon")

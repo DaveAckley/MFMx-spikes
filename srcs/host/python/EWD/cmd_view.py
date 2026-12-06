@@ -35,10 +35,11 @@ def c_notch(ctx, a):
     if sub == "status":
         return w.status()
     if sub == "on":
-        from notchwatch import points_line
+        from notchwatch import points_fields
         w.reset()
         w.on = True
-        m.logkt("NOTCH", points_line(w))    # runsum's per-point rates
+        # runsum's per-point rates
+        m.rec("NOTCH", "NOTCHPOINTS", *points_fields(w))
         return w.status() + "\n(grid must be off: crosses count as occupied)"
     if sub == "off":
         w.on = False

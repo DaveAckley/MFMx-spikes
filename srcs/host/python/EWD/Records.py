@@ -7,7 +7,9 @@ description).  One line serves people and programs alike:
 
 Writing:  record("SENSORS", ("tag", "tick"), ("power", num(59.0, "W")))
           makes the line; FID:LINE is the caller's file and line, looked
-          up in the build's FileIDs.py (load_fileids).
+          up in the build's FileIDs.py (load_fileids).  up=N names the
+          frame N above instead (a helper's caller); Machine.rec(key,
+          kind, ...) writes one to misc/ that way.
 Reading:  for r in records(lines, "SENSORS"): r.num("power", "W")
           A missing key or a wrong unit raises RecordError: a reader
           never turns a missing value into 0."""
@@ -137,10 +139,12 @@ def body(kind, *fields):
     return " ".join(parts)
 
 
-def record(kind, *fields, depth=1):
-    """One record line (no newline) whose FID:LINE is the caller's
-    (`depth` frames up)."""
-    f = sys._getframe(depth)
+def record(kind, *fields, up=0):
+    """One record line (no newline) whose FID:LINE is the caller's.  A
+    helper that writes records for others passes up=1 (or more), so the
+    line names ITS caller: the place that decided to log, not the
+    helper."""
+    f = sys._getframe(1 + up)
     tid = threading.get_native_id()
     return (f"{{{file_id(f.f_code.co_filename)}:{f.f_lineno} 1 {HOST_DEV} "
             f"{tid & 0xff:x},{(tid >> 8) & 0xff:x} {HART} "
@@ -251,6 +255,22 @@ def parse(line, want=None):
         fid, ln, dev = int(fid), int(ln), int(dev)
     except ValueError:
         return None
+    return Record(kind, _fields(rest, text), fid, ln, dev, xy, hart, text)
+
+
+def parse_body(text):
+    """A bare body 'KIND key=value ...' (no mark header: what a tool
+    prints, such as arcclk's ARCCLK line) as a Record with fid 0, or None
+    if it does not start with a KIND word."""
+    text = text.rstrip("\n")
+    kind, _, rest = text.partition(" ")
+    if not KIND_RE.match(kind):
+        return None
+    return Record(kind, _fields(rest, text), 0, 0, None, None, None, text)
+
+
+def _fields(rest, text):
+    """key=value ... -> dict (RecordError on a broken one)."""
     fields, i = {}, 0
     while i < len(rest):
         eq = rest.find("=", i)
@@ -265,7 +285,7 @@ def parse(line, want=None):
             if rest[i] != " ":
                 raise RecordError(f"no space after {key}= in {text}")
             i += 1
-    return Record(kind, fields, fid, ln, dev, xy, hart, text)
+    return fields
 
 
 def records(lines, kind):

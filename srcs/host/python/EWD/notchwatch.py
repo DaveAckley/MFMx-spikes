@@ -220,6 +220,21 @@ def points_line(w):
     return "NOTCHPOINTS " + " ".join(f"{kd} {w.npoints[kd]}" for kd in KINDS)
 
 
+def points_fields(w):
+    """NOTCHPOINTS record fields (docs/MARKS.md): points per kind."""
+    return [(kd, w.npoints[kd]) for kd in KINDS]
+
+
+def record_fields(n, scy=None, owner=None):
+    """NOTCH record fields for one notch (runsum's notches section);
+    owner is a tile tag such as at023, or None."""
+    return [("scy", scy), ("kind", n.kind), ("x", n.x), ("y", n.y),
+            ("quad", n.quad), ("side", n.side),
+            ("before", f"{n.before:.2f}"), ("fill", f"{n.fill:.2f}"),
+            ("outside", f"{n.outside:.2f}"), ("px", n.px), ("py", n.py),
+            ("owner", owner)]
+
+
 def describe(n, scy=None, owner=None):
     """One line for the console and misc/...-NOTCH.txt."""
     w = f"scy {scy} " if scy is not None else ""

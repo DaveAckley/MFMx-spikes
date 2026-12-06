@@ -89,9 +89,15 @@ def parse_bolt(root):
         return None
     lam = set()
     for ln in open(path, errors='replace'):
-        m = re.search(r'lamers ([0-9,]+)', ln)
+        # 'lamers 1-3,7' (DONE lines before 2026-12-06) or a BOLT record's
+        # 'event=lamers ... tlbis=1-3,7' (docs/MARKS.md)
+        m = re.search(r'(?:lamers |tlbis=)([0-9,-]+)', ln)
         if m:
-            lam |= set(tlbi_to_noc(int(t)) for t in m.group(1).split(','))
+            for part in m.group(1).split(','):
+                a, _, b = part.partition('-')
+                if a.isdigit() and (not b or b.isdigit()):
+                    lam |= set(tlbi_to_noc(t)
+                               for t in range(int(a), int(b or a) + 1))
     return lam
 
 

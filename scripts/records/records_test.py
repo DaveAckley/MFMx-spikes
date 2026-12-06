@@ -86,6 +86,26 @@ lines = ['junk', line, '{23:95 52420 0 2,3 hb .ck:0.}', line[:-1],
          '{1:2 3 0 2,3 hb HERE HALLO 15}', line]
 check('records() picks one kind', len(list(R.records(lines, 'SENSORS'))) == 2)
 
+# ---- up=: a helper names ITS caller, not itself
+def helper():
+    return R.record('K', ('a', 1), up=1)
+
+
+here = sys._getframe().f_lineno + 1
+via = R.parse(helper())
+check('up=1: the helper\'s caller line', via.line == here, via.text)
+plain, here = R.parse(R.record('K')), sys._getframe().f_lineno
+check('up=0: the line that calls record', plain.line == here, plain.text)
+
+# ---- a bare body (a tool's result line, no mark header)
+b = R.parse_body('ARCCLK action=busy result=ok sent=yes mhz=1350 fmax=- '
+                 'mode=3 fw=0x12080000')
+check('body: kind and fields', b.kind == 'ARCCLK' and b.get('sent') == 'yes'
+      and b.get('fmax') == '-' and b.num('mhz') == 1350, b and b.fields)
+check('body: not a kind -> None', R.parse_body('== card 0') is None)
+check('body: broken -> error',
+      raises(lambda: R.parse_body('ARCCLK action="busy')))
+
 # ---- file ids from a FileIDs.py, and the run's copy
 me = '/' + os.path.relpath(os.path.abspath(__file__), R.ROOT)
 with tempfile.TemporaryDirectory() as d:
@@ -105,6 +125,26 @@ with tempfile.TemporaryDirectory() as d:
     check('missing table: None', R.load_fileids(os.path.join(d, 'no.py'))
           is None and R.keep_fileids(d) is None)
     check('after unload: fid 0', R.parse(R.record('K', ('a', 1))).fid == 0)
+
+# ---- runsum's feed section from FEEDSTAT records (the real feed writes
+# them; the mock has no feed), with a plain text line mixed in
+import runsum
+with tempfile.TemporaryDirectory() as d:
+    with open(os.path.join(d, 'mfmxctl-FEEDSTAT.txt'), 'w') as f:
+        for real, dup, gap in ((142, 6, '0.88s'), (146, 4, '1.51s')):
+            f.write(R.record('FEEDSTAT', ('window', '30s'), ('real', real),
+                             ('dup', dup), ('maxgap', gap),
+                             ('maxwrite', '0.52s'), ('drop', 7),
+                             ('resync', 1), ('owed', '1.9')) + '\n')
+        f.write('FEEDSTAT:pacer: something broke\n')
+    feed = runsum.feed(d)
+    check('runsum feed: windows and means',
+          'windows 2; real+dup mean 149.0 min 148 max 150 (5 Hz = 150)'
+          in feed and 'real mean 144.0, dup mean 5.0' in feed, feed)
+    check('runsum feed: drops, gaps',
+          'drops total 14, resyncs 2, owed max 1.9' in feed
+          and any('maxgap 1.51 s' in l and 'over 1 s: 1 (first at #2'
+                  in l for l in feed), feed)
 
 print('%s: %d failed' % ('FAIL' if fails else 'PASS', fails))
 sys.exit(1 if fails else 0)

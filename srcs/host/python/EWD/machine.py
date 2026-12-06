@@ -128,6 +128,13 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         with open(path, "a") as f:
             f.writelines(l + "\n" for l in lines)
 
+    def rec(self, key, kind, *fields):
+        """One record to misc/<prefix>-KEY.txt, its FID:LINE the CALLER's
+        (Records.record up=1).  Returns the line."""
+        line = Records.record(kind, *fields, up=1)
+        self.logrec(key, [line])
+        return line
+
     def trace(self, *a):
         if self.verbose:
             print(*a)

@@ -38,7 +38,9 @@ class FrameMixin:
             if text and (self.live_logged is None
                          or now - self.live_logged >= self.live_log_secs):
                 self.live_logged = now
-                self.logkt("LIVEAER", f"{self._run_secs():.0f}s {text}")
+                self.rec("LIVEAER", "LIVEAER",
+                         ("t", f"{self._run_secs():.0f}s"),
+                         *self.liveaer.fields(self.aer_label()))
             return text
         except Exception as e:
             self.liveaer = None
@@ -91,7 +93,7 @@ class FrameMixin:
         >= SAY_SIDE, and pause the cycle at the first corner one if
         `notch hold on`.  Never costs the frame."""
         try:
-            from notchwatch import describe, SAY_SIDE
+            from notchwatch import describe, record_fields, SAY_SIDE
             found = self.notch.check(arr)
         except Exception as e:
             self.notch.on = False
@@ -105,24 +107,24 @@ class FrameMixin:
         except Exception:
             pass
         for n in found:
+            t = ("t", f"{self._run_secs():.0f}s")
             if n.kind != "corner" and n.side < SAY_SIDE:
                 # controls: counted and logged, never named or announced
-                self.logkt("NOTCH", f"{self._run_secs():.0f}s "
-                           f"{describe(n, scy)}")
+                self.rec("NOTCH", "NOTCH", t, *record_fields(n, scy))
                 continue
-            owner = None
+            tag = None
             try:
                 fo = getattr(self.M, "pixelOwner", None)
                 o = fo(n.px, n.py) if fo is not None else None
                 if o is not None:
                     tx, ty = self.tlbi_to_noc(o[1])
-                    owner = f"owner at{o[0]}{b36(tx)}{b36(ty)}"
+                    tag = f"at{o[0]}{b36(tx)}{b36(ty)}"
             except Exception:
                 pass
-            line = describe(n, scy, owner)
             if n.side >= SAY_SIDE:
-                self.say(f"[notch] {line}")
-            self.logkt("NOTCH", f"{self._run_secs():.0f}s {line}")
+                self.say("[notch] " + describe(
+                    n, scy, f"owner {tag}" if tag else None))
+            self.rec("NOTCH", "NOTCH", t, *record_fields(n, scy, tag))
         if (self.notch.hold and self.notch_hold_fn is not None
                 and any(n.kind == "corner" for n in found)):
             self.notch.hold = False     # once; `notch hold on` re-arms

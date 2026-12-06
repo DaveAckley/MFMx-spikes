@@ -2,7 +2,8 @@
 
 Status: section 1 describes what exists (read from the code
 2026-12-06).  Sections 2-5 are the design Liv agreed 2026-12-06; BUILT
-the same day for the first producer, SENSORS: Records.py
+the same day, SENSORS first, then every misc/ log runsum reads (sec
+5): Records.py
 (srcs/host/python/EWD; tests scripts/records/records_test.py, run by
 run_native_tests.sh), FileIDs.py from cmake/GenerateFileIDs.cmake, the
 run's build/ copy, runsum's `cards` section.  WORKS ON THE QB:
@@ -104,7 +105,11 @@ needs one.
   Paths have the same form in both (`/srcs/host/python/EWD/...`).
 - Records.record() finds its caller's file and line (sys._getframe),
   maps the file to its id once per call site, and writes FID:LINE like
-  C++ does.  A file with no id (not in the build that is running, or
+  C++ does.  Python has no macros (no __FILE__/__LINE__ at the call
+  site), but frames are reflective: `up=N` names the frame N above the
+  caller instead, so a helper that writes records for others names
+  THEIR line.  Machine.rec(key, kind, ...) does exactly that (up=1):
+  call it, and the record's FID:LINE is the line that called it.  A file with no id (not in the build that is running, or
   no FileIDs.py found: --mock) writes 0, the out-of-bounds id.
   Machine loads the table at startup (Records.fileids_beside the MFMx
   module; MFMX_FILEIDS overrides, the selftest uses it).
@@ -127,14 +132,48 @@ with.
 
 ## 5. Moving over
 
-One producer at a time; the readable output stays until its readers
-use the record.  DONE: SENSORS (machine_clock.sensors_sample, one
-record per card per sample; runsum.cards reads them and still reads
-the older `SENSORS:<secs>s <tag> bh0 k=v | bh1 ...` lines of runs made
-before).  NEXT: the clock results (arcclk's `ARCCLK ...` line), the bolt
-timeout summary and `status`.  A shared parser (Python, with tests)
-and one writer per language; the mock selftest checks fields, not
-strings.
+DONE 2026-12-06: every misc/ log a program reads.  runsum reads the
+records and still reads the old `KEY:text` lines of runs made before
+(checked: the same sections as HEAD's runsum on 20261130-003637,
+20261206-035735 and -122213).  Each KIND and its keys, in order:
+
+    SENSORS   tag t chip aiclk(MHz) temp(C) power(W) vcore(mV) [note]
+              (machine_clock.sensors_sample; one per card per sample)
+    CLOCK     chip action ok result sent [mhz(MHz)] [fmax(MHz)] [mode]
+              [fw] [note]   (machine_clock._arcclk: arcclk's ARCCLK
+              result; the people lines above it stay as text)
+    BOLT      event=fire  seq cmd [args] timeout(s)
+              event=done  seq cmd [args] state secs(s)
+              event=lamers seq chip onphase tlbis   (one per chip left
+                          out by a timeout; tlbis like 1-3,7)
+              event=dump  seq mode tiles dir
+              event=slot  seq tile group row
+    CYCLE     event=begin step scy [leader]
+              event=done  step scy secs(s)
+              event=frozen step scy why
+              event=skip  step why
+    NUKE      event=shoot scy x y r2   (the sequencer, as fired)
+    SEED      type ok [x y] [why]    (why: the refusal, e.g. BadSeed@..)
+    LIVEAER   t [tag=final] hubs [occupied] name pool avg_60s avg_300s
+              start   (figures as on the live line; `--` = no data
+              yet; one avg_<tau>s per LiveAER.TAUS entry)
+    FEEDSTAT  window real dup maxgap(s) maxwrite(s) drop resync owed
+              (owed in frames)
+    NOTCHPOINTS corner edge center   (points per kind, at `notch on`)
+    NOTCH     t [scy] kind x y quad side before fill outside px py
+              [owner]   (fractions 0..1)
+
+STAYS TEXT (nothing reads it but people): FFMPEG, KEYK, QB, PHYS,
+LINKTIME, ZHD, NUKE QUEUED and the nuke command's answers, FEEDSTAT
+pacer errors, arcclk's people lines in CLOCK.  Text and records share
+a file freely: readers pick records by KIND.
+
+The ARCCLK line arcclk prints is itself a record BODY (no header):
+machine_clock.parse_arcclk reads it with Records.parse_body.
+
+NEXT, if wanted: `status` (only people read it today); C++ host
+producers (a writer beside makeMark).  The mock selftest checks
+fields, not strings (scenario `records`).
 
 Where records go: the misc/ logs (misc/mfmxctl-SENSORS.txt and so
 on), which send-*.tgz carries.  console.txt in the tgz drops every

@@ -1162,6 +1162,92 @@ def scenario_runsum():
           in hc and hc.count(" x1") == 4, hc)
 
 
+def scenario_records():
+    """Every converted misc log writes records (docs/MARKS.md) that name
+    their source line, and runsum reads them: BOLT (fire, done, lamers),
+    CYCLE (begin, done, frozen), NUKE shoot, SEED, CLOCK, LIVEAER."""
+    import re
+    sys.path.insert(0, EWD)
+    import Records
+    # a fake id table: each producer file gets its own id
+    ids = {"machine.py": 1, "machine_bolts.py": 2, "sequencer.py": 3,
+           "cmd_machine.py": 4, "machine_clock.py": 5, "machine_boot.py": 6,
+           "machine_frames.py": 7}
+    fids = os.path.join(tempfile.mkdtemp(prefix="selftest-fids-"),
+                        "FileIDs.py")
+    with open(fids, "w") as fh:
+        fh.write("PATHS = {\n" + "".join(
+            f'    {i}: "/srcs/host/python/EWD/{n}",\n'
+            for n, i in ids.items())
+            + "}\nIDS = {p: i for i, p in PATHS.items()}\n")
+    rc, out = run("boot\nclock busy\nstart\n" + CYC + "seed 2 7\nnuke 100 50 20\n"
+                  "mock lamers 0 5 6 cmd RUN_EVENTS\n"
+                  "bolt timeout RUN_EVENTS 0.5\ncycle start\nwait 2.5\nquit\n",
+                  env_extra={"MFMX_FILEIDS": fids})
+    m = re.search(r"run summary: (\S+/runsum\.txt)", out)
+    check("records: run ends with a summary", m is not None, out[-800:])
+    if not m:
+        return
+    misc = os.path.join(os.path.dirname(m.group(1)), "misc")
+    text = open(m.group(1)).read()
+
+    def recs(key, kind):
+        p = os.path.join(misc, f"mfmxctl-{key}.txt")
+        lines = open(p).read().splitlines() if os.path.isfile(p) else []
+        return list(Records.records(lines, kind))
+
+    def ev(rs, e):
+        return [r for r in rs if r.get("event") == e]
+
+    bolt = recs("BOLT", "BOLT")
+    done = ev(bolt, "done")
+    lam = ev(bolt, "lamers")
+    check("records: BOLT fire/done/lamers",
+          ev(bolt, "fire") and done
+          and any(d.get("state") == "timeout" for d in done)
+          and any(l.get("chip") == "bh0" and l.get("tlbis") == "5-6"
+                  for l in lam)
+          and all(d.num("secs", "s") >= 0 for d in done),
+          "\n".join(r.text for r in bolt[-6:]))
+    cyc = recs("CYCLE", "CYCLE")
+    check("records: CYCLE begin/done/frozen",
+          ev(cyc, "begin") and ev(cyc, "done")
+          and any(f.get("step") == "RUN_EVENTS" and "lamers" in f.get("why")
+                  for f in ev(cyc, "frozen")),
+          "\n".join(r.text for r in cyc[-6:]))
+    nk = ev(recs("NUKE", "NUKE"), "shoot")
+    check("records: NUKE shoot with its disc",
+          len(nk) == 1 and nk[0].num("x") == 100 and nk[0].num("y") == 50
+          and nk[0].num("r2") == 400, str(nk))
+    sd = recs("SEED", "SEED")
+    check("records: SEED x2, type 7, sites",
+          len(sd) == 2 and all(s.get("type") == "7" and s.get("ok") == "yes"
+                               and s.has("x") for s in sd), str(sd))
+    ck = recs("CLOCK", "CLOCK")
+    check("records: CLOCK result per chip",
+          ck and all(c.get("ok") == "yes" and c.get("sent") == "yes"
+                     and c.num("mhz", "MHz") > 0 for c in ck
+                     if c.get("action") == "busy"),
+          "\n".join(c.text for c in ck))
+    la = recs("LIVEAER", "LIVEAER")
+    check("records: LIVEAER final",
+          any(a.get("tag", "") == "final" and a.has("hubs") for a in la),
+          "\n".join(a.text for a in la))
+    # each names the file that decided to log (Machine.rec passes up=1),
+    # never machine.py, where Machine.rec lives
+    want = {"BOLT": {2}, "CYCLE": {3}, "NUKE": {3}, "SEED": {4},
+            "CLOCK": {5}, "LIVEAER": {6, 7}}
+    got = {kind: {r.fid for r in recs(kind, kind)} for kind in want}
+    check("records: each names its producer's file, not Machine.rec",
+          all(got[k] and got[k] <= want[k] for k in want), str(got))
+    check("records: runsum reads them",
+          "timeouts: 1" in text and "RUN_EVENTS(1) TIMEOUT" in text
+          and "bh0:" in text and "lamers 5-6" in text
+          and "nukes shot: 1; seeds logged: 2" in text
+          and "LIVEAER:" in text and "FINAL [" in text,
+          text[:2500])
+
+
 def scenario_clock():
     """clock busy/idle (machine_clock.py, arcclk --mock as firmware 18.8):
     busy after boot, refused after start, and idle on the way out

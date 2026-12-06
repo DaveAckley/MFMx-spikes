@@ -163,7 +163,9 @@ Reference docs:
   x=6,7,10,11; N/S links x=3,4,12,13.
 - docs/MARKS.md  the mark line format ({FID:LINE ...}, file ids) and
   records (marks with a key=value body, for host output that programs
-  read; Records.py; SENSORS is the first, 2026-12-06).  Every run
+  read; Records.py, Machine.rec; since 2026-12-06 every misc/ log a
+  program reads: SENSORS CLOCK BOLT CYCLE NUKE SEED LIVEAER FEEDSTAT
+  NOTCH, keys in MARKS.md sec 5).  Every run
   keeps the build's file ids in build/FileIDs.py (sent in the tgz).
 - CLAUDE_ARCHIVE.md  the old long CLAUDE.md sections 3 and 4.
 
@@ -250,7 +252,7 @@ Grid, caching and display:
   REPORT EPOCHS]; stream health and restarts: `zhd` [Report stream
   health].
 - Bolt timeout: prints the lamers' host-RAM PHASER slots (`host
-  slots`, SLOT lines in BOLT.txt); `bolt dump off|lamers|chip`
+  slots`, BOLT event=slot records in BOLT.txt); `bolt dump off|lamers|chip`
   (default chip) dumpl1s the lamer chips (HANDOFF.md, command files).
 - Ghost-pixel tools: `who X Y`, `zoom specks [refresh]`, `dumpl1`,
   scripts/l1dump/l1grid.py [WHO, SPECKS OWNER LOOKUP, PIXEL HISTORY,
