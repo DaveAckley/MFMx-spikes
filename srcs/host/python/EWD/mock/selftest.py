@@ -1171,6 +1171,20 @@ def scenario_clock():
           rc == 1 and "AI clock idle: bh0: released: idle" in out,
           out[-1500:])
 
+    # the device will not open (mfmxctl holds it): arcclk stops before
+    # sending anything; the run stops, nothing is marked busy or released
+    with open(f, "w") as fh:
+        fh.write("clock busy\nstart\n")
+    rc, out = run("", extra_args=("--boot", "-s", f, "--script-exit",
+                                  "--abort-on-error"),
+                  env_extra={"MOCK_NO_OPEN": "1"})
+    check("clock: a device that will not open stops the run cleanly",
+          rc == 1 and "clock busy failed on bh0" in out
+          and "(nothing sent: card untouched)" in out
+          and "no chip went busy: nothing to release" in out
+          and "release FAILED" not in out and "AI clock idle" not in out
+          and "AI clock release" not in out, out[-1500:])
+
     with open(f, "w") as fh:
         fh.write("clock busy\nwait 60\n")
     env = dict(os.environ, MFMX_MOCK_API="async", PYTHONUNBUFFERED="1",

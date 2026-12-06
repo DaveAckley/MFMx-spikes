@@ -480,5 +480,6 @@ class BootMixin:
         if self.qb is not None and hasattr(self.qb, "shutdown"):
             step("quietbox shutdown", self.qb.shutdown)
         if self.clock_busy:                  # last: never leave a card busy
-            step("AI clock idle", self.clock_idle_all)
+            step("AI clock idle",
+                 lambda: self.clock_idle_all(only_busy=True))
         return "\n".join(out)

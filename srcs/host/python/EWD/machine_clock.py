@@ -79,9 +79,21 @@ class ClockMixin:
                 and any(p >= self.M.Step.HAS_T6_CODE_DEPLOYED
                         for _c, p in self.steps()))
 
+    @staticmethod
+    def _busy_maybe_sent(text):
+        """Did arcclk's GO_BUSY (maybe) reach the card?  It prints `sent
+        AICLK_GO_BUSY` after an answer and `MAYBE SENT AICLK_GO_BUSY` when
+        the request went out without a clean one.  Neither: arcclk stopped
+        before it (device would not open, no TLB window, refused), so the
+        card is untouched."""
+        return ("sent    AICLK_GO_BUSY" in text
+                or "MAYBE SENT AICLK_GO_BUSY" in text)
+
     def clock_busy_all(self):
-        """GO_BUSY on every chip of the layout.  Any failure releases every
-        chip again and raises (so --abort-on-error ends the run)."""
+        """GO_BUSY on every chip of the layout.  Any failure releases the
+        chips that went (or may have gone) busy and raises (so
+        --abort-on-error ends the run); a chip whose arcclk stopped before
+        sending anything is left alone and not marked busy."""
         self.need_booted()
         if self._code_deployed():
             raise RuntimeError("clock busy: 'start' already wrote the clock "
@@ -93,26 +105,33 @@ class ClockMixin:
         out, bad = [], []
         for c in self._chips():
             self.clock_busy.add(c)       # released even if it fails midway
-            ok, verdict, _t = self._arcclk(c, ["--busy"])
+            ok, verdict, text = self._arcclk(c, ["--busy"])
+            if not ok and not self._busy_maybe_sent(text):
+                self.clock_busy.discard(c)
+                verdict += "  (nothing sent: card untouched)"
             out.append(f"bh{c}: {verdict}")
             if not ok:
                 bad.append(c)
         if bad:
-            rel = self.clock_idle_all()
+            rel = (self.clock_idle_all(only_busy=True) if self.clock_busy
+                   else "no chip went busy: nothing to release")
             raise RuntimeError(f"clock busy failed on "
-                               f"{' '.join(f'bh{c}' for c in bad)}; released "
-                               "every chip:\n" + "\n".join(out) + "\n" + rel)
+                               f"{' '.join(f'bh{c}' for c in bad)}:\n"
+                               + "\n".join(out) + "\n" + rel)
         return "\n".join(out + ["clock: busy on every chip; 'start' gives "
                                 "the tiles this clock (CodeManager, sysfs)"])
 
-    def clock_idle_all(self):
-        """GO_LONG_IDLE on every chip of the layout (safe at any time; the
-        clock only goes down).  A chip that fails stays marked busy, so
-        the shutdown and the atexit hook try it again."""
+    def clock_idle_all(self, only_busy=False):
+        """GO_LONG_IDLE on every chip of the layout, or (only_busy: the
+        shutdown, the atexit hook, a failed busy) on those marked busy.
+        Safe at any time: the clock only goes down.  A chip that fails
+        stays marked busy, so the shutdown and the atexit hook try it
+        again."""
         if not self.bhs:
             return "clock idle: no chips (not configured)"
         out = []
-        for c in self._chips():
+        chips = sorted(self.clock_busy) if only_busy else self._chips()
+        for c in chips:
             ok, verdict, _t = self._arcclk(c, ["--release"])
             if ok:
                 self.clock_busy.discard(c)
@@ -161,8 +180,8 @@ class ClockMixin:
         if not self.clock_busy:
             return
         try:
-            print("exit: releasing the AI clock\n" + self.clock_idle_all(),
-                  flush=True)
+            print("exit: releasing the AI clock\n"
+                  + self.clock_idle_all(only_busy=True), flush=True)
         except Exception as e:
             print(f"exit: AI clock release FAILED: {type(e).__name__}: {e};"
                   " run arcclk --release on every card, or tt-smi -r",

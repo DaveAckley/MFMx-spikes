@@ -772,7 +772,11 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   atexit hook for anything still busy.  A chip reset (`chipreset`) clears the busy record.  Output lines go to
   misc/<prefix>-CLOCK.txt; `status` shows `AI clock: ...`.  Mock: arcclk --mock as firmware 18.8, one state file per
   chip; selftest `clock` covers busy, refusal after start, and release on quit, abort and SIGTERM.  Using arcclk while
-  mfmxctl holds the devices open is new on hardware (nothing else uses the ARC queues at that point).
+  mfmxctl holds the devices open is new on hardware (nothing else uses the ARC queues at that point) and may simply
+  fail to open the device: then arcclk stops before sending anything, the card is not marked busy, nothing is
+  released, and `clock busy` fails (ending the run under --abort-on-error).  A card is kept marked busy only if
+  arcclk printed `sent    AICLK_GO_BUSY` or `MAYBE SENT AICLK_GO_BUSY` (the request went out without a clean answer);
+  shutdown and atexit release only those.  Mock: MOCK_NO_OPEN=1 (selftest `clock` covers it).
   Session: `./arcclk_session.sh --busy` (same steps with GO_BUSY; `--busy --leave` leaves every card busy for a
   `--no-chip-reset` run); the soak now stops and releases if any card reaches 70 C.  Options instead of env vars:
   `--mock`, `--mock-fw 18` (fake 18.8 cards), `--soak S`, `--outdir DIR`.  Mock dry runs done here both ways.

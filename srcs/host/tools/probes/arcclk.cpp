@@ -590,7 +590,12 @@ bool send(Card& c, const char* what, uint32_t cmd, uint32_t w1,
           uint32_t w2, uint32_t* ecp = nullptr) {
   uint32_t r[MSG_WORDS];
   if (ecp) *ecp = 0x100;
-  if (!transact(c.port, c.qbase, c.q, cmd, w1, w2, r, 2000)) return false;
+  if (!transact(c.port, c.qbase, c.q, cmd, w1, w2, r, 2000)) {
+    // the request may be queued or done: say so (mfmxctl's `clock`
+    // keeps such a card marked busy, machine_clock.py)
+    printf("  MAYBE SENT %s (0x%02x): no clean answer\n", what, cmd);
+    return false;
+  }
   const uint32_t ec = r[0] & 0xff;
   if (ecp) *ecp = ec;
   const char* why = "";
@@ -833,6 +838,11 @@ int main(int argc, char** argv) {
     return 2;
   }
   if (mock) {
+    if (getenv("MOCK_NO_OPEN")) {   // as if the device would not open
+      fprintf(stderr, "mock: open /dev/tenstorrent/N: Device or resource"
+              " busy (MOCK_NO_OPEN)\n");
+      return 1;
+    }
     MockPort mp;
     printf("MOCK: all numbers below are FAKE\n");
     bool ok = run_card(mp, "mock card", q, act, target);
