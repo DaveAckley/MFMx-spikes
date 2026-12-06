@@ -730,7 +730,17 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
 - Not covered by this test: a wild pointer or illegal instruction (needs a trap handler), infinite loops, a longjmp across a frame holding a lock, the hub's actual hart configuration (this runs on BRISC of an idle tile, stack at the top of 0xFFB02000).
 - RESULT (card 0, tile 1:2, BRISC): all 7 tests ok, including the asm register/sp check and 20000 rounds with sp stable.  Recursion stack for 21 frames 640 bytes.  Cost per round, wall-clock ticks (0xFFB121F0), loop baseline subtracted: setjmp 19.0, setjmp+longjmp 50.0.  So the hand-written 14-word setjmp/longjmp works in the images' build flags and a per-event guard costs tens of ticks.  Still untested: the hub's real hart configuration, wild pointers/illegal instructions, loops.
 
-### 9.23 arcclk: a faster AI clock WITHOUT forcing (host fmax cap + GO_BUSY) -- written 2026-12-05, NOT yet run on hardware
+### 9.23 arcclk: a faster AI clock WITHOUT forcing (host fmax cap + GO_BUSY) -- written 2026-12-05; FIRST RUN 2026-12-06: the QB's firmware has NO host fmax cap
+- RESULT (arcclk-session-20261206-001303.log, git 74a3273): all four cards read fine (800 MHz, mode 3, VCORE 739-740,
+  POWER 34-39 W, 40 C).  Card 0 `--at 1000`: SET_ASIC_HOST_FMAX (0x23) got exit code 0xff, so GO_BUSY was never sent; the
+  release's GO_LONG_IDLE (0x54) got 0x0, its restore_default 0x23 again 0xff.  Clock never left 800; the session stopped
+  at step 2 (no tt-smi -r).  Why: FW bundle 18.8.0 (tt-system-firmware, formerly tt-zephyr-platforms, tag v18.8.0) has
+  no 0x23 and no host fmax arbiter.  Its msgqueue.c answers any code with no handler with MSG_ERROR_REPLY 0xff.  The host
+  fmax arbiter and 0x23 came in commit 1745731 (2026-03-24), first released in v19.8.0 (not in 18.8.1 .. 19.7.x).
+  v18.8.0 does have 0x33 FORCE_AICLK (never), 0x34 GET_AICLK, 0x52 GO_BUSY, 0x54 GO_LONG_IDLE, 0x31/0x32 AISWEEP; max
+  arbiters Fmax, TDP, FastTDC, TDC, Thm, BoardPower, Voltage, GDDRThm (no droop ones); min arbiters Fmin, Busy; no host
+  fmin.  So on 18.8 the only unforced way up is GO_BUSY alone: the clock goes to the fwtable Fmax under every limit, with
+  no way to pick 1000.  The design below assumes firmware 19.8 or later.
 - Tool `srcs/host/tools/probes/arcclk.cpp` (`g++ -std=c++17 -O2 -Wall -Wextra -Werror arcclk.cpp -o arcclk`).  arcpeek stays
   read-only, arcmsg stays TEST + GET_AICLK.  One action per run on one named card: no action = read (GET_AICLK MHz and mode,
   telemetry AICLK, VCORE, POWER, ASIC_TEMP, heartbeat); `--at MHZ`; `--release`; `--queue Q` (default 3); `--mock`.  Same queue

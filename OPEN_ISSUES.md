@@ -40,12 +40,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   -120208, -123157, -140320, -145139).  Move to
   CLOSED_ISSUES after a few dozen.  May also have been the 2026-11-21
   seam21 laggards.
-- arcclk, first hardware session (written 2026-12-05, idle box, Liv at
-  the QB): read, `--at 1000` (host fmax cap + GO_BUSY; NEVER force,
-  Liv) on card 0, does `tt-smi -r` clear it, all four cards, then runs
-  at 1000 / 1200 / 1300 with `--no-chip-reset`.  One script does the
-  first part: srcs/host/tools/probes/arcclk_session.sh (send back its
-  log).  Steps and firmware facts: ERISC_NOTES 9.23.
+- arcclk, first hardware session RAN 2026-12-06 and STOPPED at step 2:
+  the QB's FW bundle 18.8.0 has no SET_ASIC_HOST_FMAX (0x23 -> 0xff,
+  unknown message; the cap came in firmware v19.8.0).  No harm: the
+  clock never left 800 and GO_LONG_IDLE was accepted.  Ways on, Liv to
+  pick: (a) GO_BUSY alone on 18.8 (clock to fwtable Fmax under every
+  limit, no choice of MHz); (b) flash firmware 19.8+ and rerun the
+  session as is; (c) stay at 800.  Never force.  ERISC_NOTES 9.23.
 
 ## Bugs
 
