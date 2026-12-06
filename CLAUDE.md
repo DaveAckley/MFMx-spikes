@@ -161,6 +161,9 @@ Reference docs:
 - docs/ERISC_NOTES.md  hardware facts, ordering lessons,
   running hardware record (9.x).  Cabling: ring 0-1-3-2; E/W links
   x=6,7,10,11; N/S links x=3,4,12,13.
+- docs/MARKS.md  the mark line format ({FID:LINE ...}, file ids) and
+  records (marks with a key=value body, for host output that programs
+  read; design agreed 2026-12-06, not built yet).
 - CLAUDE_ARCHIVE.md  the old long CLAUDE.md sections 3 and 4.
 
 Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
