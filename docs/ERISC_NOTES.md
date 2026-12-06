@@ -803,7 +803,10 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   before any image loads, cards read 68-72 W each at 1350; arcclk's settled reread 2 s later (`--settle`, default
   2000 ms) agrees (62->72, 68->68, 67->68, 69->71 W), so not a transient.  The `start+30s` sensor sample, with code
   loaded and the grid running, reads 57-62 W per card.  Same quantity both times: arcclk's telemetry tag 7 (POWER) and
-  hwmon power1_input agree when read together; the telemetry updates about every 100 ms.  Firmware release notes 18.8
+  hwmon power1_input agree when read together; the telemetry updates about every 100 ms.  Both ends of a run show
+  it: in 20261206-122213 (03395cf, 3 min) `clock busy` read 68-72 W, start+30s 57-61 W, and `final` (taken in the
+  shutdown AFTER the tile code is stopped, still at 1350) 68-73 W again.  So the high reading goes with no code
+  running, not with boot.  Firmware release notes 18.8
   through 19.15 (docs.tenstorrent.com/tt-system-firmware/release/release-notes-X.Y.html, read 2026-12-06) list NO fix
   to how power is measured or reported (power sensor, telemetry tags, hwmon), so the readings are taken as real draw.
   Possibly related: 19.15 "Fix accidentally inverted Tensix clock-gate enable" (expect lower idle and light-load Tensix

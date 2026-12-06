@@ -5,7 +5,10 @@ Status: section 1 describes what exists (read from the code
 the same day for the first producer, SENSORS: Records.py
 (srcs/host/python/EWD; tests scripts/records/records_test.py, run by
 run_native_tests.sh), FileIDs.py from cmake/GenerateFileIDs.cmake, the
-run's build/ copy, runsum's `cards` section.  Not yet on the QB.
+run's build/ copy, runsum's `cards` section.  WORKS ON THE QB:
+20261206-122213 (03395cf): 16 SENSORS records all `{152:255 ...}`,
+152 = machine_clock.py in the run's own build/FileIDs.py and line 255
+its Records.record call; build/FileIDs.py came back in the tgz.
 
 ## 1. The mark line today
 

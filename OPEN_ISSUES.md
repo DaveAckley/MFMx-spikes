@@ -219,7 +219,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 - BUSY CARDS DRAW MORE IDLE THAN RUNNING (2026-12-06, ERISC_NOTES
   9.23 POWER PUZZLE): at 1350 with no code loaded each card reads
   68-72 W (steady over arcclk's 2 s settle), but 57-62 W at start+30s
-  with the grid running.  Telemetry and hwmon agree; no firmware
+  with the grid running, and 68-73 W again once shutdown stops the
+  code (20261206-122213).  Telemetry and hwmon agree; no firmware
   release through 19.15 fixes power reporting, so it looks like real
   draw.  Suspect: idle Tensix clock gating (19.15 fixes an inverted
   clock-gate enable; unknown whether 18.8 has it).  Not urgent (no
