@@ -341,6 +341,9 @@ class BootMixin:
         HOLD_AT_BIRTH phase and go straight to NEW_LEADER."""
         self.need_booted()
         self.hold_settled = False
+        # the sysfs clock CodeManager is about to write into every
+        # HostBlock (tile milliseconds), on record in runsum's 'cards'
+        self.sensors_sample("start")
         out = []
         if self.seams:
             out.append(self._declare_seams())

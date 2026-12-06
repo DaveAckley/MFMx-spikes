@@ -185,7 +185,9 @@ def host_aiclk(rundir):
         seen[key] = seen.get(key, 0) + 1
     r = section("AI clock given to the tiles (HostBlock, all.mfmk head)")
     if not seen:
-        return r + ["none found (host before e19c45f?)"]
+        return r + [f"none found in the first {HOST_AICLK_HEAD >> 20} MB; "
+                    "the 'cards' section's 'start' sample has the clock "
+                    "the host read"]
     return r + [f"{k} x{n}" for k, n in sorted(seen.items())]
 
 

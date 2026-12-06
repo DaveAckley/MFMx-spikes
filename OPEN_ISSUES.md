@@ -51,7 +51,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   pair, config/experiment.cmd (1350) and config/experiment-800.cmd
   (800), identical but for `clock busy`: honest, dave210 seeding, no
   nukes, ~46 min each; compare their final 5-minute AERre, then the
-  MILESTONES line.  runsum now also shows the clock the host gave the tiles
+  MILESTONES line.  800 half: 20261206-015132 (46 min, clean): AERre
+  flat at 0.914-0.918 from 222 s to the end while DReg filled only
+  part of chips 0-1 (bh2/bh3 untouched), so honest AER barely depends
+  on fill; cards 31-39 W, 40-41 C (idle-like).  Next: the 1350 half.
+  Then, if wanted, a full-grid pair (`seed N 9` scattered over all
+  four chips) for an AERre with DReg everywhere.  runsum now also shows the clock the host gave the tiles
   (from all.mfmk's head) and, from 51164be, card temp/power.
 
 ## Bugs
