@@ -1,6 +1,7 @@
 # EXPERIMENT: AERre at 800 (idle clock), dave210 seeding, policy ewsnap10, honest, ~46 min
-# One of a matched pair: this file at 800 MHz (the cards' idle clock,
-# no `clock busy`), config/experiment.cmd the same at 1350.  Same setup
+# One of a matched pair: this file at 800 MHz (the cards' idle clock:
+# `clock idle`, since 'start' makes it busy by default from 2026-12-06),
+# config/experiment.cmd the same at 1350.  Same setup
 # and seeding as 20261206-010933 (80 DRegs, 10 on each of 8 hubs of
 # chips 0 and 1), `events honest` (AERre), nine 5-minute blocks, no
 # nukes.  Compare the final 5-minute AERre of the two runs.
@@ -20,6 +21,7 @@ autoseed off
 decay 9
 dwell 2 4
 physics dreg
+clock idle
 start
 feed on
 zoom auto

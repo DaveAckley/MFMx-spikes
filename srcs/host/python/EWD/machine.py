@@ -102,6 +102,7 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         self.scan_count = 0
         self.last_scan = None
         self.clock_busy = set()              # chips mfmxctl made busy (`clock`)
+        self.clock_at_start = "idle"         # 'start' makes it busy if "busy" (mfmxctl: busy)
         self.clock_mock = False              # arcclk --mock (mfmxctl --mock)
         self.arcclk_bin = None               # None: build/find it (machine_clock)
         self.clock_atexit = False            # atexit release registered

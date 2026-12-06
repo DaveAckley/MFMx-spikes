@@ -1181,6 +1181,26 @@ def scenario_clock():
           "AI clock idle: bh0: released: idle" in out and rc == 0,
           out[-1500:])
 
+    # busy is the default at 'start' (Liv 2026-12-06; --mock alone stays
+    # idle, so the other scenarios need no arcclk)
+    rc, out = run("boot\nstart\nquit\n", extra_args=("--clock", "busy"))
+    check("clock: --clock busy raises it at 'start', quit releases",
+          rc == 0 and "bh0: OK: busy, running 1350 MHz" in out
+          and "AI clock idle: bh0: released: idle" in out, out[-1500:])
+    rc, out = run("clock busy\nboot\nstart\nquit\n")
+    check("clock: 'clock busy' before boot waits for 'start'",
+          rc == 0 and "'start' will make it busy" in out
+          and "bh0: OK: busy, running 1350 MHz" in out, out[-1500:])
+    rc, out = run("boot\nclock idle\nstart\nquit\n",
+                  extra_args=("--clock", "busy"))
+    check("clock: 'clock idle' before start keeps the run at 800",
+          rc == 0 and "'start' leaves it there" in out
+          and "OK: busy" not in out and "AI clock idle" not in out,
+          out[-1500:])
+    rc, out = run("boot\nstart\nquit\n")
+    check("clock: plain --mock stays idle",
+          rc == 0 and "OK: busy" not in out, out[-1500:])
+
     d = tempfile.mkdtemp(prefix="selftest-cmd-")
     f = os.path.join(d, "t.cmd")
     with open(f, "w") as fh:

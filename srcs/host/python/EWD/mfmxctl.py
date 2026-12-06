@@ -58,6 +58,11 @@ def parse_args(argv):
                          "compiled-in one (also the 'physics' command)")
     ap.add_argument("--mock", action="store_true",
                     help="use mock/mfmx instead of the real MFMx module (no hardware)")
+    ap.add_argument("--clock", choices=("busy", "idle"), default=None,
+                    help="AI clock for the run, set at 'start': busy (the "
+                         "default since 2026-12-06: firmware fmax, 1350 on "
+                         "the QB) or idle (800); also `clock busy|idle` "
+                         "before 'start'.  --mock defaults to idle")
     ap.add_argument("--boot", action="store_true",
                     help="configure, reset chips, and init QuietBox at startup")
     ap.add_argument("--rtmp", action="store_true", help="enable the RTMP video feed")
@@ -240,6 +245,9 @@ def main(argv=None):
                 link_resets=args.link_resets,
                 link_linger=args.link_linger, physics=args.physics)
     m.clock_mock = args.mock             # `clock` drives arcclk --mock
+    # busy at 'start' unless told otherwise (Liv 2026-12-06); the mock
+    # scenarios stay idle unless they ask, so they need not build arcclk
+    m.clock_at_start = args.clock or ("idle" if args.mock else "busy")
     dw = args.dwell if len(args.dwell) > 1 else args.dwell * 2
     cyc = SuperCycle(m, sh.say, dwell=tuple(dw[:2]), first_leader=args.first_leader)
     m.scy_fn = lambda: cyc.scy          # the stream's LIVE line shows it

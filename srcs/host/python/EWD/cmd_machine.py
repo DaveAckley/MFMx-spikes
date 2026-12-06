@@ -69,7 +69,13 @@ def c_clock(ctx, a):
     if not a:
         return m.clock_read() + f"\nAI clock: {m.clock_report()}"
     what = kw(a[0], ("busy", "idle"), "clock option")
-    return m.clock_busy_all() if what == "busy" else m.clock_idle_all()
+    m.clock_at_start = what              # what 'start' will do (default busy)
+    if what == "idle":                   # safe any time: the clock only goes down
+        return (m.clock_idle_all() + "\nclock: idle; 'start' leaves it "
+                "there") if m.bhs else "clock: 'start' will leave it idle"
+    if not m.inited:
+        return "clock: 'start' will make it busy (after boot)"
+    return m.clock_busy_all()
 
 
 def c_events(ctx, a):
@@ -311,8 +317,10 @@ def register(ctx):
     sh.command("clock", partial(c_clock, ctx),
         "clock [busy|idle]: show each chip's AI clock (sysfs); busy = every "
         "chip to the firmware fmax (arcclk --busy, firmware limits stay, "
-        "never forced; after boot, before 'start'); idle = back to 800.  "
-        "The shutdown always idles (ERISC_NOTES 9.23)")
+        "never forced; after boot, before 'start'); idle = back to 800, "
+        "and 'start' leaves it there.  'start' makes it busy unless told "
+        "idle (default since 2026-12-06; --clock).  The shutdown always "
+        "idles (ERISC_NOTES 9.23)")
     sh.command("events", partial(c_events, ctx),
         "events [shortcut|honest]: show/set the AER mode (before 'start')")
     sh.command("elide", partial(c_elide, ctx),

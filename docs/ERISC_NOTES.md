@@ -731,6 +731,8 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
 - RESULT (card 0, tile 1:2, BRISC): all 7 tests ok, including the asm register/sp check and 20000 rounds with sp stable.  Recursion stack for 21 frames 640 bytes.  Cost per round, wall-clock ticks (0xFFB121F0), loop baseline subtracted: setjmp 19.0, setjmp+longjmp 50.0.  So the hand-written 14-word setjmp/longjmp works in the images' build flags and a per-event guard costs tens of ticks.  Still untested: the hub's real hart configuration, wild pointers/illegal instructions, loops.
 
 ### 9.23 arcclk: a faster AI clock WITHOUT forcing (host fmax cap + GO_BUSY) -- written 2026-12-05; FIRST RUN 2026-12-06: the QB's firmware has NO host fmax cap; `--busy` WORKS (all four cards at 1350)
+- DEFAULT (Liv 2026-12-06, after the 3 h FB1 run 20261206-035735 held 1350 at 41-45 C, 56-72 W per card): `start`
+  makes every chip busy unless `clock idle` or `--clock idle` came first; --mock defaults to idle.
 - RESULT (arcclk-session-20261206-001303.log, git 74a3273): all four cards read fine (800 MHz, mode 3, VCORE 739-740,
   POWER 34-39 W, 40 C).  Card 0 `--at 1000`: SET_ASIC_HOST_FMAX (0x23) got exit code 0xff, so GO_BUSY was never sent; the
   release's GO_LONG_IDLE (0x54) got 0x0, its restore_default 0x23 again 0xff.  Clock never left 800; the session stopped

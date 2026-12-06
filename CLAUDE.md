@@ -280,11 +280,12 @@ Hub diagnostics and analysis scripts:
 
 The work is the BytePhys bytecode physics on the EWPs
 (physics/BYTEPHYS.md): `physics dreg` loads DReg and Res (xulam) at
-start.  Since 2026-12-06 runs can go at 1350 MHz (`clock busy` before
-`start`; the shutdown idles): DReg reaches 1.54 AER_HD (honest) and
-2.45 sAER_HD vs 0.915 / 1.44 at 800, the clock ratio.  The lost-acks
-freeze fix (T6 waits for a complete PHASER block, host sfence) has five
-clean runs and no torn bolts so far.  Every experiment:
+start.  Runs go at 1350 MHz by DEFAULT since 2026-12-06 (Liv): `start`
+does `clock busy` (GO_BUSY) unless `clock idle` or `--clock idle` came
+first (--mock defaults to idle); the shutdown idles.  DReg reaches 1.54
+AER_HD (honest) and 2.45 sAER_HD vs 0.915 / 1.44 at 800, the clock
+ratio.  The lost-acks freeze fix (T6 waits for a complete PHASER block,
+host sfence) has six clean runs and no torn bolts so far.  Every experiment:
 config/experiment.cmd, `events shortcut` unless AER is the subject,
 `policy ewsnap10` (fourcorners otherwise), `elide on`, `dwell 2 4`.
 Health: 0 bolt timeouts, consensus ~0.14 s, 140 report streams with 0

@@ -341,10 +341,16 @@ class BootMixin:
         HOLD_AT_BIRTH phase and go straight to NEW_LEADER."""
         self.need_booted()
         self.hold_settled = False
+        out = []
+        # the run's AI clock goes up first (busy by default since
+        # 2026-12-06; `clock idle` or --clock idle keeps 800); a failure
+        # raises with every chip released, before anything is deployed
+        if self.clock_at_start == "busy" and not (
+                self.clock_busy and set(self._chips()) <= self.clock_busy):
+            out.append(self.clock_busy_all())
         # the sysfs clock CodeManager is about to write into every
         # HostBlock (tile milliseconds), on record in runsum's 'cards'
         self.sensors_sample("start")
-        out = []
         if self.seams:
             out.append(self._declare_seams())
         self.events_running = self.events      # what the hubs now do (AER label)
