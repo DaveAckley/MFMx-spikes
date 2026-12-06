@@ -24,7 +24,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   RUN_EVENTS max 0.252 s).  Its BOLTR_TORN count is unknown (an EWP
   LOGPTAG lands in tiles/*.mfmk, not in the tgz's all.mfmk tail), so
   runsum now counts them: its `torn bolts` section, which says `none`
-  when there were none.  Read it in the next runs.
+  when there were none.  Run 2: 20261205-203819 (74a3273, 3.36 h,
+  3510 cycles, 0 timeouts, RUN_EVENTS max 0.264 s), torn bolts: none
+  in 560 tile logs.  So with the sfence no T6 saw a partial block in
+  ~7000 bolts.  runsum took 214.6 s (tile logs 213.8 s) on 3.0G.
 - HOLD_AT_BIRTH laggard, init race fix (built 2026-11-27).  Cause: in
   HartTaskerPrivate::run a hart still walking an epoch's rows with its
   local copy hit the out-hart assert on a row naming a hart that had
