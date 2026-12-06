@@ -3,7 +3,7 @@
 # arcclk_session.sh -- the first hardware session of arcclk (ERISC_NOTES
 # 9.23), start to finish, one log file to send back.
 #
-#   cd srcs/host/tools/probes
+#   cd srcs/host/arc
 #   ./arcclk_session.sh                # steps 0-6, then release all cards
 #   ./arcclk_session.sh --leave 1000   # same, but leave every card at
 #                                      # 1000 for a run (--no-chip-reset)

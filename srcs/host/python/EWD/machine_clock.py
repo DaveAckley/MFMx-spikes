@@ -36,13 +36,27 @@ def _read(path):
     except OSError:
         return None
 
-PROBES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(
-    __file__)), "..", "..", "tools", "probes"))
+# arcclk's source (srcs/host/arc, with ArcHost.h); the build installs the
+# binary beside the MFMx module, and only without that is it compiled here
+ARC_SRC = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(
+    __file__)), "..", "..", "arc"))
 ARCCLK_FLAGS = ["-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror"]
 
 # arcclk output lines worth a line of their own in the command's answer
+# (for people only: decisions use the ARCCLK result line, parse_arcclk)
 VERDICTS = ("OK:", "BELOW", "NOT UP", "REFUSED", "released:", "REJECTED",
             "no response", "not ready", "failed")
+
+
+def parse_arcclk(text):
+    """arcclk's last-line `ARCCLK key=value ...` (arcclk.cpp RESULT LINE)
+    as a dict, or {} if there is none (it crashed or timed out)."""
+    found = {}
+    for line in text.splitlines():
+        if line.startswith("ARCCLK "):
+            found = dict(kv.split("=", 1) for kv in line.split()[1:]
+                         if "=" in kv)
+    return found
 
 
 class ClockMixin:
@@ -50,21 +64,32 @@ class ClockMixin:
     arcclk_bin from Machine.__init__)."""
 
     def _arcclk_path(self):
-        """The arcclk binary, (re)built with g++ when missing or older than
-        its source (the QB build does not build the probes).  Under --mock
-        it lives in the run directory, out of the tree."""
-        src = os.path.join(PROBES, "arcclk.cpp")
-        out = self.arcclk_bin
-        if out is None:
-            out = (os.path.join(self.simDir, "arcclk") if self.clock_mock
-                   else os.path.join(PROBES, "arcclk"))
-        if (not os.path.isfile(out)
-                or os.path.getmtime(out) < os.path.getmtime(src)):
-            r = subprocess.run(["g++"] + ARCCLK_FLAGS + [src, "-o", out],
-                               capture_output=True, text=True)
-            if r.returncode != 0:
-                raise RuntimeError("arcclk did not build: "
-                                   + (r.stderr.strip()[-600:] or "g++ failed"))
+        """The arcclk binary: arcclk_bin if set; else the one the build
+        installed beside the MFMx module (srcs/host/arc/CMakeLists.txt);
+        else (--mock, or a module built before 2026-12-06) compiled with
+        g++ into the run directory, never into the source tree."""
+        if self.arcclk_bin:
+            return self.arcclk_bin
+        if not self.clock_mock:
+            mod = getattr(self.M, "__file__", None)
+            if mod:
+                inst = os.path.join(os.path.dirname(mod), "arcclk")
+                if os.path.isfile(inst) and os.access(inst, os.X_OK):
+                    self.arcclk_bin = inst
+                    self.logkt("CLOCK", f"arcclk: {inst} (installed)")
+                    return inst
+        src = os.path.join(ARC_SRC, "arcclk.cpp")
+        out = os.path.join(self.simDir, "arcclk")
+        r = subprocess.run(["g++"] + ARCCLK_FLAGS + [src, "-o", out],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError("arcclk did not build: "
+                               + (r.stderr.strip()[-600:] or "g++ failed"))
+        self.arcclk_bin = out
+        self.logkt("CLOCK", f"arcclk: {out} (built from {src}"
+                   + ("" if self.clock_mock else
+                      "; none beside the MFMx module: rebuild with "
+                      "build_all.sh") + ")")
         return out
 
     def _arcclk(self, chip, action):
@@ -100,13 +125,13 @@ class ClockMixin:
 
     @staticmethod
     def _busy_maybe_sent(text):
-        """Did arcclk's GO_BUSY (maybe) reach the card?  It prints `sent
-        AICLK_GO_BUSY` after an answer and `MAYBE SENT AICLK_GO_BUSY` when
-        the request went out without a clean one.  Neither: arcclk stopped
-        before it (device would not open, no TLB window, refused), so the
-        card is untouched."""
-        return ("sent    AICLK_GO_BUSY" in text
-                or "MAYBE SENT AICLK_GO_BUSY" in text)
+        """Did arcclk's GO_BUSY (maybe) take effect?  Its result line says:
+        sent=yes or maybe.  sent=none: it stopped before (device would not
+        open, refused, rejected), so the card is untouched.  No result
+        line at all (arcclk crashed or hung): assume it may have, so the
+        card is released later (a release is always safe)."""
+        res = parse_arcclk(text)
+        return res.get("sent", "maybe") != "none"
 
     def clock_busy_all(self):
         """GO_BUSY on every chip of the layout.  Any failure releases the

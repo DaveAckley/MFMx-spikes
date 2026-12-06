@@ -193,12 +193,20 @@ Builds and tests:
   `make` in its build_cross.  Host pybind glue does not compile here;
   syntax-check host C++ with the recipe in the archive [Syntax-checking
   host C++].
-- ARC / AI clock probes (idle card only): arcpeek (read), arcmsg (TEST,
-  GET_AICLK), arcclk (host fmax cap + GO_BUSY, needs firmware 19.8+;
-  `--busy` = GO_BUSY alone, for the QB's 18.8; acts only on firmware
-  versions it knows; NEVER FORCE_AICLK, Liv: forcing turns off every
-  firmware limit): ERISC_NOTES 9.17-9.24.  In a run: mfmxctl `clock
-  busy` before `start`; the shutdown always idles (machine_clock.py).
+- ARC / AI clock tools, srcs/host/arc (since 2026-12-06; were in
+  tools/probes): ArcHost.h (kmd ABI, Port, queues, telemetry, MockArc)
+  + arcpeek (read only), arcmsg (TEST, GET_AICLK), arcclk (host fmax
+  cap + GO_BUSY, needs firmware 19.8+; `--busy` = GO_BUSY alone, for
+  the QB's 18.8; acts only on firmware versions it knows; NEVER
+  FORCE_AICLK, Liv: forcing turns off every firmware limit).  CMake
+  builds all three with the module and installs them beside it
+  (mfmx/); machine_clock.py runs that arcclk (g++ into the run dir
+  only under --mock or for an older install).  arcclk's last line
+  `ARCCLK action= result= sent= mhz= fmax= mode= fw=` is what Python
+  decides on; the lines above are for people.  No other ARC message
+  traffic meanwhile (queue 3; mfmxctl itself sends none otherwise).
+  ERISC_NOTES 9.17-9.24.  In a run: busy at `start` by default; the
+  shutdown always idles (machine_clock.py).
 - srcs/host/tools/tests/run_native_tests.sh  all native tests (ASAN=1, name
   filter).  mock selftest: srcs/host/python/EWD/mock/selftest.py.
 - HUB GEOMETRY has ONE source, DemoGlobal.h (Python mirror

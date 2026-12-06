@@ -733,6 +733,9 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
 ### 9.23 arcclk: a faster AI clock WITHOUT forcing (host fmax cap + GO_BUSY) -- written 2026-12-05; FIRST RUN 2026-12-06: the QB's firmware has NO host fmax cap; `--busy` WORKS (all four cards at 1350)
 - DEFAULT (Liv 2026-12-06, after the 3 h FB1 run 20261206-035735 held 1350 at 41-45 C, 56-72 W per card): `start`
   makes every chip busy unless `clock idle` or `--clock idle` came first; --mock defaults to idle.
+- HOME (2026-12-06): arcclk, arcmsg, arcpeek and arcclk_session.sh moved to srcs/host/arc with ArcHost.h, the code
+  the three had each copied (kmd ABI, TLB port, queue transact, telemetry walk, a fake ARC).  CMake builds them with
+  the MFMx module and installs them beside it; mfmxctl runs that arcclk and reads its `ARCCLK ...` result line.
 - RESULT (arcclk-session-20261206-001303.log, git 74a3273): all four cards read fine (800 MHz, mode 3, VCORE 739-740,
   POWER 34-39 W, 40 C).  Card 0 `--at 1000`: SET_ASIC_HOST_FMAX (0x23) got exit code 0xff, so GO_BUSY was never sent; the
   release's GO_LONG_IDLE (0x54) got 0x0, its restore_default 0x23 again 0xff.  Clock never left 800; the session stopped

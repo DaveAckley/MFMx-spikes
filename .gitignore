@@ -59,3 +59,15 @@ srcs/host/tools/probes/ethfwd[0-9]*
 srcs/host/tools/e1fwd/
 srcs/host/tools/t6pp/
 srcs/host/tools/ethfwd[0-9]*
+
+# the ARC tools built by hand or by arcclk_session.sh in srcs/host/arc
+# (the build installs its own beside the MFMx module), and their logs;
+# the old probes-dir binaries from before the 2026-12-06 move
+srcs/host/arc/arcclk
+srcs/host/arc/arcmsg
+srcs/host/arc/arcpeek
+srcs/host/arc/arcclk-session-*.log
+srcs/host/arc/mock-card*.state
+srcs/host/tools/probes/arcclk
+srcs/host/tools/probes/arcmsg
+srcs/host/tools/probes/arcpeek

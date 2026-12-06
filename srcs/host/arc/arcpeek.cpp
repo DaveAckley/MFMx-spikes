@@ -2,6 +2,7 @@
 // arcpeek.cpp -- READ-ONLY look at the Blackhole ARC tile (the System Management Controller): boot status and
 // the telemetry table, above all the current AI clock (AICLK).  New tool; changes nothing on the chip.
 //
+// Built with the MFMx module (srcs/host/arc/CMakeLists.txt); by hand, in this folder:
 //   g++ -std=c++17 -O2 -Wall -Wextra -Werror arcpeek.cpp -o arcpeek
 //   ./arcpeek                  every card (/dev/tenstorrent/0..15 that opens): status + all telemetry tags
 //   ./arcpeek --dev 0 --aiclk  one card, just the clock lines
@@ -20,67 +21,11 @@
 //   no ARC message is sent, no doorbell, no register written.  RUN IT ONLY ON AN IDLE CARD (no mfmxctl, no other tool):
 //   running it beside mfmxctl has NOT been tested (mfmxctl may hold most of the card's 202 TLB windows, and a second
 //   opener's effect on a live run is unknown).  The kernel's sysfs files (tt_aiclk, tt_axiclk, tt_arcclk) are safe any time.
-#pragma GCC diagnostic ignored "-Wunused-function"
-#include <cerrno>
-#include <chrono>
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <map>
-#include <string>
-#include <thread>
-#include <vector>
-
-#include <fcntl.h>
-#include <sys/ioctl.h>
-#include <sys/mman.h>
-#include <unistd.h>
+#include "ArcHost.h"
 
 namespace {
 
-// ---- tt-kmd ioctl ABI (as in ethfwd22.cpp / MFMx srcs/host/include/TTKMDStuff.h) ----
-constexpr unsigned TT_IOCTL_GET_DEVICE_INFO = 0xFA00;
-constexpr unsigned TT_IOCTL_ALLOCATE_TLB    = 0xFA0B;
-constexpr unsigned TT_IOCTL_FREE_TLB        = 0xFA0C;
-constexpr unsigned TT_IOCTL_CONFIGURE_TLB   = 0xFA0D;
-
-struct tt_get_device_info_in  { uint32_t output_size_bytes; };
-struct tt_get_device_info_out {
-  uint32_t output_size_bytes;
-  uint16_t vendor_id, device_id, subsystem_vendor_id, subsystem_id;
-  uint16_t bus_dev_fn;
-  uint16_t max_dma_buf_size_log2;
-  uint16_t pci_domain;
-};
-struct tt_get_device_info { tt_get_device_info_in in; tt_get_device_info_out out; };
-struct tt_allocate_tlb_in  { uint64_t size; uint64_t reserved; };
-struct tt_allocate_tlb_out { uint32_t id; uint32_t reserved0; uint64_t mmap_offset_uc; uint64_t mmap_offset_wc; uint64_t reserved1; };
-struct tt_allocate_tlb { tt_allocate_tlb_in in; tt_allocate_tlb_out out; };
-struct tt_free_tlb_in  { uint32_t id; };
-struct tt_free_tlb_out { };
-struct tt_free_tlb { tt_free_tlb_in in; tt_free_tlb_out out; };
-struct tt_noc_tlb_config {
-  uint64_t addr;
-  uint16_t x_end, y_end, x_start, y_start;
-  uint8_t noc, mcast, ordering, linked, static_vc;
-  uint8_t reserved0[3];
-  uint32_t reserved1[2];
-};
-struct tt_configure_tlb_in  { uint32_t id; tt_noc_tlb_config config; };
-struct tt_configure_tlb_out { uint64_t reserved; };
-struct tt_configure_tlb { tt_configure_tlb_in in; tt_configure_tlb_out out; };
-
-constexpr uint16_t PCI_VENDOR_TENSTORRENT = 0x1E52;
-constexpr uint16_t PCI_DEVICE_BLACKHOLE   = 0xB140;
-constexpr uint64_t TLB_SIZE = 1ull << 21;
-constexpr uint64_t TLB_MASK = TLB_SIZE - 1;
-
-constexpr unsigned ARC_X = 8, ARC_Y = 0;
-constexpr uint32_t RESET_SCRATCH_BASE = 0x80030400u;
-inline uint32_t scratch(unsigned n) { return RESET_SCRATCH_BASE + 4u * n; }
-constexpr unsigned SC_BOOT_STATUS = 2, SC_ERROR_STATUS0 = 4, SC_MSG_QCB_PTR = 11, SC_TELEMETRY_DATA = 12, SC_TELEMETRY_PTR = 13;
+using namespace arc;
 
 struct TagName { unsigned id; const char* name; };
 const TagName TAGS[] = {   // tt-kmd telemetry.h (decimal ids)
@@ -94,58 +39,7 @@ const char* tag_name(unsigned id) {
   for (const TagName& t : TAGS) if (t.id == id) return t.name;
   return "?";
 }
-constexpr unsigned TAG_AICLK = 14, TAG_TIMER_HEARTBEAT = 32, TAG_AICLK_LIMIT_MAX = 63;
-
-// ---- a port reads u32 words of the ARC tile (8,0) ----
-struct Port {
-  virtual ~Port() {}
-  virtual bool rd32(uint32_t addr, uint32_t& v) = 0;
-};
-
-struct HwPort : Port {
-  struct Win { uint64_t base; uint32_t id; volatile uint8_t* p; };
-  int fd = -1;
-  std::vector<Win> wins;
-  bool open_dev(const std::string& path, std::string& err) {
-    fd = ::open(path.c_str(), O_RDWR | O_CLOEXEC);
-    if (fd < 0) { err = "open " + path + ": " + strerror(errno); return false; }
-    tt_get_device_info di; memset(&di, 0, sizeof di); di.in.output_size_bytes = sizeof di.out;
-    if (ioctl(fd, TT_IOCTL_GET_DEVICE_INFO, &di) < 0) { err = "GET_DEVICE_INFO failed"; return false; }
-    if (di.out.vendor_id != PCI_VENDOR_TENSTORRENT || di.out.device_id != PCI_DEVICE_BLACKHOLE) { err = "not a Blackhole"; return false; }
-    return true;
-  }
-  ~HwPort() override {
-    for (Win& w : wins) {
-      munmap((void*)w.p, TLB_SIZE);
-      tt_free_tlb ft; memset(&ft, 0, sizeof ft); ft.in.id = w.id; (void)ioctl(fd, TT_IOCTL_FREE_TLB, &ft);
-    }
-    if (fd >= 0) ::close(fd);
-  }
-  volatile uint32_t* map(uint32_t a, std::string& err) {
-    if (a & 3u) { err = "unaligned address"; return nullptr; }
-    uint64_t base = (uint64_t)a & ~TLB_MASK; uint32_t off = (uint32_t)((uint64_t)a & TLB_MASK);
-    for (Win& w : wins) if (w.base == base) return (volatile uint32_t*)(w.p + off);
-    if (wins.size() >= 4) { err = "too many windows"; return nullptr; }
-    tt_allocate_tlb at; memset(&at, 0, sizeof at); at.in.size = TLB_SIZE;
-    if (ioctl(fd, TT_IOCTL_ALLOCATE_TLB, &at) < 0) { err = std::string("ALLOCATE_TLB: ") + strerror(errno) + " (are all the card's TLB windows in use, e.g. by mfmxctl?)"; return nullptr; }
-    void* p = mmap(nullptr, TLB_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, (off_t)at.out.mmap_offset_uc);
-    if (p == MAP_FAILED) { err = std::string("mmap: ") + strerror(errno); return nullptr; }
-    tt_configure_tlb c; memset(&c, 0, sizeof c);
-    c.in.id = at.out.id; c.in.config.addr = base;
-    c.in.config.x_start = ARC_X; c.in.config.x_end = ARC_X; c.in.config.y_start = ARC_Y; c.in.config.y_end = ARC_Y;
-    c.in.config.noc = 0; c.in.config.mcast = 0; c.in.config.ordering = 1;
-    if (ioctl(fd, TT_IOCTL_CONFIGURE_TLB, &c) < 0) { err = std::string("CONFIGURE_TLB: ") + strerror(errno); return nullptr; }
-    wins.push_back({base, at.out.id, (volatile uint8_t*)p});
-    return (volatile uint32_t*)((volatile uint8_t*)p + off);
-  }
-  std::string lasterr;
-  bool rd32(uint32_t a, uint32_t& v) override {
-    volatile uint32_t* p = map(a, lasterr);
-    if (!p) { fprintf(stderr, "  read 0x%08x failed: %s\n", a, lasterr.c_str()); return false; }
-    v = *p;
-    return true;
-  }
-};
+constexpr unsigned TAG_TIMER_HEARTBEAT = TAG_HEARTBEAT;
 
 // ---- MOCK: a fake ARC with a tiny telemetry table (numbers are FAKE) ----
 struct MockPort : Port {
@@ -171,9 +65,8 @@ struct MockPort : Port {
     if (a == 0x10001100u + 4 * 2) v = hb;
     return true;
   }
+  bool wr32(uint32_t, uint32_t) override { return false; }   // read-only
 };
-
-bool plausible_ptr(uint32_t p) { return p != 0 && p != 0xFFFFFFFFu && (p & 3u) == 0; }
 
 // Walk one card.  aiclk_only: print only the clock lines.
 bool peek(Port& port, const char* label, bool aiclk_only) {
@@ -190,24 +83,13 @@ bool peek(Port& port, const char* label, bool aiclk_only) {
     printf("  ARC_ERROR_STATUS0 0x%08x%s\n", err0, (err0 & 2u) ? "  (CABLE FAULT bit set)" : "");
     printf("  ARC_MSG_QCB_PTR   0x%08x   ARC_TELEMETRY_DATA 0x%08x   ARC_TELEMETRY_PTR 0x%08x\n", qcb, tdata, tptr);
   }
-  if (!plausible_ptr(tptr) || !plausible_ptr(tdata)) { printf("  telemetry pointers look invalid; stopping\n"); return false; }
-  uint32_t ver = 0, count = 0;
-  if (!port.rd32(tptr, ver) || !port.rd32(tptr + 4, count)) return false;
-  unsigned major = (ver >> 16) & 0xff;
-  if (!aiclk_only) printf("  telemetry table: version 0x%08x (major %u)  entries %u\n", ver, major, count);
-  if (major > 1) { printf("  telemetry major version %u is newer than this tool understands (1); stopping\n", major); return false; }
-  if (count == 0 || count > 256) { printf("  implausible entry count %u; stopping\n", count); return false; }
-  struct Ent { unsigned id, off; uint32_t val; };
-  std::vector<Ent> ents;
-  for (uint32_t i = 0; i < count; ++i) {
-    uint32_t e = 0, v = 0;
-    if (!port.rd32(tptr + 8 + 4 * i, e)) return false;
-    unsigned id = e & 0xffff, off = e >> 16;
-    if (!port.rd32(tdata + 4u * off, v)) return false;
-    ents.push_back({id, off, v});
-  }
+  uint32_t ver = 0;
+  std::vector<TelEnt> ents;
+  std::string why;
+  if (!walk_telemetry(port, tdata, tptr, ver, ents, why)) { printf("  %s; stopping\n", why.c_str()); return false; }
+  if (!aiclk_only) printf("  telemetry table: version 0x%08x (major %u)  entries %zu\n", ver, (ver >> 16) & 0xff, ents.size());
   bool saw_aiclk = false;
-  for (const Ent& e : ents) {
+  for (const TelEnt& e : ents) {
     bool clock = e.id == TAG_AICLK || e.id == TAG_AICLK_LIMIT_MAX;
     if (aiclk_only && !clock) continue;
     printf("  tag %3u %-22s offset %3u  raw 0x%08x = %u", e.id, tag_name(e.id), e.off, e.val, e.val);
@@ -218,7 +100,7 @@ bool peek(Port& port, const char* label, bool aiclk_only) {
     printf("\n");
   }
   if (!aiclk_only) {   // is the ARC alive?  The heartbeat tag should move.
-    for (const Ent& e : ents) if (e.id == TAG_TIMER_HEARTBEAT) {
+    for (const TelEnt& e : ents) if (e.id == TAG_TIMER_HEARTBEAT) {
       uint32_t a = 0, b = 0;
       port.rd32(tdata + 4u * e.off, a);
       std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -255,7 +137,7 @@ int main(int argc, char** argv) {
   int done = 0, bad = 0;
   for (int d = 0; d < 16; ++d) {
     if (dev >= 0 && d != dev) continue;
-    HwPort hp;
+    HwPort hp(false);                 // read-only: every write refused
     std::string err;
     if (!hp.open_dev("/dev/tenstorrent/" + std::to_string(d), err)) {
       if (dev >= 0) { fprintf(stderr, "dev%d: %s\n", d, err.c_str()); ++bad; }
