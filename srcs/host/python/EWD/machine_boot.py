@@ -351,6 +351,8 @@ class BootMixin:
         # the sysfs clock CodeManager is about to write into every
         # HostBlock (tile milliseconds), on record in runsum's 'cards'
         self.sensors_sample("start")
+        from machine_clock import SENSOR_AFTER_START
+        self.sensor_due = time.monotonic() + SENSOR_AFTER_START
         if self.seams:
             out.append(self._declare_seams())
         self.events_running = self.events      # what the hubs now do (AER label)

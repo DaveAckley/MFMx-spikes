@@ -112,6 +112,7 @@ struct Result {
   }
 };
 Result R;
+unsigned settle_ms = 2000;   // --settle MS: the extra reading after going up
 
 // ---- MOCK: a fake ARC (ArcHost.h MockArc) with a telemetry table and
 // the arbiter rule of aiclk_ppm.c (fmin 800, fmax 1350, busy, host fmax,
@@ -443,13 +444,25 @@ bool run_card(Port& port, const char* label, unsigned q, Action act,
     R.result = "released";
     printf("  released: idle, no host cap, running %u MHz\n", after);
   }
+  // Going up: one more reading settle_ms later (Liv 2026-12-06).  The
+  // 'after' POWER right after the jump read 68-71 W per card on the QB,
+  // above the 56-62 W of a running grid: a transient, or what busy with
+  // no code draws?  Telemetry moves about once a second.
+  if (act != Action::RELEASE && settle_ms) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(settle_ms));
+    Tel ts;
+    uint32_t mhz = 0, m2 = 0;
+    if (snapshot(c, "settled", mhz, m2, ts) && ts.ok)
+      printf("  settled %u ms later: POWER %u -> %u W\n", settle_ms,
+             ta.get(TAG_POWER), ts.get(TAG_POWER));
+  }
   return true;
 }
 
 void usage() {
   fprintf(stderr,
-          "usage: arcclk (--dev N | --mock) [--queue Q] [--at MHZ | "
-          "--busy | --release]\n"
+          "usage: arcclk (--dev N | --mock) [--queue Q] [--settle MS] "
+          "[--at MHZ | --busy | --release]\n"
           "  no action: read the clock, mode, VCORE, power and temperature.\n"
           "  --at MHZ: host fmax MHZ then GO_BUSY (%u..%u, at most +%u MHz\n"
           "    per step, up only under %.0f C); every firmware limit stays.\n"
@@ -457,6 +470,8 @@ void usage() {
           "  --busy: GO_BUSY only: the clock goes to the firmware fmax\n"
           "    under every firmware limit (up only under %.0f C).\n"
           "  --release: GO_LONG_IDLE then host fmax off.\n"
+          "  --settle MS: after going up, one more reading MS later\n"
+          "    (default 2000; 0 under --mock; 0 = none).\n"
           "  Never sends FORCE_AICLK.  Last line: ARCCLK key=value ...\n",
           OUR_MIN_MHZ, OUR_MAX_MHZ, MAX_STEP_UP_MHZ, MAX_TEMP_UP_C,
           MAX_TEMP_UP_C);
@@ -483,7 +498,7 @@ int finish(bool ok) {
 int main(int argc, char** argv) {
   int dev = -1;
   unsigned q = 3;
-  bool mock = false;
+  bool mock = false, settle_set = false;
   int nact = 0;
   Action act = Action::READ;
   uint32_t target = 0;
@@ -511,6 +526,9 @@ int main(int argc, char** argv) {
       ++nact;
     } else if (a == "--mock") {
       mock = true;
+    } else if (a == "--settle" && i + 1 < argc) {
+      settle_ms = (unsigned)atoi(argv[++i]);
+      settle_set = true;
     } else {
       usage();
       return 2;
@@ -521,6 +539,7 @@ int main(int argc, char** argv) {
     return 2;
   }
   R.action = action_name(act);
+  if (mock && !settle_set) settle_ms = 0;   // no waiting in the mock tests
   if (mock) {
     if (getenv("MOCK_NO_OPEN")) {   // as if the device would not open
       fprintf(stderr, "mock: open /dev/tenstorrent/N: Device or resource"

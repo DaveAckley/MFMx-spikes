@@ -17,6 +17,7 @@ import atexit
 import glob
 import os
 import subprocess
+import time
 
 # The kernel's per-card files (tt-kmd): tt_aiclk (MHz) and the hwmon
 # sensors under device/hwmon/hwmon*/ (temp1_input millidegrees C,
@@ -27,6 +28,10 @@ HWMON_FILES = (("temp", "temp1_input", 1000.0),
                ("power", "power1_input", 1e6),
                ("vcore", "in0_input", 1.0))
 SENSOR_SECS = 300.0                 # the `sensors` tick (mfmxctl.py)
+# One more sample this long after 'start' (Liv 2026-12-06): the cards
+# running cycles on a still empty (or just seeded) grid, between the
+# 'clock busy' sample (no code yet) and the 5-minute ones (grid full)
+SENSOR_AFTER_START = 30.0
 
 
 def _read(path):
@@ -248,6 +253,13 @@ class ClockMixin:
 
     def tick_sensors(self):
         self.sensors_sample("tick")
+
+    def tick_sensors_due(self):
+        """The one-time sample SENSOR_AFTER_START after 'start' (armed
+        there); checked every second, never waited for."""
+        if self.sensor_due is not None and time.monotonic() >= self.sensor_due:
+            self.sensor_due = None
+            self.sensors_sample(f"start+{SENSOR_AFTER_START:.0f}s")
 
     def clock_report(self):
         if not self.clock_busy:

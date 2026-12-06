@@ -1239,7 +1239,8 @@ def scenario_clock():
         with open(os.path.join(sysfs, f"tenstorrent!{c}", "tt_aiclk"),
                   "w") as fh:
             fh.write("1350\n")
-    rc, out = run("boot\nclock busy\nclock\nstart\nquit\n",
+    # (the wait lets the one-time sample 30 s after 'start' happen)
+    rc, out = run("boot\nclock busy\nclock\nstart\nwait 32\nquit\n",
                   env_extra={"MFMX_SYSFS_TT": sysfs})
     m = re.search(r"run summary: (\S+/runsum\.txt)", out)
     summ = open(m.group(1)).read() if m else ""
@@ -1248,9 +1249,10 @@ def scenario_clock():
     log = open(sens).read() if m and os.path.isfile(sens) else ""
     check("clock: 'clock' shows temp, power and VCORE",
           "temp 42.7 C  power 68.0 W  vcore 862 mV" in out, out[-1500:])
-    check("clock: sensors logged after busy and at shutdown",
+    check("clock: sensors logged after busy, at start, 30 s on, at shutdown",
           " clock busy bh0 aiclk=1350 temp=42.7 power=68.0 vcore=862" in log
           and " start bh0 aiclk=1350 " in log
+          and log.count(" start+30s bh0 aiclk=1350 ") == 1
           and " final bh0 " in log, log[-800:])
     check("clock: runsum shows each card's ranges",
           "== cards (sysfs" in summ

@@ -184,10 +184,13 @@ def add_ticks(sh, m, cyc, args):
                 "say/log when the set of desynced report streams changes")
     sh.add_tick("frame", 1 / 5.1, m.tick_frame, m.feed is not None,
                 "graphics frame to the feed")
-    from machine_clock import SENSOR_SECS
+    from machine_clock import SENSOR_SECS, SENSOR_AFTER_START
     sh.add_tick("sensors", SENSOR_SECS, m.tick_sensors, True,
                 "every card's AI clock, temp, power, VCORE (sysfs) to "
                 "misc/*-SENSORS.txt")
+    sh.add_tick("sensors30", 1.0, m.tick_sensors_due, True,
+                f"one more sensors sample {SENSOR_AFTER_START:.0f} s after "
+                "'start' (cycles on a still empty grid)")
 
 
 def write_run_summary(sh, m, t_start):
