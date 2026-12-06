@@ -7,19 +7,30 @@
 #   ./arcclk_session.sh                # steps 0-6, then release all cards
 #   ./arcclk_session.sh --leave 1000   # same, but leave every card at
 #                                      # 1000 for a run (--no-chip-reset)
-#   MOCK=1 ./arcclk_session.sh         # dry run: arcclk --mock, no tt-smi
+#   ./arcclk_session.sh --busy         # firmware 18.8: GO_BUSY instead
+#                                      # of --at 1000 (no cap there)
+#   ./arcclk_session.sh --busy --leave # same, leave every card busy
+#   ./arcclk_session.sh --mock         # dry run: arcclk --mock, no tt-smi
+#                                      # (--mock-fw 18: fake 18.8 cards)
+#   --soak S (default 60), --outdir DIR (default: here) work with any of
+#   these; the env vars MOCK, MOCK_FW, SOAK_S, OUTDIR, STOP_C, TT_SMI
+#   still set the defaults.
 #
 # Steps (each logged; any failure stops the session, then step 9 runs):
 #   0  refuse if mfmxctl or tt-smi is running; build arcclk; list cards
 #   1  read every card (expect 800 MHz, mode 3)
-#   2  card 0: --at 1000, read back
-#   3  tt-smi -r, then read card 0: did the reset clear the cap+busy?
-#      (if not, --release card 0 so the next step starts clean)
-#   4  every card: --at 1000, read back; all must reach 1000 or say why
-#   5  soak 60 s: read every card every 10 s (clock, VCORE, power, temp)
-#   6  every card: --release (skipped with --leave MHZ, which instead
-#      steps every card up to MHZ in +200 MHz steps and stays there)
+#   2  card 0: --at 1000 (--busy: GO_BUSY), read back
+#   3  tt-smi -r, then read card 0: did the reset clear it (back to
+#      800)?  (if not, --release card 0 so the next step starts clean)
+#   4  every card: --at 1000 (--busy: GO_BUSY), read back
+#   5  soak 60 s: read every card every 10 s (clock, VCORE, power,
+#      temp); any card at STOP_C (70) C or more ends it (step 9)
+#   6  every card: --release (skipped with --leave: --leave MHZ steps
+#      every card up to MHZ in +200 MHz steps and stays there; --busy
+#      --leave leaves every card busy)
 #   9  on any failure: --release every card touched, report, exit 1
+# Firmware 18.8 (the QB, 2026-12-06) has no host fmax: --at fails at
+# step 2, so use --busy there (ERISC_NOTES 9.23).
 # NEVER sends FORCE_AICLK (arcclk cannot).  Never kill it with -9: Ctrl-C
 # is caught and still releases the cards.
 #
@@ -28,27 +39,64 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUTDIR=${OUTDIR:-$HERE}         # where the log and the arcclk binary go
-STAMP=$(date +%Y%m%d-%H%M%S)
-LOG="$OUTDIR/arcclk-session-$STAMP.log"
-BIN="$OUTDIR/arcclk"
 TT_SMI=${TT_SMI:-/opt/tenstorrent/pipx/bin/tt-smi}
 MOCK=${MOCK:-0}
 SOAK_S=${SOAK_S:-60}
-LEAVE=0
+STOP_C=${STOP_C:-70}
+LEAVE=0                         # --leave MHZ, or 1 with --busy
+WANT_LEAVE=0
+LEAVE_MHZ=""
+BUSY=0
 TOUCHED=""
+USAGE="usage: $0 [--busy] [--leave [MHZ]] [--mock] [--mock-fw N]
+       [--soak S] [--outdir DIR]
+  --leave MHZ without --busy (1000..1350); --leave alone with --busy"
 
-if [ "${1:-}" = "--leave" ]; then
-  LEAVE=${2:-0}
-  case "$LEAVE" in
-    ''|*[!0-9]*) echo "usage: $0 [--leave MHZ]"; exit 2 ;;
+num() {                         # $1 = option, $2 = value: digits only
+  case "$2" in
+    ''|*[!0-9]*) echo "$1 needs a number"; echo "$USAGE"; exit 2 ;;
   esac
-  if [ "$LEAVE" -lt 1000 ] || [ "$LEAVE" -gt 1350 ]; then
-    echo "--leave MHZ must be 1000..1350"
-    exit 2
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --busy) BUSY=1 ;;
+    --leave)
+      WANT_LEAVE=1
+      case "${2:-}" in
+        [0-9]*) LEAVE_MHZ=$2; shift ;;
+      esac ;;
+    --mock) MOCK=1 ;;
+    --mock-fw) num "$1" "${2:-}"; export MOCK_FW=$2; shift ;;
+    --soak) num "$1" "${2:-}"; SOAK_S=$2; shift ;;
+    --outdir) [ -n "${2:-}" ] || { echo "$USAGE"; exit 2; }
+              OUTDIR=$2; shift ;;
+    *) echo "$USAGE"; exit 2 ;;
+  esac
+  shift
+done
+if [ "$WANT_LEAVE" = 1 ]; then
+  if [ "$BUSY" = 1 ]; then
+    [ -z "$LEAVE_MHZ" ] || { echo "--busy --leave takes no MHZ"; exit 2; }
+    LEAVE=1
+  else
+    num --leave "$LEAVE_MHZ"
+    LEAVE=$LEAVE_MHZ
+    if [ "$LEAVE" -lt 1000 ] || [ "$LEAVE" -gt 1350 ]; then
+      echo "--leave MHZ must be 1000..1350"
+      exit 2
+    fi
   fi
-elif [ $# -gt 0 ]; then
-  echo "usage: $0 [--leave MHZ]"
-  exit 2
+fi
+STAMP=$(date +%Y%m%d-%H%M%S)
+LOG="$OUTDIR/arcclk-session-$STAMP.log"
+BIN="$OUTDIR/arcclk"
+
+UP=(--at 1000)
+UPNAME="1000"
+if [ "$BUSY" = 1 ]; then
+  UP=(--busy)
+  UPNAME="busy (firmware fmax)"
 fi
 
 log() { echo "$*" | tee -a "$LOG"; }
@@ -83,7 +131,7 @@ bail() {
 
 trap 'bail "interrupted"' INT TERM
 
-log "arcclk session $STAMP  (MOCK=$MOCK, leave=$LEAVE)"
+log "arcclk session $STAMP  (MOCK=$MOCK, busy=$BUSY, leave=$LEAVE)"
 log "host $(hostname)  git $(git -C "$HERE" rev-parse --short HEAD 2>/dev/null)"
 
 # ---- step 0
@@ -124,9 +172,9 @@ done
 
 # ---- step 2
 log ""
-log "== step 2: card 0 to 1000"
+log "== step 2: card 0 to $UPNAME"
 TOUCHED="0"
-clk 0 --at 1000 || bail "card 0 --at 1000"
+clk 0 "${UP[@]}" || bail "card 0 ${UP[*]}"
 clk 0 || bail "read of card 0"
 
 # ---- step 3
@@ -141,40 +189,51 @@ else
 fi
 OUT=$(clk 0) || bail "read of card 0 after the reset"
 echo "$OUT"
-if echo "$OUT" | grep -q "AICLK 1000 MHz"; then
-  log "RESULT step 3: the reset did NOT clear it (still 1000); releasing"
-  clk 0 --release || bail "release of card 0"
+if echo "$OUT" | grep -q "AICLK 800 MHz"; then
+  log "RESULT step 3: the reset cleared it (back to 800)"
 else
-  log "RESULT step 3: the reset cleared it (no longer 1000)"
+  log "RESULT step 3: the reset did NOT clear it (not 800); releasing"
+  clk 0 --release || bail "release of card 0"
 fi
 
 # ---- step 4
 log ""
-log "== step 4: every card to 1000"
+log "== step 4: every card to $UPNAME"
 for d in $CARDS; do
   case " $TOUCHED " in *" $d "*) ;; *) TOUCHED="$TOUCHED $d" ;; esac
-  OUT=$(clk "$d" --at 1000) || bail "card $d --at 1000"
+  OUT=$(clk "$d" "${UP[@]}") || bail "card $d ${UP[*]}"
   echo "$OUT"
-  echo "$OUT" | grep -q "OK: capped" ||
-    log "NOTE card $d: did not reach 1000 (see BELOW CAP above)"
+  echo "$OUT" | grep -q "  OK: " ||
+    log "NOTE card $d: did not get there (see above)"
 done
 
 # ---- step 5
 log ""
-log "== step 5: soak ${SOAK_S} s at 1000, reading every 10 s"
+log "== step 5: soak ${SOAK_S} s at $UPNAME, reading every 10 s" \
+    "(stop at ${STOP_C} C)"
 t=0
 while [ "$t" -lt "$SOAK_S" ]; do
   sleep 10
   t=$((t + 10))
   log "-- t=${t}s"
   for d in $CARDS; do
-    clk "$d" || bail "read of card $d during the soak"
+    OUT=$(clk "$d") || bail "read of card $d during the soak"
+    echo "$OUT"
+    c=$(echo "$OUT" | sed -n 's/.*TEMP \([0-9]*\)\.[0-9]* C.*/\1/p')
+    if [ -n "$c" ] && [ "$c" -ge "$STOP_C" ]; then
+      bail "card $d at ${c} C (stop at ${STOP_C} C)"
+    fi
   done
 done
 
 # ---- step 6
 log ""
-if [ "$LEAVE" -gt 0 ]; then
+if [ "$BUSY" = 1 ] && [ "$LEAVE" = 1 ]; then
+  log "== step 6: leaving every card busy.  Next: mfmxctl with"
+  log "   --no-chip-reset (a chip reset may undo it: see step 3);"
+  log "   afterwards ./arcclk --dev N --release on each card (or"
+  log "   tt-smi -r)."
+elif [ "$BUSY" = 0 ] && [ "$LEAVE" -gt 0 ]; then
   log "== step 6: leaving every card at $LEAVE (steps of +200)"
   for d in $CARDS; do
     m=1000

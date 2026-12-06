@@ -8,8 +8,19 @@
 //   g++ -std=c++17 -O2 -Wall -Wextra -Werror arcclk.cpp -o arcclk
 //   ./arcclk --dev 0               read: clock, mode, VCORE, power, temp
 //   ./arcclk --dev 0 --at 1000     host fmax 1000, then GO_BUSY; read back
+//   ./arcclk --dev 0 --busy        GO_BUSY only (no cap); read back
 //   ./arcclk --dev 0 --release     GO_LONG_IDLE, then host fmax off
-//   ./arcclk --mock [ACTION]       fake ARC, no hardware
+//   ./arcclk --mock [ACTION]       fake ARC, no hardware (MOCK_FW=18:
+//                                  a firmware without 0x23)
+//
+// FIRMWARE 18.8 (the QB, 2026-12-06): it has no SET_ASIC_HOST_FMAX and
+// answers 0x23 with 0xff, its reply to any unknown message (ERISC_NOTES
+// 9.23; the cap came in v19.8.0).  There --at cannot work, and --busy
+// is the only unforced way up: the busy min arbiter takes the clock to
+// the fwtable Fmax (telemetry AICLK_LIMIT_MAX), and every max arbiter
+// (TDP, TDC, thermal, board power, voltage, GDDR thermal) still caps it.
+// No MHz to choose and no step guard: Liv chose this (2026-12-06).
+// --release treats a 0xff on its restore_default as "nothing to restore".
 //
 // FORCE_AICLK (0x33) is NOT in this tool and never sent: a forced clock
 // overrides every limit in the firmware (Liv 2026-12-05: no forcing, not
@@ -24,6 +35,8 @@
 // 1000, 1200, 1300; down is always allowed) and, going up, ASIC_TEMP is
 // under 60 C.  The cap is sent FIRST and GO_BUSY only if the cap was
 // accepted, so the clock never passes the cap (busy alone means fmax).
+// --at and --busy act only on firmware bundles whose source was read
+// (fw_ok: busy 18.8 .. 19.x, host fmax 19.8 .. 19.x); --release always.
 // A chip reset (tt-smi -r) very likely restarts the ARC and so undoes
 // both (ERISC_NOTES 9.24): check with a plain read afterwards.
 //
@@ -140,12 +153,15 @@ constexpr uint32_t MSG_GO_BUSY = 0x52;
 constexpr uint32_t MSG_GO_LONG_IDLE = 0x54;
 
 constexpr uint32_t MODE_FORCED = 2;   // GET_AICLK data[2]
+constexpr uint32_t EC_UNKNOWN_MSG = 0xff;   //< msgqueue.c MSG_ERROR_REPLY
 
 // Telemetry tags (tt-kmd telemetry.h, as in arcpeek.cpp).
 constexpr unsigned TAG_VCORE = 6;
 constexpr unsigned TAG_POWER = 7;
 constexpr unsigned TAG_ASIC_TEMP = 11;
 constexpr unsigned TAG_AICLK = 14;
+constexpr unsigned TAG_BUNDLE_VERSION = 28;   //< FLASH_BUNDLE_VERSION
+constexpr unsigned TAG_CM_FW_VERSION = 29;    //< the ARC firmware itself
 constexpr unsigned TAG_HEARTBEAT = 32;
 constexpr unsigned TAG_AICLK_LIMIT_MAX = 63;
 
@@ -281,16 +297,20 @@ struct MockPort : Port {
   uint32_t host_fmax = 0;       // 0 = arbiter off (boot state)
   uint32_t thermal_cap = FMAX;  // set by the env var MOCK_THERMAL_CAP
   uint32_t mode = 3;            // set by the env var MOCK_MODE
+  uint32_t fw_major = 19;       // MOCK_FW=N: bundle N.8.0.0 (18: no 0x23)
+  bool no_host_fmax = false;
   uint32_t heartbeat = 1000;
   double temp_c = 36.0;
   static constexpr unsigned TEL_IDS[] = {
       TAG_VCORE, TAG_POWER, TAG_ASIC_TEMP, TAG_AICLK, TAG_HEARTBEAT,
-      TAG_AICLK_LIMIT_MAX};
+      TAG_AICLK_LIMIT_MAX, TAG_BUNDLE_VERSION, TAG_CM_FW_VERSION};
   MockPort() {
     if (const char* e = getenv("MOCK_THERMAL_CAP"))
       thermal_cap = (uint32_t)atoi(e);
     if (const char* e = getenv("MOCK_MODE")) mode = (uint32_t)atoi(e);
     if (const char* e = getenv("MOCK_TEMP")) temp_c = atof(e);
+    if (const char* e = getenv("MOCK_FW")) fw_major = (uint32_t)atoi(e);
+    no_host_fmax = fw_major < 19;
     // MOCK_STATE=FILE keeps busy and host fmax from run to run (a fake
     // card that remembers, for arcclk_session.sh MOCK=1)
     if (const char* e = getenv("MOCK_STATE")) {
@@ -339,6 +359,8 @@ struct MockPort : Port {
       case TAG_AICLK: return clock();
       case TAG_HEARTBEAT: return heartbeat += 2;
       case TAG_AICLK_LIMIT_MAX: return FMAX;
+      case TAG_BUNDLE_VERSION: return (fw_major << 24) | (8u << 16);
+      case TAG_CM_FW_VERSION: return (fw_major << 16) | (8u << 8);
     }
     return 0;
   }
@@ -356,6 +378,7 @@ struct MockPort : Port {
       return 0;
     }
     if (cmd == MSG_SET_ASIC_HOST_FMAX) {
+      if (no_host_fmax) return EC_UNKNOWN_MSG;
       if (rq[2] & 1u) {
         host_fmax = 0;
         return 0;
@@ -503,7 +526,9 @@ Tel read_tel(Port& port) {
     unsigned id = e & 0xffffu;
     unsigned off = e >> 16;
     if (id != TAG_VCORE && id != TAG_POWER && id != TAG_ASIC_TEMP &&
-        id != TAG_AICLK && id != TAG_HEARTBEAT && id != TAG_AICLK_LIMIT_MAX)
+        id != TAG_AICLK && id != TAG_HEARTBEAT &&
+        id != TAG_AICLK_LIMIT_MAX && id != TAG_BUNDLE_VERSION &&
+        id != TAG_CM_FW_VERSION)
       continue;
     uint32_t val = 0;
     if (!port.rd32(data + 4 * off, val)) return t;
@@ -550,6 +575,8 @@ bool snapshot(Card& c, const char* when, uint32_t& mhz, uint32_t& mode,
            "  heartbeat %u",
            t.get(TAG_AICLK) & 0xffffu, t.get(TAG_VCORE), t.get(TAG_POWER),
            t.temp_c(), t.get(TAG_HEARTBEAT));
+    if (t.has(TAG_AICLK_LIMIT_MAX))
+      printf("  fmax %u", t.get(TAG_AICLK_LIMIT_MAX) & 0xffffu);
   } else {
     printf("  | telemetry not readable");
   }
@@ -557,18 +584,70 @@ bool snapshot(Card& c, const char* when, uint32_t& mhz, uint32_t& mode,
   return true;
 }
 
-// Send one whitelisted message and report its exit code.
+// Send one whitelisted message and report its exit code (in *ecp too, if
+// given; 0x100 when no answer came).
 bool send(Card& c, const char* what, uint32_t cmd, uint32_t w1,
-          uint32_t w2) {
+          uint32_t w2, uint32_t* ecp = nullptr) {
   uint32_t r[MSG_WORDS];
+  if (ecp) *ecp = 0x100;
   if (!transact(c.port, c.qbase, c.q, cmd, w1, w2, r, 2000)) return false;
   const uint32_t ec = r[0] & 0xff;
+  if (ecp) *ecp = ec;
+  const char* why = "";
+  if (ec == EC_UNKNOWN_MSG)
+    why = "  REJECTED: this firmware does not know the message";
+  else if (ec)
+    why = "  REJECTED by the firmware";
   printf("  sent    %s (0x%02x %u %u): exit code 0x%x%s\n", what, cmd, w1,
-         w2, ec, ec ? "  REJECTED by the firmware" : "");
+         w2, ec, why);
   return ec == 0;
 }
 
-enum class Action { READ, AT, RELEASE };
+// Going up: only with a temperature reading, and under MAX_TEMP_UP_C.
+bool cool_enough(const Tel& tb) {
+  if (!tb.ok || !tb.has(TAG_ASIC_TEMP)) {
+    printf("  REFUSED: no ASIC_TEMP reading; will not go up blind\n");
+    return false;
+  }
+  if (tb.temp_c() >= MAX_TEMP_UP_C) {
+    printf("  REFUSED: ASIC_TEMP %.2f C >= %.0f C\n", tb.temp_c(),
+           MAX_TEMP_UP_C);
+    return false;
+  }
+  return true;
+}
+
+enum class Action { READ, AT, BUSY, RELEASE };
+
+// Act only on firmware whose source we have read (ERISC_NOTES 9.23):
+// GO_BUSY as in bundles 18.8 .. 19.x, host fmax only from 19.8.  The
+// bundle word is decoded as bytes high to low (major first); if that
+// guess is wrong this refuses, which is the safe way to be wrong.
+// Release needs no check: it only takes the clock down.
+bool fw_ok(const Tel& tb, Action act) {
+  if (act == Action::READ || act == Action::RELEASE) return true;
+  if (!tb.ok || !tb.has(TAG_BUNDLE_VERSION)) {
+    printf("  REFUSED: firmware version not readable\n");
+    return false;
+  }
+  const uint32_t b = tb.get(TAG_BUNDLE_VERSION);
+  const uint32_t maj = b >> 24;
+  const uint32_t min = (b >> 16) & 0xffu;
+  const bool from_18_8 = (maj == 18 && min >= 8) || maj == 19;
+  const bool from_19_8 = maj == 19 && min >= 8;
+  if (act == Action::BUSY && !from_18_8) {
+    printf("  REFUSED: firmware bundle %u.%u (0x%08x) is outside 18.8 .."
+           " 19.x, the versions read for GO_BUSY\n", maj, min, b);
+    return false;
+  }
+  if (act == Action::AT && !from_19_8) {
+    printf("  REFUSED: no host fmax in this firmware (bundle %u.%u, 0x%08x;"
+           " needs 19.8 .. 19.x); --busy is the unforced way up\n",
+           maj, min, b);
+    return false;
+  }
+  return true;
+}
 
 bool run_card(Port& port, const char* label, unsigned q, Action act,
               uint32_t target) {
@@ -597,19 +676,32 @@ bool run_card(Port& port, const char* label, unsigned q, Action act,
   uint32_t before = 0, mode = 0;
   Tel tb;
   if (!snapshot(c, "before", before, mode, tb)) return false;
+  // Versions as raw words and as bytes high to low (tt-smi shows the
+  // QB's bundle as 18.8.0.0; that the word is 0x12080000 is our guess
+  // until the first hardware read).  Host fmax needs firmware v19.8+.
+  if (tb.ok && tb.has(TAG_BUNDLE_VERSION)) {
+    const uint32_t b = tb.get(TAG_BUNDLE_VERSION);
+    printf("  firmware bundle 0x%08x (%u.%u.%u.%u)", b, b >> 24,
+           (b >> 16) & 0xffu, (b >> 8) & 0xffu, b & 0xffu);
+    if (tb.has(TAG_CM_FW_VERSION))
+      printf("  cm fw 0x%08x", tb.get(TAG_CM_FW_VERSION));
+    printf("\n");
+  }
   if (act == Action::READ) return true;
+  if (!fw_ok(tb, act)) return false;
   if (mode == MODE_FORCED) {
     printf("  REFUSED: the clock is FORCED (not by arcclk, which never"
            " forces); limits are off.  tt-smi -r restarts the ARC.\n");
     return false;
   }
 
+  uint32_t fwmax = 0;                     // fwtable Fmax, if telemetry has it
+  if (tb.ok && tb.has(TAG_AICLK_LIMIT_MAX))
+    fwmax = tb.get(TAG_AICLK_LIMIT_MAX) & 0xffffu;
+
   if (act == Action::AT) {
     uint32_t limit = OUR_MAX_MHZ;
-    if (tb.ok && tb.has(TAG_AICLK_LIMIT_MAX)) {
-      uint32_t fw = tb.get(TAG_AICLK_LIMIT_MAX) & 0xffffu;
-      if (fw != 0 && fw < limit) limit = fw;
-    }
+    if (fwmax != 0 && fwmax < limit) limit = fwmax;
     if (target < OUR_MIN_MHZ || target > limit) {
       printf("  REFUSED: %u MHz is outside [%u, %u]\n", target,
              OUR_MIN_MHZ, limit);
@@ -621,26 +713,30 @@ bool run_card(Port& port, const char* label, unsigned q, Action act,
                before, target, MAX_STEP_UP_MHZ);
         return false;
       }
-      if (!tb.ok || !tb.has(TAG_ASIC_TEMP)) {
-        printf("  REFUSED: no ASIC_TEMP reading; will not go up blind\n");
-        return false;
-      }
-      if (tb.temp_c() >= MAX_TEMP_UP_C) {
-        printf("  REFUSED: ASIC_TEMP %.2f C >= %.0f C\n", tb.temp_c(),
-               MAX_TEMP_UP_C);
-        return false;
-      }
+      if (!cool_enough(tb)) return false;
     }
     // Cap first: busy alone would take the clock to fmax.
-    if (!send(c, "SET_ASIC_HOST_FMAX", MSG_SET_ASIC_HOST_FMAX, target, 0))
+    uint32_t ec = 0;
+    if (!send(c, "SET_ASIC_HOST_FMAX", MSG_SET_ASIC_HOST_FMAX, target, 0,
+              &ec)) {
+      if (ec == EC_UNKNOWN_MSG)
+        printf("  no host fmax in this firmware (needs v19.8+); --busy"
+               " is the unforced way up here\n");
       return false;
+    }
+    if (!send(c, "AICLK_GO_BUSY", MSG_GO_BUSY, 0, 0)) return false;
+  } else if (act == Action::BUSY) {
+    if (!cool_enough(tb)) return false;
     if (!send(c, "AICLK_GO_BUSY", MSG_GO_BUSY, 0, 0)) return false;
   } else {
     // Idle first, then lift the cap: the clock only goes down.
     if (!send(c, "AICLK_GO_LONG_IDLE", MSG_GO_LONG_IDLE, 0, 0)) return false;
+    uint32_t ec = 0;
     if (!send(c, "SET_ASIC_HOST_FMAX restore_default",
-              MSG_SET_ASIC_HOST_FMAX, 0, 1))
-      return false;
+              MSG_SET_ASIC_HOST_FMAX, 0, 1, &ec)) {
+      if (ec != EC_UNKNOWN_MSG) return false;
+      printf("  (no host fmax in this firmware: nothing to restore)\n");
+    }
   }
 
   // Let the PLL and the regulator settle, then read back.
@@ -649,6 +745,7 @@ bool run_card(Port& port, const char* label, unsigned q, Action act,
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     if (!get_aiclk(c, after, mode)) return false;
     if (act == Action::AT && after == target) break;
+    if (act == Action::BUSY && fwmax != 0 && after == fwmax) break;
   }
   Tel ta;
   if (!snapshot(c, "after", after, mode, ta)) return false;
@@ -662,6 +759,14 @@ bool run_card(Port& port, const char* label, unsigned q, Action act,
       printf("  BELOW CAP: capped at %u MHz and busy, running %u MHz (a"
              " firmware limit holds it down, or it has not settled)\n",
              target, after);
+  } else if (act == Action::BUSY) {
+    if (fwmax != 0 && after == fwmax)
+      printf("  OK: busy, running %u MHz (the firmware fmax)\n", after);
+    else if (after > before)
+      printf("  OK: busy, running %u MHz, under the firmware fmax %u (a"
+             " limit holds it, or it has not settled)\n", after, fwmax);
+    else
+      printf("  NOT UP: busy, but still %u MHz\n", after);
   } else {
     printf("  released: idle, no host cap, running %u MHz\n", after);
   }
@@ -671,14 +776,18 @@ bool run_card(Port& port, const char* label, unsigned q, Action act,
 void usage() {
   fprintf(stderr,
           "usage: arcclk (--dev N | --mock) [--queue Q] [--at MHZ | "
-          "--release]\n"
+          "--busy | --release]\n"
           "  no action: read the clock, mode, VCORE, power and temperature.\n"
           "  --at MHZ: host fmax MHZ then GO_BUSY (%u..%u, at most +%u MHz\n"
           "    per step, up only under %.0f C); every firmware limit stays.\n"
+          "    Needs firmware v19.8+ (18.8 has no host fmax).\n"
+          "  --busy: GO_BUSY only: the clock goes to the firmware fmax\n"
+          "    under every firmware limit (up only under %.0f C).\n"
           "  --release: GO_LONG_IDLE then host fmax off.\n"
           "  Never sends FORCE_AICLK.  Idle card only (no mfmxctl, no "
           "tt-smi).\n",
-          OUR_MIN_MHZ, OUR_MAX_MHZ, MAX_STEP_UP_MHZ, MAX_TEMP_UP_C);
+          OUR_MIN_MHZ, OUR_MAX_MHZ, MAX_STEP_UP_MHZ, MAX_TEMP_UP_C,
+          MAX_TEMP_UP_C);
 }
 
 }  // namespace
@@ -705,6 +814,9 @@ int main(int argc, char** argv) {
       }
       target = (uint32_t)v;
       act = Action::AT;
+      ++nact;
+    } else if (a == "--busy") {
+      act = Action::BUSY;
       ++nact;
     } else if (a == "--release") {
       act = Action::RELEASE;

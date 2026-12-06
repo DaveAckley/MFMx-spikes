@@ -741,6 +741,17 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   arbiters Fmax, TDP, FastTDC, TDC, Thm, BoardPower, Voltage, GDDRThm (no droop ones); min arbiters Fmin, Busy; no host
   fmin.  So on 18.8 the only unforced way up is GO_BUSY alone: the clock goes to the fwtable Fmax under every limit, with
   no way to pick 1000.  The design below assumes firmware 19.8 or later.
+- BUSY MODE for 18.8 (Liv 2026-12-06: try GO_BUSY alone).  `arcclk --busy`: refuses if forced or at 60 C or more, sends
+  AICLK_GO_BUSY only, reads back and reports OK at the fwtable Fmax (telemetry AICLK_LIMIT_MAX, now printed as `fmax`), OK
+  under it (a limit holds it), or NOT UP.  No step guard: it jumps 800 -> Fmax at once.  `--at` on 18.8 now says "no host
+  fmax in this firmware"; `--release` takes 0xff on its restore_default as nothing to restore.  Every read also prints
+  telemetry FLASH_BUNDLE_VERSION (tag 28; byte decoding a guess until the first hardware read) and CM_FW_VERSION (29).
+  VERSION GATE (Liv 2026-12-06): `--busy` acts only on bundles 18.8 .. 19.x, `--at` only on 19.8 .. 19.x (so on 18.8 it
+  refuses before sending anything), an unreadable version refuses, `--release` always runs.  A wrong decoding guess
+  can only make it refuse (the raw word is printed).
+  Session: `./arcclk_session.sh --busy` (same steps with GO_BUSY; `--busy --leave` leaves every card busy for a
+  `--no-chip-reset` run); the soak now stops and releases if any card reaches 70 C.  Options instead of env vars:
+  `--mock`, `--mock-fw 18` (fake 18.8 cards), `--soak S`, `--outdir DIR`.  Mock dry runs done here both ways.
 - Tool `srcs/host/tools/probes/arcclk.cpp` (`g++ -std=c++17 -O2 -Wall -Wextra -Werror arcclk.cpp -o arcclk`).  arcpeek stays
   read-only, arcmsg stays TEST + GET_AICLK.  One action per run on one named card: no action = read (GET_AICLK MHz and mode,
   telemetry AICLK, VCORE, POWER, ASIC_TEMP, heartbeat); `--at MHZ`; `--release`; `--queue Q` (default 3); `--mock`.  Same queue

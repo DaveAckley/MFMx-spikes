@@ -43,10 +43,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 - arcclk, first hardware session RAN 2026-12-06 and STOPPED at step 2:
   the QB's FW bundle 18.8.0 has no SET_ASIC_HOST_FMAX (0x23 -> 0xff,
   unknown message; the cap came in firmware v19.8.0).  No harm: the
-  clock never left 800 and GO_LONG_IDLE was accepted.  Ways on, Liv to
-  pick: (a) GO_BUSY alone on 18.8 (clock to fwtable Fmax under every
-  limit, no choice of MHz); (b) flash firmware 19.8+ and rerun the
-  session as is; (c) stay at 800.  Never force.  ERISC_NOTES 9.23.
+  clock never left 800 and GO_LONG_IDLE was accepted.  Liv picked
+  GO_BUSY alone: `./arcclk_session.sh --busy` (clock to the fwtable
+  Fmax under every firmware limit, soak stops at 70 C), send back the
+  log.  If it is clean: `--busy --leave`, then a `--no-chip-reset` run
+  (whether a reset undoes busy is step 3's answer).  Never force.
+  ERISC_NOTES 9.23.
 
 ## Bugs
 
