@@ -147,7 +147,12 @@ routing, layout ethseams).  DEEPER ISSUE: each QB has its own host, and
 the supercycle's bolts wait for consensus of every tile in the box (a
 global synchronization, the paper's principle 1).  Tiling needs a
 cycle that coordinates only with neighbors (host to neighbor host, or
-hub to hub across the seams).
+hub to hub across the seams).  AND it must cut its losses (Liv): a
+neighbor box that never answers must not stall this one.  After a
+deadline, treat that side of the seam like a permanent edge (HubEdges.h
+INACCESSIBLE rings: events there blocked, not waited for), carry on,
+and reopen it if the neighbor comes back.  Today a lamer freezes the
+whole box (OPEN_ISSUES: `cycle retry` never recovers a freeze).
 
 ### Design idea: diamond-shaped hub regions (2026-11-25, EXPLORING, host lab only)
 
