@@ -273,7 +273,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (hub <-> its EWPs), on-chip long (hub <-> hub exchanges), chip to
   chip (eth seams), host (PCIe); headline 'N% of bytes moved at most K
   hops'.  Hops from both ends' NoC coords (dimension-order routing;
-  check whether the BH NoC wraps).
+  check whether the BH NoC wraps).  TABLE 1 of 'Bespoke physics for
+  living technology' (Ackley 2013; PCD instr/s/g, PPE PCD/W, PCV
+  pitch/hosted-bit latency, AER) per card as tile: AER measured; PCD
+  ~9.5e11 instr/s/chip at 1350 (140 x 5 harts) over card mass (Liv to
+  weigh); PPE over measured watts (runsum cards); PCV raw (eth link)
+  vs hosted (one hub crossing per ~3.4 s cycle).  The paper hoped for
+  'alpha_s = 1 for DReg'; AERse 1.44 at 800 is past it (AERre to
+  compare).
 
 - Loadable physics: choosing among several physics at start (Liv
   wants the option kept; one loads today, CLOSED_ISSUES 2026-11-28).
