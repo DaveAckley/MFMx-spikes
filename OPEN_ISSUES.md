@@ -54,6 +54,11 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   `--no-chip-reset`; check the console's `chip N AI clock 1350 MHz
   from /sys/...` lines and runsum's new `hub AI clock at init (.ck,
   MHz)` line, and compare AERse and cycles/h with the 800 MHz runs.
+  FIRST TRY FAILED at boot (20261206-004554): link preflight, 6 of 32
+  ends not Up and no reset allowed (--no-chip-reset).  Normal boots
+  often need a second reset too (20261205-141809: 30/32, then 32/32),
+  so busy-before-mfmxctl is fragile: busy belongs after the preflight
+  and before `start` (e.g. a command-file `clock busy`; go-ahead).
   Afterwards `./arcclk --dev N --release` (or tt-smi -r).  Never
   force.  ERISC_NOTES 9.23.
 
