@@ -44,6 +44,28 @@ namespace MFM {
     return false;
   }
 
+  /* The card's AI clock in Hz, for HostBlock mAIClockFrequency: tile
+     milliseconds (FastT0::stepT0) are timestamper cycles over it.  It
+     used to be a constant 800 MHz, so at 1350 (`arcclk --busy`, ERISC_NOTES
+     9.23) tile time would run 1.69x fast.  Read from the kernel's sysfs
+     tt_aiclk (MHz; chip N is /dev/tenstorrent/N, Blackhole.cpp), at code
+     load; a clock change later in the run is not seen.  Unreadable or
+     implausible: 800 MHz, the idle clock, as before. */
+  static const u32 IDLE_AICLK_MHZ = 800u;
+
+  static u32 aiClockHzOf(u32 chip, std::string & how) {
+    const std::string path = "/sys/class/tenstorrent/tenstorrent!" +
+      std::to_string(chip) + "/tt_aiclk";
+    std::ifstream f(path);
+    long mhz = 0;
+    if (f >> mhz && mhz >= 200 && mhz <= 2000) {
+      how = path;
+      return (u32) mhz * 1'000'000u;
+    }
+    how = "DEFAULT (" + path + " unreadable or implausible)";
+    return IDLE_AICLK_MHZ * 1'000'000u;
+  }
+
   void CodeManager::dumpT6Image(const T6Image & image, u8 fromTLBI) {
     u32 rvsize = image.getBinFileSize();
     u8 * bytes = extractRISCVCodeFromTLBI(0, rvsize, fromTLBI);
@@ -168,7 +190,14 @@ namespace MFM {
     u64 hostBufferBase = mOurTLBs.hostRAMNoCAddr();
     hb->mHostBaseAddrLo = (u32) (hostBufferBase & 0xffffffff);
     hb->mHostBaseAddrHi = (u32) ((hostBufferBase>>32) & 0xffffffff);
-    hb->mAIClockFrequency = (u32) 800'000'000u; // XXX ASSUME 'IDLE' CLOCK SPEED FOR NOW
+    {
+      std::string how;
+      hb->mAIClockFrequency = aiClockHzOf(mChipNum, how);
+      Eprintf("\nchip %u AI clock %u MHz from %s\n", (u32) mChipNum,
+              hb->mAIClockFrequency / 1'000'000u, how.c_str());
+      LOGprintf(mChipNum," AICLK %u MHz from %s\n",
+                hb->mAIClockFrequency / 1'000'000u, how.c_str());
+    }
     hb->mChipNum = mChipNum < U8_MAX ? mChipNum : U8_MAX;
     hb->setEthSeamMask(EthSeamHost::get().seamMaskFor(mChipNum));
     if (!autoseedsOnChip(mChipNum)) {

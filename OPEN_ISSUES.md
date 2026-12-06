@@ -47,11 +47,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   GO_BUSY alone.  Busy session 2026-12-06 CLEAN: all four cards 800 ->
   1350 (the firmware fmax), 63-71 W, 42.7 C max after 60 s idle;
   `tt-smi -r` undoes busy, so a run needs `--no-chip-reset`; release
-  back to 800.  Before the first run at 1350: the host's HostBlock
-  mAIClockFrequency is a constant 800 MHz (CodeManager.cpp), so tile
-  milliseconds (FastT0) would run 1.69x fast; set it from the card's
-  real clock (needs go-ahead).  Then `--busy --leave` and a run.
-  Never force.  ERISC_NOTES 9.23.
+  back to 800.  HostBlock mAIClockFrequency (tile milliseconds) now
+  comes from sysfs tt_aiclk at code load instead of a constant 800
+  MHz.  Next: pull and build, `./arcclk_session.sh --busy --leave`,
+  then a run with `--no-chip-reset`; check the console's `chip N AI
+  clock 1350 MHz from /sys/...` lines and the hubs' `.ck` marks, and
+  compare AERse and cycles/h with the 800 MHz runs.  Afterwards
+  `./arcclk --dev N --release` (or tt-smi -r).  Never force.
+  ERISC_NOTES 9.23.
 
 ## Bugs
 

@@ -757,8 +757,11 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   800 at ~36-39 W.
 - BEFORE A RUN AT 1350: the host writes HostBlock mAIClockFrequency = 800000000 as a constant (CodeManager.cpp, "XXX
   ASSUME 'IDLE' CLOCK SPEED"), and FastT0::stepT0 turns timestamper cycles into tile milliseconds with it.  At 1350
-  every tile millisecond would be 0.59 ms: tile-side timeouts and per-milli work 1.69x fast.  Fix: the host reads each
-  card's real clock (sysfs tt_aiclk, safe during a run) when it fills the HostBlock.
+  every tile millisecond would be 0.59 ms: tile-side timeouts and per-milli work 1.69x fast.  FIXED 2026-12-06
+  (CodeManager.cpp aiClockHzOf): at code load the host reads /sys/class/tenstorrent/tenstorrent!N/tt_aiclk for chip N
+  (MHz, 200..2000 accepted, else 800 as before) and says so on stderr and in the log (`chip N AI clock M MHz from
+  ...`, ` AICLK M MHz`).  A clock change after load (a firmware throttle) is not seen; the hubs' `.ck` mark (9.20)
+  shows the clock they really run at.  First compile: the QB build.
   Session: `./arcclk_session.sh --busy` (same steps with GO_BUSY; `--busy --leave` leaves every card busy for a
   `--no-chip-reset` run); the soak now stops and releases if any card reaches 70 C.  Options instead of env vars:
   `--mock`, `--mock-fw 18` (fake 18.8 cards), `--soak S`, `--outdir DIR`.  Mock dry runs done here both ways.
