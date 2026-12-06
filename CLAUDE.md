@@ -110,7 +110,10 @@ unless the user asks for a rename.
 
   * Something SUBSTANTIAL worked for the first time: SUGGEST adding
     another "one liner" in MILESTONES.md, and propose a "first-based"
-    wording for it. 
+    wording for it.  Write it for semicasual observers (Liv
+    2026-12-06): what was achieved and its headline number (e.g.
+    "First MFMx run at 1350 MHz: N x the events/s of 800"), not the
+    mechanism (GO_BUSY, arbiters, file names). 
     Examples of substantial things: "First loadable physics successfully
     run on QB (`physics dreg`)", "First ARC message round-trip from T6",
     "First auto retry for link bringups succeeded", "First successful
