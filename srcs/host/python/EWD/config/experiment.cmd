@@ -1,21 +1,20 @@
-# EXPERIMENT: DReg + Res (physics dreg), ONE DReg placed on chip 0 hub at023, policy ewsnap10, shortcut (AERse), ~31 min
-# The deciding run for OPEN_ISSUES 'CHIP-0 EWP ACKS LOST'.  Run
-# 20261128-111403 (ewsnap10, seed landed on chip 0) froze at scy 50:
-# every chip-0 EWP logged its RUN_EVENTS(50) bolt return but the host
-# saw none.  Run 20261128-120208 (fourcorners, seed on chip 1) was
-# clean for 173 cycles.  This run is 111403 again with the seed PLACED
-# with the new `seed hub at023 1 9`: one bytecode DReg at an uncached
-# site of chip 0's hub at023.  A freeze like 111403's makes ewsnap10
-# (with activity on chip 0) the cause; a clean run points at chance or
-# at something else that differed.
-# Expect: `EWP: physics .../dreg.bcp, 208 bytes, checksum 0xa52d19fe`;
-# `Seed@x,y` with 28 <= x < 109 and 28 <= y < 80 (at023's uncached
-# interior); `.bv:1:0:0:2:1:a52d19fe.`; no BCPBAD, no `.pf`.
-# IF IT FREEZES: note which chip's tiles are lamers, type `cycle retry`
-# once (do acks arrive?), let the slowscan sweep run a minute or two,
-# then `quit close` and send the run directory.
-# Always run as:
-#   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
+# EXPERIMENT: AI clock 1350 (arcclk --busy), dave210 seeding, policy ewsnap10, shortcut (AERse), ~31 min
+# First run with the cards busy at the firmware fmax, 1350 MHz instead
+# of 800 (ERISC_NOTES 9.23).  Same setup and seeding as dave210 (80
+# DRegs, 10 on each of 8 hubs of chips 0 and 1), but six 5-minute
+# blocks instead of six 2000 s ones.
+# BEFORE: box idle, then in srcs/host/tools/probes
+#   ./arcclk_session.sh --busy --leave      (all four cards at 1350)
+# Run it WITH --no-chip-reset (a chip reset puts the cards back to 800):
+#   python mfmxctl.py --layout seam4 --boot --no-chip-reset -s config/experiment.cmd --script-exit --abort-on-error
+# Expect: four `chip N AI clock 1350 MHz from /sys/...` lines at boot
+# (DEFAULT or 800 means that card is not busy); in runsum.txt
+# `hub AI clock at init (.ck, MHz): 1350 x140`.  Compare cycles/h and
+# AERse with the 800 MHz dave210 runs (20261205-141809, -203819: about
+# 1040 cycles/h, AERse 1.44 once the box has filled).
+# AFTER: ./arcclk --dev N --release for N = 0..3 (or tt-smi -r).
+# IF IT FREEZES: as before, `quit close` and send the run directory
+# with dumps/.
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy ewsnap10
@@ -34,8 +33,15 @@ zhd
 cycle repeat on
 cycle start
 wait 30
-echo ONE DReg (bytecode type 9) on chip 0 hub at023
-seed hub at023 1 9
+echo 40 DReg (bytecode type 9) EACH IN BH0 & 1
+seed hub at023 10 9
+seed hub at065 10 9
+seed hub at0c7 10 9
+seed hub at0g9 10 9
+seed hub at129 10 9
+seed hub at167 10 9
+seed hub at1c5 10 9
+seed hub at1g3 10 9
 echo block 1 of 6 (5 min each)
 wait 300
 status

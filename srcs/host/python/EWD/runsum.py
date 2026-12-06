@@ -234,7 +234,7 @@ def grep(outpath, rundir, pat, mx):
 # BOLTR_TORN:SEQ (T6PhaseLockedLoop.cpp, since 28fd6dc) is the one
 # undotted tag: a T6 saw a PHASER bolt whose block was not yet complete
 # and waited for the rest (OPEN_ISSUES lost-acks, FOURTH CASE).
-TILE_TAG = re.compile(r" (?:\.(pt|bc|sw|bv|pb|cp|ct)|(BOLTR_TORN)):")
+TILE_TAG = re.compile(r" (?:\.(pt|bc|sw|bv|pb|cp|ct|ck)|(BOLTR_TORN)):")
 PT_WINDOW_SECS = 300            # the physics timing table's time step
 
 
@@ -244,7 +244,7 @@ class TileScan:
     def __init__(self, window):
         self.window = window
         self.files = 0
-        self.hub = {".cp:": [], ".ct:": []}     # first value per file
+        self.hub = {".cp:": [], ".ct:": [], ".ck:": []}  # first per file
         self.pt_tot = {}                        # type -> [events, ticks, insns]
         self.pt_tiles = {}                      # type -> set of paths
         self.pt_per = {}                        # window -> {type: events}
@@ -291,7 +291,7 @@ def scan_tiles(rundir, window=PT_WINDOW_SECS):
                         s.torn_tiles.add(path)
                         s.torn_seqs[v] = s.torn_seqs.get(v, 0) + 1
                         continue
-                    if tag == "cp" or tag == "ct":
+                    if tag == "cp" or tag == "ct" or tag == "ck":
                         key = "." + tag + ":"
                         if key not in first:
                             first[key] = v.rstrip(".")
@@ -378,8 +378,10 @@ def torn_bolts(s):
 # Hub init marks worth seeing in every summary (tiles/*.mfmk): per tag,
 # how many hubs logged it and its most common values; for colon-separated
 # hex fields also each field's min..max.  .cp = cache policy id, .ct =
-# ewsnap live centers per center table (no corner, SE, SW, NW, NE).
-HUB_MARK_TAGS = (".cp:", ".ct:")
+# ewsnap live centers per center table (no corner, SE, SW, NW, NE), .ck =
+# the ARC clocks a hub read at init, STATUS:AICLK:AXICLK:ARCCLK:LIMIT
+# (ERISC_NOTES 9.20; AICLK decoded to MHz below: 800 idle, 1350 busy).
+HUB_MARK_TAGS = (".cp:", ".ct:", ".ck:")
 HUB_MARK_VALUES = 6
 
 
@@ -409,6 +411,18 @@ def hub_marks(s):
                          + " ".join(rng))
             except ValueError:
                 pass
+    mhz = {}
+    for v in s.hub[".ck:"]:
+        f = v.split(":")
+        if len(f) >= 2 and f[0] == "0":
+            try:
+                m = int(f[1], 16) & 0xffff
+            except ValueError:
+                continue
+            mhz[m] = mhz.get(m, 0) + 1
+    if mhz:
+        r.append("hub AI clock at init (.ck, MHz): " +
+                 ", ".join(f"{m} x{n}" for m, n in sorted(mhz.items())))
     return r
 
 

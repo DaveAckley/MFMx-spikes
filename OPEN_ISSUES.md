@@ -50,11 +50,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   back to 800.  HostBlock mAIClockFrequency (tile milliseconds) now
   comes from sysfs tt_aiclk at code load instead of a constant 800
   MHz.  Next: pull and build, `./arcclk_session.sh --busy --leave`,
-  then a run with `--no-chip-reset`; check the console's `chip N AI
-  clock 1350 MHz from /sys/...` lines and the hubs' `.ck` marks, and
-  compare AERse and cycles/h with the 800 MHz runs.  Afterwards
-  `./arcclk --dev N --release` (or tt-smi -r).  Never force.
-  ERISC_NOTES 9.23.
+  then config/experiment.cmd (dave210's seeding, ~31 min) with
+  `--no-chip-reset`; check the console's `chip N AI clock 1350 MHz
+  from /sys/...` lines and runsum's new `hub AI clock at init (.ck,
+  MHz)` line, and compare AERse and cycles/h with the 800 MHz runs.
+  Afterwards `./arcclk --dev N --release` (or tt-smi -r).  Never
+  force.  ERISC_NOTES 9.23.
 
 ## Bugs
 
