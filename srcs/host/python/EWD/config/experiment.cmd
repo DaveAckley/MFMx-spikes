@@ -1,8 +1,10 @@
-# EXPERIMENT: FB1 (bytecode type 7) from ONE seed at 1350 (clock busy), policy ewsnap10, shortcut (sAER_HD), ~3 h
+# EXPERIMENT: FB1 (bytecode type 7) from ONE seed at 1350 (clock busy), autonuke after 30 min, policy ewsnap10, shortcut (sAER_HD), ~3 h
 # Overnight soak (Liv 2026-12-06): one bytecode FB1 (`physics bfb`,
 # type 7) placed on chip 0's hub at023, left to spread over the box for
-# six 30-minute blocks at 1350 MHz.  Remove the `clock busy` line for
-# an 800 MHz run.  Also a sixth+ long run on the lost-acks fix.
+# six 30-minute blocks at 1350 MHz.  `autonuke on` (defaults: a nuke of
+# radius 40-400 every 5-300 s) starts after block 1, so an early nuke
+# cannot wipe out the single seed.  Nukes make the sAER not comparable
+# with other runs.  Also a sixth+ long run on the lost-acks fix.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `seeded 1/1 type 7`;
@@ -37,6 +39,8 @@ echo block 1 of 6 (30 min each)
 wait 1800
 status
 zhd
+echo FB1 has spread: autonuke on from here
+autonuke on
 echo block 2 of 6 (30 min each)
 wait 1800
 status
