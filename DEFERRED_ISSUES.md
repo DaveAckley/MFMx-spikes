@@ -132,6 +132,23 @@ read any with `git show pre-cleanup:PATH`.
 
 ## Design explorations and ideas
 
+### Design idea: tile QBs by recabling the 800G links (2026-12-06, IDEA)
+
+Liv: recable the QBs' 800G Ethernet links between boxes instead of only
+within one (a photo of four QBs cabled together exists), which might
+make the QB indefinitely scalable (space, power, cooling, tiles).  Today
+each chip runs 4 E/W links (x=6,7,10,11) and 4 N/S (x=3,4,12,13) to its
+in-box neighbor; in a 2x2 box a chip's other side on each axis is the
+box edge.  Split per axis: 2 links in-box, 2 out to the next QB (likely
+one QSFP-DD cage each way, to check against the cabling), giving every
+chip all four directions at half today's intra-QB seam bandwidth.
+Software: an eth-seam whose far end is another box's chip (EthSeam.h
+routing, layout ethseams).  DEEPER ISSUE: each QB has its own host, and
+the supercycle's bolts wait for consensus of every tile in the box (a
+global synchronization, the paper's principle 1).  Tiling needs a
+cycle that coordinates only with neighbors (host to neighbor host, or
+hub to hub across the seams).
+
 ### Design idea: diamond-shaped hub regions (2026-11-25, EXPLORING, host lab only)
 
 liv: diamond windows bouncing against orthogonal hub lines is inelegant
