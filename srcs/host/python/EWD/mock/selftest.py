@@ -1116,6 +1116,31 @@ def scenario_runsum():
           is not None and re.search(r"KB; [0-9.]+ s in all\)", out)
           is not None, text[-300:])
 
+    # torn bolts: BOLTR_TORN marks in fake tile logs (the mock writes none)
+    sys.path.insert(0, os.path.join(HERE, ".."))
+    import runsum
+    d = tempfile.mkdtemp(prefix="runsum-torn-")
+    os.mkdir(os.path.join(d, "tiles"))
+    logs = {"at0a6": ["{13:146 1 0 10,6 hb .sw:340:b60.}",
+                      "{63:248 2 0 10,6 hb BOLTR_TORN:db.}"],
+            "at0a7": ["{63:248 2 0 11,6 hb BOLTR_TORN:db.}",
+                      "{63:248 9 0 11,6 hb BOLTR_TORN:dc.}"],
+            "at0a8": ["{13:146 1 0 12,6 hb .sw:340:b60.}"]}
+    for name, ls in logs.items():
+        with open(os.path.join(d, "tiles", name + ".mfmk"), "w") as f:
+            f.write("\n".join(ls) + "\n")
+    s = runsum.scan_tiles(d)
+    torn = "\n".join(runsum.torn_bolts(s))
+    check("runsum: counts BOLTR_TORN marks per tile and seq",
+          "3 marks on 2 tiles, 2 distinct seq" in torn and "db x2" in torn
+          and len(s.used) == 2, torn)
+    os.remove(os.path.join(d, "tiles", "at0a7.mfmk"))
+    with open(os.path.join(d, "tiles", "at0a6.mfmk"), "w") as f:
+        f.write("{13:146 1 0 10,6 hb .sw:340:b60.}\n")
+    torn = "\n".join(runsum.torn_bolts(runsum.scan_tiles(d)))
+    check("runsum: says so when no bolt was torn",
+          "none in 2 tile logs" in torn, torn)
+
 
 def scenario_notch():
     """notch on: a corner square that empties is logged, named by its

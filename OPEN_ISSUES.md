@@ -21,10 +21,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   was 4 in 12), and grep the tile logs for BOLTR_TORN to see whether
   torn blocks still arrive (now harmlessly waited out).  Run 1 of
   several: 20261205-141809 (ea87e38, 3.36 h, 3488 cycles, 0 timeouts,
-  RUN_EVENTS max 0.252 s).  BOLTR_TORN is unknown: it is an EWP
-  LOGPTAG, so it lands in tiles/*.mfmk, and the send tgz carries only
-  all.mfmk's tail (host lines).  Fix in code, not workflow: have
-  runsum count BOLTR_TORN marks from the tile logs (needs go-ahead).
+  RUN_EVENTS max 0.252 s).  Its BOLTR_TORN count is unknown (an EWP
+  LOGPTAG lands in tiles/*.mfmk, not in the tgz's all.mfmk tail), so
+  runsum now counts them: its `torn bolts` section, which says `none`
+  when there were none.  Read it in the next runs.
 - HOLD_AT_BIRTH laggard, init race fix (built 2026-11-27).  Cause: in
   HartTaskerPrivate::run a hart still walking an epoch's rows with its
   local copy hit the out-hart assert on a row naming a hart that had

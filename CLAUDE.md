@@ -167,7 +167,8 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   line = its name) and ships it in the bundle.  Liv sends back ONE file,
   send-MFMX-<date>-<time>.tgz (runsum.txt + console + misc/*.txt + the
   tail of all.mfmk); it lands in /data/claude/CLAUDES_PLACE/.
-  runsum.txt sections: bolts, feed, AER, nukes/seeds, hub marks, physics
+  runsum.txt sections: bolts, torn bolts (T6 BOLTR_TORN marks), feed,
+  AER, nukes/seeds, hub marks, physics
   timing, code cache and stack, microbenchmark, corner notches, lamers
   (on a bolt timeout), trouble lines, runsum's own start time and
   duration (srcs/host/python/EWD/runsum.py).

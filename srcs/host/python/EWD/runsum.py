@@ -231,7 +231,10 @@ def grep(outpath, rundir, pat, mx):
 # once and keeps what hub_marks, physics_timing, cache_and_stack and
 # bench_timing need; they only format.  A mark is ` .TAG:VALUE` (one per
 # line); the value is the rest of the line without `}` and the final `.`.
-TILE_TAG = re.compile(r" \.(pt|bc|sw|bv|pb|cp|ct):")
+# BOLTR_TORN:SEQ (T6PhaseLockedLoop.cpp, since 28fd6dc) is the one
+# undotted tag: a T6 saw a PHASER bolt whose block was not yet complete
+# and waited for the rest (OPEN_ISSUES lost-acks, FOURTH CASE).
+TILE_TAG = re.compile(r" (?:\.(pt|bc|sw|bv|pb|cp|ct)|(BOLTR_TORN)):")
 PT_WINDOW_SECS = 300            # the physics timing table's time step
 
 
@@ -255,6 +258,9 @@ class TileScan:
         self.bv = {}                            # `.bv:` value -> marks
         self.pb_runs = {}                       # (name, v) -> [runs, ticks, insns]
         self.pb_order = []
+        self.torn = 0                           # BOLTR_TORN marks
+        self.torn_tiles = set()
+        self.torn_seqs = {}                     # seq value -> marks
 
 
 def scan_tiles(rundir, window=PT_WINDOW_SECS):
@@ -279,6 +285,12 @@ def scan_tiles(rundir, window=PT_WINDOW_SECS):
                         continue
                     tag = m.group(1)
                     v = l[m.end():].strip().rstrip("}")
+                    if tag is None:
+                        v = v.rstrip(".")
+                        s.torn += 1
+                        s.torn_tiles.add(path)
+                        s.torn_seqs[v] = s.torn_seqs.get(v, 0) + 1
+                        continue
                     if tag == "cp" or tag == "ct":
                         key = "." + tag + ":"
                         if key not in first:
@@ -344,6 +356,23 @@ def _bcsw(s, path, tag, v):
     elif tag == "sw" and len(xs) == 2:
         s.used.append(xs[0])
         s.head.append(xs[1])
+
+
+def torn_bolts(s):
+    """T6 BOLTR_TORN marks: PHASER bolts seen before their whole block
+    had landed (each tile logs a bolt once).  Shown even when zero, since
+    zero is the news; runs before 28fd6dc never log it."""
+    if not s.files:
+        return []
+    r = section("torn bolts (T6 BOLTR_TORN marks, tiles/*.mfmk)")
+    if not s.torn:
+        return r + [f"none in {s.files} tile logs (logged since 28fd6dc)"]
+    top = sorted(s.torn_seqs.items(), key=lambda kv: -kv[1])[:8]
+    r.append(f"{s.torn} marks on {len(s.torn_tiles)} tiles, "
+             f"{len(s.torn_seqs)} distinct seq values (u8, wraps)")
+    r.append("most tiles per seq: " +
+             ", ".join(f"{v} x{n}" for v, n in top))
+    return r
 
 
 # Hub init marks worth seeing in every summary (tiles/*.mfmk): per tag,
@@ -669,6 +698,7 @@ def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
         timing["tiles"] = time.monotonic() - t0
     lines = [f"runsum of {os.path.basename(rundir.rstrip('/'))}"]
     for part in (head_info(out, cmdline, elapsed), bolts(misc),
+                 torn_bolts(tiles),
                  lamer_failures(rundir, misc), feed(misc),
                  aer(misc), misc_counts(misc), notches(misc),
                  hub_marks(tiles),
