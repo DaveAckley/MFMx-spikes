@@ -13,6 +13,10 @@ log, so that part is thin.
 Add a line when something important works for the first time
 (DEFINITION OF DONE in CLAUDE.md; Claude suggests, Liv decides).
 
+## 2026-12
+
+- 2026-12-06  First MFMx runs at 1350 MHz: 1.69x the event rate of 800
+
 ## 2026-11
 
 - 2026-11-28  First official license selection: GPL-3.0-or-later (LCF holder); SPDX line in 366 files
