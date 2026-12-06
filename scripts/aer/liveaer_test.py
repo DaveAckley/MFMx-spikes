@@ -168,5 +168,40 @@ check('occupied: since cycle start ~1500', os_ and abs(os_ - 1500) < 30, os_)
 txt = aer.text('AERse')
 check('occupied: text is the occupied figures, [hubs/occupied]',
       txt == '[40/30] AERse: 1.50, 1.50, 1.50', txt)
+
+# a big nuke (Liv 2026-12-06): 40 hubs at 1.5 AER, all committing; then 10
+# of them are emptied for a while (free empty draws at 60 AER, nothing
+# committed) and later refill.  The pooled since-start figure over
+# occupied intervals stays at 1.5; the all-interval one does not.
+state = {'seeded': True, 'hubs': []}
+t = [0.0]
+aer = L.LiveAER(lambda: (state['seeded'], list(state['hubs'])),
+                clock=lambda: t[0], gap=0.0)
+evs = {k: 0 for k in range(40)}
+com = {k: 0 for k in range(40)}
+clk = {k: 0 for k in range(40)}
+for step in range(90):
+    t[0] += 6
+    snap = []
+    for k in range(40):
+        nuked = k < 10 and 30 <= step < 60
+        evs[k] += int(S * 6 * (60 if nuked else 1.5))
+        if not nuked:
+            com[k] += int(S * 6 * 1.2)
+        clk[k] += 6000
+        snap.append((k, evs[k], clk[k], com[k]))
+    state['hubs'] = snap
+    aer.update()
+    if step == 0:
+        aer.mark_start()
+os_ = aer.start_maer(occupied=True)
+check('nuke: pooled occupied since start stays ~1500',
+      os_ and abs(os_ - 1500) < 30, os_)
+all_ = aer.start_maer()
+check('nuke: the all-interval figure shows the empty draws',
+      all_ and all_ > 5000, all_)
+txt = aer.text('AERse')
+check('nuke: text ends with the pooled figure',
+      txt.endswith(', 1.50'), txt)
 print('FAILURES: %d' % fails)
 sys.exit(1 if fails else 0)

@@ -8,14 +8,22 @@ with that mark's own hub clock in ms, kept by the host transport thread
 REFERENCE figure; scripts/aer/aer.py is the measurement.
 
 Rates use each hub's OWN clock between two of its marks, so how stale the
-latest mark is does not matter.  Per hub: events gained / seconds, over
-  window  the last W seconds of that hub's clock (1 and 5 minutes),
-  start   since the last `cycle start` (mark_start(); the snapshot after
-          it is the baseline, a hub first heard from later starts at its
-          first mark).
-AER = mean over hubs of that rate, per site (SITES_PER_HUB), the same
-wall-clock AER that aer.py calls 'wall' (aer.py prints it x1000, as mAER).
-A hub that has not logged for a while is dropped from the mean.
+latest mark is does not matter.
+  window  per hub: events gained / seconds over the last W seconds of
+          that hub's clock (1 and 5 minutes); AER = the mean over hubs.
+  start   POOLED since the last `cycle start` (Liv 2026-12-06): every
+          interval between two consecutive marks of a hub, after the
+          baseline snapshot, adds its events and its hub seconds to a
+          running total; AER = total events / total hub-seconds.  The
+          occupied figure pools only the intervals in which that hub's
+          committed count grew, so a hub that went empty (a big nuke, a
+          die-off) stops counting until it commits again, instead of
+          its free empty draws pulling the figure up for the rest of
+          the run (the old per-hub mean since start counted a hub once
+          it had ever committed, with everything since the start).
+Both are per site (SITES_PER_HUB), the wall-clock AER that aer.py calls
+'wall' (aer.py prints it x1000, as mAER).  A hub that has not logged for
+a while is dropped from the window means.
 
 The mean is over OCCUPIED hubs only (Liv 2026-11-28): the hubs whose
 committed count grew over that span (they hold atoms and ran physics on
@@ -50,7 +58,9 @@ class LiveAER:
         self.windows = tuple(windows)
         self.gap = gap                    # min host secs between snapshots
         self.hist = {}                    # key -> deque of (events, ms, host_t, committed|None)
-        self.start_base = None            # key -> (events, ms, committed) at cycle start
+        # since cycle start, pooled: [events, hub secs, occupied events,
+        # occupied hub secs, committed counts seen]; None before a start
+        self.pool = None
         self.start_pending = False        # mark_start() seen, baseline not taken yet
         self.bad = {}                     # key -> backwards samples in a row
         self.last = None
@@ -82,14 +92,32 @@ class LiveAER:
                 self.bad[key] = 0
             else:
                 self.bad[key] = 0
+            prev = h[-1] if h else None
             h.append((ev, ms, now, com))
+            if self.pool is not None and prev is not None:
+                self._pool_add(prev, h[-1])
             while len(h) >= 2 and h[1][1] <= ms - keep:
                 h.popleft()               # keep one anchor older than a window
-        if self.start_pending:
+        if self.start_pending:            # intervals from the next snapshot on
             self.start_pending = False
-            self.start_base = {k: (h[-1][0], h[-1][1], h[-1][3])
-                               for k, h in self.hist.items() if h}
+            self.pool = [0, 0.0, 0, 0.0, False]
         return True
+
+    def _pool_add(self, a, b):
+        """One hub's interval between marks a and b into the since-start
+        totals.  A rate a torn mark made impossible is left out."""
+        dev = b[0] - a[0]
+        dsec = (b[1] - a[1]) / 1000.0
+        if dsec <= 0 or not 0 <= dev <= MAX_AER * SITES_PER_HUB * dsec:
+            return
+        p = self.pool
+        p[0] += dev
+        p[1] += dsec
+        if a[3] is not None and b[3] is not None:
+            p[4] = True
+            if b[3] > a[3]:               # it committed: an occupied interval
+                p[2] += dev
+                p[3] += dsec
 
     def mark_start(self):
         """`cycle start`: the 'since start' figures count from the next
@@ -139,20 +167,6 @@ class LiveAER:
                         self._occupied(old[3], h[-1][3])))
         return out
 
-    def _start_rates(self):
-        """[(events/s, occupied)] since the last cycle start, or None."""
-        if self.start_base is None:
-            return None
-        out = []
-        for k, h in self._fresh(self.clock()).items():
-            ev1, ms1 = h[-1][0], h[-1][1]
-            ev0, ms0, c0 = self.start_base.get(k, (h[0][0], h[0][1], h[0][3]))
-            if ms1 <= ms0:
-                continue
-            out.append(((ev1 - ev0) / ((ms1 - ms0) / 1000.0),
-                        self._occupied(c0, h[-1][3])))
-        return out
-
     def _pick(self, rows, occupied):
         """The rates to average: all, or the occupied hubs only (None if
         the host gives no committed counts)."""
@@ -170,9 +184,20 @@ class LiveAER:
         return None if rates is None else self._mean_maer(rates)
 
     def start_maer(self, occupied=False):
-        """Mean mAER since the last cycle start, or None before one."""
-        rates = self._pick(self._start_rates(), occupied)
-        return None if rates is None else self._mean_maer(rates)
+        """Pooled mAER since the last cycle start (all intervals, or only
+        the occupied ones), or None before a start or without data."""
+        p = self.pool
+        if p is None:
+            return None
+        if occupied:
+            if not p[4]:
+                return None               # no committed counts (old host)
+            ev, secs = p[2], p[3]
+        else:
+            ev, secs = p[0], p[1]
+        if secs <= 0:
+            return None
+        return 1000.0 * ev / secs / SITES_PER_HUB
 
     def occupied_hubs(self):
         """Hubs whose committed count grew in the shortest window, or None

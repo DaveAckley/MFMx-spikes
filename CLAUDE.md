@@ -255,7 +255,10 @@ Hub diagnostics and analysis scripts:
 - scripts/aer/aer.py (AER from `.es`/`.ev`), live AER on the stream
   [LIVE AER] (LiveAER.py: last 1 min, 5 min, since `cycle start`;
   `[hubs/occupied] AERse:`, the mean over occupied hubs only, Liv
-  2026-11-28; overlay, status and logs alike); scripts/xchg/xchg.py (exchange timing, `--dirs`);
+  2026-11-28; since 2026-12-06 the since-start figure is POOLED over
+  occupied intervals, so a nuke's empty hubs stop counting: not
+  comparable with older runs' third figure; overlay, status and logs
+  alike); scripts/xchg/xchg.py (exchange timing, `--dirs`);
   scripts/cachecensus/cachecensus.py; scripts/ptrace/README.txt;
   scripts/celllab/celllab.py and scripts/geomlab/geomlab.py (geometry
   labs, GEOMETRY.md); scripts/runsum/runsum.py (runsum by hand on the QB).
