@@ -275,12 +275,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   hops'.  Hops from both ends' NoC coords (dimension-order routing;
   check whether the BH NoC wraps).  TABLE 1 of 'Bespoke physics for
   living technology' (Ackley 2013; PCD instr/s/g, PPE PCD/W, PCV
-  pitch/hosted-bit latency, AER) per card as tile: AER measured; PCD
-  ~9.5e11 instr/s/chip at 1350 (140 x 5 harts) over card mass (Liv to
-  weigh); PPE over measured watts (runsum cards); PCV raw (eth link)
-  vs hosted (one hub crossing per ~3.4 s cycle).  The paper hoped for
-  'alpha_s = 1 for DReg'; AERse 1.44 at 800 is past it (AERre to
-  compare).
+  pitch/hosted-bit latency, AER).  STRICT tile = the whole QB (Liv: a
+  p150c cannot tile space alone), 36 kg, 4 chips x 140 x 5 harts:
+  PCD ~62 millistross at 800, ~105 at 1350 (IXM 4.4); PPE needs wall
+  power (cards alone ~280 W: eta_s <= ~3.8e5); PCV = 0 today (no
+  QB-to-QB link, like the paper's HP65).  Per-card numbers may be
+  quoted too, labeled as cheating (card mass unknown).  AER is tile-
+  free: AERse 1.44 for DReg at 800 is past the paper's hoped-for
+  'alpha_s = 1 for DReg' (AERre to compare).
 
 - Loadable physics: choosing among several physics at start (Liv
   wants the option kept; one loads today, CLOSED_ISSUES 2026-11-28).
