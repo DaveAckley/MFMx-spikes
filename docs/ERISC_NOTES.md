@@ -730,7 +730,7 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
 - Not covered by this test: a wild pointer or illegal instruction (needs a trap handler), infinite loops, a longjmp across a frame holding a lock, the hub's actual hart configuration (this runs on BRISC of an idle tile, stack at the top of 0xFFB02000).
 - RESULT (card 0, tile 1:2, BRISC): all 7 tests ok, including the asm register/sp check and 20000 rounds with sp stable.  Recursion stack for 21 frames 640 bytes.  Cost per round, wall-clock ticks (0xFFB121F0), loop baseline subtracted: setjmp 19.0, setjmp+longjmp 50.0.  So the hand-written 14-word setjmp/longjmp works in the images' build flags and a per-event guard costs tens of ticks.  Still untested: the hub's real hart configuration, wild pointers/illegal instructions, loops.
 
-### 9.23 arcclk: a faster AI clock WITHOUT forcing (host fmax cap + GO_BUSY) -- written 2026-12-05; FIRST RUN 2026-12-06: the QB's firmware has NO host fmax cap
+### 9.23 arcclk: a faster AI clock WITHOUT forcing (host fmax cap + GO_BUSY) -- written 2026-12-05; FIRST RUN 2026-12-06: the QB's firmware has NO host fmax cap; `--busy` WORKS (all four cards at 1350)
 - RESULT (arcclk-session-20261206-001303.log, git 74a3273): all four cards read fine (800 MHz, mode 3, VCORE 739-740,
   POWER 34-39 W, 40 C).  Card 0 `--at 1000`: SET_ASIC_HOST_FMAX (0x23) got exit code 0xff, so GO_BUSY was never sent; the
   release's GO_LONG_IDLE (0x54) got 0x0, its restore_default 0x23 again 0xff.  Clock never left 800; the session stopped
@@ -749,6 +749,16 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   VERSION GATE (Liv 2026-12-06): `--busy` acts only on bundles 18.8 .. 19.x, `--at` only on 19.8 .. 19.x (so on 18.8 it
   refuses before sending anything), an unreadable version refuses, `--release` always runs.  A wrong decoding guess
   can only make it refuse (the raw word is printed).
+- BUSY RESULT (arcclk-session-20261206-002909.log, f29f88f, all four cards, idle box): bundle word 0x12080000 =
+  18.8.0.0 (decoding right), CM_FW_VERSION 0x00110000, AICLK_LIMIT_MAX 1350.  GO_BUSY took every card 800 -> 1350 at
+  once: VCORE 740 -> 862-864 mV, POWER 34-39 -> 63-71 W, TEMP ~40 -> 42.2-42.7 C after a 60 s soak (no workload, so
+  a run will draw more).  `tt-smi -r` CLEARED busy on card 0 (back to 800, heartbeat restarted at 2: the ARC
+  restarted, as 9.24 read), so a run at 1350 needs `--no-chip-reset`.  Release (GO_LONG_IDLE) took all four back to
+  800 at ~36-39 W.
+- BEFORE A RUN AT 1350: the host writes HostBlock mAIClockFrequency = 800000000 as a constant (CodeManager.cpp, "XXX
+  ASSUME 'IDLE' CLOCK SPEED"), and FastT0::stepT0 turns timestamper cycles into tile milliseconds with it.  At 1350
+  every tile millisecond would be 0.59 ms: tile-side timeouts and per-milli work 1.69x fast.  Fix: the host reads each
+  card's real clock (sysfs tt_aiclk, safe during a run) when it fills the HostBlock.
   Session: `./arcclk_session.sh --busy` (same steps with GO_BUSY; `--busy --leave` leaves every card busy for a
   `--no-chip-reset` run); the soak now stops and releases if any card reaches 70 C.  Options instead of env vars:
   `--mock`, `--mock-fw 18` (fake 18.8 cards), `--soak S`, `--outdir DIR`.  Mock dry runs done here both ways.

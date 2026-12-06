@@ -44,11 +44,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   the QB's FW bundle 18.8.0 has no SET_ASIC_HOST_FMAX (0x23 -> 0xff,
   unknown message; the cap came in firmware v19.8.0).  No harm: the
   clock never left 800 and GO_LONG_IDLE was accepted.  Liv picked
-  GO_BUSY alone: `./arcclk_session.sh --busy` (clock to the fwtable
-  Fmax under every firmware limit, soak stops at 70 C), send back the
-  log.  If it is clean: `--busy --leave`, then a `--no-chip-reset` run
-  (whether a reset undoes busy is step 3's answer).  Never force.
-  ERISC_NOTES 9.23.
+  GO_BUSY alone.  Busy session 2026-12-06 CLEAN: all four cards 800 ->
+  1350 (the firmware fmax), 63-71 W, 42.7 C max after 60 s idle;
+  `tt-smi -r` undoes busy, so a run needs `--no-chip-reset`; release
+  back to 800.  Before the first run at 1350: the host's HostBlock
+  mAIClockFrequency is a constant 800 MHz (CodeManager.cpp), so tile
+  milliseconds (FastT0) would run 1.69x fast; set it from the card's
+  real clock (needs go-ahead).  Then `--busy --leave` and a run.
+  Never force.  ERISC_NOTES 9.23.
 
 ## Bugs
 
