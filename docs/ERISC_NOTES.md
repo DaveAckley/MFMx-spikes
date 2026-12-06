@@ -797,6 +797,17 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   /sys/class/tenstorrent/tenstorrent!N/..., safe during a run) to misc/mfmxctl-SENSORS.txt after `clock busy`, every
   5 min (tick `sensors`) and at shutdown before the idle; `clock` shows them too.  runsum's `cards` section gives each
   card's ranges and flags CLOCK MOVED (a throttle).  MFMX_SYSFS_TT points at a fake tree (selftest).
+- POWER PUZZLE (QB 2026-12-06, firmware 18.8): BUSY WITH NO CODE DRAWS MORE THAN RUNNING.  At `clock busy` in `start`,
+  before any image loads, cards read 68-72 W each at 1350; arcclk's settled reread 2 s later (`--settle`, default
+  2000 ms) agrees (62->72, 68->68, 67->68, 69->71 W), so not a transient.  The `start+30s` sensor sample, with code
+  loaded and the grid running, reads 57-62 W per card.  Same quantity both times: arcclk's telemetry tag 7 (POWER) and
+  hwmon power1_input agree when read together; the telemetry updates about every 100 ms.  Firmware release notes 18.8
+  through 19.15 (docs.tenstorrent.com/tt-system-firmware/release/release-notes-X.Y.html, read 2026-12-06) list NO fix
+  to how power is measured or reported (power sensor, telemetry tags, hwmon), so the readings are taken as real draw.
+  Possibly related: 19.15 "Fix accidentally inverted Tensix clock-gate enable" (expect lower idle and light-load Tensix
+  power); the notes do not say whether 18.8 has the inversion.  19.7's new V/F curve lowers real draw (TDP/VCORE
+  -4..8%, input power -1..3%).  Limit-only changes: 18.11, 19.7, 19.8, 19.11, 19.12.  Liv: no firmware upgrade until it
+  is really needed.  The ~75 uJ/event above is CARD power from this same telemetry, not checked against a wall meter.
   Session: `./arcclk_session.sh --busy` (same steps with GO_BUSY; `--busy --leave` leaves every card busy for a
   `--no-chip-reset` run); the soak now stops and releases if any card reaches 70 C.  Options instead of env vars:
   `--mock`, `--mock-fw 18` (fake 18.8 cards), `--soak S`, `--outdir DIR`.  Mock dry runs done here both ways.

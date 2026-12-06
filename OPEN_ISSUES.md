@@ -216,6 +216,17 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   have the tile itself re-send it) rather than rely on the host
   re-bolting.
 
+- BUSY CARDS DRAW MORE IDLE THAN RUNNING (2026-12-06, ERISC_NOTES
+  9.23 POWER PUZZLE): at 1350 with no code loaded each card reads
+  68-72 W (steady over arcclk's 2 s settle), but 57-62 W at start+30s
+  with the grid running.  Telemetry and hwmon agree; no firmware
+  release through 19.15 fixes power reporting, so it looks like real
+  draw.  Suspect: idle Tensix clock gating (19.15 fixes an inverted
+  clock-gate enable; unknown whether 18.8 has it).  Not urgent (no
+  limit is near).  To settle it: a wall meter reading idle-busy vs
+  running (Liv's call), or a firmware upgrade someday.  Until then the
+  ~75 uJ/event figure is card telemetry, unverified at the wall.
+
 - FLAKY native test ethlinks_test (2026-12-05, Claude's machine): one
   full run_native_tests.sh failed it (lines 381 'no longer Up', 386
   and 429 bringUpSeams not empty, 430 releaseIdlePorts), the next run
