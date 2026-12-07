@@ -165,7 +165,22 @@ namespace MFM {
     if (!rec.link->bringUp(image, setupA, setupB, force, smoke)) {
       // bringUp already tore down what it touched
       std::string why = rec.link->lastError();
-      return why.empty() ? "bring-up failed" : why;
+      if (why.empty()) why = "bring-up failed";
+      if (!rec.link->smokeFailed()) return why;
+      // A lost smoke packet: try the whole link once more, as the boot
+      // preflight retries link training (2026-12-07, bh2:eth7 -> bh3:eth7
+      // twice).  The note says it happened, and what the first try saw.
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      rec.link.reset(new EthLink(*pa, chipA, *pb, chipB, ethx));
+      if (!rec.link->bringUp(image, setupA, setupB, force, smoke)) {
+        std::string again = rec.link->lastError();
+        return why + "; retried once, and " +
+          (again.empty() ? "bring-up failed" : again);
+      }
+      mNotes.push_back("smoke retry: link bh" + std::to_string(chipA)
+                       + " <-> bh" + std::to_string(chipB) + " eth"
+                       + std::to_string(ethx) + " came up on its second"
+                       " try; the first: " + why);
     }
     for (const EthChannel & ch : setupA.channels) {
       rec.chans.push_back(ch.channel);
@@ -500,6 +515,7 @@ namespace MFM {
                                         bool force,
                                         bool smoke) {
     std::lock_guard<std::mutex> g(mMutex);
+    mNotes.clear();
     if (mDecls.empty()) return "no seams declared";
     struct Up {
       u32 a;
@@ -574,6 +590,11 @@ namespace MFM {
         + "\n";
     }
     return s;
+  }
+
+  std::vector<std::string> EthSeamHost::bringUpNotes() {
+    std::lock_guard<std::mutex> g(mMutex);
+    return mNotes;
   }
 
   std::vector<u32> EthSeamHost::channelsOf(u32 chip, u32 ethx) {

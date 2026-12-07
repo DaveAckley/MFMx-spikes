@@ -128,7 +128,7 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
 
     # what= of a TROUBLE record (`open` is the run's first, not trouble)
     TROUBLE_WHATS = frozenset(("open", "timeout", "frozen", "desync",
-                               "pipe", "tick", "command"))
+                               "pipe", "tick", "command", "link"))
 
     def logpath(self, key):
         ext = ".mfmk" if key in self.MARK_KEYS else ".txt"

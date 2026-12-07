@@ -395,7 +395,9 @@ class EthSeamHost:
     """Mock of the host-process eth-seam owner (host/include/EthSeamHost.h).
     Models only what machine.py relies on: declare before deploy, bring up
     between T6 code deploy and T6 release, tear down.  Knob:
-    MFMx._mock.ethseam_fail = "text" makes bringUpSeams fail with that text."""
+    MFMx._mock.ethseam_fail = "text" makes bringUpSeams fail with that text;
+    the env var MFMX_MOCK_SMOKE_RETRY="bh0 <-> bh1 eth7" gives bringUpNotes
+    a smoke-retry note for that link."""
     _inst = None
     CABLING_EW = (6, 7, 10, 11)
     CABLING_NS = (3, 4, 12, 13)
@@ -410,6 +412,7 @@ class EthSeamHost:
         self.decls = []             # (chipA, dir4, chipB, [x])
         self.up = []                # (chipA, chipB, x)
         self.events = []            # call log, for the tests
+        self.notes = []             # bringUpNotes()
 
     def clearSeams(self):
         self.events.append("clearSeams")
@@ -436,10 +439,19 @@ class EthSeamHost:
         self.decls.append((chipA, dir4, chipB, list(ethx)))
         return ""
 
+    def bringUpNotes(self):
+        return list(self.notes)
+
     def bringUpSeams(self, image, flags=2, ringCars=4, force=False, smoke=True):
         self.events.append(f"bringUp {image}")
+        self.notes = []
         if not self.decls:
             return "no seams declared"
+        retry = os.environ.get("MFMX_MOCK_SMOKE_RETRY", "")
+        if retry:       # a link that came up on its one smoke retry
+            self.notes.append(f"smoke retry: link {retry} came up on its "
+                              "second try; the first: smoke packet never "
+                              "arrived [MOCK]")
         fail = getattr(_mock, "ethseam_fail", "")
         if fail:
             return fail

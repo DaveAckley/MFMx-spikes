@@ -203,6 +203,9 @@ records and still reads the old `KEY:text` lines of runs made before
               tick     (a periodic tick raised)
               command  (a command raised; a refused or unknown command
                    line is not trouble)
+              link     (an eth-seam link came up only on its one smoke
+                   retry; the note has what the first try saw: peer rx
+                   seq, tx q2 status, port, retrain, heartbeat, fec)
               A new kind of trouble: a new what= in
               Machine.TROUBLE_WHATS, and a line here.  What no record
               can hold (FATAL, Aborted, a Traceback, a crash of

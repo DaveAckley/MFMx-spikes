@@ -241,7 +241,29 @@ def scenario_ethseams():
           and "bh0=HAS_T6_CODE_DEPLOYED" in out, out[-800:])
     check("seams-fail: stop still leaves everything down", "eth-seams down" in out, out[-500:])
 
+    # a link that came up only on its one smoke retry (2026-12-07): said
+    # under 'eth-seams up:', and a TROUBLE what=link record
     cfg = seam_config('[ "0:E:1:6,7,10,11" ]')
+    rc, out = run("boot\nstart\nquit\n", api="fire",
+                  extra_args=("--config", cfg),
+                  env_extra={"MFMX_MOCK_SMOKE_RETRY": "bh0 <-> bh1 eth7"})
+    check("seams-retry: the retry is said with the links",
+          "smoke retry: link bh0 <-> bh1 eth7 came up on its second try"
+          in out.split("eth-seams up:")[-1], out[-800:])
+    sys.path.insert(0, EWD)
+    import Records
+    m = re.search(r"run summary: (\S+/runsum\.txt)", out)
+    tr = []
+    if m:
+        p = os.path.join(os.path.dirname(m.group(1)), "misc",
+                         "mfmxctl-TROUBLE.mfmk")
+        lines = open(p).read().splitlines() if os.path.isfile(p) else []
+        tr = list(Records.records(lines, "TROUBLE"))
+    check("seams-retry: a TROUBLE what=link record, runsum counts it",
+          any(t.get("what") == "link" and "eth7" in t.get("note") for t in tr)
+          and m is not None and "link 1" in open(m.group(1)).read(),
+          "\n".join(t.text for t in tr) + out[-500:])
+
     rc, out = run("boot\nstart\nquit\n", api="async", extra_args=("--config", cfg))
     check("seams-nofire: refused without firePHASER", "need the firePHASER start path" in out, out[-500:])
 

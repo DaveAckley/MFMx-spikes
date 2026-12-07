@@ -491,11 +491,31 @@ namespace MFM {
     if (!W(TXQ2 + 0x04, 2, false)) return false;
 
     bool arrived = false;
-    for (int i = 0; i < 5000 && !arrived; ++i) {
+    int polls = 0;
+    for (; polls < 5000 && !arrived; ++polls) {
       arrived = ((peer.R(RXQ2 + 0x40) - rb) & 0xffu) == 1u;
       if (!arrived) sleepUs(100);
     }
     sleepUs(5000);
+    // what both ends looked like, for a failure (2026-12-07: bh2:eth7 ->
+    // bh3:eth7 lost its smoke packet twice; say whether it is slow or dead)
+    std::string seen;
+    if (!arrived) {
+      const u32 ra = peer.R(RXQ2 + 0x40);
+      const u32 txs = R(TXQ2 + 0x08);
+      const EthHealth ha = health();
+      const EthHealth hb = peer.health();
+      char buf[256];
+      snprintf(buf, sizeof buf,
+               " [peer rx seq 0x%02x -> 0x%02x after %d polls (~%d ms);"
+               " tx q2 status 0x%x; port %u/%u, retrain %u/%u,"
+               " heartbeat %u/%u, fec uncorrected %u/%u]",
+               rb & 0xffu, ra & 0xffu, polls, polls / 10, txs,
+               ha.port, hb.port, ha.retrain, hb.retrain,
+               ha.heartbeat, hb.heartbeat,
+               ha.fecUncorrected, hb.fecUncorrected);
+      seen = buf;
+    }
 
     u32 bad = 0;
     for (u32 w = 0; w < words; ++w) {
@@ -509,7 +529,7 @@ namespace MFM {
     if (!arrived) {
       return fail("smoke packet never arrived"
                   " (RX sequence did not advance) toward "
-                  + peer.name());
+                  + peer.name() + seen);
     }
     if (bad) {
       return fail("smoke packet arrived with "
@@ -773,8 +793,10 @@ namespace MFM {
     if (!mA.configureQueue2()) return bad(mA);
     if (!mB.configureQueue2()) return bad(mB);
     if (doSmoke) {
+      mSmokeFailed = true;            // until both ways pass
       if (!mA.smokeSendTo(mB)) return bad(mA);
       if (!mB.smokeSendTo(mA)) return bad(mB);
+      mSmokeFailed = false;
     }
 
     if (!mB.deployE1(image, force)) return bad(mB);

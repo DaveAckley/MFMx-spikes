@@ -248,11 +248,14 @@ namespace MFM {
     EthLinkEnd & a() { return mA; }
     EthLinkEnd & b() { return mB; }
     const std::string & lastError() const { return mErr; }
+    /// the last bringUp failed at its smoke test (EthSeamHost retries)
+    bool smokeFailed() const { return mSmokeFailed; }
 
   private:
     EthLinkEnd mA;
     EthLinkEnd mB;
     bool mUp = false;
+    bool mSmokeFailed = false;
     std::string mErr;
   };
 

@@ -74,12 +74,20 @@ class SeamMixin:
 
     def _bring_up_seams(self):
         """After every chip is deployed, before any T6 is released."""
-        err = self.M.EthSeamHost.get().bringUpSeams(self.e1image)
+        h = self.M.EthSeamHost.get()
+        err = h.bringUpSeams(self.e1image)
+        # links that came up only on their one smoke retry (2026-12-07):
+        # said, and a TROUBLE record each, even when a later link failed
+        notes = list(h.bringUpNotes())
+        for n in notes:
+            self.trouble("link", n)
+        said = "".join(f"\n  {n}" for n in notes)
         if err:
             raise RuntimeError(
                 f"eth-seam bring-up failed ({err}); T6s were NOT released and no "
-                f"link is left up; use 'stop'/'close' to leave the chips cleanly")
-        return "eth-seams up:\n" + self.M.EthSeamHost.get().status().rstrip()
+                f"link is left up; use 'stop'/'close' to leave the chips "
+                f"cleanly{said}")
+        return "eth-seams up:\n" + h.status().rstrip() + said
 
     def _down_seams(self):
         """After the T6s are stopped.  Harmless when nothing is up."""

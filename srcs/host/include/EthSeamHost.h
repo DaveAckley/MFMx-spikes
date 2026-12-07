@@ -123,6 +123,12 @@ namespace MFM {
     /// one line per link
     std::string status() ;
 
+    /** What the last bringUpSeams (and any bringUpLink since) got past
+        but should be told: one line per link whose smoke test failed
+        and that came up on its one retry, with what the first try saw.
+        Empty when every link came up first time. */
+    std::vector<std::string> bringUpNotes() ;
+
     /** The E1 channel numbers a live link carries (same on both ends),
         empty if there is no such link.  Use with channelStat. */
     std::vector<u32> channelsOf(u32 chip, u32 ethx) ;
@@ -212,6 +218,7 @@ namespace MFM {
     std::vector<Rec> mLinks;
     std::map<u32, u16> mSeams;        //< chip -> link-mask word
     std::vector<Decl> mDecls;
+    std::vector<std::string> mNotes;  //< bringUpNotes()
     HubLookup mHubLookup;
   };
 

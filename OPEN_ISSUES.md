@@ -78,6 +78,17 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   not Up each round: bh1/bh3 eth13, bh0/bh1 eth10, bh0/bh1 eth7;
   earlier runs took 1-3 rounds), then every smoke test passed and the
   run went 2082 s with 0 trouble records.
+  AGAIN 20261207-163934 (5502d90): the SAME link and direction, bh2:eth7
+  -> bh3:eth7 (2 of today's 5 bring-ups; the bh2<->bh3 eth6 link just
+  before it passed both ways), preflight all Up with no extra resets.
+  Since then (see git log): a smoke failure says what both ends looked
+  like (peer rx seq before/after, polls, tx q2 status, port, retrain,
+  heartbeat, fec uncorrected), and bringUpSeams retries that link once;
+  one up on the retry is said under `eth-seams up:` and is a TROUBLE
+  what=link record.  Next: read the numbers of the next failure or
+  retry (rx seq moved late = slow; never moved, retrain up = the link
+  retraining under us; never moved, all quiet = TX side or cable);
+  Liv can reseat or swap the bh2<->bh3 eth7 cable to see if it moves.
 - runsum says `decay: NOT SET (the default autoseed type applies, not
   4)` for a run with no `seeding type:` line (20261207-095627: `start`
   failed before it printed one).  Since 7a0b1fa there is no default

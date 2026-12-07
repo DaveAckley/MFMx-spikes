@@ -64,6 +64,9 @@ struct Fab {
   // ETH x whose port drops to 2 as soon as its E1 is released (a link that
   // fails after it was brought up); 0 = none
   u32 dropPortAtE1 = 0;
+  // (chip, x) -> number of queue-2 packets from that end still to lose
+  // (a smoke packet that never arrives)
+  std::map<u64, int> loseTx;
 
   static u64 key(int c, u32 x, u32 a) {
     return ((u64) c << 48) | ((u64) x << 40) | a;
@@ -142,7 +145,10 @@ bool MockPort::wr32(u32 x, u32 a, u32 v) {
     bool txOn = f.get(chip, x, TXQ2) & 1;
     bool rxRaw = f.get(p, x, RXQ2) & 2;
     bool unicast = ((f.get(chip, x, TXQ2 + 0x80) >> 8) & 15) == 1;
-    if (txOn && rxRaw && unicast) {
+    auto lose = f.loseTx.find(Fab::key(chip, x, 0));
+    bool lost = lose != f.loseTx.end() && lose->second > 0;
+    if (lost) --lose->second;
+    if (txOn && rxRaw && unicast && !lost) {
       for (u32 i = 0; i < n; i += 4) {
         f.put(p, x, dst + i, f.get(chip, x, src + i));
       }
@@ -385,6 +391,59 @@ static void test_verify_after_bringup() {
   for (u32 x : { 6u, 7u, 10u, 11u }) f.init(x, 1, 2);
   CHECK(h.bringUpSeams(IMAGE, 2, 4, false, true).empty());
   h.tearDownAll();
+  h.clearSeams();
+  for (u32 c = 0; c < 4; ++c) h.chipClosing(c);
+  h.setPortFactory(nullptr);
+}
+
+/** A lost smoke packet (2026-12-07, bh2:eth7 -> bh3:eth7 twice): the
+    error says what both ends looked like; bringUpSeams retries that link
+    once, and a link that comes up on the retry is a bringUpNotes line;
+    one lost twice fails the bring-up, saying both tries. */
+static void test_smoke_retry() {
+  Fab f;
+  for (u32 x : { 6u, 7u }) f.init(x, 1, 2);
+  EthSeamHost & h = EthSeamHost::get();
+  for (u32 c = 0; c < 4; ++c) h.chipClosing(c);
+  h.clearSeams();
+  h.setPortFactory([&f](u32 chip, std::string &)
+                   -> std::unique_ptr<EthPort> {
+    return std::unique_ptr<EthPort>(new MockPort(f, (int) chip));
+  });
+  h.setHubLookup(mockHub);
+  CHECK(h.declareSeam(0, D4_E, 1, { 6, 7 }).empty());
+
+  // lost once: up on the retry, with a note
+  f.loseTx[Fab::key(0, 7, 0)] = 1;
+  CHECK(h.bringUpSeams(IMAGE, 2, 4, false, true).empty());
+  std::vector<std::string> notes = h.bringUpNotes();
+  CHECK(notes.size() == 1u);
+  if (notes.size() == 1u) {
+    const std::string & n = notes[0];
+    CHECK(n.find("smoke retry: link bh0 <-> bh1 eth7 came up on its second"
+                 " try") == 0u);
+    CHECK(n.find("smoke packet never arrived") != std::string::npos);
+    CHECK(n.find("[peer rx seq 0x00 -> 0x00 after 5000 polls") !=
+          std::string::npos);
+    CHECK(n.find("port 1/1, retrain") != std::string::npos);
+  }
+  CHECK(h.status().find("eth7 UP") != std::string::npos);
+  h.tearDownAll();
+
+  // clean: no notes (the last call's are cleared)
+  CHECK(h.bringUpSeams(IMAGE, 2, 4, false, true).empty());
+  CHECK(h.bringUpNotes().empty());
+  h.tearDownAll();
+
+  // lost twice (B -> A this time): fails, saying both tries, all down
+  f.loseTx[Fab::key(1, 7, 0)] = 2;
+  std::string err = h.bringUpSeams(IMAGE, 2, 4, false, true);
+  CHECK(err.find("toward bh0:eth7 [peer rx seq") != std::string::npos);
+  CHECK(err.find("; retried once, and bh1:eth7: smoke packet never"
+                 " arrived") != std::string::npos);
+  CHECK(h.bringUpNotes().empty());
+  CHECK(h.status() == "no eth-seam links");
+
   h.clearSeams();
   for (u32 c = 0; c < 4; ++c) h.chipClosing(c);
   h.setPortFactory(nullptr);
@@ -1055,6 +1114,7 @@ int main() {
   test_happy_path();
   test_up_wait();
   test_verify_after_bringup();
+  test_smoke_retry();
   test_port_status();
   test_refusals();
   test_force();

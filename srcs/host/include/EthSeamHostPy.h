@@ -259,6 +259,9 @@ namespace MFM {
       c.def("status",
             &EthSeamHost::status,
             py::call_guard<py::gil_scoped_release>());
+      c.def("bringUpNotes",
+            &EthSeamHost::bringUpNotes,
+            py::call_guard<py::gil_scoped_release>());
       c.def("health",
             &healthMap,
             py::call_guard<py::gil_scoped_release>());
