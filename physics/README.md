@@ -70,7 +70,7 @@ does it) also installs it as the command `xulam`, with its stdlib and
 the instruction set it was built for, for xulam code developed outside
 the MFMx tree.
 
-    xulam -o out --first-type 9 dreg.xulam res.xulam   # out/dreg.phys
+    cd dreg; xulam --first-type 9 .                    # ./dreg.phys
     xulam -o out --name bfbdreg ../bfb ../dreg aging.xulam
                                                        # one phys from two
 
@@ -89,8 +89,8 @@ the MFMx tree.
   --no-stdlib drops it).  So `aging.xulam` names the stdlib's quark
   Aging unless an earlier one shadows it.  Sources are still named
   explicitly; nothing is pulled in just because a source mentions it.
-- Outputs: NAME.phys (--name, default the first source's name;
-  --phys-dir DIR puts it elsewhere, --no-phys skips it) and, with
+- Outputs: NAME.phys (--name; by default the current directory's
+  name, since a phys is a directory; --phys-dir DIR puts it elsewhere, --no-phys skips it) and, with
   --header FILE, a C++ header (--namespace NS inside MFM::BytePhys).
   -S DIR keeps the .bcpasm assembly; --depfile FILE writes a make-style
   dependency file (every file read); --outputs lists the output paths;

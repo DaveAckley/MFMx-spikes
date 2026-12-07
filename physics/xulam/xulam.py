@@ -1210,7 +1210,7 @@ def parser():
     p.add_argument("-o", dest="outdir", default=".", metavar="DIR",
                    help="where the outputs go (default .)")
     p.add_argument("--name", help=f"the phys's name: NAME{PHYS_EXT} (default: "
-                   "the first SOURCE's name, without extension)")
+                   "the current directory's name)")
     p.add_argument("--first-type", type=int, default=FIRST_TYPE,
                    metavar="N", help="the first element's type number "
                    f"(default {FIRST_TYPE}); elements are numbered in "
@@ -1334,10 +1334,15 @@ def expand(sources, search=()):
 
 
 def phys_name(a):
+    """--name, else the current directory's name: a phys is a directory
+    (physics/phys/dreg builds dreg.phys), so building in one names the
+    phys after it (Liv 2026-12-07; was the first source's name)."""
     if a.name:
         return a.name
-    first = os.path.abspath(a.sources[0])
-    return os.path.splitext(os.path.basename(first))[0]
+    name = os.path.basename(os.getcwd())
+    if not name:
+        raise DriverError("no phys name from the directory /: give --name")
+    return name
 
 
 def outputs(a, name):
@@ -1415,10 +1420,10 @@ def main(argv=None):
     p = parser()
     a = p.parse_args(argv)
     a.argfiles = [w[1:] for w in argv if w.startswith("@")]
-    if a.outputs:
-        print("\n".join(outputs(a, phys_name(a))))
-        return 0
     try:
+        if a.outputs:
+            print("\n".join(outputs(a, phys_name(a))))
+            return 0
         if a.keep:
             os.makedirs(a.keep, exist_ok=True)
             note = build(a, a.keep)

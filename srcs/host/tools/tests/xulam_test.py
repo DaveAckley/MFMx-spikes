@@ -65,12 +65,22 @@ def main():
         ref = read(os.path.join(out, "dreg.phys"))
 
         # the same files named one by one, relative to another directory;
-        # the name defaults to the first source's
+        # the name defaults to the current directory's (Liv 2026-12-07)
         out2 = os.path.join(tmp, "b")
         rc, text = xulam(PHYS, "--first-type", "9", "-o", out2,
                          "dreg/dreg.xulam", "dreg/res.xulam")
-        check(rc == 0 and read(os.path.join(out2, "dreg.phys")) == ref,
-              f"files relative to the cwd, default name: {text}")
+        check(rc == 0 and "phys phys: phys.phys" in text and
+              read(os.path.join(out2, "phys.phys")) == ref,
+              f"files relative to the cwd, named after it: {text}")
+        mydir = os.path.join(tmp, "my-phys")
+        os.makedirs(mydir)
+        rc, text = xulam(mydir, "--first-type", "9", "--outputs",
+                         os.path.join(dreg, "dreg.xulam"))
+        check(rc == 0 and text.splitlines() == ["./my-phys.phys"],
+              f"--outputs names it after the directory too: {text}")
+        rc, text = xulam("/", "--outputs", os.path.join(dreg, "dreg.xulam"))
+        check(rc == 1 and "no phys name from the directory /: give --name"
+              in text, f"in / there is no name: {text}")
 
         # the kept .bcpasm assembly is a source too
         gen = os.path.join(tmp, "gen")
@@ -178,7 +188,7 @@ def main():
                             "res.xulam"],
                            cwd=work, capture_output=True, text=True)
         check(r.returncode == 0 and
-              read(os.path.join(work, "dreg.phys")) == ref and
+              read(os.path.join(work, "elsewhere.phys")) == ref and
               os.path.join(site, "BytePhys.h") in read(dep, "r"),
               f"installed entry point: {r.stdout}{r.stderr}")
         # ... with its stdlib beside it: bfb from elsewhere

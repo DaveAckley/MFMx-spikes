@@ -11,6 +11,15 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  xulam names the phys after the current directory
+
+- Liv: default the phys name to basename($CWD).  A phys is a
+  directory (physics/phys/dreg builds dreg.phys), so `cd test10;
+  xulam @build.args` makes test10.phys without --name.  Was: the first
+  source's name.  In / there is no name: an error asks for --name
+  (also for --outputs, which used to sit outside the error handling).
+  The in-tree build.args keep their --name (same names).  xulam_test 37.
+
 ## 2026-12-07  A phys's file is NAME.phys (was NAME.bcp)
 
 - Liv: .bcp and .bcpasm read alike; the product is the phys itself,
