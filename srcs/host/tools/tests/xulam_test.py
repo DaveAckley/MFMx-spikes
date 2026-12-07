@@ -286,6 +286,39 @@ def main():
         rc, text = xulam(tmp, "-o", out, "bad.xulam")
         check(rc == 1 and text.startswith("xulam: bad.xulam:"),
               f"a compile error: {text}")
+        # as in ulam (Liv 2026-12-07): a site off the edge is
+        # !ew[i].isAccessible(), not a type; Empty is built in; so an
+        # element may be called Inaccessible but not Empty
+        lang = os.path.join(tmp, "lang")
+        os.makedirs(lang)
+
+        def compile1(src):
+            with open(os.path.join(lang, "t.xulam"), "w") as f:
+                f.write(src)
+            return xulam(lang, "--print", "t.xulam")
+        rc, text = compile1("element A { Void behave() { "
+                            "if (!ew[1].isAccessible()) return; "
+                            "ew[1] = self; } }\n")
+        check(rc == 0 and "push 511           ; off the edge" in text,
+              f"ew[i].isAccessible(): {text}")
+        rc, text = compile1("element A { Void behave() { "
+                            "if (ew[1] is Inaccessible) return; } }\n")
+        check(rc == 1 and "!ew[i].isAccessible()" in text,
+              f"is Inaccessible is gone, pointing at isAccessible: {text}")
+        rc, text = compile1("element A { Void behave() { "
+                            "if (ew[1].isEmpty()) return; } }\n")
+        check(rc == 1 and "only method is ew[i].isAccessible()" in text,
+              f"a site has no other method: {text}")
+        rc, text = compile1("element Empty { Void behave() { } }\n")
+        check(rc == 1 and "Empty is a built-in element" in text,
+              f"element Empty refused: {text}")
+        rc, text = compile1("quark Empty { Unsigned(3) x; }\n")
+        check(rc == 1 and "Empty is a built-in element" in text,
+              f"quark Empty refused: {text}")
+        rc, text = compile1("element Inaccessible { Void behave() { "
+                            "if (ew[1] is Inaccessible) ew[1] = Empty; } }\n")
+        check(rc == 0 and "; Inaccessible" in text,
+              f"an element may be called Inaccessible: {text}")
         os.makedirs(os.path.join(tmp, "empty"))
         rc, text = xulam(tmp, "-o", out, "empty")
         check(rc == 1 and "no .xulam or .bcpasm files" in text,

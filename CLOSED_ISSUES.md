@@ -11,6 +11,18 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  xulam: ew[i].isAccessible(), as in ulam; Empty reserved
+
+- Liv: in ulam it is `is TYPENAME`, and accessibility is the method
+  ew[N].isAccessible().  xulam had `ew[i] is Inaccessible`, which made
+  Inaccessible a pseudo-type (an element of that name compiled, but
+  `is` tested the edge).  Now `ew[i].isAccessible()` (Bool); `is
+  Inaccessible` is an error pointing at it, so Inaccessible is an
+  ordinary name; `Empty` stays built in (type 0) and declaring an
+  element or quark Empty is an error.  dreg.xulam and the --init
+  template follow (DReg still checked against native by
+  bytephys_test).  xulam_test 51, native 30/30.
+
 ## 2026-12-07  xulam --init
 
 - Liv, after ulam's --initialize (`cd NEWDIR && ulam -i && make`):

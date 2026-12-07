@@ -47,7 +47,8 @@ while, for, break, continue, return, method calls.
 Expressions: unsigned literals, constants, locals, self's members,
 + - (saturating), == != < <= > >=, && || ! (short-circuit), method
 calls, random.between(lo, hi), random.oneIn(n), ew[e] is TYPE (an
-element, Empty or Inaccessible).
+element, or the built-in Empty), ew[e].isAccessible() (false for a
+site off the edge; as in ulam; `is Inaccessible` until 2026-12-07).
 
 Semantics follow the machine (BytePhys.h): values are u32; + and -
 saturate; storing into Unsigned(n) (member or local) clamps to n bits;
@@ -446,6 +447,10 @@ class Program:
         for path, decls in units:
             for d in decls:
                 table = self.quarks if d[0] == "quark" else self.elements
+                if d[2] == "Empty":     # built in, as in ulam (type 0)
+                    raise CompileError(f"{path}:{d[1]}: Empty is a built-in "
+                                       "element (type 0); choose another "
+                                       "name")
                 if d[2] in self.quarks or d[2] in self.elements:
                     raise CompileError(f"{path}:{d[1]}: {d[2]} declared "
                                        f"twice")
@@ -1028,10 +1033,11 @@ class Gen:
         self.window(site[2], line)
         if tname == "Empty":
             num = 0
-        elif tname == "Inaccessible":       # a site off the edge
-            num = INACCESSIBLE_TYPE
         elif tname in self.prog.elements:
             num = self.prog.elements[tname][1][3]
+        elif tname == "Inaccessible":       # gone 2026-12-07, as in ulam
+            self.err(line, "Inaccessible is not a type: a site off the "
+                     "edge is !ew[i].isAccessible()")
         else:
             self.err(line, f"no element {tname}")
         self.value(site[3])
@@ -1065,6 +1071,20 @@ class Gen:
                 self.value(a)
             self.emit("between" if what == "between" else "onein")
             return ("u", 32)
+        if fn[0] == "dot" and fn[2][0] == "index":
+            # ew[i].isAccessible(), as in ulam (Liv 2026-12-07): false for
+            # a site off the edge of the universe (INACCESSIBLE_TYPE)
+            site = fn[2]
+            if fn[3] != "isAccessible" or args:
+                self.err(line, "a site's only method is ew[i].isAccessible()")
+            self.window(site[2], line)
+            self.value(site[3])
+            self.emit("getf type")
+            self.emit(f"push {INACCESSIBLE_TYPE}           ; off the edge")
+            self.emit("eq")
+            self.emit("push 0")
+            self.emit("eq")
+            return ("bool",)
         if fn[0] != "name" or fn[2] not in self.methods:
             self.err(line, "unknown method")
         m = self.methods[fn[2]]
@@ -1443,7 +1463,7 @@ element MyElement [symbol=ME] {
       }
     }
     Unsigned n = random.between(1, 8); // alone: pick a neighboring site
-    if (ew[n] is Inaccessible) return; // (off the edge of the universe)
+    if (!ew[n].isAccessible()) return; // (off the edge of the universe)
     ew[n] = MyElement;                 // and make a new MyElement there
   }
 }

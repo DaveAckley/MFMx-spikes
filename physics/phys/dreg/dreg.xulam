@@ -7,7 +7,7 @@
 element DReg [symbol=DR] {
   Void behave() {
     Unsigned n = random.between(1, 4);
-    if (ew[n] is Inaccessible) return;  // don't go there
+    if (!ew[n].isAccessible()) return;  // don't go there
     if (ew[n] is Empty) {
       if (random.oneIn(250)) ew[n] = self;      // a new me
       else if (random.oneIn(25)) ew[n] = Res;   // a new Res

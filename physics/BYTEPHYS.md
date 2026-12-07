@@ -1035,8 +1035,11 @@ if/else, while, for, break, continue, return; calls.
 constants, locals, self's members (`a.age`), `+ -` (saturating),
 `== != < <= > >=`, `&& || !` (short-circuit, so random draws happen
 only when reached), method calls, `random.between(lo, hi)`,
-`random.oneIn(n)`, `ew[e] is TYPE` (`is Empty` for empty sites, `is
-Inaccessible` for sites off the edge).
+`random.oneIn(n)`, `ew[e] is TYPE` (an element, or `Empty`, the
+built-in type 0, which no element or quark may be called), and
+`ew[e].isAccessible()`, false for a site off the edge of the universe
+(as in ulam; `is Inaccessible` until 2026-12-07, which made
+Inaccessible a pseudo-type; it is now an ordinary name).
 
 **Semantics:** every value is a u32 on the operand stack.  Storing into
 an Unsigned(n) member or local clamps to n bits (members by setm,
