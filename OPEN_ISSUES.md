@@ -73,7 +73,11 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   first real TROUBLE record).  Watch: rerun; if bh2:eth7 <-> bh3:eth7
   fails again, suspect that port or cable.  Idea if it recurs only
   now and then: retry the bring-up once on a smoke failure, as the
-  preflight already retries link training.
+  preflight already retries link training.  Next run 20261207-102449
+  (6bc474a): the preflight needed 3 extra resets (a different pair
+  not Up each round: bh1/bh3 eth13, bh0/bh1 eth10, bh0/bh1 eth7;
+  earlier runs took 1-3 rounds), then every smoke test passed and the
+  run went 2082 s with 0 trouble records.
 - runsum says `decay: NOT SET (the default autoseed type applies, not
   4)` for a run with no `seeding type:` line (20261207-095627: `start`
   failed before it printed one).  Since 7a0b1fa there is no default
