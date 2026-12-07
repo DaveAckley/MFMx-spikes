@@ -48,13 +48,21 @@ namespace MFM {
   /* Read a BCP file, verify it exactly as the EWP will (verifyBCP:
      header, checksum, tables, every instruction), check that it fits
      between the end of the image and L1_IMAGE_LIMIT, and keep it for
-     CodeManager::deployRISCVCodeFromImage to write after the image. */
+     CodeManager::deployRISCVCodeFromImage to write after the image.
+     The file's appendix (past the header's size; BytePhys.h 'APPENDIX')
+     stays on the host. */
   std::string T6Image::attachPhysics(std::string path) {
     std::ifstream file(path, std::ios::binary);
     if (!file.is_open()) return "cannot open " + path;
     std::vector<char> bytes((std::istreambuf_iterator<char>(file)),
                             std::istreambuf_iterator<char>());
-    const u32 size = (u32) bytes.size();
+    u32 size = (u32) bytes.size();
+    if (size >= BytePhys::BCP_HEADER_BYTES) {
+      const u32 blob = BytePhys::bcpRd32((const u8 *) bytes.data(),
+                                         BytePhys::BCPH_SIZE);
+      if (blob >= BytePhys::BCP_HEADER_BYTES && blob < size)
+        size = blob;                    // strip the appendix
+    }
     char buf[256];
     if (size == 0u || size % 4u != 0u) {
       snprintf(buf, sizeof(buf), "%s: %u bytes, not a whole number of "

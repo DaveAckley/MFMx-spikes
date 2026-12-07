@@ -134,6 +134,8 @@ run liveaer_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$ROOT/scripts/aer/
 run records_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$ROOT/scripts/records/records_test.py" > "$1/records_test" && chmod +x "$1/records_test"' x "$OUT"
 run zoom_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/zoom_test.py" > "$1/zoom_test" && chmod +x "$1/zoom_test"' x "$OUT"
 run notch_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/notch_test.py" > "$1/notch_test" && chmod +x "$1/notch_test"' x "$OUT"
+# atom symbols and element metadata: xulam, bcpasm, bcpfile, the mock
+run symbols_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/symbols_test.py" > "$1/symbols_test" && chmod +x "$1/symbols_test"' x "$OUT"
 
 echo
 echo "$pass passed, $fail failed"

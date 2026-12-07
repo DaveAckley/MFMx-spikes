@@ -254,24 +254,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
-- ATOM SYMBOLS (Liv 2026-12-06; rules decided, syntax proposed):
-  every xulam element gets a symbol, like ulam's `\symbol DR`, kept in
-  L1 so EWP code (and commands) can name atoms by symbol, not number.
-  RULES: 1-3 chars, a variable name: [A-Za-z_][A-Za-z0-9_]{0,2}, case
-  sensitive, unique within the phys.  An element may have NO symbol
-  (Liv: scores of template-made types must not each need a name); it
-  just cannot be named, only numbered.  No default from the name.
-  BCP: BCP_VERSION 2, a reserved header word points at a table of one
-  u32 per type (type - first_type), ASCII NUL-padded, so slot byte 3
-  is always NUL and a compare is one word; 0 = no symbol.  verifyBCP
-  checks the chars, padding and uniqueness.  SYNTAX (Liv): a
-  declaration block after the name that can grow,
-  `element BFB4 [symbol=B4, color=0xff8888, doc="..."] {`; each key
-  says where it goes: symbol to the L1 table, everything else to the
-  strippable appendix (record lines after SIZE, never sent to L1);
-  an unknown key is an error.  USES: `physics types`
-  (number, symbol, name), `seed ... B4`, a PHYSTYPES record at start,
-  EWP lookup by symbol.  Native types 0-6: symbols undecided.
+- ATOM SYMBOLS, NEXT USES (built 2026-12-06, BYTEPHYS.md sec 3 and
+  13; first QB run with a v2 .bcp still to come): `seed ... DR` by
+  symbol, a PHYSTYPES record at `start` (runsum could then name
+  types), EWP code looking types up by symbol (typeOfSymbol), color
+  from the appendix for the host's drawing.  Open: symbols for the
+  native types 0-6 (only useful if commands take them).
 
 - WOW NUMBERS (Liv 2026-12-06): a runsum 'totals' section for
   semicasual observers: total EWs committed (sum of each hub's last

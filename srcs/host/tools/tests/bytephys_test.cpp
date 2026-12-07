@@ -197,7 +197,8 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
                          const std::vector<u16> & fchunks,
                          const BytePhys::Layout * lay,
                          u16 firstType = 0u,
-                         const std::vector<u16> & tfunc = {}) {
+                         const std::vector<u16> & tfunc = {},
+                         const std::vector<u32> & syms = {}) {
   using namespace BytePhys;
   std::vector<u8> body;
   std::vector<u32> offs;
@@ -239,6 +240,12 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
   offs.push_back(BCP_HEADER_BYTES + (u32) body.size());
   for (u16 f : tfunc) put16(f);
   pad();
+  offs.push_back(BCP_HEADER_BYTES + (u32) body.size());
+  for (size_t t = 0; t < tfunc.size(); ++t) {
+    const u32 s = t < syms.size() ? syms[t] : (u32) NO_SYMBOL;
+    put16(s & 0xffffu);
+    put16(s >> 16);
+  }
   const u32 size = BCP_HEADER_BYTES + (u32) body.size();
   std::vector<u8> b(BCP_HEADER_BYTES, 0u);
   auto w16 = [&](u32 i, u32 v) {
@@ -259,7 +266,7 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
   w16(BCPH_ATS, nats);
   w16(BCPH_FIRST_TYPE, firstType);
   w16(BCPH_TYPES, (u32) tfunc.size());
-  for (u32 k = 0; k < 6u; ++k) w32(BCPH_OFF_CODE + 4u * k, offs[k]);
+  for (u32 k = 0; k < 7u; ++k) w32(BCPH_OFF_CODE + 4u * k, offs[k]);
   b.insert(b.end(), body.begin(), body.end());
   w32(BCPH_CHECKSUM, bcpChecksum(b.data(), size));
   std::vector<u32> words(size / 4u);    // 4-aligned storage
@@ -921,6 +928,75 @@ void testBCP() {
          (unsigned) n);
 }
 
+/* Atom symbols (BytePhys.h 'SYMBOLS'): xulam's [symbol=..] reaches the
+   blob's table; types without one have none; lookups both ways; bad or
+   repeated slots are refused. */
+void testSymbols() {
+  using namespace BytePhys;
+  static_assert(symbolWord("DR") == DReg::BP_SYMBOL_DREG, "DR");
+  static_assert(symbolWord("_l9") == Tests::BP_SYMBOL_TLOOPS, "_l9");
+  static_assert(symbolWord("") == NO_SYMBOL &&
+                symbolWord("ABCD") == NO_SYMBOL &&
+                symbolWord("9a") == NO_SYMBOL &&
+                symbolWord("a-") == NO_SYMBOL &&
+                symbolWord("x") == (u32) 'x', "symbolWord rules");
+  static_assert(symbolSlotOk(0u) && symbolSlotOk(symbolWord("Re")) &&
+                !symbolSlotOk(0x00520044u) &&       // "D\0R": a hole
+                !symbolSlotOk(0x44434241u) &&       // 4 chars
+                !symbolSlotOk((u32) '9'), "symbolSlotOk");
+  check(typeOfSymbol(g_dreg, symbolWord("DR")) == DReg::BP_TYPE_DREG &&
+        typeOfSymbol(g_dreg, symbolWord("Re")) == DReg::BP_TYPE_RES &&
+        typeOfSymbol(g_dreg, symbolWord("re")) == NO_TYPE &&
+        typeOfSymbol(g_dreg, NO_SYMBOL) == NO_TYPE,
+        "symbols: typeOfSymbol in dreg (case matters)");
+  check(symbolOf(g_tests, Tests::BP_TYPE_TWINDOW) == symbolWord("TW") &&
+        symbolOf(g_tests, Tests::BP_TYPE_TLOOPS) == symbolWord("_l9") &&
+        symbolOf(g_tests, Tests::BP_TYPE_TLOCALS) == NO_SYMBOL &&
+        symbolOf(g_tests, 3u) == NO_SYMBOL &&
+        symbolOf(g_phys, BP_TYPE_BFB1) == NO_SYMBOL,
+        "symbols: symbolOf, and unsymboled types");
+  // repack dreg with its symbols: identical to bcpasm's blob
+  {
+    const BCPView & d = g_dreg;
+    std::vector<std::vector<u8>> chunks;
+    for (u32 c = 0; c < d.mChunkCount; ++c)
+      chunks.emplace_back(d.mCode + d.mChunkStart[c],
+                          d.mCode + d.mChunkStart[c + 1u]);
+    std::vector<u16> fch(d.mFuncChunk, d.mFuncChunk + d.mFuncCount);
+    std::vector<u16> tf(d.mTypeFunc, d.mTypeFunc + d.mTypeCount);
+    std::vector<u32> sy(d.mSymbols, d.mSymbols + d.mTypeCount);
+    const std::vector<u32> w = packBCP(chunks, fch, &d.mLayout,
+                                       d.mFirstType, tf, sy);
+    check(w.size() * 4u == sizeof(DReg::BP_BCP) &&
+          memcmp(w.data(), DReg::BP_BCP, sizeof(DReg::BP_BCP)) == 0,
+          "symbols: packBCP == bcpasm.py's dreg blob");
+  }
+  // a damaged slot, checksum fixed
+  const u32 n = sizeof(DReg::BP_BCP);
+  const u32 os = bcpRd32(DReg::BP_BCP, BCPH_OFF_SYMBOLS);
+  auto withSlot = [&](u32 t, u32 s) -> u32 {
+    std::vector<u32> w(n / 4u);
+    memcpy(w.data(), DReg::BP_BCP, n);
+    u8 * b = (u8 *) w.data();
+    memcpy(b + os + 4u * t, &s, 4u);    // (little-endian host)
+    const u32 h = bcpChecksum(b, n);
+    memcpy(b + BCPH_CHECKSUM, &h, 4u);
+    BCPView v{};
+    return openBCP(b, n, v);
+  };
+  check(withSlot(1u, symbolWord("Rx")) == 0u, "symbols: a new one is fine");
+  check(withSlot(1u, NO_SYMBOL) == 0u, "symbols: none is fine");
+  check(withSlot(1u, symbolWord("DR")) == BCP_BAD_SYMBOL,
+        "symbols: one symbol twice");
+  check(withSlot(0u, 0x00520044u) == BCP_BAD_SYMBOL,
+        "symbols: a hole in a slot");
+  check(withSlot(0u, 0x44434241u) == BCP_BAD_SYMBOL,
+        "symbols: byte 3 not NUL");
+  check(withSlot(0u, (u32) '7') == BCP_BAD_SYMBOL,
+        "symbols: a leading digit");
+  printf("symbols: dreg DR/Re, tests TW/_l9, damage refused\n");
+}
+
 /* Native DReg and Res, copied from ewp Physics.cpp (PHY_DREG,
    PHY_RES) with the bytecode type numbers, for testDReg. */
 bool nativeDReg(Env & ew, u16 dreg, u16 res) {
@@ -1026,6 +1102,7 @@ void testDReg() {
 
 int main() {
   testBCP();
+  testSymbols();
   testEquivalence();
   testDReg();
   testFaults();

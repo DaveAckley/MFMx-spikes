@@ -109,7 +109,9 @@ def build_one(name, outdir, bcpdir):
             raise SystemExit(f"phys {name}: no code, so no .bcp")
         changed |= write_if_changed(os.path.join(bcpdir, name + ".bcp"),
                                     blob)
-        note += f", {name}.bcp ({len(blob)} bytes)"
+        size = int.from_bytes(blob[8:12], "little")
+        note += (f", {name}.bcp ({size} bytes + {len(blob) - size} of "
+                 f"appendix)")
     print(f"phys {name}: {note}{'' if changed else ' (unchanged)'}")
 
 

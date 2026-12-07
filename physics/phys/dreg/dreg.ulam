@@ -4,7 +4,7 @@
 // bytephys_test checks that site by site).  A whole physics with Res
 // (res.ulam): physics/dreg.bcp, types 9 and up (its phys.cfg).
 // Native swaps with an empty site; here that is a copy and an erase.
-element DReg {
+element DReg [symbol=DR] {
   Void behave() {
     Unsigned n = random.between(1, 4);
     if (ew[n] is Inaccessible) return;  // don't go there

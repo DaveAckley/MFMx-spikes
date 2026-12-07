@@ -90,7 +90,12 @@ stays compiled in.
   BytePhys::verifyBCP (the same check the EWP makes: header, checksum,
   tables, every instruction) and checks that it fits between the end of
   the image and the top of the L1 the images may use (0x120000).  A
-  missing, refused or too-big file stops the run there.
+  missing, refused or too-big file stops the run there.  The file's
+  APPENDIX (names, colors, docs after the blob; BYTEPHYS.md section 3)
+  stays on the host: only the blob goes to L1.
+- `physics types [NAME|PATH]` lists a phys's types from its .bcp file:
+  number, atom symbol (xulam `[symbol=DR]`, '-' if none), name, and any
+  color or doc.  No NAME: the chosen phys.
 - The host writes the blob right after the image in L1, at the end of
   the bin file rounded up to 16.  With no physics chosen it writes four
   zero words there instead, so a blob left from an earlier run is never

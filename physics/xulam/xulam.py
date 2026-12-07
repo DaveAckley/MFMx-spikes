@@ -15,7 +15,7 @@ The language (milestone 1):
     Unsigned(32) fuse;
     Unsigned(32) age;
   }
-  element BFB1 {                       // an atom type
+  element BFB1 [symbol=B1] {           // an atom type; [..] optional
     constant Unsigned cOLD = 21;
     Aging a;                           // members: Unsigned(n) (1..32),
                                        //   Unsigned (= 32), Bool, a quark
@@ -23,6 +23,13 @@ The language (milestone 1):
     Void kabam() { ... }               // more methods: Void, Unsigned,
     Unsigned f(Unsigned x) { ... }     //   Bool; params and locals
   }
+
+Element metadata: an optional [key=value, ...] after the name.
+symbol=DR (1-3 chars, a letter or _ then letters, digits or _; case
+matters; unique within the phys) names the type in the blob's symbol
+table (BytePhys.h SYMBOLS); an element without one has a number only.
+color=0xRRGGBB and doc="TEXT" go to the .bcp file's appendix, for host
+tools.  Any other key is an error.
 
 Statements: { ... }, local declarations (Unsigned x = 3; Unsigned(4) n;
 Bool b;), assignment (= += -=) and x++ / x-- on locals, self's members
@@ -73,10 +80,16 @@ class CompileError(Exception):
     pass
 
 
+# element metadata, [key=value, ...]: key -> the token kind of its value
+META_KINDS = {"symbol": "name", "color": "num", "doc": "str"}
+SYMBOL_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,2}$")   # BytePhys.h SYMBOLS
+
+
 # ---------------------------------------------------------------- lexer
 
 TOKEN = re.compile(r"""
     (?P<ws>\s+|//[^\n]*|/\*.*?\*/)
+  | (?P<str>"(?:[^"\\\n]|\\.)*")
   | (?P<num>0[xX][0-9a-fA-F]+|\d+)
   | (?P<name>[A-Za-z_]\w*)
   | (?P<op>\+\+|--|\+=|-=|==|!=|<=|>=|&&|\|\||[-+<>=!(){}\[\];,.])
@@ -172,6 +185,7 @@ class Parser:
             self.err("the compiler assigns type numbers (like culam): "
                      "drop the '= N'")
         num = None                      # assigned by Program
+        meta = self.meta_block() if self.at("[") else {}
         self.take("{")
         members, methods, consts = [], [], {}
         while not self.maybe("}"):
@@ -192,7 +206,32 @@ class Parser:
                     self.err("a member cannot be Void")
                 self.take(";")
                 members.append((mname, typ, tline))
-        return ("element", line, name, num, members, methods, consts)
+        return ("element", line, name, num, members, methods, consts, meta)
+
+    def meta_block(self):
+        """[key=value, ...] after an element's name -> {key: value text}.
+        symbol=NAME (1-3 chars) goes into the blob's symbol table; color=N
+        and doc="TEXT" into the .bcp file's appendix (bcpasm 'meta')."""
+        self.take("[")
+        meta = {}
+        while True:
+            ktok = self.take(kind="name")
+            key = ktok.text
+            if key not in META_KINDS:
+                self.err(f"no element key {key} "
+                         f"({', '.join(META_KINDS)})", ktok)
+            if key in meta:
+                self.err(f"{key} given twice", ktok)
+            self.take("=")
+            vtok = self.take(kind=META_KINDS[key])
+            if key == "symbol" and not SYMBOL_RE.match(vtok.text):
+                self.err("a symbol is 1-3 chars: a letter or _, then "
+                         "letters, digits or _", vtok)
+            meta[key] = vtok.text
+            if not self.maybe(","):
+                break
+        self.take("]")
+        return meta
 
     def type_(self, void_ok=False):
         tok = self.take(kind="name")
@@ -391,6 +430,14 @@ class Program:
             self.elements[name] = (path, d)
         if first_type + len(self.elements) >= INACCESSIBLE_TYPE:
             raise CompileError("too many element types")
+        symbols = {}                    # unique within the phys; optional
+        for name, (path, d) in sorted(self.elements.items()):
+            sym = d[7].get("symbol")
+            if sym in symbols:
+                raise CompileError(f"{path}:{d[1]}: symbol {sym} is also "
+                                   f"{symbols[sym]}'s")
+            if sym:
+                symbols[sym] = name
         for name, (path, d) in self.elements.items():
             for m, typ, line in d[4]:
                 self.check_type(typ, path, line)
@@ -451,7 +498,7 @@ class Gen:
     def __init__(self, prog, path, elem):
         self.prog, self.path = prog, path
         (_, self.line, self.name, self.num, self.members, methods,
-         self.consts) = elem
+         self.consts, self.meta) = elem
         self.methods = {m[2]: m for m in methods}
         if len(self.methods) != len(methods):
             raise CompileError(f"{path}:{self.line}: two methods with one "
@@ -500,6 +547,7 @@ class Gen:
 
     def compile(self):
         lines = [f"element {self.name} {self.num}"]
+        lines += [f"meta {k} {v}" for k, v in self.meta.items()]
         lines += [member_line(m, t) for m, t, _ in self.members]
         order = ["behave"] + [n for n in self.methods if n != "behave"]
         for name in order:

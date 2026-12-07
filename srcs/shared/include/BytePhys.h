@@ -67,8 +67,20 @@
        u16 first type, u16 type count, then u32 offsets of: code, chunk
        starts (u16 x chunks+1), function chunks (u16 x functions),
        MemberRefs, MemberAts (4 bytes each), type -> entry function
-       (u16 x types, NO_FUNC = none); 3 reserved words, 0.
+       (u16 x types, NO_FUNC = none), type -> symbol (u32 x types,
+       below); 2 reserved words, 0.
      then the code and the tables, each padded to 4 bytes.
+
+   SYMBOLS (BCP_VERSION 2, 2026-12-06).  Each type's slot holds its atom
+   symbol (xulam `element DReg [symbol=DR] {`): 1-3 ASCII chars, a
+   variable name ([A-Za-z_][A-Za-z0-9_]*, case matters), NUL-padded, so
+   byte 3 is always NUL and one u32 compare matches a symbol
+   (symbolWord("DR")).  0 = no symbol: that type has a number only.
+   Symbols are unique within a blob.  typeOfSymbol finds a type.
+
+   APPENDIX.  A .bcp FILE may go on past the header's size: text lines
+   (bcpasm's APPENDIX, names, colors, docs) for host tools only.  It is
+   not part of the blob: the host sends b[0..size) and strips the rest.
 
    verifyBCP(bytes, size) is constexpr (byte reads only), so the
    generated headers static_assert it.  openBCP(bytes, room, view) runs
@@ -264,10 +276,13 @@ namespace MFM {
     /* The BCP blob format (see 'BCP' above). */
     enum : u32 {
       BCP_MAGIC = 0x31504342u,          //< 'B' 'C' 'P' '1', little-endian
-      BCP_VERSION = 1u,                 //< bump on any format change
+      BCP_VERSION = 2u,                 //< bump on any format change
       BCP_HEADER_BYTES = 64u,
       BCP_MAX_BYTES = 0x100000u,        //< 1 MB: more than any EWP L1 left
       NO_FUNC = 0xffffu,                //< a type with no entry function
+      NO_SYMBOL = 0u,                   //< a type with no symbol
+      NO_TYPE = 0xffffu,                //< typeOfSymbol: no such symbol
+      SYMBOL_MAX = 3u,                  //< chars; byte 3 is always NUL
     };
     // header byte offsets
     enum : u32 {
@@ -288,7 +303,9 @@ namespace MFM {
       BCPH_OFF_REFS = 40u,
       BCPH_OFF_ATS = 44u,
       BCPH_OFF_TYPE_FUNC = 48u,
-      BCPH_RESERVED = 52u,              //< 3 words, must be 0
+      BCPH_OFF_SYMBOLS = 52u,           //< u32 x types (v2)
+      BCPH_RESERVED = 56u,              //< 2 words, must be 0
+      BCPH_RESERVED_WORDS = 2u,
     };
     // what verifyBCP reports about the blob itself (its code's problems
     // are reported as the Fault they would cause)
@@ -300,6 +317,7 @@ namespace MFM {
       BCP_BAD_TABLE,                    //< an offset or count out of bounds
       BCP_BAD_LAYOUT,                   //< a member ref or at is invalid
       BCP_BAD_TYPES,                    //< a type names no function
+      BCP_BAD_SYMBOL,                   //< a bad or repeated symbol
     };
 
     constexpr u32 bcpRd16(const u8 * b, u32 i) {
@@ -330,6 +348,7 @@ namespace MFM {
       const U16A * mChunkStart;         //< mChunkCount + 1 entries
       const U16A * mFuncChunk;          //< mFuncCount entries
       const U16A * mTypeFunc;           //< mTypeCount entries
+      const u32 * mSymbols;             //< mTypeCount entries, 0 = none
       Layout mLayout;                   //< for GETM/SETM
       u16 mChunkCount;
       u16 mFuncCount;
@@ -761,6 +780,48 @@ namespace MFM {
       return i < img.mTypeCount ? (u32) img.mTypeFunc[i] : (u32) NO_FUNC;
     }
 
+    /* Can c be char k (0-based) of a symbol? */
+    constexpr bool symbolChar(u32 c, u32 k) {
+      const bool alpha = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+        c == '_';
+      return alpha || (k > 0u && c >= '0' && c <= '9');
+    }
+
+    /* The slot word of symbol s ("DR" -> 'D' | 'R' << 8), or NO_SYMBOL
+       if s is not 1..SYMBOL_MAX symbol chars. */
+    constexpr u32 symbolWord(const char * s) {
+      u32 w = 0u;
+      u32 k = 0u;
+      for (; s[k] != '\0'; ++k) {
+        if (k >= SYMBOL_MAX || !symbolChar((u8) s[k], k)) return NO_SYMBOL;
+        w |= (u32) (u8) s[k] << (8u * k);
+      }
+      return w;
+    }
+
+    /* Is w a valid slot: NO_SYMBOL, or symbol chars then NULs only? */
+    constexpr bool symbolSlotOk(u32 w) {
+      u32 k = 0u;
+      for (; k < 4u && ((w >> (8u * k)) & 0xffu) != 0u; ++k)
+        if (k >= SYMBOL_MAX || !symbolChar((w >> (8u * k)) & 0xffu, k))
+          return false;
+      return (w >> (8u * k)) == 0u;     // k <= SYMBOL_MAX here
+    }
+
+    /* The type whose symbol word is sym, or NO_TYPE. */
+    inline u32 typeOfSymbol(const BCPView & img, u32 sym) {
+      if (sym == NO_SYMBOL) return NO_TYPE;
+      for (u32 i = 0; i < img.mTypeCount; ++i)
+        if (img.mSymbols[i] == sym) return img.mFirstType + i;
+      return NO_TYPE;
+    }
+
+    /* The symbol word of type `type`, or NO_SYMBOL. */
+    inline u32 symbolOf(const BCPView & img, u32 type) {
+      const u32 i = type - img.mFirstType;      // wraps below the first
+      return i < img.mTypeCount ? img.mSymbols[i] : (u32) NO_SYMBOL;
+    }
+
     /* The verifier works on the raw blob, byte by byte (constexpr). */
     struct BCPBytes {
       const u8 * b;
@@ -795,7 +856,8 @@ namespace MFM {
        (format or opcode count), _CHECKSUM, _TABLE (an offset, count or
        chunk start out of bounds), _LAYOUT (a member ref past the ats, an
        at past the state bits or 0 or over 32 bits wide), _TYPES (a type
-       naming no function).  The code, as the Fault it would cause: no
+       naming no function), _SYMBOL (a slot that is no symbol, or one
+       symbol twice).  The code, as the Fault it would cause: no
        chunk or function, chunk starts out of order or a chunk empty or
        over CHUNK_MAX, a function or call naming no function, an unknown
        opcode (BF_OPCODE), an immediate past its chunk's end, a jump
@@ -816,7 +878,7 @@ namespace MFM {
       if (bcpRd32(b, BCPH_SIZE) != size) return BCP_BAD_SIZE;
       if (bcpRd32(b, BCPH_CHECKSUM) != bcpChecksum(b, size))
         return BCP_BAD_CHECKSUM;
-      for (u32 r = 0; r < 3u; ++r)
+      for (u32 r = 0; r < BCPH_RESERVED_WORDS; ++r)
         if (bcpRd32(b, BCPH_RESERVED + 4u * r) != 0u) return BCP_BAD_TABLE;
       const u32 chunks = bcpRd16(b, BCPH_CHUNKS);
       const u32 funcs = bcpRd16(b, BCPH_FUNCS);
@@ -829,13 +891,21 @@ namespace MFM {
       const u32 orefs = bcpRd32(b, BCPH_OFF_REFS);
       const u32 oats = bcpRd32(b, BCPH_OFF_ATS);
       const u32 otypes = bcpRd32(b, BCPH_OFF_TYPE_FUNC);
+      const u32 osyms = bcpRd32(b, BCPH_OFF_SYMBOLS);
       if (chunks == 0u || funcs == 0u) return BF_PC;
       if (!bcpTableOk(ostarts, chunks + 1u, 2u, size) ||
           !bcpTableOk(ofuncs, funcs, 2u, size) ||
           !bcpTableOk(orefs, nrefs, 4u, size) ||
           !bcpTableOk(oats, nats, 4u, size) ||
-          !bcpTableOk(otypes, ntypes, 2u, size))
+          !bcpTableOk(otypes, ntypes, 2u, size) ||
+          !bcpTableOk(osyms, ntypes, 4u, size))
         return BCP_BAD_TABLE;
+      for (u32 t = 0; t < ntypes; ++t) {
+        const u32 s = bcpRd32(b, osyms + 4u * t);
+        if (!symbolSlotOk(s)) return BCP_BAD_SYMBOL;
+        for (u32 u = 0; s != NO_SYMBOL && u < t; ++u)
+          if (bcpRd32(b, osyms + 4u * u) == s) return BCP_BAD_SYMBOL;
+      }
       const BCPBytes x{b, ocode, ostarts};
       if (!bcpTableOk(ocode, x.start(chunks), 1u, size))
         return BCP_BAD_TABLE;
@@ -911,6 +981,7 @@ namespace MFM {
       v.mChunkStart = (const U16A *) (b + bcpRd32(b, BCPH_OFF_CHUNK_START));
       v.mFuncChunk = (const U16A *) (b + bcpRd32(b, BCPH_OFF_FUNC_CHUNK));
       v.mTypeFunc = (const U16A *) (b + bcpRd32(b, BCPH_OFF_TYPE_FUNC));
+      v.mSymbols = (const u32 *) (b + bcpRd32(b, BCPH_OFF_SYMBOLS));
       v.mLayout.mRefs = (const MemberRef *) (b + bcpRd32(b, BCPH_OFF_REFS));
       v.mLayout.mRefCount = (u16) bcpRd16(b, BCPH_REFS);
       v.mLayout.mAts = (const MemberAt *) (b + bcpRd32(b, BCPH_OFF_ATS));

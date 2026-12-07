@@ -7,6 +7,7 @@ import os
 import re
 from functools import partial
 
+import bcpfile
 from cmdutil import kw
 from machine_util import EW_TILE_RADIUS
 
@@ -52,6 +53,16 @@ def c_autoseed(ctx, a):
 
 def c_physics(ctx, a):
     m = ctx.m
+    if a and a[0] == "types":
+        name = a[1] if len(a) > 1 else m.physics
+        if not name:
+            return ("physics types: no phys chosen; give a NAME or a path "
+                    "(the compiled-in one is not a file)")
+        path = m.find_physics(name)
+        try:
+            return bcpfile.types_report(path)
+        except (OSError, ValueError) as e:
+            return f"physics types: {e}"
     if a:
         if m.inited and m.steps() and any(p >= m.M.Step.HAS_T6_CODE_DEPLOYED
                                           for _c, p in m.steps()):
@@ -318,7 +329,9 @@ def register(ctx):
         "physics [NAME|none]: the phys to load (NAME.bcp in the bindirs, as "
         "the cross build writes it, or a path) for images whose config "
         "says physics = true; none = their "
-        "compiled-in one (before 'start')")
+        "compiled-in one (before 'start').  physics types [NAME|PATH]: "
+        "its atom types: number, symbol, name (and color, doc), read from "
+        "the .bcp file (default: the chosen phys)")
     sh.command("clock", partial(c_clock, ctx),
         "clock [busy|idle]: show each chip's AI clock (sysfs); busy = every "
         "chip to the firmware fmax (arcclk --busy, firmware limits stay, "

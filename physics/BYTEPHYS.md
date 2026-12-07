@@ -139,16 +139,40 @@ byte offset from the blob's start):
 | bytes | field |
 |---|---|
 | 0 | magic 'BCP1' |
-| 4, 6 | u16 BCP_VERSION (1), u16 OP_COUNT |
+| 4, 6 | u16 BCP_VERSION (2 since 2026-12-06; 1 had no symbols), u16 OP_COUNT |
 | 8 | u32 total size, a multiple of 4 |
 | 12 | u32 checksum: FNV-1a over the blob, these 4 bytes read as 0 |
 | 16..27 | u16 counts: chunks, functions, member refs, member ats, first type, types |
 | 28..51 | u32 offsets: code, chunk starts (u16 x chunks+1), function chunks (u16 x functions), MemberRefs, MemberAts (4 bytes each), type -> entry function (u16 x types, 0xffff = none) |
-| 52..63 | reserved, 0 |
+| 52 | u32 offset: type -> atom symbol (u32 x types, 0 = none) |
+| 56..63 | reserved, 0 |
 | 64.. | the code, then the tables |
 
+**Atom symbols** (BytePhys.h 'SYMBOLS', 2026-12-06).  A type's symbol
+slot holds 1-3 ASCII chars, a variable name ([A-Za-z_][A-Za-z0-9_]*,
+case matters), NUL-padded: byte 3 is always NUL, so one u32 compare
+matches a symbol and a slot also reads as a C string.  Slot 0 = no
+symbol: the type has a number only (fine: template-made families need
+not be named).  Symbols are unique within a blob.  From xulam's
+`element DReg [symbol=DR] {` (section 13).  `symbolWord("DR")`,
+`typeOfSymbol(view, word)`, `symbolOf(view, type)`; the generated
+header has `BP_SYMBOL_<ELEMENT>`.  Costs 4 bytes of L1 per type.
+
+**The appendix.**  A .bcp FILE is the blob, then text lines for host
+tools only, never sent to L1 (T6Image::attachPhysics and the mock send
+b[0..size), size from the header; stripping is truncating the file):
+
+    BCP-APPENDIX 1 checksum=0xb59fb8e2
+    type 9 name=DReg symbol=DR
+    type 11 name=TWindow symbol=TW color=0xff8888 doc="window"
+
+The first line carries the blob's checksum, so a reader ignores an
+appendix from another blob.  Values are words or "quoted" strings (JSON
+escapes).  `physics types [NAME|PATH]` (mfmxctl, EWD/bcpfile.py) prints
+it with the symbol table: number, symbol, name, color, doc.
+
 `verifyBCP(bytes, size)` checks the header (BCP_BAD_SIZE, _MAGIC,
-_VERSION, _CHECKSUM, _TABLE, _LAYOUT, _TYPES) and then the code exactly
+_VERSION, _CHECKSUM, _TABLE, _LAYOUT, _TYPES, _SYMBOL) and then the code exactly
 as before (reporting the Fault a bad instruction would cause); it reads
 bytes only, so it is constexpr and every generated header
 static_asserts it.  `openBCP(bytes, room, view)` runs it again and fills
@@ -639,6 +663,15 @@ attack the second.
 
 ## 12. Change log
 
+- **Atom symbols and the appendix (2026-12-06, Liv's design):**
+  BCP_VERSION 2: header word 52 (a reserved word before) points at a
+  u32-per-type symbol table, checked by verifyBCP (BCP_BAD_SYMBOL);
+  xulam's `[symbol=.., color=.., doc=".."]` block; the .bcp file gains
+  a text appendix after the blob that the host strips; `physics types`.
+  Section 3 'Atom symbols', section 13 'Element metadata'.  Tests:
+  bytephys_test testSymbols, symbols_test.py.  A v1 .bcp is refused
+  (rebuild: the cross build makes every .bcp).  Not yet run on the QB.
+
 - **64 dispatch slots (2026-12-05, Liv, aed3cd1):** `OPS_SLOTS` 32 ->
   64: the opcode byte is masked to 6 bits, slots 32..63 fault
   BF_OPCODE, room for 32 more opcodes; mOps grows by 128 bytes of hart
@@ -929,6 +962,18 @@ element BFB4 {                      // bfb4.ulam (type number assigned)
 constants, members, methods }`.  Members are `Unsigned(n)` (1..32),
 `Unsigned` (32), `Bool` (1 bit) or a quark; they pack as in section 5.
 `constant Unsigned cNAME = 21;` is inlined.
+
+**Element metadata** (2026-12-06, Liv): an optional block after the
+name, `element DReg [symbol=DR, color=0xff8888, doc="TEXT"] {`.
+`symbol` (1-3 chars, a letter or _ then letters, digits or _; case
+matters; unique within the phys) goes into the blob's symbol table,
+the only key that reaches L1 (section 3 'Atom symbols'); an element
+without one has a number only, with no default from its name (unlike
+ulam's two letters).  `color` (a number) and `doc` (a string) go to the
+.bcp file's appendix.  Any other key, or one given twice, is an error.
+New keys go in META_KINDS (xulam.py) and META_KEYS (bcpasm.py), which
+writes them to the .bp as `meta KEY VALUE` lines after the element
+line.  Today: dreg's DReg and Res are DR and Re; bfb has no symbols.
 
 **Type numbers:** as in culam, the compiler assigns them, which is why
 a whole physics compiles at once (every `is TYPE` and every table then

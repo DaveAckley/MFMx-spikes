@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""bcpfile.py -- read a .bcp file on the host: the blob's header and its
+type tables (entry functions, atom symbols), plus the file's appendix
+(names, colors, docs).  The format is srcs/shared/include/BytePhys.h
+'BCP', 'SYMBOLS' and 'APPENDIX'; physics/bcpasm/bcpasm.py writes it.
+Used by `physics types` (cmd_machine.py).  Reads only: the EWP's own
+check is verifyBCP, run host side by T6Image::attachPhysics."""
+
+import json
+import re
+
+MAGIC = 0x31504342              # 'BCP1'
+HEADER = 64
+NO_FUNC = 0xffff
+APPENDIX_HEAD = re.compile(r"BCP-APPENDIX 1 checksum=(0x[0-9a-fA-F]+)$")
+APPENDIX_TYPE = re.compile(r"type (\d+) (.*)$")
+KEYVAL = re.compile(r'(\w+)=("(?:[^"\\]|\\.)*"|\S+)')
+
+
+def rd16(b, i):
+    return int.from_bytes(b[i:i + 2], "little")
+
+
+def rd32(b, i):
+    return int.from_bytes(b[i:i + 4], "little")
+
+
+def symbol_text(w):
+    """A slot word -> its symbol ('' for none)."""
+    return w.to_bytes(4, "little").split(b"\0")[0].decode("ascii", "replace")
+
+
+def read(path):
+    """-> {path, size, version, checksum, first, types: [{type, symbol,
+    func, name, color, doc}], note}.  Raises ValueError if it is no BCP
+    file."""
+    b = open(path, "rb").read()
+    if len(b) < HEADER or rd32(b, 0) != MAGIC:
+        raise ValueError(f"{path}: not a BCP file")
+    size = rd32(b, 8)
+    if not HEADER <= size <= len(b):
+        raise ValueError(f"{path}: header size {size}, file {len(b)} bytes")
+    version = rd16(b, 4)
+    first = rd16(b, 24)
+    ntypes = rd16(b, 26)
+    otf = rd32(b, 48)
+    osym = rd32(b, 52) if version >= 2 else 0
+    out = {"path": path, "size": size, "version": version,
+           "checksum": rd32(b, 12), "first": first, "types": [], "note": ""}
+    for i in range(ntypes):
+        f = rd16(b, otf + 2 * i)
+        out["types"].append({
+            "type": first + i,
+            "symbol": symbol_text(rd32(b, osym + 4 * i)) if osym else "",
+            "func": None if f == NO_FUNC else f,
+            "name": "", "color": "", "doc": ""})
+    if version < 2:
+        out["note"] = f"BCP v{version}: no symbol table"
+    _appendix(b[size:], out)
+    return out
+
+
+def _appendix(text, out):
+    """Merge the appendix's names, colors and docs into out['types']."""
+    if not text:
+        out["note"] = out["note"] or "no appendix (no names)"
+        return
+    lines = text.decode("ascii", "replace").splitlines()
+    m = APPENDIX_HEAD.match(lines[0]) if lines else None
+    if not m:
+        out["note"] = "appendix not understood (ignored)"
+        return
+    if int(m.group(1), 16) != out["checksum"]:
+        out["note"] = "appendix is for another blob (ignored)"
+        return
+    by_type = {t["type"]: t for t in out["types"]}
+    for line in lines[1:]:
+        tm = APPENDIX_TYPE.match(line)
+        if not tm or int(tm.group(1)) not in by_type:
+            continue
+        t = by_type[int(tm.group(1))]
+        for key, val in KEYVAL.findall(tm.group(2)):
+            if val.startswith('"'):
+                val = json.loads(val)
+            if key in ("name", "color", "doc"):
+                t[key] = val
+
+
+def types_report(path):
+    """`physics types`: one line per type."""
+    p = read(path)
+    head = (f"physics types: {p['path']}: BCP v{p['version']}, "
+            f"{p['size']} bytes, checksum 0x{p['checksum']:08x}, "
+            f"{len(p['types'])} types from {p['first']}")
+    if p["note"]:
+        head += f" ({p['note']})"
+    out = [head]
+    for t in p["types"]:
+        line = f"  {t['type']:4d}  {t['symbol'] or '-':3s}  {t['name']}"
+        if t["func"] is None:
+            line += " (no behave)"
+        if t["color"]:
+            line += f"  color={t['color']}"
+        if t["doc"]:
+            line += f"  doc={json.dumps(t['doc'])}"
+        out.append(line.rstrip())
+    return "\n".join(out)

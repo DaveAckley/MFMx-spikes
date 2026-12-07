@@ -27,9 +27,20 @@ Declarations (global: every .bp file sees every other file's):
     bool NAME               a 1-bit member
     QUARKNAME NAME          a member that is a whole quark
 
+    meta KEY VALUE          element metadata (xulam's [key=value, ...]),
+                            right after the element line:
+                            symbol NAME (1-3 chars, [A-Za-z_][A-Za-z0-9_]*,
+                            unique; into the blob's symbol table), color
+                            N, doc "TEXT" (into the file's appendix only)
+
 Members pack in order from state bit 0 (BytePhys.h: bits 0..31 are
 mStg[0], 32..63 mStg[1], 64..79 mData0); an element must fit in 80 bits.
-A declaration ends at the first line that is not a member line.
+A declaration ends at the first line that is not a member or meta line.
+
+The .bcp FILE is the blob, then an APPENDIX the host strips (BytePhys.h
+'APPENDIX'): text lines, the first `BCP-APPENDIX 1 checksum=0x...` (the
+blob's), then one per element type, `type N name=NAME` and its meta
+keys as key=value (doc as a "quoted" string).
 
 Frames and calls:
 
@@ -105,6 +116,17 @@ def strip(raw):
     return raw.split(";")[0].strip()
 
 
+META_KEYS = ("symbol", "color", "doc")
+SYMBOL_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,2}$")   # BytePhys.h SYMBOLS
+META_LINE = re.compile(r'\s*meta\s+(\w+)\s+("(?:[^"\\\n]|\\.)*"|[^\s;"]+)'
+                       r'\s*(?:;.*)?$')
+
+
+def symbol_word(sym):
+    """BytePhys.h symbolWord: chars little-endian, NUL-padded."""
+    return int.from_bytes(sym.encode("ascii").ljust(4, b"\0"), "little")
+
+
 class Decls:
     """Every quark and element declared in a set of .bp files, plus the
     member ids handed out to getm/setm paths (in first-use order)."""
@@ -112,6 +134,7 @@ class Decls:
     def __init__(self):
         self.quarks = {}        # name -> [(member, kind, bits|quark)]
         self.elements = {}      # name -> (type, [(member, kind, arg)])
+        self.meta = {}          # element name -> {key: value text}
         self.where = {}         # name -> "file:line"
         self.ids = {}           # path -> member id
         self.ats = []           # per id: [(type, pos, len)]
@@ -121,11 +144,16 @@ class Decls:
         [(line number, text)]."""
         rest = []
         cur = None              # member list being filled
+        elem = None             # the element being declared, for meta
         for n, raw in enumerate(open(path), 1):
             s = strip(raw)
             if not s:
                 continue
             w = s.split()
+            if w[0] == "meta":
+                self._meta(path, n, raw, elem if cur is not None else None)
+                continue
+            elem = None
             if w[0] in ("quark", "element"):
                 want = 2 if w[0] == "quark" else 3
                 if len(w) != want:
@@ -144,12 +172,51 @@ class Decls:
                     if not 0 < t < (1 << 15):
                         raise SystemExit(f"{path}:{n}: bad type {t}")
                     self.elements[name] = (t, cur)
+                    self.meta[name] = {}
+                    elem = name
                 continue
             if cur is not None and self._member(path, n, w, cur):
                 continue
             cur = None
             rest.append((n, s))
         return rest
+
+    def _meta(self, path, n, raw, elem):
+        """A `meta KEY VALUE` line of element elem (None: misplaced)."""
+        if elem is None:
+            raise SystemExit(f"{path}:{n}: meta outside an element "
+                             f"declaration")
+        m = META_LINE.match(raw)
+        if not m:
+            raise SystemExit(f'{path}:{n}: meta KEY VALUE (a word, or a '
+                             f'"string")')
+        key, val = m.group(1), m.group(2)
+        if not val.isascii():
+            raise SystemExit(f"{path}:{n}: meta {key}: ASCII only")
+        if key not in META_KEYS:
+            raise SystemExit(f"{path}:{n}: meta: no key {key} "
+                             f"({', '.join(META_KEYS)})")
+        if key in self.meta[elem]:
+            raise SystemExit(f"{path}:{n}: meta {key} twice for {elem}")
+        if key == "symbol" and not SYMBOL_RE.match(val):
+            raise SystemExit(f"{path}:{n}: symbol {val}: 1-3 chars, a "
+                             f"letter or _ then letters, digits or _")
+        if key == "color":
+            try:
+                if not 0 <= int(val, 0) < 1 << 32:
+                    raise ValueError
+            except ValueError:
+                raise SystemExit(f"{path}:{n}: color {val}: a number "
+                                 f"(0xRRGGBB)")
+        if key == "doc" and not val.startswith('"'):
+            raise SystemExit(f'{path}:{n}: doc takes a "string"')
+        self.meta[elem][key] = val
+
+    def symbols(self):
+        """{type: symbol} of the elements that have one."""
+        return {t: self.meta[name]["symbol"]
+                for name, (t, _) in self.elements.items()
+                if "symbol" in self.meta[name]}
 
     def _member(self, path, n, w, cur):
         """Add a member line to cur; False if w is not a member line."""
@@ -189,6 +256,15 @@ class Decls:
         types = [t for t, _ in self.elements.values()]
         if len(set(types)) != len(types):
             raise SystemExit("bcpasm: two elements share a type number")
+        seen = {}
+        for name in self.elements:
+            sym = self.meta[name].get("symbol")
+            if sym in seen:
+                raise SystemExit(f"{self.where[name]}: symbol {sym} is "
+                                 f"{seen[sym]}'s too (symbols are unique "
+                                 f"within a phys)")
+            if sym:
+                seen[sym] = name
         for q in self.quarks:
             self.size(q)
 
@@ -547,7 +623,7 @@ def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx):
 
 NO_FUNC = 0xffff
 BCP_MAGIC = b"BCP1"
-BCP_VERSION = 1            # BytePhys.h BCP_VERSION (verifyBCP checks it)
+BCP_VERSION = 2            # BytePhys.h BCP_VERSION (verifyBCP checks it)
 BCP_HEADER_BYTES = 64
 
 
@@ -566,9 +642,11 @@ def bcp_checksum(blob):
     return h
 
 
-def pack_bcp(code, cstarts, fchunks, refs, ats, first, tfunc, opcount):
+def pack_bcp(code, cstarts, fchunks, refs, ats, first, tfunc, opcount,
+             syms=None):
     """One BCP blob (BytePhys.h 'BCP'): header, then the code and the
-    tables, each padded to 4 bytes."""
+    tables, each padded to 4 bytes.  syms: a symbol word per type
+    (default none)."""
     import struct
     body = bytearray()
     offs = []
@@ -584,22 +662,38 @@ def pack_bcp(code, cstarts, fchunks, refs, ats, first, tfunc, opcount):
     table(b"".join(struct.pack("<HH", a, n) for a, n in refs))
     table(b"".join(struct.pack("<HBB", t, p, n) for t, p, n in ats))
     table(struct.pack(f"<{len(tfunc)}H", *tfunc))
+    syms = syms or [0] * len(tfunc)
+    table(struct.pack(f"<{len(syms)}I", *syms))
     size = BCP_HEADER_BYTES + len(body)
     hdr = BCP_MAGIC + struct.pack(
-        "<HHII6H6I3I", BCP_VERSION, opcount, size, 0,
+        "<HHII6H7I2I", BCP_VERSION, opcount, size, 0,
         len(cstarts) - 1, len(fchunks), len(refs), len(ats), first,
-        len(tfunc), *offs, 0, 0, 0)
+        len(tfunc), *offs, 0, 0)
     assert len(hdr) == BCP_HEADER_BYTES
     blob = bytearray(hdr + body)
     blob[12:16] = struct.pack("<I", bcp_checksum(blob))
     return bytes(blob)
 
 
+def appendix(blob, decls):
+    """The text after the blob in a .bcp file (see the module doc)."""
+    csum = int.from_bytes(blob[12:16], "little")
+    out = [f"BCP-APPENDIX 1 checksum=0x{csum:08x}"]
+    for name, (t, _) in sorted(decls.elements.items(),
+                               key=lambda e: e[1][0]):
+        meta = decls.meta[name]
+        keys = [k for k in META_KEYS if k in meta]
+        out.append(" ".join([f"type {t} name={name}"] +
+                            [f"{k}={meta[k]}" for k in keys]))
+    return ("\n".join(out) + "\n").encode("ascii")
+
+
 def render(progs, decls, header, phys, inner=None, image=None):
     """progs: [(name, entry function)]; image: assemble_image's (code,
     chunk starts, functions, listing) or None; header: the output file
     name; phys: the phys it comes from; inner: a namespace nested in
-    BytePhys.  -> (header text, .bcp blob or None)."""
+    BytePhys.  -> (header text, .bcp file bytes or None: the blob, then
+    its appendix)."""
     blob = None
     out = ["#pragma once  /* -*- C++ -*- */",
            f"/* {header} -- GENERATED by physics/build.py (bcpasm) from",
@@ -614,6 +708,14 @@ def render(progs, decls, header, phys, inner=None, image=None):
     out.append("")
     for name, (t, _) in decls.elements.items():
         out.append(f"    static constexpr u16 BP_TYPE_{name.upper()} = {t}u;")
+    symbols = decls.symbols()
+    if symbols:
+        out.append("")
+    for name, (t, _) in decls.elements.items():
+        if t in symbols:
+            out.append(f"    static constexpr u32 BP_SYMBOL_{name.upper()} = "
+                       f"0x{symbol_word(symbols[t]):08x}u;  "
+                       f"// \"{symbols[t]}\"")
     out.append("")
     for line in decls.describe():
         out.append(f"    // {line}")
@@ -648,8 +750,10 @@ def render(progs, decls, header, phys, inner=None, image=None):
     out.append("    };")
     if image is not None:
         code, cstarts, funcs, _ = image
+        syms = [symbol_word(symbols[t]) if t in symbols else 0
+                for t in range(first, first + count)]
         blob = pack_bcp(code, cstarts, [ch for _, ch in funcs], refs, ats,
-                        first, tfunc, ops_count())
+                        first, tfunc, ops_count(), syms)
         out.append("")
         out.append(f"    // one image: {len(code)} bytes of code, "
                    f"{len(cstarts) - 1} chunks, {len(funcs)} functions; "
@@ -672,6 +776,8 @@ def render(progs, decls, header, phys, inner=None, image=None):
     if inner:
         out.append("  }")
     out += ["  }", "}", ""]
+    if blob is not None:
+        blob += appendix(blob, decls)
     return "\n".join(out), blob
 
 

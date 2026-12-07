@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // res.ulam -- Res in xulam: wanders into empty sites, as native
 // PHY_RES (ewp Physics.cpp).  DReg (dreg.ulam) makes them.
-element Res {
+element Res [symbol=Re] {
   Void behave() {
     Unsigned n = random.between(1, 4);
     if (ew[n] is Empty) {

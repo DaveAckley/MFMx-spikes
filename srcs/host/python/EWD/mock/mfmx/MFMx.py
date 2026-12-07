@@ -254,6 +254,9 @@ class T6Image:
             blob = open(path, "rb").read()
         except OSError:
             return f"cannot open {path}"
+        size = int.from_bytes(blob[8:12], "little") if len(blob) >= 64 else 0
+        if 64 <= size < len(blob):
+            blob = blob[:size]          # the appendix stays on the host
         if len(blob) < 64 or len(blob) % 4:
             return f"{path}: {len(blob)} bytes, not a BCP blob"
         rd = lambda i: int.from_bytes(blob[i:i + 4], "little")

@@ -11,6 +11,17 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-06  Atom symbols in L1, metadata in a strippable appendix
+
+- Liv's design: xulam `element DReg [symbol=DR, color=.., doc=".."] {`;
+  symbols 1-3 chars, variable-name rules, case sensitive, unique,
+  optional (no default from the name).  BCP_VERSION 2 carries a u32
+  per type symbol table (verifyBCP checks it); color and doc go to a
+  text appendix after the blob that the host strips.  `physics types`
+  lists them.  dreg is DR / Re.  Native tests 29/29 (new: testSymbols,
+  symbols_test), selftest 52/52, EWP cross build links.  Not yet on
+  the QB.  Next uses: OPEN_ISSUES 'ATOM SYMBOLS, NEXT USES'.
+
 ## 2026-12-06  AI clock 1350 MHz in MFMx runs (ERISC_NOTES 9.23)
 
 - The QB's firmware 18.8 has no host fmax cap (0x23 is unknown, came in
