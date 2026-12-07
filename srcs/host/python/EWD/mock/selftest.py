@@ -362,8 +362,21 @@ def scenario_wait_typed_input():
           "already waiting" in out and "hi" in out and rc == 0 and dt < 20,
           f"dt={dt:.1f}\n{out[-400:]}")
     rc, out, dt = run_pty([(1.0, "wait 3\n"), (1.0, "echo hi\n")])
-    check("wait-input: the wait prompt shows during a wait (tty)",
-          out.count("mfmx-waiting> ") >= 2 and "hi" in out, out[-400:])
+    import re
+    left = [int(n) for n in re.findall(r"mfmx-waiting (\d+)s> ", out)]
+    # the prompt says the wait's time left (Liv 2026-12-07), counting down
+    check("wait-input: the wait prompt shows the time left (tty)",
+          len(left) >= 2 and left[0] == 3 and left[-1] < left[0]
+          and "hi" in out, out[-400:])
+    sys.path.insert(0, EWD)
+    from shell import Shell
+    sh = Shell(fd=os.open(os.devnull, os.O_RDONLY),
+               out=open(os.devnull, "w"))
+    got = [sh.wait_prompt_left(s) for s in (0.2, 45, 2000, 3725, -1)]
+    check("wait-input: time left as 45s, 33:20, 1:02:05",
+          got == ["mfmx-waiting 1s> ", "mfmx-waiting 45s> ",
+                  "mfmx-waiting 33:20> ", "mfmx-waiting 1:02:05> ",
+                  "mfmx-waiting 0s> "], str(got))
     # piped input is all buffered at once: wait must NOT run the rest early
     t0 = time.monotonic()
     rc, out = run("wait 3\necho AFTER\nquit\n")

@@ -85,7 +85,9 @@ class Shell:
                      maxargs=3)
         self.command("wait", self._cmd_wait,
                      "wait SECS: let ticks run for SECS; on a terminal, lines "
-                     "typed meanwhile run (so 'quit' ends the wait)", maxargs=1)
+                     "typed meanwhile run (so 'quit' ends the wait), and the "
+                     "prompt shows the time left (mfmx-waiting 33:20>)",
+                     maxargs=1)
         self.command("source", self._cmd_source,
                      "source FILE: run the commands in FILE as if typed (comments with #)",
                      maxargs=1)
@@ -187,7 +189,7 @@ class Shell:
             if poll_input:
                 if not self._prompt_up:
                     # say() or a typed command took the prompt away
-                    self.out.write(self.wait_prompt)
+                    self.out.write(self.wait_prompt_left(end - self.clock()))
                     self.out.flush()
                     self._prompt_up = True
                 self._run_typed()
@@ -201,6 +203,20 @@ class Shell:
                 self._fill(nap)
             else:
                 self._idle(nap)
+
+    def wait_prompt_left(self, left):
+        """The waiting prompt with the wait's time left (Liv 2026-12-07):
+        'mfmx-waiting 45s> ', '33:20', '1:02:05'.  It is redrawn whenever
+        output moves it, so it stays current while the cycle prints;
+        with no output it waits for the next line."""
+        s = max(0, int(left + 0.999))         # round up: 0 only at the end
+        h, m, sec = s // 3600, s // 60 % 60, s % 60
+        when = (f"{h}:{m:02d}:{sec:02d}" if h
+                else f"{m}:{sec:02d}" if m else f"{sec}s")
+        p = self.wait_prompt
+        if p.endswith("> "):
+            return f"{p[:-2]} {when}> "
+        return p
 
     def _run_typed(self):
         """Execute the complete lines already read from stdin."""
