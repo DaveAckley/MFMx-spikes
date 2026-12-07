@@ -11,6 +11,23 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  `start` says each step as it happens; no NUL in host lines
+
+- `start` collected its report and printed it when done, while the C++
+  host's lines and hub init marks print live: the console showed `the
+  fleet is operational` and init marks BEFORE `clock busy` and
+  `eth-seams up` (Liv, a 20261207 run), though the real order was
+  right.  Now each line is said as it happens
+  (machine_boot.SaidAsItGoes), so the console order is the real one
+  and a start that hangs shows how far it got.  Selftest
+  normal_cycle checks the order.
+- A NUL (`^@`) and a run-on line at `ALL HBMAGIC+ IS GOOD`, every
+  start: BHLog::vprintf formatted into 1 KB and on overflow sent all
+  1024 bytes, the NUL included and no newline.  The init-time
+  HostBlock dump `(x,y)HB<...>` (up to ~2000 chars) overflowed.  Now
+  4 KB, and a cut line ends ` ...\n` with no NUL.  Syntax-checked
+  here; first compiled by the QB build.
+
 ## 2026-12-07  Trouble as records (TROUBLE in misc/mfmxctl-TROUBLE.mfmk)
 
 - The code that sees trouble says so: Machine.trouble writes a TROUBLE

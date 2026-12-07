@@ -55,11 +55,24 @@ namespace MFM {
 
     if (!wantsTag(tag)) return;
     //Eprintf("vprintf11 (%u) POST wantsTag\n",getThrId());
-    const u32 BUF_SIZ = 1024u;
+    // 4 KB: CodeManager's init-time HostBlock dump, `(x,y)HB<...>`, is
+    // up to 1000 u16 words (2000 chars) plus the prefix; 1 KB cut it
+    const u32 BUF_SIZ = 4096u;
     char buf[BUF_SIZ];
     int n = snprintf(buf, BUF_SIZ, "(%d)", getThrId());
     n += vsnprintf(buf+n, BUF_SIZ-n, fmt, va);
-    if (n > BUF_SIZ) n = BUF_SIZ;
+    if (n < 0) return;
+    if ((u32) n >= BUF_SIZ) {
+      // Cut: vsnprintf kept BUF_SIZ-1 chars and a NUL.  Sending the NUL
+      // (n was clamped to BUF_SIZ) showed as ^@ with no newline, so the
+      // next host line ran on (Liv 2026-12-07, at ALL HBMAGIC+ IS
+      // GOOD).  Send no NUL, and end with " ...\n" so a cut is plain.
+      static const char CUT[] = " ...\n";
+      const u32 cutlen = sizeof(CUT) - 1u;
+      for (u32 i = 0u; i < cutlen; ++i)
+        buf[BUF_SIZ - 1u - cutlen + i] = CUT[i];
+      n = BUF_SIZ - 1u;
+    }
     //Eprintf("vprintf12 (%u) PRE handle {%s}\n",getThrId(),buf);
     handle(tag,(const u8*) buf,n);
     //Eprintf("vprintf13 (%u) POST handle OUT {%s}\n",getThrId(),buf);

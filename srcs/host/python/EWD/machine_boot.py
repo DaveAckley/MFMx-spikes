@@ -12,6 +12,29 @@ PHYS_EXT = ".phys"             # a phys's file (xulam's PHYS_EXT; .bcp before
                                # 2026-12-07)
 
 
+class SaidAsItGoes(list):
+    """A report list that says each line the moment it is added, so a
+    long step's console shows how far it got and in what order next to
+    the C++ host's live lines (Liv 2026-12-07: `start` printed its
+    whole report at the end, after the hubs' init marks)."""
+
+    def __init__(self, say):
+        super().__init__()
+        self.say = say
+
+    def append(self, line):
+        if line:
+            self.say(line)
+        super().append(line)
+
+    def extend(self, lines):
+        for line in lines:
+            self.append(line)
+        return self
+
+    __iadd__ = extend
+
+
 class BootMixin:
     """Machine methods: boot and lifecycle."""
 
@@ -396,7 +419,7 @@ class BootMixin:
         HOLD_AT_BIRTH phase and go straight to NEW_LEADER."""
         self.need_booted()
         self.hold_settled = False
-        out = []
+        out = SaidAsItGoes(self.say)       # each line said as it happens
         # the run's AI clock goes up first (busy by default since
         # 2026-12-06; `clock idle` or --clock idle keeps 800); a failure
         # raises with every chip released, before anything is deployed
@@ -490,7 +513,7 @@ class BootMixin:
                            f"(expected {self.t6s}/chip); NOT re-firing it, "
                            "cycle will begin at NEW_LEADER and name any laggards")
         out.append(self.write_pkts())
-        return "\n".join(out)
+        return ""                          # all of it said already
 
     def consume_hold_settled(self):
         """Return True (once) if start() pre-settled HOLD_AT_BIRTH; clear the flag."""

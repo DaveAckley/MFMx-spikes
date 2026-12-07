@@ -64,6 +64,22 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Bugs
 
+- SEAM SMOKE TEST FAILED ON ONE LINK (20261207-095627, 93cee52): the
+  preflight had all 32 link ends Up in 5.0 s, then `start`'s bring-up
+  failed: `bh2:eth7: smoke packet never arrived (RX sequence did not
+  advance) toward bh3:eth7`.  First time seen in any console we have;
+  every earlier bring-up passed the queue-2 smoke test.  Handled
+  cleanly (T6s not released, no link left up, clock idled; runsum's
+  first real TROUBLE record).  Watch: rerun; if bh2:eth7 <-> bh3:eth7
+  fails again, suspect that port or cable.  Idea if it recurs only
+  now and then: retry the bring-up once on a smoke failure, as the
+  preflight already retries link training.
+- runsum says `decay: NOT SET (the default autoseed type applies, not
+  4)` for a run with no `seeding type:` line (20261207-095627: `start`
+  failed before it printed one).  Since 7a0b1fa there is no default
+  autoseed type; the fallback (COMPAT(no-seeding-line)) should say
+  only that the run printed no seeding line.
+
 - WHOLE-CHIP EWP ACKS LOST, FOURTH CASE: THE LAST WORD (20261205-122746,
   ce938b7; snapshot copied while the run was still going).  Bolt #2008
   RUN_EVENTS(1004) timed out: chips 1-3 140/140, chip 0 35/140, all 35

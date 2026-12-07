@@ -88,6 +88,15 @@ def scenario_normal_cycle():
     want = {"fire": "non-blocking firePHASER available",
             "async": "async bolt API"}[DEFAULT_API]
     check(f"normal: {DEFAULT_API} bolt API detected", want in out, out[:800])
+    # 'start' says each step as it happens (Liv 2026-12-07: its report
+    # came all at once at the end, after the hubs' init lines), so the
+    # deploy and seeding lines come BEFORE the HOLD_AT_BIRTH firing,
+    # which was always said live
+    fire = out.find("start: firing HOLD_AT_BIRTH")
+    check("normal: start says each step as it happens",
+          0 < out.find("seeding type:") < out.find("bh0 -> HAS_T6_CODE_DEPLOYED")
+          < fire and out.find("HOLD_AT_BIRTH ack wait") > fire,
+          out[:1500])
 
 
 def scenario_lamers_timeout():
