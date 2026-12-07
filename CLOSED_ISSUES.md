@@ -11,6 +11,18 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  config/default10.dtoml: four cards by default
+
+- Liv: a layout mixes the cell layout (2x2 won; it should be stiff)
+  and the card layout, and a bare `boot` silently ran the one-card
+  ewpandhub.  New default config default10.dtoml: only seam4 (all four
+  cards, 2x2 EWP/HUB cells), every unused stanza commented out.
+  nu1012.dtoml keeps the other layouts (--config ... --layout NAME).
+  `--layout seam4` still works.  The mock scenarios stay on nu1012's
+  one card; selftest defaults checks the new default.  56/56.
+  Not built: a `layout` command (it could only act before configure,
+  so never after --boot).
+
 ## 2026-12-07  Bare-session defaults; xulam warns on types below 7
 
 - Liv's first session without experiment.cmd (20261207-002824):

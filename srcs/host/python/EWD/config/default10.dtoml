@@ -1,0 +1,77 @@
+# -*- mode: conf-toml; -*-
+# mfmxctl's default config since 2026-12-07 (--config; was nu1012.dtoml).
+#
+# One layout, and it is active: all four cards of the QuietBox, joined
+# by their four eth-seams, every card tiled with 2x2 cells (three EWPs
+# and a HUB).  The cell layout is meant to be STIFF: 2x2 won out over
+# the alternatives, so changing it means editing this file (or using
+# another config), not a command-line switch.  The card layout is the
+# part a run may vary: nu1012.dtoml keeps the one- and two-card
+# layouts (mfmxctl --config config/nu1012.dtoml --layout seamtest).
+#
+# Every stanza below that the active layout does not use is commented
+# out (kept for reference, from nu1012.dtoml), so what runs is what you
+# see.
+
+[Config]
+  activeLayout=seam4
+  bindirs = [ "$script_dir/../../../../build_cross/bin", "." ]
+
+[module.AcceptLogging]
+  blocks = [BC_LOGBLOCK]
+
+[module.AcceptPHASER]
+  blocks = [BC_PHASER]
+
+[module.AcceptACache]
+  blocks = [BC_ACACHEBLOCK]
+
+# Not used by seam4:
+# [module.OriginateEWs]
+#   blocks = [BC_EWCARS]
+
+# The 2x2 array: all four cards, four seams (ring 0-1-3-2: no 0-3
+# cable), centre diagonals not yet wired.  Only chip 0 autoseeds, so
+# atoms in the other cards have crossed the cables.
+[layout.seam4]
+  bhchips = [0,1,2,3]
+  seedchips = [0]
+  defaultImage = EWP
+  cell.all = C2X2_EWP_HUB
+  hostModules = [ AcceptLogging, AcceptACache, AcceptPHASER ]
+  ethseams = [ "0:E:1:6,7,10,11", "2:E:3:6,7,10,11",
+               "0:S:2:3,4,12,13", "1:S:3:3,4,12,13" ]
+
+# The cell every card is tiled with: EWPs, and a HUB at (1,1).
+[cell.C2X2_EWP_HUB]
+  size = [2,2]
+  fill = EWP
+  image.1.1 = HUB
+
+# Other cells, not used by seam4 (nu1012.dtoml has them live):
+# [cell.C1X1_ONE]
+#   size = [1,1]
+#   image.all.all = HUB
+#
+# [cell.C1X2_EWP_HUB]
+#   size = [1,2]
+#   fill = EWP
+#   image.0.1 = HUB
+#
+# [cell.C2X1_EWP_HUB]
+#   size = [2,1]
+#   fill = HUB
+#   image.1.0 = EWP
+
+[image.EWP]
+  binfile="ewp.bin"
+  hostFlags = 3  # assert_stop_log + no_utag
+  code=1
+  # takes a loadable physics (mfmxctl --physics / 'physics' command; with
+  # none chosen, an empty marker and the compiled-in one): physics/README.md
+  physics = true
+
+[image.HUB]
+  binfile="hub.bin"
+  hostFlags = 7  # assert_stop_log + no_utag + stag_ptrace
+  code=2

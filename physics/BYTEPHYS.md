@@ -505,7 +505,7 @@ saturation on its own.
   (except that counters saturate).  Seed them with e.g. `seed 25 7`.
 - **Loadable physics (2026-11-28):** the physics blob may come from the
   host instead of the image.  Images whose layout config says `physics
-  = true` ([image.EWP] in config/nu1012.dtoml) get, at 'start', the
+  = true` ([image.EWP] in config/default10.dtoml) get, at 'start', the
   chosen .bcp file (mfmxctl `--physics NAME`, or `physics NAME` in a
   .cmd before `start`; NAME.bcp in the bindirs, where the cross build
   puts every phys, or a path) or, with none chosen, four zero words.  The host verifies the

@@ -46,10 +46,13 @@ def _git_version():
 
 def parse_args(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--config", default="config/nu1012.dtoml",
-                    help="dtoml config, searched in . then next to this script")
+    ap.add_argument("--config", default="config/default10.dtoml",
+                    help="dtoml config, searched in . then next to this "
+                         "script (default: all four cards, seam4, 2x2 cells; "
+                         "config/nu1012.dtoml has the smaller layouts)")
     ap.add_argument("--layout", default=None, metavar="NAME",
-                    help="use this [layout.NAME] instead of the config's activeLayout")
+                    help="use this [layout.NAME] instead of the config's "
+                         "activeLayout (the default config has only seam4)")
     ap.add_argument("--physics", default=None, metavar="BCP",
                     help="load this phys (NAME.bcp in the bindirs, where "
                          "the cross build puts it, or a path) into every "

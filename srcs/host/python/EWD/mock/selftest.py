@@ -27,6 +27,10 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 EWD = os.path.dirname(HERE)
 CTL = os.path.join(EWD, "mfmxctl.py")
+# The scenarios were written for one card (nu1012.dtoml's ewpandhub, the
+# default config until 2026-12-07); they keep it.  A --config given
+# later on the command line wins; scenario_defaults runs the real default.
+MOCK = ("--mock", "--config", "config/nu1012.dtoml")
 fails = []
 
 
@@ -49,7 +53,7 @@ HOLD_BOLTS = 0 if DEFAULT_API == "fire" else 1
 def run(script, api=DEFAULT_API, extra_args=(), timeout=90, env_extra=None):
     env = dict(os.environ, MFMX_MOCK_API=api, MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"),
                **(env_extra or {}))
-    p = subprocess.run([sys.executable, CTL, "--mock", *extra_args], input=script,
+    p = subprocess.run([sys.executable, CTL, *MOCK, *extra_args], input=script,
                        capture_output=True, text=True, timeout=timeout, env=env)
     return p.returncode, p.stdout + p.stderr
 
@@ -321,7 +325,7 @@ def run_pty(steps, timeout=60):
                MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
     mfd, sfd = pty.openpty()
     t0 = time.monotonic()
-    p = subprocess.Popen([sys.executable, CTL, "--mock"], stdin=sfd,
+    p = subprocess.Popen([sys.executable, CTL, *MOCK], stdin=sfd,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          env=env)
     os.close(sfd)
@@ -447,7 +451,7 @@ def scenario_ethseams_parse():
 
 def scenario_sigterm():
     env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API, MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
-    p = subprocess.Popen([sys.executable, CTL, "--mock"], stdin=subprocess.PIPE,
+    p = subprocess.Popen([sys.executable, CTL, *MOCK], stdin=subprocess.PIPE,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
     p.stdin.write("boot\nstart\n")
     p.stdin.flush()
@@ -468,7 +472,7 @@ def _listen_start(stdin_text, *extra):
     """mfmxctl --mock --listen 0 ...: (process, port, lines read so far)."""
     env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API,
                MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
-    p = subprocess.Popen([sys.executable, CTL, "--mock", "--listen", "0", *extra],
+    p = subprocess.Popen([sys.executable, CTL, *MOCK, "--listen", "0", *extra],
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True, env=env)
     p.stdin.write(stdin_text)
@@ -952,6 +956,22 @@ def scenario_defaults():
     rc, out = run("tick slowscan\nquit\n", extra_args=("--slowscan",))
     check("defaults: --slowscan turns them on", "slowscan: on every 2s" in out,
           out)
+
+    # the default config (default10.dtoml): only seam4, all four cards
+    def bare(script, *a):
+        env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API,
+                   MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
+        p = subprocess.run([sys.executable, CTL, "--mock", *a], input=script,
+                           capture_output=True, text=True, timeout=90, env=env)
+        return p.returncode, p.stdout + p.stderr
+    rc, out = bare("boot\nquit\n")
+    check("defaults: default10.dtoml boots seam4 on all four cards",
+          rc == 0 and "/config/default10.dtoml\n" in out and
+          "layout 'seam4', chips [0, 1, 2, 3]" in out, out[:1500])
+    rc, out = bare("boot\nquit\n", "--layout", "seamtest")
+    check("defaults: it offers no other layout",
+          "unknown layout 'seamtest'; the config has ['seam4']" in out,
+          out[:1500])
 
 
 def scenario_elide_and_repeat():
@@ -1523,7 +1543,7 @@ def scenario_clock():
         fh.write("clock busy\nwait 60\n")
     env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API, PYTHONUNBUFFERED="1",
                MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
-    p = subprocess.Popen([sys.executable, CTL, "--mock", "--boot", "-s", f,
+    p = subprocess.Popen([sys.executable, CTL, *MOCK, "--boot", "-s", f,
                           "--script-exit"], stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, env=env)

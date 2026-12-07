@@ -21,6 +21,13 @@ there take effect at once, as before; --config, -s files and other paths
 are relative to the current directory (--config also next to the
 script).  Moving or deleting that checkout means rebuilding the wheel.
 
+The default config (since 2026-12-07) is config/default10.dtoml: one
+layout, seam4 (all four cards, four eth-seams, 2x2 EWP/HUB cells),
+with every stanza it does not use commented out.  The cell layout is
+meant to be stiff (change it by editing a config); the smaller card
+layouts (ewpandhub, seamtest, seam23 ...) are in config/nu1012.dtoml:
+`--config config/nu1012.dtoml --layout NAME`.
+
 ## User preferences
 - 7-bit ASCII only in all output: source comments, strings, commit messages, docs.
   Use -> or => instead of ->, -- instead of em-dash, etc.  No Unicode arrows,

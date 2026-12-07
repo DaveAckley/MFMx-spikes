@@ -129,7 +129,7 @@ else is a path.  A loaded phys replaces the compiled-in bfb: types it
 lacks are unknown that run (erased at their first event).  The bench
 stays compiled in.
 
-- The layout config (config/nu1012.dtoml) says which images take a
+- The layout config (config/default10.dtoml) says which images take a
   physics: `physics = true` under [image.EWP].
 - At 'start', before any code is sent, the host verifies the file with
   BytePhys::verifyBCP (the same check the EWP makes: header, checksum,
