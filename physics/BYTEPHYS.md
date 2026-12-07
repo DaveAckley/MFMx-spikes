@@ -21,11 +21,11 @@ Where things live:
 | The machine (opcodes, fields, layouts, faults, interpreter) | srcs/shared/include/BytePhys.h |
 | How to add an opcode | section 4.1 |
 | The phys: sources + build.args, one dir each (bfb, dreg, tests, bench) | physics/phys/NAME/ |
-| xulam compiler (sources -> NAME.bcp + C++ header; README.md "Building") | physics/xulam/xulam.py |
-| bcpasm assembler (.bcpasm -> .bcp + C++ header), benchgen | physics/bcpasm/ |
+| xulam compiler (sources -> NAME.phys + C++ header; README.md "Building") | physics/xulam/xulam.py |
+| bcpasm assembler (.bcpasm -> .phys + C++ header), benchgen | physics/bcpasm/ |
 | The hand-written version 1 programs (reference, not built) | physics/bcpasm/hand/*.bcpasm |
 | Builds the in-tree phys with xulam (CMake; the native tests likewise) | physics/physics.cmake |
-| Generated .bcpasm, headers (BytePrograms.h, ...) and .bcp (NEVER committed) | build_cross/physics/, build_cross/bin/ |
+| Generated .bcpasm, headers (BytePrograms.h, ...) and .phys (NEVER committed) | build_cross/physics/, build_cross/bin/ |
 | Native twins of the programs | srcs/shared/include/NativeFB.h |
 | EWP glue (types 7, 8; timing marks) | srcs/cross/images/ewp/src/Physics.cpp |
 | Host test (bytecode == native, faults) | srcs/host/tools/tests/bytephys_test.cpp |
@@ -128,11 +128,12 @@ back through the cache, since the callee may have evicted the caller.
 A Program is a handle: (image, entry function).  Until 2026-11-27 each
 element was its own program with absolute u16 targets.
 
-**BCP blobs** (since 2026-11-28; "BCP" = bytecode physics, the name is
-provisional).  An image is stored as ONE pointer-free blob, so a physics
-can be chosen at start time instead of compiled in, the analog of MFMs
-loading a .so: `--physics NAME` or the `physics` command writes a .bcp
-file after the EWP image in L1 (section 9 'Loadable physics').  Layout
+**BCP blobs** (since 2026-11-28; "BCP" = bytecode physics, the
+format's name).  An image is stored as ONE pointer-free blob, so a
+physics can be chosen at start time instead of compiled in, the analog
+of MFMs loading a .so: `--physics NAME` or the `physics` command writes
+the phys's file, NAME.phys (NAME.bcp until 2026-12-07), after the EWP
+image in L1 (section 9 'Loadable physics').  Layout
 (BytePhys.h 'BCP'; little-endian; every table 4-aligned and found by its
 byte offset from the blob's start):
 
@@ -158,7 +159,7 @@ not be named).  Symbols are unique within a blob.  From xulam's
 `typeOfSymbol(view, word)`, `symbolOf(view, type)`; the generated
 header has `BP_SYMBOL_<ELEMENT>`.  Costs 4 bytes of L1 per type.
 
-**The appendix.**  A .bcp FILE is the blob, then text lines for host
+**The appendix.**  A .phys FILE is the blob, then text lines for host
 tools only, never sent to L1 (T6Image::attachPhysics and the mock send
 b[0..size), size from the header; stripping is truncating the file):
 
@@ -280,7 +281,7 @@ Then:
 5. **Rebuild the phys**: the cross build does it (BytePhys.h is a
    dependency of every phys); by hand, xulam.py @build.args in each
    phys directory (README.md "Building").  The
-   blob header records OP_COUNT, so every old .bcp is refused from now
+   blob header records OP_COUNT, so every old .phys is refused from now
    on (nothing generated is committed, so there is nothing stale to
    chase).
 6. **srcs/host/tools/tests/bytephys_test.cpp**: a run test, a fault test for
@@ -399,7 +400,8 @@ can decide.
 
 `physics/bcpasm/bcpasm.py` (bpasm.py until 2026-11-28) assembles every
 `*.bcpasm` (`.bp` until 2026-12-07) of one phys into ONE image: a
-.bcp file and a C++ header (for bfb, BytePrograms.h) holding the same BCP blob as `BP_BCP` (section
+.phys file and a C++ header (for bfb, BytePrograms.h) holding the
+same BCP blob as `BP_BCP` (section
 3; static_assert(verifyBCP(BP_BCP, sizeof(BP_BCP)) == 0)), one
 `BP_FUNC_<NAME>` (its entry function) per file (bfb1.bcpasm ->
 BP_FUNC_BFB1), `BP_PROG_FUNCS` / `BP_PROG_NAMES` in source order, and
@@ -506,9 +508,10 @@ saturation on its own.
 - **Loadable physics (2026-11-28):** the physics blob may come from the
   host instead of the image.  Images whose layout config says `physics
   = true` ([image.EWP] in config/default10.dtoml) get, at 'start', the
-  chosen .bcp file (mfmxctl `--physics NAME`, or `physics NAME` in a
-  .cmd before `start`; NAME.bcp in the bindirs, where the cross build
-  puts every phys, or a path) or, with none chosen, four zero words.  The host verifies the
+  chosen .phys file (mfmxctl `--physics NAME`, or `physics NAME` in a
+  .cmd before `start`; NAME.phys in the bindirs, where the cross build
+  puts every phys, or a path) or, with none chosen, four zero words.
+  The host verifies the
   file with verifyBCP and checks it fits (T6Image::attachPhysics; a bad
   file stops the run before any code is sent), then writes it at the
   end of the bin file rounded up to 16; the bin file and HostBlock are
@@ -516,7 +519,7 @@ saturation on its own.
   up to `__l1_image_limit`, 0x120000): a nonzero magic is a loaded blob,
   opened (verified again) once; zero means the compiled-in BP_BCP.
   `.bv` LOADED = 1 and SUM = the blob's checksum say which ran.  The
-  bench stays compiled in.  The bfb phys's bfb.bcp is the same bytes
+  bench stays compiled in.  The bfb phys's bfb.phys is the same bytes
   as BP_BCP.  Details: physics/README.md.
 - **On screen:** the host draws a bytecode type as a darker copy (5/8
   brightness) of its native twin's color.  `BytePhys::isBytecodeType`
@@ -949,7 +952,7 @@ xulam ("MFMx's ulam"; ulam-lite until 2026-11-28) is the language and
 `physics/xulam/xulam.py` its compiler.  A phys (physics/phys/NAME/,
 physics/README.md) is compiled as a whole: its *.xulam become GENERATED
 .bcpasm files (one per quark, one per element, named after it in lower
-case), which bcpasm then assembles into the phys's .bcp and C++
+case), which bcpasm then assembles into the phys's .phys and C++
 header.  xulam.py (installed: `xulam`) is the one command for both:
 sources on the command line like any compiler, shared ones found
 through -I DIR and the stdlib (physics/README.md "Building"); the cross
@@ -993,7 +996,7 @@ matters; unique within the phys) goes into the blob's symbol table,
 the only key that reaches L1 (section 3 'Atom symbols'); an element
 without one has a number only, with no default from its name (unlike
 ulam's two letters).  `color` (a number) and `doc` (a string) go to the
-.bcp file's appendix.  Any other key, or one given twice, is an error;
+.phys file's appendix.  Any other key, or one given twice, is an error;
 keys never abbreviate (`[sy=Fo]` is an error: abbreviation is for
 mfmxctl words, not source, Liv 2026-12-06).
 New keys go in META_KINDS (xulam.py) and META_KEYS (bcpasm.py), which

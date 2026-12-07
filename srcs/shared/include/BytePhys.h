@@ -37,9 +37,9 @@
    Binary ops pop b then a and push (a op b).  See bcpasm.py for the
    assembler.
 
-   IMAGES, FUNCTIONS, CHUNKS (2026-11-27).  All the code of a set of .bcp
-   files (one physics) is one Image: its FUNCTIONS (each program's entry,
-   every call target) cut into CHUNKS of at most CHUNK_MAX bytes, stored
+   IMAGES, FUNCTIONS, CHUNKS (2026-11-27).  All the code of a set of
+   .bcpasm files (one physics) is one Image: its FUNCTIONS (each
+   program's entry, every call target) cut into CHUNKS of at most CHUNK_MAX bytes, stored
    back to back.  A chunk is the unit the fast-RAM code cache holds
    (ByteCache.h), so nothing inside one depends on where it sits: JMP,
    JZ and JNZ take a u8 offset WITHIN their chunk; XJMP, XJZ and XJNZ (u16
@@ -78,8 +78,9 @@
    (symbolWord("DR")).  0 = no symbol: that type has a number only.
    Symbols are unique within a blob.  typeOfSymbol finds a type.
 
-   APPENDIX.  A .bcp FILE may go on past the header's size: text lines
-   (bcpasm's APPENDIX, names, colors, docs) for host tools only.  It is
+   APPENDIX.  A phys's FILE (NAME.phys; .bcp until 2026-12-07) may go
+   on past the header's size: text lines (bcpasm's APPENDIX, names,
+   colors, docs) for host tools only.  It is
    not part of the blob: the host sends b[0..size) and strips the rest.
 
    verifyBCP(bytes, size) is constexpr (byte reads only), so the
@@ -257,7 +258,7 @@ namespace MFM {
 
     /* The physics types run as bytecode: BFB1, BFB4 (7, 8; the
        compiled-in physics, ewp/src/Physics.cpp PHY_BFB1, PHY_BFB4) and
-       DReg, Res (9, 10; physics/dreg.bcp).  The host draws them like
+       DReg, Res (9, 10; dreg.phys).  The host draws them like
        their native twins but darkened (tintBytecode), so the two can be
        told apart on screen.  Add any new bytecode type here. */
     inline bool isBytecodeType(u32 type) {

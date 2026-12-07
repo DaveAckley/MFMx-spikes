@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""bcpfile.py -- read a .bcp file on the host: the blob's header and its
+"""bcpfile.py -- read a phys's file (NAME.phys, .bcp until 2026-12-07;
+inside, a BCP blob) on the host: the blob's header and its
 type tables (entry functions, atom symbols), plus the file's appendix
 (names, colors, docs).  The format is srcs/shared/include/BytePhys.h
 'BCP', 'SYMBOLS' and 'APPENDIX'; physics/bcpasm/bcpasm.py writes it.

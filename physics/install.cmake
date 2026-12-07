@@ -6,7 +6,7 @@
 # assembler, the stdlib (stdlib/*.xulam, xulam's last search directory),
 # and a copy of BytePhys.h, the machine's spec, which bcpasm
 # reads the opcode and field numbers from (it looks beside itself
-# first, then in the tree).  A .bcp made by a wheel that does not match
+# first, then in the tree).  A .phys made by a wheel that does not match
 # the EWP is refused at `start` by verifyBCP (OP_COUNT, BCP_VERSION).
 # Included from the top CMakeLists.txt, host (wheel) build only.
 include_guard()

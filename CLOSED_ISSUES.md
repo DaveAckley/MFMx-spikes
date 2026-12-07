@@ -11,6 +11,18 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  A phys's file is NAME.phys (was NAME.bcp)
+
+- Liv: .bcp and .bcpasm read alike; the product is the phys itself,
+  so `dreg.phys`.  BCP stays the FORMAT's name inside (magic 'BCP1',
+  verifyBCP, BP_BCP), as an ELF file's name does not say ELF.  xulam's
+  --bcp-dir and --no-bcp are --phys-dir and --no-phys; mfmxctl finds
+  NAME.phys in the bindirs; a path loads whatever its name.
+  `physics dreg.bcp` (not found) says "try dreg".  Old build
+  directories keep their stale .bcp files in bin/, read by nothing.
+- Same bytes (the scratch cross build's new .phys = its old .bcp);
+  xulam_test 35, native 30/30, selftest 56/56 (new: NAME.bcp hint).
+
 ## 2026-12-07  .ulam -> .xulam, .bp -> .bcpasm
 
 - Liv: xulam has diverged from ulam and will keep going, so leave the

@@ -8,23 +8,24 @@ srcs/.
 
 ## Words
 
-- **bcp**: Byte Code Physics.  A **.bcp** file is one compiled physics:
-  a pointer-free blob with a header (magic 'BCP1', ISA version, size,
-  checksum) and its code and tables (BytePhys.h 'BCP', BYTEPHYS.md
-  section 3).
+- **bcp**: Byte Code Physics, the format: a pointer-free blob with a
+  header (magic 'BCP1', ISA version, size, checksum) and its code and
+  tables (BytePhys.h 'BCP', BYTEPHYS.md section 3).
 - **phys** (say "fizz"): one complete physics, compiled together with
   its own type numbering, in physics/phys/NAME/.  "Try the dreg phys"
-  means physics/phys/dreg/, which builds to dreg.bcp.
+  means physics/phys/dreg/, which builds to **dreg.phys**: the phys's
+  file, a BCP blob (and its appendix).
 - **xulam** ("MFMx's ulam"; ulam-lite until 2026-11-28): the small
   ulam-like language and its compiler, physics/xulam/xulam.py, which
   takes sources on the command line like any compiler and writes
-  NAME.bcp (section "Building" below).  BYTEPHYS.md section 13.
+  NAME.phys (section "Building" below).  BYTEPHYS.md section 13.
 - **bcpasm**: the bcp assembler, physics/bcpasm/bcpasm.py: .bcpasm
-  assembly to a .bcp and a C++ header.  BYTEPHYS.md section 7.
-- **The extensions** name the tool that reads the file: `.xulam`
-  (xulam source), `.bcpasm` (bcp assembly, mostly xulam's own output),
-  `.bcp` (the loadable blob).  Until 2026-12-07 they were `.ulam` and
-  `.bp`; xulam refuses those, giving the new name.
+  assembly to a .phys and a C++ header.  BYTEPHYS.md section 7.
+- **The extensions**: a source's names the tool that reads it,
+  `.xulam` (xulam source) and `.bcpasm` (bcp assembly, mostly xulam's
+  own output); the product is `.phys`, the phys itself.  Until
+  2026-12-07 they were `.ulam`, `.bp` and `.bcp`; xulam refuses the old
+  source names, and mfmxctl's `physics NAME.bcp` says to type NAME.
 
 ## Layout
 
@@ -33,10 +34,10 @@ srcs/.
       BYTEPHYS.md      the manual (machine, assembly, xulam, results)
       physics.cmake    the cross build's hook (srcs/cross/CMakeLists.txt)
       install.cmake    puts xulam into the mfmx wheel (the `xulam` command)
-      xulam/xulam.py   the compiler: .xulam (and .bcpasm) -> NAME.bcp,
+      xulam/xulam.py   the compiler: .xulam (and .bcpasm) -> NAME.phys,
                        header
       stdlib/          shared .xulam (aging.xulam), xulam's last search dir
-      bcpasm/          bcpasm.py (.bcpasm -> .bcp + header; xulam runs
+      bcpasm/          bcpasm.py (.bcpasm -> .phys + header; xulam runs
                        it), benchgen.py (writes the bench phys's
                        .bcpasm), hand/
                        (the old hand-written FB1/FB4, reference only)
@@ -54,7 +55,7 @@ srcs/.
   single source of truth).
 - srcs/ takes only GENERATED OUTPUTS from physics/, never its sources:
   the C++ headers (BytePrograms.h, ByteBench.h, ...) on the include path
-  of the targets that use them, and the .bcp files as runtime data for
+  of the targets that use them, and the .phys files as runtime data for
   mfmxctl.
 - Generated files are NEVER committed.  They live in build directories.
 - The machine itself (BytePhys.h, ByteCache.h) stays in
@@ -69,7 +70,7 @@ does it) also installs it as the command `xulam`, with its stdlib and
 the instruction set it was built for, for xulam code developed outside
 the MFMx tree.
 
-    xulam -o out --first-type 9 dreg.xulam res.xulam   # out/dreg.bcp
+    xulam -o out --first-type 9 dreg.xulam res.xulam   # out/dreg.phys
     xulam -o out --name bfbdreg ../bfb ../dreg aging.xulam
                                                        # one phys from two
 
@@ -88,8 +89,8 @@ the MFMx tree.
   --no-stdlib drops it).  So `aging.xulam` names the stdlib's quark
   Aging unless an earlier one shadows it.  Sources are still named
   explicitly; nothing is pulled in just because a source mentions it.
-- Outputs: NAME.bcp (--name, default the first source's name;
-  --bcp-dir DIR puts it elsewhere, --no-bcp skips it) and, with
+- Outputs: NAME.phys (--name, default the first source's name;
+  --phys-dir DIR puts it elsewhere, --no-phys skips it) and, with
   --header FILE, a C++ header (--namespace NS inside MFM::BytePhys).
   -S DIR keeps the .bcpasm assembly; --depfile FILE writes a make-style
   dependency file (every file read); --outputs lists the output paths;
@@ -102,7 +103,7 @@ the MFMx tree.
   (which also removes its own stale files there), then `xulam.py
   @build.args -o OUT GENDIR` in phys/bench.
 - The cross build runs it per phys (physics.cmake, target `physics`):
-  headers in build_cross/physics/include/, .bcp files in
+  headers in build_cross/physics/include/, .phys files in
   build_cross/bin/ beside ewp.bin, the assembly in build_cross/physics/
   gen/NAME/.  A phys rebuilds when a file in its directory, a tool or
   BytePhys.h changes, or (CMake 3.20+, the depfile) anything else it
@@ -111,7 +112,7 @@ the MFMx tree.
 - The installed `xulam` (physics/install.cmake; pyproject.toml
   [project.scripts]) is mfmx/xulam/{xulam.py, bcpasm.py, BytePhys.h,
   stdlib/}: bcpasm reads the opcode numbers from the BytePhys.h beside
-  it, so a .bcp matches the build it came from; one built by an old
+  it, so a .phys matches the build it came from; one built by an old
   wheel for a newer EWP is refused at `start` (verifyBCP).
 - srcs/host/tools/tests/run_native_tests.sh builds the five in its
   temporary directory first (test `physics_build`), for bytephys_test;
@@ -121,7 +122,7 @@ the MFMx tree.
 
 To add an in-tree phys: a new directory with its .xulam files and a
 build.args (--name, --first-type clear of every other phys, --header,
---namespace, or --no-bcp), a physics_phys(NAME) line in physics.cmake
+--namespace, or --no-phys), a physics_phys(NAME) line in physics.cmake
 and a build_phys line in run_native_tests.sh, and (if the host should
 draw it) its types in BytePhys::isBytecodeType and the host renderers.
 
@@ -131,9 +132,9 @@ draw it) its types in BytePhys::isBytecodeType and the host renderers.
     physics dreg                               # before 'start'
     physics bfbdreg                            # bfb's and dreg's together
 
-A bare name is NAME.bcp searched in the bindirs (the cross build's bin/;
-under --mock, mfmxctl builds them into its temporary bin dir); anything
-else is a path.  A loaded phys replaces the compiled-in bfb: types it
+A bare name is NAME.phys searched in the bindirs (the cross build's
+bin/; under --mock, mfmxctl builds them into its temporary bin dir);
+anything else is a path (to a BCP blob, whatever its file is called).  A loaded phys replaces the compiled-in bfb: types it
 lacks are unknown that run (erased at their first event).  The bench
 stays compiled in.
 
@@ -147,9 +148,9 @@ stays compiled in.
   APPENDIX (names, colors, docs after the blob; BYTEPHYS.md section 3)
   stays on the host: only the blob goes to L1.
 - `physics types [NAME|PATH]` (or `type`; any time, also after
-  `start`) lists a phys's types from its .bcp file: number, atom symbol
+  `start`) lists a phys's types from its .phys file: number, atom symbol
   (xulam `[symbol=DR]`, '-' if none), name, and any color or doc.  No
-  NAME: the chosen phys, else the compiled-in bfb (its bfb.bcp from the
+  NAME: the chosen phys, else the compiled-in bfb (its bfb.phys from the
   same build).  Bare `physics` shows the choice, its file, whether it
   is loaded yet, and the usage.  The command and its keywords
   abbreviate like every mfmxctl command and subcommand (`phy t dreg` =

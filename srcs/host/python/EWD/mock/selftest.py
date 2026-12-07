@@ -878,7 +878,7 @@ def scenario_physics_cmd():
           "physics: compiled-in" in out and
           "usage: physics NAME|PATH|none" in out, out[:600])
     check("physics: 'type' before a choice lists the compiled-in bfb",
-          "the compiled-in one, as bfb.bcp" in out and
+          "the compiled-in one, as bfb.phys" in out and
           "  type  sym  element name\n     7  BF1  BFB1" in out,
           out[:900])
     check("physics: bare after a choice names its file",
@@ -890,14 +890,14 @@ def scenario_physics_cmd():
     check("physics: a change after start is refused, with the usage",
           "choose it before 'start'\nusage:" in out, out[-900:])
     check("physics: types of a missing phys says no file",
-          "physics types: no file" in out and "nosuch.bcp" in out,
+          "physics types: no file" in out and "nosuch.phys" in out,
           out[-500:])
     # the command and its keywords abbreviate (as every mfmxctl command
     # and subcommand); phys names are values and do not (Liv 2026-12-06)
     rc, out = run("boot\nphy typ\nphy t dreg\nphy dreg\nphy\nphy t\n"
                   "phy n\nphy\nphy dr\nquit\n")
     check("physics: 'phy typ' lists the compiled-in bfb",
-          "the compiled-in one, as bfb.bcp" in out, out[:900])
+          "the compiled-in one, as bfb.phys" in out, out[:900])
     check("physics: 'phy t dreg' lists dreg; 'phy t' lists the choice",
           out.count("   9  DR   DReg") == 2 and
           "physics: dreg (images EWP)" in out, out[:1800])
@@ -905,7 +905,13 @@ def scenario_physics_cmd():
           out.count("physics: compiled-in (images EWP)") == 2, out[-1500:])
     check("physics: a phys name does not abbreviate ('phy dr')",
           "physics: no file" in out.split("mfmx> phy dr\n")[-1] and
-          "dr.bcp" in out.split("mfmx> phy dr\n")[-1], out[-600:])
+          "dr.phys" in out.split("mfmx> phy dr\n")[-1], out[-600:])
+    # a phys's file is NAME.phys since 2026-12-07; an old NAME.bcp is
+    # not looked for, but the error says what to type
+    rc, out = run("physics dreg.bcp\nphysics types bfb.bcp\nquit\n")
+    check("physics: NAME.bcp says to try NAME",
+          "dreg.bcp.phys (a phys is NAME.phys since 2026-12-07: try dreg)"
+          in out and "try bfb)" in out, out[-900:])
     # bfbdreg: bfb and dreg in one phys (sources shared, xulam stdlib)
     rc, out = run("boot\nphysics bfbdreg\nstart\nphysics\nphysics types\n"
                   "quit\n")
@@ -922,7 +928,7 @@ def scenario_type_names():
                   "decay\ndecay 4 5\nboot\nstart\nmock\nseed 3 Re\n"
                   "seed 2 DReg\nseed 2 nope\nseed at 5 5 DR\nseed 2\nquit\n")
     check("types: a symbol not in the phys is refused, listing what is",
-          "decay: no type 'DR' in" in out and "bfb.bcp" in out and
+          "decay: no type 'DR' in" in out and "bfb.phys" in out and
           "BF1 BFB1 = 7" in out, out[:900])
     check("types: 'decay DR' and 'decay Res' in dreg",
           "start decay type: DR = 9 in dreg" in out and

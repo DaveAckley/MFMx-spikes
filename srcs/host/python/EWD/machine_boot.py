@@ -8,6 +8,8 @@ import time
 from machine_util import CACHE_POLICIES, DEFAULT_E1IMAGE, parse_ethseams
 
 COMPILED_IN_PHYS = "bfb"       # the phys built into the EWP (BytePrograms.h)
+PHYS_EXT = ".phys"             # a phys's file (xulam's PHYS_EXT; .bcp before
+                               # 2026-12-07)
 
 
 class BootMixin:
@@ -122,15 +124,16 @@ class BootMixin:
 
     # ---- loadable physics (physics/README.md) ------------------------------------
     def find_physics(self, name):
-        """A phys's .bcp file (physics/README.md): a path as given, else a
-        bare name (".bcp" optional) searched in the bindirs like the T6
-        and E1 images (last match wins; the cross build puts NAME.bcp in
-        build_cross/bin).  Not found: the first candidate, so the error
-        names a useful place."""
+        """A phys's file (physics/README.md): a path as given (any name:
+        the file is a BCP blob, whatever it is called), else a bare name
+        (".phys" optional) searched in the bindirs like the T6 and E1
+        images (last match wins; the cross build puts NAME.phys in
+        build_cross/bin; it was NAME.bcp until 2026-12-07).  Not found:
+        the first candidate, so the error names a useful place."""
         if os.sep in name or os.path.isfile(name):
             return os.path.abspath(name)
-        if not name.endswith(".bcp"):
-            name += ".bcp"
+        if not name.endswith(PHYS_EXT):
+            name += PHYS_EXT
         found = first = None
         for bd in self._physics_dirs():
             first = first or os.path.join(bd, name)
@@ -179,7 +182,7 @@ class BootMixin:
     def atom_type(self, word):
         """A type as given to decay or seed -> its number: digits as they
         are, else a symbol or element name of the chosen phys (or of the
-        compiled-in one, as its .bcp from the same build), looked up now:
+        compiled-in one, as its .phys from the same build), looked up now:
         bcpfile.type_number.  ValueError if there is no such type."""
         word = str(word)
         if word.isdigit():

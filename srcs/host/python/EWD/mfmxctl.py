@@ -53,8 +53,8 @@ def parse_args(argv):
     ap.add_argument("--layout", default=None, metavar="NAME",
                     help="use this [layout.NAME] instead of the config's "
                          "activeLayout (the default config has only seam4)")
-    ap.add_argument("--physics", default=None, metavar="BCP",
-                    help="load this phys (NAME.bcp in the bindirs, where "
+    ap.add_argument("--physics", default=None, metavar="PHYS",
+                    help="load this phys (NAME.phys in the bindirs, where "
                          "the cross build puts it, or a path) into every "
                          "image whose "
                          "config says physics = true; default: their "
@@ -156,7 +156,7 @@ def setup_paths(args):
         for n in ("ewp.bin", "hub.bin", "e1fwd16.bin"):
             with open(os.path.join(d, n), "wb") as f:
                 f.write(bytes(range(64)))
-        # real phys .bcp files (the xulam driver, each phys's build.args,
+        # real phys .phys files (the xulam driver, each phys's build.args,
         # as physics/physics.cmake does), so `physics NAME` works under
         # --mock as on the QB (where the cross build writes them)
         import subprocess
@@ -165,7 +165,7 @@ def setup_paths(args):
             subprocess.run([sys.executable, "-I",
                             os.path.join(physics, "xulam", "xulam.py"),
                             "@build.args", "-o", os.path.join(d, "physics"),
-                            "--bcp-dir", d],
+                            "--phys-dir", d],
                            cwd=os.path.join(physics, "phys", name),
                            stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL)

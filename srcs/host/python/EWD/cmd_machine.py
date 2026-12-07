@@ -9,7 +9,7 @@ from functools import partial
 
 import bcpfile
 from cmdutil import kw
-from machine_boot import COMPILED_IN_PHYS
+from machine_boot import COMPILED_IN_PHYS, PHYS_EXT
 from machine_util import EW_TILE_RADIUS
 
 
@@ -102,7 +102,7 @@ def c_physics(ctx, a):
         m.physics = None if key == "none" else a[0]
         if m.physics and not os.path.isfile(m.find_physics(m.physics)):
             bad, m.physics = m.find_physics(m.physics), None
-            return f"physics: no file {bad}\n{PHYSICS_USAGE}"
+            return f"physics: no file {bad}{old_bcp_note(a[0])}\n{PHYSICS_USAGE}"
     when = "loaded at 'start'" if deployed else "applied at next 'start'"
     out = [f"physics: {m.physics_report()} ({when})"]
     if m.physics:
@@ -111,18 +111,26 @@ def c_physics(ctx, a):
     return "\n".join(out)
 
 
+def old_bcp_note(word):
+    """A bare NAME.bcp that was not found: say what it is called now."""
+    if os.sep in word or not word.endswith(".bcp"):
+        return ""
+    return (f" (a phys is NAME{PHYS_EXT} since 2026-12-07: "
+            f"try {word[:-4]})")
+
+
 def physics_types(m, name):
     """`physics types [NAME|PATH]`: the types of NAME, else of the chosen
-    phys, else of the compiled-in one (its .bcp from the same build)."""
+    phys, else of the compiled-in one (its .phys from the same build)."""
     note = ""
     if not name:
         name = m.physics or COMPILED_IN_PHYS
         if not m.physics:
             note = (f"(no phys chosen: the compiled-in one, as "
-                    f"{COMPILED_IN_PHYS}.bcp)\n")
+                    f"{COMPILED_IN_PHYS}{PHYS_EXT})\n")
     path = m.find_physics(name)
     if not os.path.isfile(path):
-        return f"physics types: no file {path}"
+        return f"physics types: no file {path}{old_bcp_note(name)}"
     try:
         return note + bcpfile.types_report(path)
     except (OSError, ValueError) as e:
@@ -386,12 +394,12 @@ def register(ctx):
         "autoseed [off|on|layout]: whether hubs drop a 'decay' atom of their "
         "own a while after start (layout: its seedchips; before 'start')")
     sh.command("physics", partial(c_physics, ctx),
-        "physics [NAME|none]: the phys to load (NAME.bcp in the bindirs, as "
+        "physics [NAME|none]: the phys to load (NAME.phys in the bindirs, as "
         "the cross build writes it, or a path) for images whose config "
         "says physics = true; none = their "
         "compiled-in one (before 'start'); bare: what is chosen.  physics "
         "types [NAME|PATH]: atom types: number, symbol, name (and color, "
-        "doc), read from the .bcp file, any time (default: the chosen "
+        "doc), read from the .phys file, any time (default: the chosen "
         "phys, else the compiled-in bfb).  The keywords abbreviate: "
         "'phy t dreg' = 'physics types dreg'")
     sh.command("clock", partial(c_clock, ctx),

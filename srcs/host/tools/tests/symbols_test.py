@@ -44,7 +44,7 @@ ELEM = """element {name} {block} {{
 
 
 def compile_src(tmp, decls):
-    """decls: [(name, block)] -> (header text, .bcp bytes), via xulam and
+    """decls: [(name, block)] -> (header text, .phys bytes), via xulam and
     bcpasm as the xulam driver does."""
     src = os.path.join(tmp, "src")
     gen = os.path.join(tmp, "gen")
@@ -83,7 +83,7 @@ def main():
         size = int.from_bytes(blob[8:12], "little")
         check(blob[size:].startswith(b"BCP-APPENDIX 1 checksum=0x"),
               "file: the appendix follows the blob")
-        path = os.path.join(tmp, "t.bcp")
+        path = os.path.join(tmp, "t.phys")
         with open(path, "wb") as f:
             f.write(blob)
         p = bcpfile.read(path)

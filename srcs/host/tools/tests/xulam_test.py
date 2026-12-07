@@ -57,19 +57,19 @@ def main():
         # a directory source, the build.args way, from the phys directory
         out = os.path.join(tmp, "a")
         rc, text = xulam(dreg, "@build.args", "-o", out)
-        check(rc == 0 and "phys dreg: ByteDReg.h dreg.bcp" in text,
+        check(rc == 0 and "phys dreg: ByteDReg.h dreg.phys" in text,
               f"build.args: {text}")
         check(os.path.isfile(os.path.join(out, "ByteDReg.h")) and
-              types(os.path.join(out, "dreg.bcp")) ==
+              types(os.path.join(out, "dreg.phys")) ==
               [(9, "DR", "DReg"), (10, "Re", "Res")], "dreg outputs")
-        ref = read(os.path.join(out, "dreg.bcp"))
+        ref = read(os.path.join(out, "dreg.phys"))
 
         # the same files named one by one, relative to another directory;
         # the name defaults to the first source's
         out2 = os.path.join(tmp, "b")
         rc, text = xulam(PHYS, "--first-type", "9", "-o", out2,
                          "dreg/dreg.xulam", "dreg/res.xulam")
-        check(rc == 0 and read(os.path.join(out2, "dreg.bcp")) == ref,
+        check(rc == 0 and read(os.path.join(out2, "dreg.phys")) == ref,
               f"files relative to the cwd, default name: {text}")
 
         # the kept .bcpasm assembly is a source too
@@ -79,7 +79,7 @@ def main():
               f"-S keeps .bcpasm files: {os.listdir(gen)}")
         out3 = os.path.join(tmp, "c")
         rc, text = xulam(tmp, "-o", out3, "--name", "dreg", "gen")
-        check(rc == 0 and read(os.path.join(out3, "dreg.bcp")) == ref,
+        check(rc == 0 and read(os.path.join(out3, "dreg.phys")) == ref,
               f".bcpasm sources assemble to the same blob: {text}")
 
         # two phys directories make one phys, numbered in order of name;
@@ -89,11 +89,11 @@ def main():
                          "dreg", "aging.xulam")
         both = [(7, "BF1", "BFB1"), (8, "BF4", "BFB4"), (9, "DR", "DReg"),
                 (10, "Re", "Res")]
-        check(rc == 0 and types(os.path.join(out4, "bfbdreg.bcp")) == both,
+        check(rc == 0 and types(os.path.join(out4, "bfbdreg.phys")) == both,
               f"bfb + dreg in one phys: {text}")
         rc, text = xulam(os.path.join(PHYS, "bfbdreg"), "@build.args",
                          "-o", out4)
-        check(rc == 0 and types(os.path.join(out4, "bfbdreg.bcp")) == both,
+        check(rc == 0 and types(os.path.join(out4, "bfbdreg.phys")) == both,
               f"the bfbdreg phys: {text}")
 
         # the search path: the cwd first, then -I DIRs in order, then
@@ -118,18 +118,18 @@ def main():
         check(rc == 1 and "aging.xulam: no such file" in text and
               "searched nowhere else" in text, f"--no-stdlib: {text}")
 
-        # @FILE: comments, quoting; --no-bcp; --bcp-dir; --outputs
+        # @FILE: comments, quoting; --no-phys; --phys-dir; --outputs
         args = os.path.join(tmp, "my.args")
         with open(args, "w") as f:
             f.write("# a comment\n--name 'my phys'  # trailing\n"
                     "--header My.h\n")
         out5 = os.path.join(tmp, "e")
-        rc, text = xulam(dreg, "@" + args, "--no-bcp", "-o", out5, ".")
+        rc, text = xulam(dreg, "@" + args, "--no-phys", "-o", out5, ".")
         check(rc == 0 and os.listdir(out5) == ["My.h"],
-              f"@FILE, --no-bcp: {text} {os.listdir(out5)}")
-        rc, text = xulam(dreg, "@" + args, "-o", "x", "--bcp-dir", "y",
+              f"@FILE, --no-phys: {text} {os.listdir(out5)}")
+        rc, text = xulam(dreg, "@" + args, "-o", "x", "--phys-dir", "y",
                          "--outputs", "nosuch.xulam")
-        check(rc == 0 and text.splitlines() == ["x/My.h", "y/my phys.bcp"],
+        check(rc == 0 and text.splitlines() == ["x/My.h", "y/my phys.phys"],
               f"--outputs: {text}")
 
         # --depfile: every output, every file read
@@ -138,7 +138,7 @@ def main():
         d = read(dep, "r")
         check(rc == 0 and
               d.startswith(os.path.join(out, "ByteDReg.h") + " " +
-                           os.path.join(out, "dreg.bcp") + ":") and
+                           os.path.join(out, "dreg.phys") + ":") and
               os.path.join(dreg, "res.xulam") in d and
               os.path.join(dreg, "build.args") in d and
               "BytePhys.h" in d, f"depfile: {d}")
@@ -178,7 +178,7 @@ def main():
                             "res.xulam"],
                            cwd=work, capture_output=True, text=True)
         check(r.returncode == 0 and
-              read(os.path.join(work, "dreg.bcp")) == ref and
+              read(os.path.join(work, "dreg.phys")) == ref and
               os.path.join(site, "BytePhys.h") in read(dep, "r"),
               f"installed entry point: {r.stdout}{r.stderr}")
         # ... with its stdlib beside it: bfb from elsewhere
@@ -195,7 +195,7 @@ def main():
                            cwd=work, capture_output=True, text=True)
         check(r.returncode == 0 and
               os.path.join(site, "stdlib", "aging.xulam") in read(dep, "r")
-              and types(os.path.join(work, "bfb.bcp")) == both[:2],
+              and types(os.path.join(work, "bfb.phys")) == both[:2],
               f"installed stdlib: {r.stdout}{r.stderr}")
 
         # errors
@@ -284,7 +284,7 @@ def main():
         rc, text = xulam(dreg, "@build.args", "--first-type", "3", "-o", low)
         check(rc == 0 and "xulam: warning: phys dreg: types 3..4 start "
               "below 7" in text and "--first-type 7" in text and
-              types(os.path.join(low, "dreg.bcp"))[0] == (3, "DR", "DReg"),
+              types(os.path.join(low, "dreg.phys"))[0] == (3, "DR", "DReg"),
               f"a first type below 7 warns: {text}")
         low2 = os.path.join(tmp, "low2")
         rc, text = xulam(dreg, "@build.args", "--first-type", "3", "-Werror",

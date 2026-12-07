@@ -1,9 +1,9 @@
 # tests: test-only xulam programs with known results; only
-# bytephys_test includes the header.  No .bcp.
+# bytephys_test includes the header.  No .phys.
 # xulam arguments, read from this directory (physics/README.md).
 --name tests
 --first-type 7
 --header BytePhysTests.h
 --namespace Tests
---no-bcp
+--no-phys
 .

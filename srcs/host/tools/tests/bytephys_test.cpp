@@ -1028,7 +1028,7 @@ bool nativeRes(Env & ew) {
   return true;
 }
 
-/* DReg and Res in xulam (physics/phys/dreg, physics/dreg.bcp)
+/* DReg and Res in xulam (physics/phys/dreg, dreg.phys)
    do exactly what the native ones do: same windows, same draws in the
    same order, over windows mixing empty, DReg, Res, another type and
    inaccessible sites.  And OP_NEW: verify refuses INACCESSIBLE, run

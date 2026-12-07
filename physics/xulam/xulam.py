@@ -2,15 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """xulam.py -- the xulam compiler ("MFMx's ulam", a small ulam-like
 language; it was called ulam-lite until 2026-11-28): .xulam and
-.bcpasm sources in, one phys out (NAME.bcp, and a C++ header if asked).
-(Until 2026-12-07 they were .ulam and .bp; xulam has left ulam behind,
-and the extension names the tool that reads the file.)
+.bcpasm sources in, one phys out (NAME.phys, and a C++ header if asked).
+(Until 2026-12-07 they were .ulam and .bp, and the phys NAME.bcp; xulam
+has left ulam behind, a source's extension names the tool that reads
+it, and NAME.phys is the phys itself, a BCP blob inside.)
 
 A phys (physics/README.md) is compiled as a whole, like any compiler's
 program: the .xulam sources given become one GENERATED .bcpasm per
 quark and per element (aging.bcpasm, bfb1.bcpasm, ...), and bcpasm
-assembles those, with any .bcpasm sources given, into NAME.bcp.  Manual: physics/BYTEPHYS.md
-section 13.  `xulam.py --help` lists the options; @FILE reads more
+assembles those, with any .bcpasm sources given, into NAME.phys.
+Manual: physics/BYTEPHYS.md section 13.  `xulam.py --help` lists the options; @FILE reads more
 arguments from FILE (the in-tree phys keep theirs in build.args).  A
 relative source not in the current directory is looked for in each
 -I DIR, then in the stdlib (STDLIB below).  The mfmx wheel installs
@@ -35,7 +36,7 @@ Element metadata: an optional [key=value, ...] after the name.
 symbol=DR (1-3 chars, a letter or _ then letters, digits or _; case
 matters; unique within the phys) names the type in the blob's symbol
 table (BytePhys.h SYMBOLS); an element without one has a number only.
-color=0xRRGGBB and doc="TEXT" go to the .bcp file's appendix, for host
+color=0xRRGGBB and doc="TEXT" go to the .phys file's appendix, for host
 tools.  Any other key is an error.
 
 Statements: { ... }, local declarations (Unsigned x = 3; Unsigned(4) n;
@@ -67,7 +68,7 @@ that, and any other warning, an error.
 
 Usage:
   xulam.py [options] SOURCE...   (xulam.py --help)
-  e.g.  xulam.py -o out --first-type 9 dreg.xulam res.xulam  -> out/dreg.bcp
+  e.g.  xulam.py -o out --first-type 9 dreg.xulam res.xulam  -> out/dreg.phys
 """
 
 import argparse
@@ -236,7 +237,7 @@ class Parser:
     def meta_block(self):
         """[key=value, ...] after an element's name -> {key: value text}.
         symbol=NAME (1-3 chars) goes into the blob's symbol table; color=N
-        and doc="TEXT" into the .bcp file's appendix (bcpasm 'meta')."""
+        and doc="TEXT" into the .phys file's appendix (bcpasm 'meta')."""
         self.take("[")
         meta = {}
         while True:
@@ -1149,6 +1150,7 @@ class Gen:
 
 SRC_EXT = ".xulam"              # xulam source
 ASM_EXT = bcpasm.SRC_EXT        # bcp assembly, xulam's output and bcpasm's input
+PHYS_EXT = ".phys"              # the phys: a BCP blob (.bcp until 2026-12-07)
 # the extensions before 2026-12-07: refused, with the new name
 OLD_EXT = {".ulam": SRC_EXT, ".bp": ASM_EXT}
 
@@ -1191,8 +1193,8 @@ class Args(argparse.ArgumentParser):
 def parser():
     p = Args(prog="xulam", allow_abbrev=False, fromfile_prefix_chars="@",
              description=f"Compile xulam ({SRC_EXT}) and bcp assembly "
-             f"({ASM_EXT}) into one phys: NAME.bcp and, if asked, a C++ "
-             "header.",
+             f"({ASM_EXT}) into one phys: NAME{PHYS_EXT} and, if asked, "
+             "a C++ header.",
              epilog="Paths are relative to the current directory.  "
              "Manual: physics/BYTEPHYS.md section 13.")
     p.add_argument("sources", nargs="+", metavar="SOURCE",
@@ -1207,7 +1209,7 @@ def parser():
                    help=f"do not search the stdlib ({STDLIB})")
     p.add_argument("-o", dest="outdir", default=".", metavar="DIR",
                    help="where the outputs go (default .)")
-    p.add_argument("--name", help="the phys's name: NAME.bcp (default: "
+    p.add_argument("--name", help=f"the phys's name: NAME{PHYS_EXT} (default: "
                    "the first SOURCE's name, without extension)")
     p.add_argument("--first-type", type=int, default=FIRST_TYPE,
                    metavar="N", help="the first element's type number "
@@ -1218,9 +1220,11 @@ def parser():
                    "directory")
     p.add_argument("--namespace", metavar="NS",
                    help="the header's namespace, inside MFM::BytePhys")
-    p.add_argument("--bcp-dir", metavar="DIR",
-                   help="write NAME.bcp there, not in the output directory")
-    p.add_argument("--no-bcp", action="store_true", help="write no .bcp")
+    p.add_argument("--phys-dir", metavar="DIR",
+                   help=f"write NAME{PHYS_EXT} there, not in the output "
+                   "directory")
+    p.add_argument("--no-phys", action="store_true",
+                   help=f"write no {PHYS_EXT} (just the header)")
     p.add_argument("-S", dest="keep", metavar="DIR",
                    help=f"keep the {ASM_EXT} assembly in DIR")
     p.add_argument("--depfile", metavar="FILE",
@@ -1340,8 +1344,8 @@ def outputs(a, name):
     out = []
     if a.header:
         out.append(os.path.join(a.outdir, a.header))
-    if not a.no_bcp:
-        out.append(os.path.join(a.bcp_dir or a.outdir, name + ".bcp"))
+    if not a.no_phys:
+        out.append(os.path.join(a.phys_dir or a.outdir, name + PHYS_EXT))
     return out
 
 
@@ -1391,13 +1395,13 @@ def build(a, workdir):
     if a.header:
         write(outs[0], text)
         note.append(a.header)
-    if not a.no_bcp:
+    if not a.no_phys:
         if blob is None:
-            raise DriverError(f"phys {name}: no code, so no .bcp")
+            raise DriverError(f"phys {name}: no code, so no {PHYS_EXT}")
         write(outs[-1], blob)
         size = int.from_bytes(blob[8:12], "little")
-        note.append(f"{name}.bcp ({size} bytes + {len(blob) - size} of "
-                    "appendix)")
+        note.append(f"{name}{PHYS_EXT} ({size} bytes + {len(blob) - size} "
+                    "of appendix)")
     if a.depfile:
         tools = [os.path.abspath(__file__), bcpasm.__file__, bcpasm.HDR]
         depfile(a.depfile, outs, ulams + given + tools + a.argfiles)

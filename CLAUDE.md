@@ -229,14 +229,14 @@ Physics on the EWP (physics/BYTEPHYS.md, physics/README.md):
 - A phys = one complete compiled physics, physics/phys/NAME/ (bfb:
   types 7, 8 = FB1, FB4, native twins 4, 5 in NativeFB.h, compiled into
   the EWP; dreg: 9, 10 = DReg, Res; tests; bench).  .xulam -> xulam ->
-  .bcpasm -> bcpasm -> NAME.bcp + a C++ header (bfb: BytePrograms.h,
-  BP_BCP); .ulam and .bp until 2026-12-07 (xulam refuses them).
+  .bcpasm -> bcpasm -> NAME.phys (a BCP blob) + a C++ header (bfb:
+  BytePrograms.h, BP_BCP); .ulam, .bp and .bcp until 2026-12-07.
   physics/xulam/xulam.py does it, a compiler taking sources on the
   command line (physics/README.md "Building"; the wheel installs it
   as `xulam`, with physics/stdlib, found via -I then the stdlib); each
   in-tree phys keeps its arguments in phys/NAME/build.args.  bfbdreg
   = bfb + dreg in one phys (types 7..10).  The cross build runs it
-  (physics.cmake; build_cross/physics/, .bcp in build_cross/bin/) and
+  (physics.cmake; build_cross/physics/, .phys in build_cross/bin/) and
   so do the native tests.
   Generated files are NEVER committed.  `physics NAME` loads a phys.
 - Machine: srcs/shared/include/BytePhys.h (verify once at compile time,
