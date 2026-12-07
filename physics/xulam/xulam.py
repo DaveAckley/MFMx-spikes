@@ -40,15 +40,19 @@ color=0xRRGGBB and doc="TEXT" go to the .phys file's appendix, for host
 tools.  Any other key is an error.
 
 Statements: { ... }, local declarations (Unsigned x = 3; Unsigned(4) n;
-Bool b;), assignment (= += -=) and x++ / x-- on locals, self's members
-(a.age) and window sites (ew[e] = self / ew[e] / Empty / ELEMENT, the
-last a new atom of that type), if / else,
-while, for, break, continue, return, method calls.
+Bool b;), assignment (= += -=) on locals, self's members (a.age) and
+window sites (ew[e] = self / ew[e] / TYPE.instanceof, the last a new
+atom of that type, as in ulam; the bare ew[e] = TYPE went 2026-12-07),
+if / else, while, for, break, continue, return, method calls.
 Expressions: unsigned literals, constants, locals, self's members,
-+ - (saturating), == != < <= > >=, && || ! (short-circuit), method
-calls, random.between(lo, hi), random.oneIn(n), ew[e] is TYPE (an
-element, or the built-in Empty), ew[e].isAccessible() (false for a
-site off the edge; as in ulam; `is Inaccessible` until 2026-12-07).
++ - (saturating), == != < <= > >=, && || ! (short-circuit), ++x --x
+x++ x-- on an Unsigned local or member (as in ulam: ++x gives the new
+value, x++ the old; alone as statements, both just step x), method
+calls, random.between(lo, hi), random.oneIn(n), ew[e] is TYPE,
+ew[e].isAccessible() (false for a site off the edge; as in ulam; `is
+Inaccessible` until 2026-12-07).  A TYPE is an element, the built-in
+Empty, or Self: the element being defined, as in ulam.  (Quarks have
+members only, no code, so Self has no use in one yet.)
 
 Semantics follow the machine (BytePhys.h): values are u32; + and -
 saturate; storing into Unsigned(n) (member or local) clamps to n bits;
@@ -360,10 +364,9 @@ class Parser:
         for op in ("=", "+=", "-="):
             if self.maybe(op):
                 return ("assign", line, op, e, self.expr())
-        for op in ("++", "--"):
-            if self.maybe(op):
-                return ("assign", line, "+=" if op == "++" else "-=", e,
-                        ("num", line, 1))
+        if e[0] == "incdec":    # x++; ++x; whose value goes unused
+            return ("assign", line, "+=" if e[3] == "++" else "-=", e[4],
+                    ("num", line, 1))
         return ("expr", line, e)
 
     # -- expressions, loosest first
@@ -388,6 +391,9 @@ class Parser:
         if self.at("!"):
             line = self.take().line
             return ("not", line, self.unary())
+        if self.at("++") or self.at("--"):  # ++x: as in ulam, a value
+            tok = self.take()
+            return ("incdec", tok.line, "pre", tok.text, self.postfix())
         return self.postfix()
 
     def postfix(self):
@@ -414,6 +420,8 @@ class Parser:
             elif self.at("is"):
                 self.take()
                 e = ("is", e[1], e, self.take(kind="name").text)
+            elif self.at("++") or self.at("--"):  # x++: the old value
+                return ("incdec", e[1], "post", self.take().text, e)
             else:
                 return e
 
@@ -450,6 +458,10 @@ class Program:
                 if d[2] == "Empty":     # built in, as in ulam (type 0)
                     raise CompileError(f"{path}:{d[1]}: Empty is a built-in "
                                        "element (type 0); choose another "
+                                       "name")
+                if d[2] == "Self":      # as in ulam: the type being defined
+                    raise CompileError(f"{path}:{d[1]}: Self names the "
+                                       "type being defined; choose another "
                                        "name")
                 if d[2] in self.quarks or d[2] in self.elements:
                     raise CompileError(f"{path}:{d[1]}: {d[2]} declared "
@@ -695,29 +707,28 @@ class Gen:
                 self.err(line, "only = for a whole site")
             self.window(lhs[2], line)
             src = rhs
-            if src[0] == "name" and src[2] in ("Empty",):
+            if src[0] == "dot" and src[3] == "instanceof":
+                # ew[dst] = TYPE.instanceof: a new atom, as in ulam
+                tname = src[2][2] if src[2][0] == "name" else None
+                tname = self.type_name(tname, line, "instanceof")
                 self.value(lhs[3])
                 self.site_check(lhs[3])
-                self.emit("empty")
+                self.emit("empty" if tname == "Empty" else f"new {tname}")
                 return
-            if src[0] == "dot" and src[3] == "instanceof" and \
-               src[2][0] == "name" and src[2][2] == "Empty":
-                self.value(lhs[3])
-                self.emit("empty")
-                return
-            if src[0] == "name" and src[2] in self.prog.elements:
-                self.value(lhs[3])          # ew[dst] = ELEMENT: a new one
-                self.site_check(lhs[3])
-                self.emit(f"new {src[2]}")
-                return
+            if src[0] == "name" and (src[2] in ("Empty", "Self") or
+                                     src[2] in self.prog.elements):
+                # gone 2026-12-07 (Liv): ulam has no bare form
+                self.err(line, f"a new atom is {src[2]}.instanceof, as in "
+                         f"ulam (ew[i] = {src[2]}.instanceof)")
             if src[0] == "name" and src[2] == "self":
                 self.emit("push 0            ; self")
             elif src[0] == "index":
                 self.window(src[2], line)
                 self.value(src[3])
             else:
-                self.err(line, "a site takes self, ew[i], Empty or an "
-                         "element name (a new atom of that type)")
+                self.err(line, "a site takes self, ew[i], or "
+                         "TYPE.instanceof (a new atom; TYPE an element, "
+                         "Self or Empty)")
             self.value(lhs[3])
             self.emit("copy")
             return
@@ -1011,6 +1022,8 @@ class Gen:
             self.compare(e)
         elif kind == "is":
             self.is_test(e)
+        elif kind == "incdec":
+            self.incdec(e)
         elif kind in ("bin", "not"):        # && || ! as a value
             lf, lend = self.new_label("f"), self.new_label("v")
             self.cond_false(e, lf)
@@ -1026,23 +1039,75 @@ class Gen:
         else:
             self.err(line, f"cannot compute {kind}")
 
+    def incdec(self, e):
+        """++x / --x push the new value, x++ / x-- the old (as in ulam);
+        either way x changes as x += 1 / x -= 1 would (saturating, then
+        clamped to x's bits), and ++x's value is what x now holds."""
+        _, line, when, op, x = e
+        if x[0] == "name" and x[2] in self.stackvars:
+            raise NeedSlot(x[2])        # the body changes the counter
+        step = "add" if op == "++" else "sub"
+        if x[0] == "name" and self.find_local(x[2]) is not None:
+            slot, typ = self.find_local(x[2])
+            if typ[0] != "u":
+                self.err(line, f"{op} needs an Unsigned")
+            self.emit(f"loadl {slot}")
+            if when == "post":
+                self.emit("dup               ; the old value")
+            self.emit("push 1")
+            self.emit(step)
+            if typ[1] < 32:
+                self.clamp(typ[1])
+            if when == "pre":
+                self.emit("dup               ; the new value")
+            self.emit(f"storel {slot}")
+            return
+        if x[0] not in ("name", "dot"):
+            self.err(line, f"{op} needs a local or a member of self")
+        path, typ = self.member_path(x, line)
+        if typ[0] != "u":
+            self.err(line, f"{op} needs an Unsigned")
+        self.emit("push 0            ; self")
+        self.emit(f"getm {path}")
+        if when == "post":
+            self.emit("dup               ; the old value")
+        self.emit("push 1")
+        self.emit(step)
+        if typ[1] < 32:
+            self.clamp(typ[1])
+        if when == "pre":
+            self.emit("dup               ; the new value")
+        self.emit("push 0            ; self")
+        self.emit("swap")
+        self.emit(f"setm {path}")
+
+    def type_name(self, tname, line, what):
+        """An element type named in code: an element, Empty, or Self
+        (the element being defined, as in ulam) -> the element's name."""
+        if tname == "Self":
+            return self.name
+        if tname == "Empty" or tname in self.prog.elements:
+            return tname
+        if tname == "Inaccessible":         # gone 2026-12-07, as in ulam
+            self.err(line, "Inaccessible is not a type: a site off the "
+                     "edge is !ew[i].isAccessible()")
+        if tname is None:
+            self.err(line, f"{what}: TYPE.{what}, TYPE an element, Self "
+                     "or Empty")
+        self.err(line, f"no element {tname}")
+
     def is_test(self, e):
         _, line, site, tname = e
         if site[0] != "index":
             self.err(line, "is: ew[i] is TYPE")
         self.window(site[2], line)
-        if tname == "Empty":
-            num = 0
-        elif tname in self.prog.elements:
-            num = self.prog.elements[tname][1][3]
-        elif tname == "Inaccessible":       # gone 2026-12-07, as in ulam
-            self.err(line, "Inaccessible is not a type: a site off the "
-                     "edge is !ew[i].isAccessible()")
-        else:
-            self.err(line, f"no element {tname}")
+        shown = tname
+        tname = self.type_name(tname, line, "is")
+        num = 0 if tname == "Empty" else self.prog.elements[tname][1][3]
         self.value(site[3])
         self.emit("getf type")
-        self.emit(f"push {num}           ; {tname}")
+        self.emit(f"push {num}           ; {tname}"
+                  + (" (Self)" if shown == "Self" else ""))
         self.emit("eq")
 
     def compare(self, e):
@@ -1470,14 +1535,14 @@ INIT_ELEMENT = """\
 element MyElement [symbol=ME] {
   Void behave() {
     for (Unsigned sn = 1; sn <= 8; sn++) {
-      if (ew[sn] is MyElement) {       // a neighbor: too crowded
-        ew[0] = Empty;                 // so delete myself
+      if (ew[sn] is Self) {            // a neighbor: too crowded
+        ew[0] = Empty.instanceof;      // so delete myself
         return;
       }
     }
     Unsigned n = random.between(1, 8); // alone: pick a neighboring site
     if (!ew[n].isAccessible()) return; // (off the edge of the universe)
-    ew[n] = MyElement;                 // and make a new MyElement there
+    ew[n] = Self.instanceof;           // and make a new MyElement there
   }
 }
 """

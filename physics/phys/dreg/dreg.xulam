@@ -10,16 +10,16 @@ element DReg [symbol=DR] {
     if (!ew[n].isAccessible()) return;  // don't go there
     if (ew[n] is Empty) {
       if (random.oneIn(250)) ew[n] = self;      // a new me
-      else if (random.oneIn(25)) ew[n] = Res;   // a new Res
+      else if (random.oneIn(25)) ew[n] = Res.instanceof;  // a new Res
       else {                                    // move
         ew[n] = self;
-        ew[0] = Empty;
+        ew[0] = Empty.instanceof;
       }
-    } else if (ew[n] is DReg) {                 // DReg on DReg
-      if (random.oneIn(20)) ew[n] = Empty;
+    } else if (ew[n] is Self) {                 // DReg on DReg
+      if (random.oneIn(20)) ew[n] = Empty.instanceof;
     } else if (random.oneIn(40)) {              // anything else: eat it
       ew[n] = self;
-      ew[0] = Empty;
+      ew[0] = Empty.instanceof;
     }
   }
 }

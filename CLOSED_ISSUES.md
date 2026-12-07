@@ -11,6 +11,21 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  xulam: `++`/`--` as values, `Self`, `TYPE.instanceof`
+
+- Liv's first xulam: `random.between(0, emptycount++)` failed
+  ("expected )"): x++ was a statement only, and there was no ++x.
+  Now, as in ulam, `++x --x x++ x--` are values on an Unsigned local
+  or member (++x the new value, x++ the old; saturating, clamped to
+  x's bits); alone as statements they compile as before.
+- `Self` is the element being defined, in `is` and `.instanceof`
+  (an element may not be called Self).  A new atom is
+  `ew[e] = TYPE.instanceof`, as in ulam; the bare `ew[e] = Empty;` /
+  `= ELEMENT;` is refused (Liv: no COMPAT), the message giving the new
+  form.  In-tree sources and the `--init` MyElement use the new forms.
+- New TEST-ONLY TIncDec (phys/tests/incdec.xulam) run by bytephys_test;
+  xulam_test 66/66; native 30/30; selftest 60/60.
+
 ## 2026-12-07  `hbmarks`: mute T6 files' HB marks at run time
 
 - Which HBTAGs are live was a source edit and a rebuild, a big part of

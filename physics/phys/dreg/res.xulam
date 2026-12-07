@@ -6,7 +6,7 @@ element Res [symbol=Re] {
     Unsigned n = random.between(1, 4);
     if (ew[n] is Empty) {
       ew[n] = self;
-      ew[0] = Empty;
+      ew[0] = Empty.instanceof;
     }
   }
 }

@@ -344,9 +344,47 @@ def main():
         check(rc == 1 and "Empty is a built-in element" in text,
               f"quark Empty refused: {text}")
         rc, text = compile1("element Inaccessible { Void behave() { "
-                            "if (ew[1] is Inaccessible) ew[1] = Empty; } }\n")
+                            "if (ew[1] is Inaccessible) "
+                            "ew[1] = Empty.instanceof; } }\n")
         check(rc == 0 and "; Inaccessible" in text,
               f"an element may be called Inaccessible: {text}")
+
+        # as in ulam (Liv 2026-12-07): a new atom is TYPE.instanceof, the
+        # bare form refused; Self is the element being defined; ++ and --
+        # are values, before or after (incdec.xulam runs them)
+        for bare in ("Empty", "A", "Self"):
+            rc, text = compile1("element A { Void behave() { "
+                                f"ew[1] = {bare}; }} }}\n")
+            check(rc == 1 and f"a new atom is {bare}.instanceof" in text,
+                  f"bare ew[1] = {bare} refused: {text}")
+        rc, text = compile1("element A { Void behave() { "
+                            "if (ew[1] is Self) ew[2] = Self.instanceof; "
+                            "} }\n")
+        check(rc == 0 and "; A (Self)" in text and "new A" in text,
+              f"is Self, Self.instanceof: {text}")
+        rc, text = compile1("element A { Void behave() { "
+                            "ew[1] = Nope.instanceof; } }\n")
+        check(rc == 1 and "no element Nope" in text,
+              f"Nope.instanceof: {text}")
+        rc, text = compile1("element A { Void behave() { "
+                            "ew[41] = A.instanceof; } }\n")
+        check(rc == 1 and "site 41 is past 40" in text,
+              f"instanceof checks the site: {text}")
+        rc, text = compile1("element Self { Void behave() { } }\n")
+        check(rc == 1 and "Self names the type being defined" in text,
+              f"element Self refused: {text}")
+        rc, text = compile1("element A { Void behave() { Unsigned c = 0; "
+                            "Unsigned n = random.between(0, c++); } }\n")
+        check(rc == 0 and "dup               ; the old value" in text,
+              f"c++ in an argument: {text}")
+        rc, text = compile1("element A { Void behave() { Bool b; "
+                            "Unsigned n = b++; } }\n")
+        check(rc == 1 and "++ needs an Unsigned" in text,
+              f"Bool++ refused: {text}")
+        rc, text = compile1("element A { Void behave() { "
+                            "Unsigned n = ew[1]++; } }\n")
+        check(rc == 1 and "++ needs a local or a member of self" in text,
+              f"ew[1]++ refused: {text}")
         os.makedirs(os.path.join(tmp, "empty"))
         rc, text = xulam(tmp, "-o", out, "empty")
         check(rc == 1 and "no .xulam or .bcpasm files" in text,

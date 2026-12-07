@@ -1043,20 +1043,31 @@ Bool parameters and return Void, Unsigned(n) or Bool; they compile to
 `func`-style frames (enter, loadl/storel) and `call`/`ret`.
 
 **Statements:** blocks; locals (`Unsigned x = e;`, `Unsigned(4) n;`,
-`Bool b;` -- zero if not initialized); `=`, `+=`, `-=`, `x++`, `x--` on
-locals and self's members; `ew[e] = self;`, `ew[e] = ew[f];`,
-`ew[e] = Empty;`, `ew[e] = ELEMENT;` (a new atom of that type, OP_NEW);
-if/else, while, for, break, continue, return; calls.
+`Bool b;` -- zero if not initialized); `=`, `+=`, `-=` on locals and
+self's members; `ew[e] = self;`, `ew[e] = ew[f];`,
+`ew[e] = TYPE.instanceof;` (a new atom of that type, OP_NEW, or an
+erase for `Empty.instanceof`; as in ulam -- the bare `ew[e] = Empty;`
+and `ew[e] = ELEMENT;` are refused since 2026-12-07, the message
+giving the new form); if/else, while, for, break, continue, return;
+calls; and any `++`/`--` below, whose value then goes unused.
 
 **Expressions:** unsigned literals (decimal, 0x), true/false,
 constants, locals, self's members (`a.age`), `+ -` (saturating),
 `== != < <= > >=`, `&& || !` (short-circuit, so random draws happen
-only when reached), method calls, `random.between(lo, hi)`,
-`random.oneIn(n)`, `ew[e] is TYPE` (an element, or `Empty`, the
-built-in type 0, which no element or quark may be called), and
+only when reached), `++x`, `--x`, `x++`, `x--` on an Unsigned local
+or member (since 2026-12-07; as in ulam, `++x` is the new value and
+`x++` the old, so `random.between(0, n++)` works; x steps as `x += 1`
+would, saturating and clamped to its bits), method calls,
+`random.between(lo, hi)`, `random.oneIn(n)`, `ew[e] is TYPE`, and
 `ew[e].isAccessible()`, false for a site off the edge of the universe
 (as in ulam; `is Inaccessible` until 2026-12-07, which made
 Inaccessible a pseudo-type; it is now an ordinary name).
+
+**Types in code:** a TYPE (`is`, `.instanceof`) is an element, `Empty`
+(the built-in type 0), or `Self`, the element being defined (as in
+ulam; since 2026-12-07).  No element or quark may be called Empty or
+Self.  Quarks have members only, no code, so Self has no use in one
+yet.
 
 **Semantics:** every value is a u32 on the operand stack.  Storing into
 an Unsigned(n) member or local clamps to n bits (members by setm,
@@ -1072,6 +1083,7 @@ templates, virtual methods.
 **Testing:** FB1 and FB4 are checked against native (bytephys_test).
 Everything else is checked by a separate TEST-ONLY phys,
 `physics/phys/tests/*.xulam` (TMethods, TLoops, TLocals, TWindow,
+TIncDec,
 TFallback: every way a stack counter falls back to a slot, and returns
 from inside stack-counter loops), compiled with its own type numbers
 and assembled into BytePhysTests.h (namespace

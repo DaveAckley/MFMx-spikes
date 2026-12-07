@@ -622,6 +622,22 @@ void testCompiler() {
   {
     Env e(1u, 0);
     fillWindow(e, 1u);
+    e.mW[2] = P4Atom::makeAtom(BP_TYPE_TINCDEC);
+    e.mW[3] = P4Atom::makeAtom(BP_TYPE_TINCDEC);
+    e.mW[6] = P4Atom::makeAtom(4u);
+    const P4Atom a = runTest(testProg(BP_FUNC_TINCDEC), BP_TYPE_TINCDEC, e);
+    check(getBits(a, 0u, 16u) == 59u, "incdec: ++/-- on locals");
+    check(getBits(a, 16u, 16u) == 64u, "incdec: ++/-- on members");
+    check(getBits(a, 32u, 16u) == 5u, "incdec: is Self; c++ as an argument");
+    check(getBits(a, 48u, 4u) == 15u, "incdec: a narrow member saturates");
+    check(e.mDraws.size() == 1u, "incdec: exactly one random draw");
+    check(e.mW[5].getType() == BP_TYPE_TINCDEC,
+          "incdec: ew[5] = Self.instanceof");
+    check(e.mW[6].isEmpty(), "incdec: ew[6] = Empty.instanceof");
+  }
+  {
+    Env e(1u, 0);
+    fillWindow(e, 1u);
     const P4Atom a = runTest(testProg(BP_FUNC_TFALLBACK), BP_TYPE_TFALLBACK, e);
     check(getBits(a, 0u, 16u) == 6u, "fallback: body assigns the counter");
     check(getBits(a, 16u, 16u) == 25u, "fallback: counter read too deep");
@@ -630,7 +646,7 @@ void testCompiler() {
           "fallback: return from stack-counter loops");
   }
   printf("compiler: test programs (methods, loops, locals, window, "
-         "fallback) give "
+         "incdec, fallback) give "
          "their expected results\n");
 }
 

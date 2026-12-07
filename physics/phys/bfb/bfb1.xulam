@@ -27,7 +27,7 @@ element BFB1 [symbol=BF1] {
   Void kabam() {                        // 1% of the window survives
     for (Unsigned sn = 0; sn < 41; sn++) {
       if (random.oneIn(100)) continue;
-      ew[sn] = Empty;
+      ew[sn] = Empty.instanceof;
     }
   }
 }

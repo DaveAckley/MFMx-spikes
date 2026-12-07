@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// window.xulam -- TEST ONLY: is, ew[a] = ew[b], = Empty, = self, member
-// saturation (Unsigned(4), Bool), short-circuit draws.  The C++ test
+// window.xulam -- TEST ONLY: is, ew[a] = ew[b], = Empty.instanceof, = self,
+// member saturation (Unsigned(4), Bool), short-circuit draws.  The C++ test
 // sets the window: ew[1] empty, ew[2] a TWindow, ew[3] a TLoops, ew[4]
 // some other non-empty atom.  Results: count bits 0..3, armed bit 4,
 // found bits 5..12.  The metadata block is tested too (bytephys_test
@@ -23,7 +23,7 @@ element TWindow [symbol=TW, color=0xff8888, doc="window; \"quoted\""] {
     if (ew[2] is Empty && random.oneIn(3)) f += 32;   // no draw
     found = f + random.between(9, 9) - 9;             // one draw: 31
     ew[5] = ew[3];
-    ew[6] = Empty;
+    ew[6] = Empty.instanceof;
     ew[7] = self;
   }
 }

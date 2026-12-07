@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// incdec.xulam -- TEST ONLY: ++x --x x++ x-- as values and as statements
+// (as in ulam: ++x gives the new value, x++ the old), on locals and
+// members, narrow and saturating; Self (the element being defined) in
+// `is` and `.instanceof`; x++ inside a call's arguments.  The C++ test
+// sets ew[2] and ew[3] to TIncDec and ew[6] non-empty.  Results: r0
+// bits 0..15, r1 16..31, r2 32..47, n4 48..51; ew[5] a new TIncDec,
+// ew[6] empty.
+element TIncDec {
+  Unsigned(16) r0;
+  Unsigned(16) r1;
+  Unsigned(16) r2;
+  Unsigned(4) n4;
+
+  Void behave() {
+    Unsigned k = 5;
+    Unsigned p = k++;                   // 5, k 6
+    p += ++k;                           // +7 = 12, k 7
+    Unsigned(4) w = 14;
+    p += w++;                           // +14 = 26, w 15
+    p += ++w;                           // +15 = 41: w stays 15
+    p += --k;                           // +6 = 47, k 6
+    p += k--;                           // +6 = 53, k 5
+    Unsigned z = 0;
+    p += z--;                           // +0: z stays 0
+    p += --z;                           // +0
+    ++k;
+    k++;
+    --k;                                // k 6
+    r0 = p + k;                         // 59
+
+    r1 = 10;
+    r1++;                               // 11
+    Unsigned q = ++r1;                  // 12, r1 12
+    q += r1--;                          // +12 = 24, r1 11
+    n4 = 14;
+    q += n4++;                          // +14 = 38, n4 15
+    q += ++n4;                          // +15 = 53: n4 stays 15
+    r1 = r1 + q;                        // 11 + 53 = 64
+
+    Unsigned c = 0;
+    for (Unsigned sn = 1; sn <= 4; ++sn) {
+      if (ew[sn] is Self) c++;          // 2
+    }
+    r2 = random.between(c, c++) + c;    // between(2, 2) + 3 = 5
+    ew[5] = Self.instanceof;
+    ew[6] = Empty.instanceof;
+  }
+}
