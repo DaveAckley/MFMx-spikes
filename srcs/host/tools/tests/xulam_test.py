@@ -208,6 +208,58 @@ def main():
               and types(os.path.join(work, "bfb.phys")) == both[:2],
               f"installed stdlib: {r.stdout}{r.stderr}")
 
+        # --init (Liv 2026-12-07, after ulam's -i): a new phys from a
+        # standing start, through the installed entry point (its texts
+        # live in xulam.py, all the wheel has): init, make, make again,
+        # init again refused
+        blinky = os.path.join(tmp, "blinky")
+        os.makedirs(blinky)
+        inst = [sys.executable, "-I", launcher]
+
+        def inside(d, *args):
+            r = subprocess.run(list(args), cwd=d, capture_output=True,
+                               text=True)
+            return r.returncode, r.stdout + r.stderr
+        rc, text = inside(blinky, *inst, "--init")
+        check(rc == 0 and "a new phys 'blinky'" in text and
+              sorted(os.listdir(blinky)) == [".gitignore", "Makefile",
+                                             "MyElement.xulam",
+                                             "build.args"],
+              f"--init writes the four files: {text}")
+        make = ["make", "XULAM=" + " ".join(inst)]
+        rc, text = inside(blinky, *make)
+        check(rc == 0 and "phys blinky: blinky.phys" in text and
+              types(os.path.join(blinky, "blinky.phys")) ==
+              [(7, "ME", "MyElement")], f"... and make builds it: {text}")
+        rc, text = inside(blinky, *make)
+        check(rc == 0 and "up to date" in text, f"make again: none: {text}")
+        rc, text = inside(blinky, *inst, "--init")
+        check(rc == 1 and "already has Makefile, MyElement.xulam, "
+              "blinky.phys, build.args; nothing written" in text,
+              f"--init twice is refused: {text}")
+        # a .gitignore already there is left alone; no SOURCE with it
+        mine2 = os.path.join(tmp, "with-git")
+        os.makedirs(mine2)
+        with open(os.path.join(mine2, ".gitignore"), "w") as f:
+            f.write("mine\n")
+        rc, text = inside(mine2, *inst, "--init")
+        check(rc == 0 and "left alone" in text and
+              read(os.path.join(mine2, ".gitignore"), "r") == "mine\n",
+              f"--init keeps a .gitignore: {text}")
+        rc, text = inside(mine2, *inst, "--init", "x.xulam")
+        check(rc == 1 and "--init takes no SOURCE" in text,
+              f"--init with a SOURCE: {text}")
+        ro = os.path.join(tmp, "readonly")
+        os.makedirs(ro)
+        os.chmod(ro, 0o555)
+        rc, text = inside(ro, *inst, "--init")
+        os.chmod(ro, 0o755)
+        check(rc == 1 and "is not writable; nothing written" in text and
+              os.listdir(ro) == [], f"--init where it cannot write: {text}")
+        rc, text = xulam(tmp)
+        check(rc == 2 and "required: SOURCE (or --init)" in text,
+              f"no SOURCE and no --init: {text}")
+
         # errors
         rc, text = xulam(tmp, "-o", out, "nosuch.xulam")
         check(rc == 1 and "nosuch.xulam: no such file" in text,

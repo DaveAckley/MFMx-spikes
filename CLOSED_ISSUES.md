@@ -11,6 +11,22 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  xulam --init
+
+- Liv, after ulam's --initialize (`cd NEWDIR && ulam -i && make`):
+  `xulam --init` (long form only: -i beside -I would be a trap) makes
+  the current directory a phys: build.args, MyElement.xulam (Liv's
+  spec: no MyElement in sites 1..8, make one in a random one of them;
+  else delete myself; symbol ME), a Makefile (--depfile, plus a
+  wildcard so a new source rebuilds; `make clean`) and .gitignore
+  (kept if present).  Refused, nothing written, where build.args, a
+  Makefile, or .xulam/.bcpasm/.phys files are, or the directory is not
+  writable; a failed write removes what it wrote.  The texts live in
+  xulam.py (the wheel has nothing else).  Every OSError is now a
+  `xulam:` message, not a traceback.  xulam_test 45 (init, make, make
+  again, refusals, through the installed entry point).  MyElement not
+  yet run (OPEN_ISSUES 'XULAM IN THE WHEEL').
+
 ## 2026-12-07  `elements`; `physics` takes only a value
 
 - Liv: "sort of weird that abbreviate-able subtypes compete with

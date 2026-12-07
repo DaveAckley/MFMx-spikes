@@ -70,6 +70,19 @@ does it) also installs it as the command `xulam`, with its stdlib and
 the instruction set it was built for, for xulam code developed outside
 the MFMx tree.
 
+A new phys from a standing start (after ulam's --initialize):
+
+    mkdir blinky && cd blinky && xulam --init && make  # ./blinky.phys
+
+`--init` writes build.args, MyElement.xulam (an element to edit: alone
+it makes another in a random neighboring site, crowded it deletes
+itself), a Makefile (`make` rebuilds when a source, build.args or any
+file the last build read changes, via --depfile; `make clean`) and a
+.gitignore (left alone if there is one).  It refuses, writing nothing,
+in a directory that already has build.args, a Makefile, or any .xulam,
+.bcpasm or .phys file.  Then `physics PATH/blinky.phys` in mfmxctl,
+and `seed 1 ME` after 'start'.
+
     cd dreg; xulam --first-type 9 .                    # ./dreg.phys
     xulam -o out --name bfbdreg ../bfb ../dreg aging.xulam
                                                        # one phys from two
