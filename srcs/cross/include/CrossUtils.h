@@ -34,6 +34,11 @@ namespace MFM {
   void markHostBlock(u16 fileid, u16 lineno,const S8C c, const char * tag) ;
   void markHostBlock(u16 fileid, u16 lineno,const S16C c, const char * tag) ;
 
+  // the HB mark mute table from a new HOLD_AT_BIRTH or RUN_EVENTS (NC;
+  // CrossUtils.cpp, PHASER.h HB_MUTE_*); other bolts and ditto: no change
+  struct PhaserBolt;
+  void loadHBMute(const PhaserBolt & pay) ;
+
   inline void memoryFence() {
     asm volatile (
   "fence\n\t"   // on blackhole, flushes the (non-coherent) L0 data cache

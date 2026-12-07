@@ -97,7 +97,8 @@ unless the user asks for a rename.
   works when hn is sick.  That ring keeps the LATEST
   marks (packString drops the oldest words when full; a torn mark at
   the head is OK).  When a mark must survive a hang, emit LOGPTAG and 
-  HBPTAG back to back.  LOG CARS DIED after 65.5 s with no mark before a941d4c (CLOSED_ISSUES
+  HBPTAG back to back.  `hbmarks off FILE...` mutes a T6 file's HB
+  marks at run time, init included, no rebuild (docs/MARKS.md).  LOG CARS DIED after 65.5 s with no mark before a941d4c (CLOSED_ISSUES
   2026-11-26): a tile silent that long (most EWPs; hubs during a long
   host stall) stopped logging for good.  Fixed and proven; EWP LOGPTAG
   marks now reach tiles/ (560 files per run).  Slowscan prints with Eprintf (stderr): capture
@@ -283,7 +284,8 @@ tile), `decay TYPE`;
 step|repeat|holdat|waitpause` [CYCLE HOLDAT / WAITPAUSE]; `zoom
 auto|off|SCALE|region|specks|map`, `zoom shrink on` [ZOOM]; `grid
 on|off|edges`; `feed on`; `zhd [all|restart|break]`; `notch ...`;
-`status`; `clock [busy|idle]`; `physics NAME|PATH|none` (a value
+`status`; `clock [busy|idle]`; `hbmarks [on|off all|FILE...]`;
+`physics NAME|PATH|none` (a value
 only: never abbreviated), `elements [NAME]` (atom numbers, symbols,
 names; was `physics types`); `settings [FILE]` (every setting as the
 commands that set it, for `source`/-s; a NEW setting goes into

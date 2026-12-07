@@ -58,6 +58,8 @@ def settings_lines(ctx):
         out.append(f"bolt timeout {name} {secs:g}")
     out.append(f"bolt diagnose {'on' if m.diagnose else 'off'}")
     out.append(f"bolt dump {m.dump_on_timeout}")
+    hb = m.hbmute.settings_line()
+    out.append(hb if hb else "# hbmarks: every T6 file's HB marks on")
     z = m.zoom
     out.append(f"zoom {z.fixed:g}" if z.mode == "fixed" else f"zoom {z.mode}")
     out.append(f"zoom shrink {'on' if z.shrink else 'off'}")

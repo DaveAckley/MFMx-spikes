@@ -227,7 +227,11 @@ nonce.. words ..."` record per slot with all 16 words; `zhd [all | restart on|of
 health of each hub's compressed report stream (a desynced hub's tile freezes on
 screen while the hub runs; a desynced hub is asked to restart its stream unless
 `zhd restart off`; `zhd break` drops one byte on purpose, a test; see OPEN_ISSUES); `waitbolt [SECS]` runs ticks until the pending bolt settles (a new
-`shoot` supersedes a pending one, so scripts want it between shots).  Script
+`shoot` supersedes a pending one, so scripts want it between shots);
+`hbmarks off FILE...` / `hbmarks on FILE...|all` mutes or restores T6
+source files' HB marks on every tile (a 256-bit table riding
+HOLD_AT_BIRTH, so it holds through init, and RUN_EVENTS; FILE is a
+name, a path ending or a file id; docs/MARKS.md).  Script
 lines are echoed after the prompt; ticks run between lines; errors do not stop
 the script.  Test: `python3 mock/selftest.py command_file` (7 older selftests
 already fail at baseline: legacy/guards/slowscan-gate/phase -- stale, not touched).

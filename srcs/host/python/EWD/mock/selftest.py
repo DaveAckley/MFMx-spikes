@@ -1990,6 +1990,72 @@ def scenario_wait_quiet():
           out[-300:])
 
 
+def scenario_hbmarks():
+    """hbmarks: the HB mark mute table rides HOLD_AT_BIRTH and RUN_EVENTS
+    as 8 words after their argument (hbmute.py, PHASER.h HB_MUTE_*): the
+    whole table at start, then ditto (word 0 bit 0) until it changes
+    (Liv 2026-12-07)."""
+    import ast
+    import re
+    fids = os.path.join(tempfile.mkdtemp(prefix="selftest-hb-"),
+                        "FileIDs.py")
+    paths = {1: "/srcs/cross/images/hub/src/LiveB.cpp",
+             2: "/srcs/cross/images/ewp/src/LiveB.cpp",
+             3: "/srcs/cross/src/CrossUtils.cpp",
+             31: "/srcs/cross/src/T6EPs.cpp",
+             40: "/srcs/shared/src/Random.cpp",
+             41: "/srcs/host/src/CodeManager.cpp"}
+    with open(fids, "w") as fh:
+        fh.write("PATHS = {\n" + "".join(f'    {i}: "{p}",\n'
+                                          for i, p in paths.items())
+                 + "}\nIDS = {p: i for i, p in PATHS.items()}\n"
+                 "T6_LAST = 40\n")
+    rc, out = run("hbmarks\nhbmarks off LiveB.cpp\n"
+                  "hbmarks off hub/src/LiveB.cpp CrossUtils.cpp 31\n"
+                  "hbmarks off Random.cpp\nhbmarks on Random.cpp\n"
+                  "hbmarks off CodeManager.cpp\nhbmarks off Crossutils.cpp\n"
+                  "settings\nboot\nstart\nmock\n" + FAST +
+                  "shoot NEW_LEADER 2 1\nwaitbolt\nshoot RUN_EVENTS 3\n"
+                  "waitbolt\nmock\nhbmarks on all\nshoot NEW_LEADER 1 2\n"
+                  "waitbolt\nshoot RUN_EVENTS 4\nwaitbolt\nmock\nquit\n",
+                  env_extra={"MFMX_FILEIDS": fids})
+    # what a bare `mock` printed (the `mock delay` lines print it too)
+    seen = [ast.literal_eval(m) for m in
+            re.findall(r"mfmx> mock\n[^\n]*bolt_args=(\{[^}]*\})", out)]
+    check("hbmarks: a bare name of two files is refused, naming both",
+          "'LiveB.cpp' is 2 files" in out and "ewp/src/LiveB.cpp" in out,
+          out[:1200])
+    check("hbmarks: host files and misspelled names are refused",
+          "no T6 file 'CodeManager.cpp'" in out
+          and "no T6 file 'Crossutils.cpp'" in out, out[:1600])
+    check("hbmarks: muted by path ending, name and id; on unmutes",
+          "3 files muted: cross/images/hub/src/LiveB.cpp "
+          "cross/src/CrossUtils.cpp cross/src/T6EPs.cpp" in out
+          and "the tiles get it with HOLD_AT_BIRTH at 'start'" in out,
+          out[:1600])
+    check("hbmarks: settings gives it back, shortest unique names",
+          "hbmarks off CrossUtils.cpp T6EPs.cpp hub/src/LiveB.cpp" in out,
+          out[out.find("# mfmxctl settings"):][:1500])
+    w0 = (1 << 1) | (1 << 3) | (1 << 31)          # ids 1, 3, 31
+    table = [w0 - (1 << 32)] + [0] * 7            # word 0 as an s32
+    ditto = [1] + [0] * 7
+    check("hbmarks: start sends the whole table with HOLD_AT_BIRTH",
+          len(seen) == 3 and seen[0].get("HOLD_AT_BIRTH") == [0] + table,
+          str(seen[:1]))
+    check("hbmarks: RUN_EVENTS sends ditto while it is unchanged; "
+          "NEW_LEADER carries none",
+          len(seen) >= 2 and seen[1].get("RUN_EVENTS") == [3] + ditto
+          and seen[1].get("NEW_LEADER") == [2, 1, 0, 0, 0], str(seen[1:2]))
+    check("hbmarks: a change goes with the next RUN_EVENTS",
+          len(seen) == 3 and seen[2].get("RUN_EVENTS") == [4] + [0] * 8
+          and "the tiles get it with the next RUN_EVENTS" in out
+          and "every T6 file's HB marks are on" in out,
+          str(seen[2:]) + out[-600:])
+    check("hbmarks: bolts still read as their own args",
+          "RUN_EVENTS(3) CONSENSUS" in out and "RUN_EVENTS(4) CONSENSUS"
+          in out, out[-900:])
+
+
 def scenario_names():
     return [n[9:] for n in globals() if n.startswith("scenario_")]
 

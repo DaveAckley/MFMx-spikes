@@ -43,6 +43,7 @@ class RecordError(ValueError):
 # ---- file ids ----------------------------------------------------------
 _ids = {}                 # "/srcs/..." -> id (FileIDs.py IDS)
 _ids_from = None          # the FileIDs.py loaded, or None
+_t6_last = None           # FileIDs.py T6_LAST (since 2026-12-07), or None
 _site_ids = {}            # caller filename -> id, cached
 
 
@@ -50,8 +51,8 @@ def load_fileids(path):
     """Use the id table in FileIDs.py at `path` (the one the build
     installed beside the MFMx module).  A missing file leaves every id 0
     (out of bounds); returns the path loaded, or None."""
-    global _ids, _ids_from
-    _ids, _ids_from = {}, None
+    global _ids, _ids_from, _t6_last
+    _ids, _ids_from, _t6_last = {}, None, None
     _site_ids.clear()
     if not path or not os.path.isfile(path):
         return None
@@ -59,7 +60,18 @@ def load_fileids(path):
     with open(path) as f:
         exec(compile(f.read(), path, "exec"), scope)
     _ids, _ids_from = dict(scope["IDS"]), path
+    _t6_last = scope.get("T6_LAST")
     return path
+
+
+def t6_files():
+    """{"/srcs/...": id} of the T6 source files (srcs/cross, srcs/shared):
+    the ones with HB marks, whose ids the HB mute table's bits are
+    (PHASER.h HB_MUTE_*).  Empty if the loaded table has no T6_LAST (a
+    build before 2026-12-07 numbered them among the host files)."""
+    if _t6_last is None:
+        return {}
+    return {p: i for p, i in _ids.items() if 1 <= i <= _t6_last}
 
 
 def fileids_beside(module):

@@ -257,6 +257,7 @@ namespace MFM {
     EACH(1'000'000,LOGPTAG(BOLTR_SEQ,__EACHNUM__));
     if (pseq != mLastSeqnoArrived) { // new arrival
       LOGPTAG(CONN;SONAR,pay.formatPhaserBolt());
+      loadHBMute(pay);          // HB mark mute table, if it carries one
 
       MFM_API_ASSERT(!mPS._isExiting() && !mPS._isEntering(), ILLEGAL_STATE);
       PBCmd incoming = pay.getCmd();

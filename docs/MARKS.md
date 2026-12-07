@@ -22,10 +22,13 @@ Every mark is one line, braces around it:
 
 - FID:LINE  the source file id and line that made the mark.  FID comes
   from the generated FileIDs.h (cmake/GenerateFileIDs.cmake): every
-  srcs/**/*.{cpp,h,tcc,S}, sorted by path, numbered from 1 (0 = out of
-  bounds).  GET_PATH_FROM_FILE_ID(fid) gives the path back.  IDS
-  BELONG TO A BUILD: adding or removing a file renumbers every file
-  after it in sort order.
+  srcs/**/*.{cpp,h,tcc,S,py}, numbered from 1 (0 = out of bounds):
+  since 2026-12-07 the T6 files (srcs/cross, srcs/shared; not .py)
+  first, ids 1..FILE_ID_T6_LAST (FileIDs.py T6_LAST), then the rest,
+  each part sorted by path.  The build fails past 255 T6 files: their
+  ids are the bits of the HB mark mute table (below).
+  GET_PATH_FROM_FILE_ID(fid) gives the path back.  IDS BELONG TO A
+  BUILD: adding or removing a file renumbers every file after it.
 - TIME  on a tile mark, the host's tick base for that log block plus
   the mark's 16-bit tick count (XMark.cpp).  Host marks write `1`
   (makeMark: "time NYI").
@@ -39,6 +42,21 @@ Every mark is one line, braces around it:
   A `}` inside a tile message is printed as `_` (XMark.cpp).  Host
   marks from KTEEprintf end the braces with `->}` and put the text
   after them.
+
+MUTING HB MARKS (since 2026-12-07, Liv): `hbmarks off FILE...` /
+`hbmarks on FILE...|all` (mfmxctl) picks which T6 source files' HB
+marks the tiles drop, before formatting them.  The table, one bit per
+T6 file id (set = muted; bit 0 = ditto, keep the loaded table), rides
+HOLD_AT_BIRTH and RUN_EVENTS as 8 words after their argument
+(PHASER.h HB_MUTE_*, hbmute.py).  `start` writes the whole table with
+HOLD_AT_BIRTH before it releases the T6s, and until NC has copied a
+table every hart reads it from the PHASER block itself, so init marks
+obey it too; later RUN_EVENTS send ditto, or the new table after a
+change.  The tile's copy is in L1 (CrossUtils.cpp theHBMute, zeroed
+at start = every file on); only NC sees bolts, so per-hart fast-RAM
+copies would need every hart to refresh them, for a saving of a few
+cycles on marks that are skipped anyway.  LOG marks are not affected
+(they have logTagCheck and the HostFlags bits).
 
 HB marks (HBPTAG and friends, the HostBlock ring) are written whole,
 `{FID:LINE MILLIS CHIP X,Y hH TAG:VALUE} `, TIME being the tile's

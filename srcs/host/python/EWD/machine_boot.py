@@ -439,6 +439,7 @@ class BootMixin:
         HOLD_AT_BIRTH phase and go straight to NEW_LEADER."""
         self.need_booted()
         self.hold_settled = False
+        self.hbmute.reset()                # new T6s: no table loaded yet
         out = SaidAsItGoes(self.say)       # each line said as it happens
         # the run's AI clock goes up first (busy by default since
         # 2026-12-06; `clock idle` or --clock idle keeps 800); a failure
@@ -498,7 +499,13 @@ class BootMixin:
             # T6 cores are in reset: safe to write HOLD_AT_BIRTH to L1 now.
             # T6s will see it the moment they're released by startEWProcessing.
             self.say("start: firing HOLD_AT_BIRTH phase to L1 before T6 release")
-            self.qb.firePHASER(self.M.PhaserBolt.Cmd.HOLD_AT_BIRTH, [0])
+            # with the whole HB mark mute table (hbmute.py): it holds
+            # from the T6s' first instruction, so init marks obey it
+            self.hbmute.reset()
+            self.qb.firePHASER(self.M.PhaserBolt.Cmd.HOLD_AT_BIRTH,
+                               [0] + self.hbmute.bolt_words("HOLD_AT_BIRTH"))
+            if self.hbmute.muted:
+                out.append(self.hbmute.report())
             for bh in self.bhs:
                 t = time.monotonic()
                 bh.startEWProcessing()   # starts transport thread, releases T6s

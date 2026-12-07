@@ -19,6 +19,7 @@ import time
 
 import LiveAER
 import Records
+from hbmute import HBMute
 from zoomview import ZoomView
 
 # Re-exported here: the commands, the sequencer and the selftest take these
@@ -101,6 +102,7 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         # knows an empty list means no trouble (docs/MARKS.md sec 5)
         self.trouble("open", "TROUBLE records are written in this run")
         self.timeouts = dict(DEFAULT_TIMEOUTS)
+        self.hbmute = HBMute()               # HB mark mute table (hbmute.py)
         self.diagnose = True                 # slowscan right after a bolt timeout
         self.dump_on_timeout = "chip"        # dumpl1 on a timeout: off|lamers|chip
         self.start_scan_ticks = None         # callback: turn the periodic slowscan on

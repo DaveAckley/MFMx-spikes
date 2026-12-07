@@ -11,6 +11,26 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  `hbmarks`: mute T6 files' HB marks at run time
+
+- Which HBTAGs are live was a source edit and a rebuild, a big part of
+  any init debugging (Liv).  Now `hbmarks off FILE...` mutes files'
+  HB marks on every tile, init included.  Design (Liv): T6 files get
+  ids 1..T6_LAST first (178 today; the build fails past 255); a
+  256-bit table rides HOLD_AT_BIRTH and RUN_EVENTS as 8 words after
+  their argument; bit 0 = ditto (keep the loaded table); all zero =
+  every file on (also what an older host's zero words say); the
+  host sends the whole table at start, then ditto until it changes.
+- T6: markHostBlock returns before formatting when its file is muted
+  (one bit test).  The table is in L1 (zeroed at start), copied by NC
+  from each new carrier bolt; before NC's first copy every hart reads
+  it from the PHASER block, which holds HOLD_AT_BIRTH from release.
+  Not in fAll: only NC sees bolts, so per-hart copies would need every
+  hart to refresh them, to save a few cycles per skipped mark.
+- Cross build links; hostcheck --all 28/28; selftest hbmarks (names,
+  ambiguity, settings, whole table at start, ditto, change).  The T6
+  side has not run on the QB.
+
 ## 2026-12-07  Physics timing for any type, named from the phys
 
 - The EWP's `.pt` timing had 4 slots fixed to types 4, 5, 7, 8, so

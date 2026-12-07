@@ -12,6 +12,8 @@
 #include "P4Atom.h"
 #include "FastT0.h"             // for ticksElapsed()
 #include "PHASER.h" // for PhaserBolt
+#include "T6Phaser.h" // for the PHASER block (HB mute table)
+#include "FileIDs.h"  // FILE_ID_T6_LAST (HB mute table)
 #include "PT_InterHub.h" // for InterHubBlock
 #include "HostBlock.h"
 
@@ -33,6 +35,43 @@ namespace MFM {
     return true;                //< make unrecognized stags obnoxious
   }
 
+
+  /* HB mark mute table (PHASER.h HB_MUTE_*, Liv 2026-12-07): one bit per
+     T6 file id, set = that file's HB marks are dropped before they are
+     even formatted.  In L1 .bss, which hart B zeroes at start: all on.
+     NC copies each new table from HOLD_AT_BIRTH or RUN_EVENTS
+     (loadHBMute, from T6PhaseLockedLoop); until it has, the table is
+     read from the PHASER block itself, which the host writes with
+     HOLD_AT_BIRTH before it releases the T6s, so it covers init.  A
+     hart may read the table while NC rewrites it: a mark or two may
+     go by the old table, which is fine for debug marks. */
+  static constexpr u32 HB_MUTE_WORDS = PhaserBolt::HB_MUTE_WORDS;
+  static_assert(FILE_ID_T6_LAST < HB_MUTE_WORDS * 32u,
+                "more T6 files than HB mute table bits");
+  u32 theHBMute[HB_MUTE_WORDS];
+  u32 theHBMuteLoaded;          //< 1 once NC copied a table
+
+  void loadHBMute(const PhaserBolt & pay) {
+    if (!PhaserBolt::carriesHBMute(pay.getCmd()) || pay.hbMuteIsDitto())
+      return;
+    const s32 * w = pay.hbMuteWords();
+    for (u32 i = 0u; i < HB_MUTE_WORDS; ++i)
+      theHBMute[i] = (u32) w[i];
+    theHBMuteLoaded = 1u;
+  }
+
+  static bool hbMuted(u16 fileid) {
+    if (fileid == 0u || fileid >= HB_MUTE_WORDS * 32u) return false;
+    const u32 * t = theHBMute;
+    if (theHBMuteLoaded == 0u) {      // NC has not copied one yet
+      PhaserBolt & pay = T6Phaser::getPhaserBlock().payload();
+      if (!pay.isValid() || !PhaserBolt::carriesHBMute(pay.getCmd()) ||
+          pay.hbMuteIsDitto())
+        return false;
+      t = (const u32 *) pay.hbMuteWords();
+    }
+    return ((t[fileid >> 5] >> (fileid & 31u)) & 1u) != 0u;
+  }
 
   static AtomicLock stringPackLock;
   static void debugPackToHost(char * buf) { // let's try marking one at a time..
@@ -150,6 +189,7 @@ namespace MFM {
   static u16 lowMillis() { return millisElapsed()&0xffff; }
 
   void markHostBlock(u16 fileid, u16 lineno,const void * ptr, const char * tag = 0) {
+    if (hbMuted(fileid)) return;
     char buf[BIG_BUF_SIZ];
     snprintf(buf,BIG_BUF_SIZ,"{%u:%u %u %u %d,%d h%c%s0x%p} \n",
              fileid,lineno,
@@ -165,6 +205,7 @@ namespace MFM {
   }
 
   void markHostBlock(u16 fileid, u16 lineno,const U8C c, const char * tag = 0) {
+    if (hbMuted(fileid)) return;
     char buf[BIG_BUF_SIZ];
     snprintf(buf,BIG_BUF_SIZ,"{%u:%u %u %u %d,%d h%c%s(%u,%u)} \n",
              fileid,lineno,
@@ -180,6 +221,7 @@ namespace MFM {
   }
 
   void markHostBlock(u16 fileid, u16 lineno,const S8C c, const char * tag = 0) {
+    if (hbMuted(fileid)) return;
     extern HostBlock theHostBlock;
     char buf[BIG_BUF_SIZ];
     snprintf(buf,BIG_BUF_SIZ,"{%u:%u %u %u %d,%d h%c%s(%d,%d)} \n",
@@ -196,6 +238,7 @@ namespace MFM {
   }
 
   void markHostBlock(u16 fileid, u16 lineno,const S16C c, const char * tag = 0) {
+    if (hbMuted(fileid)) return;
     extern HostBlock theHostBlock;
     char buf[BIG_BUF_SIZ];
     snprintf(buf,BIG_BUF_SIZ,"{%u:%u %u %u %d,%d h%c%s(%ld,%ld)} \n",
@@ -212,6 +255,7 @@ namespace MFM {
   }
 
   void markHostBlock(u16 fileid, u16 lineno,const int val, const char * tag = 0) {
+    if (hbMuted(fileid)) return;
     extern HostBlock theHostBlock;
     char buf[BIG_BUF_SIZ];
     snprintf(buf,BIG_BUF_SIZ,"{%u:%u %u %u %d,%d h%c%s%d} \n",
@@ -228,6 +272,7 @@ namespace MFM {
   }
 
   void markHostBlock64(u16 fileid, u16 lineno,const u64 val, const char * tag = 0) {
+    if (hbMuted(fileid)) return;
     extern HostBlock theHostBlock;
     char buf[BIG_BUF_SIZ];
     snprintf(buf,BIG_BUF_SIZ,"{%u:%u %u %u %d,%d h%c%s0x%lx'%08lx} \n",
@@ -245,6 +290,7 @@ namespace MFM {
   }
   
   void markHostBlock(u16 fileid, u16 lineno,const char *msg, const char * tag = 0) {
+    if (hbMuted(fileid)) return;
     extern HostBlock theHostBlock;
     char buf[BIG_BUF_SIZ];
     snprintf(buf,BIG_BUF_SIZ,"{%u:%u %u %u %d,%d h%c%s%s} \n",

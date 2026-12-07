@@ -48,6 +48,7 @@ class _Mock:
         self.last_every_event = None         # last setEveryEvent() value
         self.last_policy = None              # last setCachePolicy() value
         self.last_decay = None               # last setStartDecayType() value
+        self.last_args = {}                  # cmd name -> its last bolt's args
         self.t_start = time.monotonic()      # liveAERSnapshot's clock
         self.rng = random.Random(1234)
         self.clock = time.monotonic
@@ -98,7 +99,7 @@ class _Mock:
                 f"cmd_lamers={ {k: sorted(s) for k, s in self.cmd_lamers.items()} } "
                 f"slow={self.slow} legacy_timeout={self.legacy_timeout} api={API} "
                 f"policy={self.last_policy} every_event={self.last_every_event} elide={self.last_elide} "
-                f"decay={self.last_decay}")
+                f"decay={self.last_decay} bolt_args={self.last_args}")
 
 
 _mock = _Mock()
@@ -736,6 +737,11 @@ class _QBCore:
         args = list(args)
         if not all(isinstance(a, int) for a in args):
             raise TypeError("shootPHASER(): args must be ints")
+        if len(args) > 9:               # PhaserBolt::BOLT_DATA_WORDS
+            raise ValueError(f"shootPHASER(): {len(args)} args, a bolt holds 9")
+        if not all(-2**31 <= a < 2**31 for a in args):
+            raise ValueError("shootPHASER(): args must fit an s32")
+        _mock.last_args[cmd.name] = args
         if self._closed:
             raise RuntimeError("QuietBox shut down")
 

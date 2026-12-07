@@ -71,14 +71,17 @@ class BoltMixin:
         self.rec("BOLT", "BOLT", ("event", "fire"), ("seq", b.seq),
                  ("cmd", cmd_name), ("args", bolt_args(b)),
                  ("timeout", num(b.timeout, "s", 1)))
+        # HOLD_AT_BIRTH and RUN_EVENTS also carry the HB mark mute table
+        # (hbmute.py); b.args stay the command's own, as said and logged
+        words = list(b.args) + self.hbmute.bolt_words(cmd_name)
         if self.async_api:
-            b.nonce = self.qb.shootPHASER(cmd, list(b.args))
+            b.nonce = self.qb.shootPHASER(cmd, words)
             self.poll_bolt()                 # may already be done (e.g. no chips)
         elif self.has_fire_phaser:
-            self.qb.firePHASER(cmd, list(b.args))  # non-blocking L1 write
+            self.qb.firePHASER(cmd, words)  # non-blocking L1 write
             # bolt stays "pending"; tick_bolts() settles via poll_bolt() -> onPhases()
         else:
-            self.qb.shootPHASER(cmd, list(b.args))    # BLOCKS
+            self.qb.shootPHASER(cmd, words)    # BLOCKS
             self._settle_legacy(b)
         return b
 

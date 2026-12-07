@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Bolt commands: shoot, bolt, waitbolt.
+"""Bolt commands: shoot, bolt, waitbolt, hbmarks.
 
 Each command is a module-level function taking (ctx, args); register(ctx)
 adds them to the shell.  ctx is the cmdutil.Ctx built by mfmxctl.main."""
@@ -74,6 +74,37 @@ def c_waitbolt(ctx, a):
     return b.describe(time.monotonic())
 
 
+HB_USAGE = ("usage: hbmarks [on|off all|FILE...]  (FILE: a T6 source by "
+            "name, path ending or id: InterHub.cpp, hub/src/LiveB.cpp, 42)")
+
+
+def c_hbmarks(ctx, a):
+    """The HB mark mute table (hbmute.py): which T6 source files' HB
+    marks are dropped on the tiles.  It rides HOLD_AT_BIRTH (so it holds
+    through init) and RUN_EVENTS."""
+    m, sh = ctx.m, ctx.sh
+    hb = m.hbmute
+    if not a:
+        return hb.report()
+    sub = sh.resolve(a[0], ("on", "off"), "hbmarks subcommand")
+    rest = a[1:]
+    if not rest:
+        raise ValueError(HB_USAGE)
+    if rest == ["all"]:                  # a value: exact, never abbreviated
+        ids = set(hb.files().values())
+        if not ids:
+            hb.resolve("all")            # raises: no T6 file table
+    else:
+        ids = {hb.resolve(w) for w in rest}
+    if sub == "off":
+        hb.muted |= ids
+    else:
+        hb.muted -= ids
+    when = ("the next RUN_EVENTS" if getattr(m, "events_running", None)
+            else "HOLD_AT_BIRTH at 'start'")
+    return f"{hb.report()} (the tiles get it with {when})"
+
+
 def register(ctx):
     sh = ctx.sh
     sh.command("shoot", partial(c_shoot, ctx),
@@ -84,7 +115,13 @@ def register(ctx):
         " every tile of a chip with lamers)")
     sh.command("waitbolt", partial(c_waitbolt, ctx),
                "waitbolt [SECS]: let ticks run until the pending bolt settles (default: its timeout + 5s)")
+    sh.command("hbmarks", partial(c_hbmarks, ctx),
+        "hbmarks [on|off all|FILE...]: which T6 source files' HB marks the "
+        "tiles drop (a 256-bit table riding HOLD_AT_BIRTH, so it holds "
+        "through init, and RUN_EVENTS); FILE: name, path ending or file "
+        "id; bare: what is muted")
     # the most arguments each takes (Shell.set_maxargs)
     sh.set_maxargs({"shoot": None,      # CMD and its int args
                     "bolt": 3,          # bolt timeout CMD SECS
-                    "waitbolt": 1})
+                    "waitbolt": 1,
+                    "hbmarks": None})   # on|off and any number of files

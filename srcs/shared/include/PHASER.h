@@ -186,6 +186,26 @@ namespace MFM {
     }
     s32 mBoltWords[BOLT_DATA_WORDS];
 
+    // HB mark mute table (Liv 2026-12-07): HOLD_AT_BIRTH and RUN_EVENTS
+    // carry, after their one argument, HB_MUTE_WORDS words = 256 bits,
+    // one per T6 file id (FileIDs.h: T6 files are ids 1..FILE_ID_T6_LAST,
+    // under 256).  A set bit mutes that file's HB marks.  Bit 0 (id 0 is
+    // never a file) = ditto: keep the table already loaded.  All zero =
+    // every file marks, as before the table (and as an older host's
+    // leftover zero words say).
+    static constexpr u32 HB_MUTE_FIRST_WORD = 1;
+    static constexpr u32 HB_MUTE_WORDS = 8;
+    static constexpr u32 HB_MUTE_DITTO = 1u;     //< bit 0 of the first word
+    static_assert(HB_MUTE_FIRST_WORD + HB_MUTE_WORDS <= BOLT_DATA_WORDS,
+                  "the HB mute table does not fit in a bolt");
+    static constexpr bool carriesHBMute(Cmd c) {
+      return c == Cmd::HOLD_AT_BIRTH || c == Cmd::RUN_EVENTS;
+    }
+    const s32 * hbMuteWords() const { return &mBoltWords[HB_MUTE_FIRST_WORD]; }
+    bool hbMuteIsDitto() const {
+      return (hbMuteWords()[0] & HB_MUTE_DITTO) != 0;
+    }
+
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat"
     const char * formatPhaserBolt() {
@@ -258,6 +278,12 @@ namespace MFM {
                 "arg count table misaligned");
   static_assert(PhaserBolt::phaserArgCount(PhaserBolt::Cmd::RUN_EVENTS)==1,
                 "arg count table misaligned");
+  // the mute table follows the one argument of the bolts that carry it
+  static_assert(PhaserBolt::phaserArgCount(PhaserBolt::Cmd::HOLD_AT_BIRTH)
+                <= PhaserBolt::HB_MUTE_FIRST_WORD &&
+                PhaserBolt::phaserArgCount(PhaserBolt::Cmd::RUN_EVENTS)
+                <= PhaserBolt::HB_MUTE_FIRST_WORD,
+                "a bolt's arguments overlap the HB mute table");
 }
 
 
