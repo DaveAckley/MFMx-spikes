@@ -58,7 +58,10 @@ is compiled at once.  Elements are numbered from the phys's first type
 Physics.cpp, by default) in order of name, so bfb's BFB1 is 7 and
 BFB4 is 8, and dreg's DReg is 9 and Res 10.  Adding an element can
 renumber the ones sorting after it: seeding and timing by number (seed
-3 8, .pt slots) follow the generated BP_TYPE_<NAME> values.
+3 8, .pt slots) follow the generated BP_TYPE_<NAME> values.  A phys
+whose types start below FIRST_TYPE gets a warning (the EWP runs its
+native types for those numbers, never the phys's code); -Werror makes
+that, and any other warning, an error.
 
 Usage:
   xulam.py [options] SOURCE...   (xulam.py --help)
@@ -1217,11 +1220,32 @@ def parser():
                    help="print the paths it would write, and stop")
     p.add_argument("--print", action="store_true",
                    help="print the generated .bp assembly, and stop")
+    p.add_argument("-Werror", dest="werror", action="store_true",
+                   help="treat warnings as errors: report them, write "
+                   "nothing and exit 1")
     return p
 
 
 class DriverError(Exception):
     pass
+
+
+def warn(a, msg):
+    """A warning on stderr, or with -Werror an error (nothing written)."""
+    if a.werror:
+        raise DriverError(f"{msg} [-Werror]")
+    print(f"xulam: warning: {msg}", file=sys.stderr)
+
+
+def check_blob(a, name, blob):
+    """Warnings about the assembled blob, before anything is written."""
+    first = int.from_bytes(blob[24:26], "little")
+    count = int.from_bytes(blob[26:28], "little")
+    if count and first < FIRST_TYPE:
+        warn(a, f"phys {name}: types {first}..{first + count - 1} start "
+             f"below {FIRST_TYPE}; 0..{FIRST_TYPE - 1} are the EWP's native "
+             "types, which run instead of the phys's code for those "
+             f"numbers (use --first-type {FIRST_TYPE} or more)")
 
 
 def find(s, path):
@@ -1326,6 +1350,8 @@ def build(a, workdir):
     order = [bps[f][0] for f in sorted(bps)]
     text, blob = bcpasm.assemble_files(order, a.header or "", name,
                                        a.namespace or None)
+    if blob is not None:
+        check_blob(a, name, blob)
     outs = outputs(a, name)
     note = [f"phys {name}:"]
     if a.header:

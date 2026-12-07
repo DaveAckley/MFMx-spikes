@@ -11,6 +11,23 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  Bare-session defaults; xulam warns on types below 7
+
+- Liv's first session without experiment.cmd (20261207-002824):
+  bolts 5-6 s (0.14 s overnight) and a starved feed, from the slowscan
+  tick experiment.cmd always turned off; and `seed` of type 5 ran
+  native FB4, since test10 was built --first-type 3 (runsum: `type 5
+  (FB4 native)`, `.bv` never TRIED).
+- New mfmxctl defaults (Liv): slowscans off (--slowscan brings them
+  back; a bolt timeout still turns them on), elide on (--no-elide),
+  zoom auto with shrink on, dwell 2 4.  events was already shortcut;
+  policy stays fourcorners; cycle repeat stays off (four corners
+  only: may the next leader be the same corner).  selftest defaults.
+- xulam warns when a phys's types start below 7, and -Werror makes
+  warnings errors (nothing written, exit 1).  xulam_test 27, native
+  30/30, selftest 56/56.  Deferred (Liv): a session.cmd of usual
+  settings.
+
 ## 2026-12-07  Types by symbol or name: `decay DR`, `seed 3 Res`
 
 - Liv: `decay DR` failed (int()).  decay, --decay and seed's TYPE now

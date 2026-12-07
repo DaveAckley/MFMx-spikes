@@ -71,7 +71,10 @@ the MFMx tree.
   a directory (its .ulam and .bp files).  The whole set is one phys:
   elements are numbered from --first-type (default 7) in order of NAME,
   so bfb + dreg gives BFB1 7, BFB4 8, DReg 9, Res 10.  A file given
-  twice, or two sources making one .bp, is an error.
+  twice, or two sources making one .bp, is an error.  Types below 7
+  get a warning: 0..6 are the EWP's native types, which run instead
+  (run 20261207-002824 seeded native FB4 that way).  -Werror makes
+  warnings errors (nothing written, exit 1).
 - The search path: a relative SOURCE not in the current directory is
   looked for in each -I DIR in order, then in the xulam stdlib
   (physics/stdlib in the tree, mfmx/xulam/stdlib installed;

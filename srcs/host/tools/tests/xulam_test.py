@@ -222,6 +222,25 @@ def main():
         rc, text = xulam(tmp, "-o", out, "empty")
         check(rc == 1 and "no .ulam or .bp files" in text,
               f"an empty directory: {text}")
+
+        # warnings (Liv 2026-12-07, run 20261207-002824: test10 from 3
+        # seeded native FB4): types below 7 warn, the phys is still made;
+        # -Werror refuses it and writes nothing
+        low = os.path.join(tmp, "low")
+        rc, text = xulam(dreg, "@build.args", "--first-type", "3", "-o", low)
+        check(rc == 0 and "xulam: warning: phys dreg: types 3..4 start "
+              "below 7" in text and "--first-type 7" in text and
+              types(os.path.join(low, "dreg.bcp"))[0] == (3, "DR", "DReg"),
+              f"a first type below 7 warns: {text}")
+        low2 = os.path.join(tmp, "low2")
+        rc, text = xulam(dreg, "@build.args", "--first-type", "3", "-Werror",
+                         "-o", low2)
+        check(rc == 1 and text.startswith("xulam: phys dreg: types 3..4")
+              and "[-Werror]" in text and not os.path.exists(low2),
+              f"-Werror makes it an error, writes nothing: {text}")
+        rc, text = xulam(dreg, "@build.args", "-Werror", "-o", low2)
+        check(rc == 0 and "warning" not in text,
+              f"-Werror with nothing to warn about: {text}")
     print(f"xulam_test: {checks - bad}/{checks} checks passed")
     return 1 if bad else 0
 

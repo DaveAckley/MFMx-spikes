@@ -1002,8 +1002,9 @@ name`, so a 4-char element name is not taken for a symbol.
 **Type numbers:** as in culam, the compiler assigns them, which is why
 a whole physics compiles at once (every `is TYPE` and every table then
 agrees).  Elements are numbered from the phys's first type
-(xulam's --first-type; 7 = `FIRST_TYPE`, above the native types 0..6)
-in order of name: BFB1 is 7, BFB4 is 8; dreg starts at 9, so DReg
+(xulam's --first-type; 7 = `FIRST_TYPE`, above the native types 0..6,
+which the EWP runs natively whatever a blob says, so xulam warns below
+7, an error with -Werror) in order of name: BFB1 is 7, BFB4 is 8; dreg starts at 9, so DReg
 is 9 and Res 10 and no two phys share a number.  Adding an element can
 renumber the ones after it.  bcpasm turns the numbers into a table,
 inside the BCP blob (type -> entry function; `BP_FIRST_TYPE` /

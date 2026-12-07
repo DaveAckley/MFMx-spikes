@@ -47,7 +47,7 @@ OUTSIDE_BGR = (20, 4, 12)       # beyond the grid: very very dark purple (RGB 12
 class ZoomView:
     def __init__(self, width=W, height=H):
         self.w, self.h = width, height
-        self.mode = "off"
+        self.mode = "auto"                # default since 2026-12-07 (Liv)
         self.fixed = 1.0
         self.hub_base = (137, 108)        # DG T6GRID_BASE_WIDTH/HEIGHT (sites per hub)
         self.min_box = (120, 68)          # sites: caps the zoom on a lone start atom
@@ -56,7 +56,8 @@ class ZoomView:
         self.headroom = 0.14              # extra margin when zooming out, so growth is absorbed
         self.edge = 0.05                  # box nearer than this to the view edge: zoom out
         self.anim_frames = 15             # an ease takes this many frames (3 s at 5 Hz)
-        self.shrink = False               # box = recent window, not ever-seen
+        self.shrink = True                # box = recent window, not ever-seen
+                                          # (on by default since 2026-12-07)
         self.window = 25                  # frames the shrink box remembers (5 s at 5 Hz)
         self.zoom_in_ratio = 1.3          # zoom in only when the tight fit is this much tighter
         self.recent = collections.deque(maxlen=self.window)

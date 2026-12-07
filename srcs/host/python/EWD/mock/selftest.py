@@ -86,15 +86,16 @@ def scenario_normal_cycle():
 
 def scenario_lamers_timeout():
     rc, out = run("boot\nstart\n" + FAST + "mock lamers 0 12 77 78 79\n"
-                  "bolt timeout RUN_EVENTS 1\nshoot RUN_EVENTS 0\nwait 1.6\nstatus\nquit\n")
+                  "bolt timeout RUN_EVENTS 1\nshoot RUN_EVENTS 0\nwait 1.6\nstatus\nquit\n",
+                  extra_args=("--slowscan",))
     check("lamers: bolt TIMEOUT reported", "RUN_EVENTS(0) TIMEOUT" in out, out[-800:])
     check("lamers: lamer TLBIs listed compactly", "lamers 12,77-79" in out, out[-800:])
     check("lamers: auto-diagnosis ran a slowscan", "diagnosing: slowscan" in out)
     check("lamers: exit 0", rc == 0)
     check("lamers: slowscan already on, tick not re-announced",
           "slowscan tick turned ON" not in out, out[-800:])
-    # the freeze run (seam9) has `tick slowscan off`: a timeout must turn it on
-    rc, out = run("boot\nstart\n" + FAST + "tick slowscan off\nmock lamers 0 12 77\n"
+    # off (the default since 2026-12-07): a timeout must turn it on
+    rc, out = run("boot\nstart\n" + FAST + "mock lamers 0 12 77\n"
                   "bolt timeout RUN_EVENTS 1\nshoot RUN_EVENTS 0\nwait 1.6\ntick slowscan\nquit\n")
     check("lamers: timeout turns the slowscan tick ON",
           "slowscan tick turned ON" in out and "slowscan: on every" in out, out[-800:])
@@ -147,8 +148,8 @@ def scenario_bolt_dump():
 def scenario_ticks_during_pending_bolt():
     rc, out = run("boot\nstart\nmock delay NEW_LEADER 1.0 1.2\ntick slowscan period 0.3\n"
                   "shoot NEW_LEADER 1 1\nwait 1.0\nstatus\nwait 0.6\nquit\n",
-                  extra_args=("--slowscan-gap", "0"))
-    runs = [int(l.split("run:")[1].split()[0]) for l in out.splitlines() if l.startswith("slowscans run:")]
+                  extra_args=("--slowscan", "--slowscan-gap", "0"))
+    runs =[int(l.split("run:")[1].split()[0]) for l in out.splitlines() if l.startswith("slowscans run:")]
     check("ticks: slowscan ticks keep running while a bolt is pending",
           bool(runs) and runs[0] >= 2, f"runs={runs}")
     check("ticks: bolt still completes afterwards", "NEW_LEADER(1,1,0,0,0) CONSENSUS" in out, out[-500:])
@@ -793,7 +794,8 @@ def scenario_feed_placeholder():
 def scenario_slowscan_gated():
     rc, out = run("boot\nstep HAS_TRANSPORT_THREAD\nwait 0.8\n# PRE\nstatus\nscan\n# FORCED\nstatus\n"
                   "step HAS_T6_CODE_RUNNING\nwait 0.8\n# POST\nstatus\nquit\n",
-                  extra_args=("--slowscan-period", "0.1", "--slowscan-gap", "0"))
+                  extra_args=("--slowscan", "--slowscan-period", "0.1",
+                              "--slowscan-gap", "0"))
     s = sections(out)
     n = lambda k: int(re.search(r"slowscans run: (\d+)", s.get(k, "")).group(1))
     check("slowscan gate: no automatic scans before the T6s are released", n("PRE") == 0, s.get("PRE", "")[-300:])
@@ -937,19 +939,37 @@ def scenario_type_names():
     check("types: --decay DR", rc == 0 and "decay=9" in out, out[-1500:])
 
 
+def scenario_defaults():
+    """Liv 2026-12-07: a bare session runs like experiment.cmd set it up:
+    no slowscans, elide on, events shortcut, zoom auto +shrink, dwell 2-4;
+    --slowscan brings the scans back."""
+    rc, out = run("tick slowscan\nzoom\nevents\nelide\ndwell\nquit\n")
+    check("defaults: slowscan off, zoom auto +shrink, shortcut, elide on, "
+          "dwell 2-4",
+          "slowscan: off every 2s" in out and "zoom: auto +shrink" in out
+          and "events mode: shortcut (" in out
+          and "cache elision: on (" in out and "dwell 2-4s" in out, out)
+    rc, out = run("tick slowscan\nquit\n", extra_args=("--slowscan",))
+    check("defaults: --slowscan turns them on", "slowscan: on every 2s" in out,
+          out)
+
+
 def scenario_elide_and_repeat():
-    rc, out = run("elide\nelide on\nelide of\nelide on\nboot\nstart\nmock\n"
+    rc, out = run("elide\nelide of\nelide on\nboot\nstart\nmock\n"
                   "status\nelide off\nquit\n")
-    check("elide: default is off", "cache elision: off (applied at next" in out, out[:400])
-    check("elide: on accepted", "cache elision: on (applied" in out, out[:600])
+    check("elide: default is on (since 2026-12-07)",
+          out.split("cache elision: ")[1].startswith("on (applied at next"),
+          out[:400])
+    check("elide: off and on accepted", "cache elision: off (applied" in out
+          and out.count("cache elision: on (applied") == 2, out[:600])
     check("elide: chips told at start (mock saw elide=True)", "elide=True" in out, out[-900:])
     check("elide: status shows it", "cache elision: on\n" in out, out[-900:])
     check("elide: refused after the code is deployed",
           "cache elision is applied when the code is deployed" in out, out[-500:])
     rc, out = run("boot\nstart\nmock\nquit\n")
-    check("elide: default run tells chips elide=False", "elide=False" in out, out[-500:])
-    rc, out = run("boot\nstart\nmock\nquit\n", extra_args=("--elide",))
-    check("elide: --elide tells chips elide=True", "elide=True" in out, out[-500:])
+    check("elide: default run tells chips elide=True", "elide=True" in out, out[-500:])
+    rc, out = run("boot\nstart\nmock\nquit\n", extra_args=("--no-elide",))
+    check("elide: --no-elide tells chips elide=False", "elide=False" in out, out[-500:])
     rc, out = run("cycle repeat\ncycle repeat on\ncycle rep of\ncycle repeat bogus\nquit\n")
     check("cycle repeat: default off, on accepted, bad value refused",
           "cycle repeat: off" in out and "cycle repeat: on" in out and rc == 0, out[-600:])

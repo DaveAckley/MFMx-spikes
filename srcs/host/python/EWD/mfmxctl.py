@@ -74,9 +74,11 @@ def parse_args(argv):
     ap.add_argument("--events", default="shortcut",
                     help="AER mode: shortcut (default; empty draws are free events) or "
                          "honest (every drawn center is shipped)")
-    ap.add_argument("--elide", action="store_true",
+    ap.add_argument("--elide", action=argparse.BooleanOptionalAction,
+                    default=True,
                     help="keep the cache bands shared by consecutive corners instead of "
-                         "saving and reloading them (four corners only)")
+                         "saving and reloading them (four corners only; on by "
+                         "default since 2026-12-07; also `elide on|off`)")
     ap.add_argument("--policy", default="fourcorners",
                     help="cache policy: fourcorners (default), supercell, "
                          "ewsnap (EW lattice, branch diagonal-tiles) or "
@@ -93,15 +95,22 @@ def parse_args(argv):
                          "reported as LATE); 0 = off")
     ap.add_argument("--t6s-per-chip", type=int, default=140)
     ap.add_argument("--slowscan-period", type=float, default=2.0,
-                    help="seconds between slowscans; 0 turns the tick off")
-    ap.add_argument("--no-slowscan", action="store_true",
-                    help="no periodic slowscan (it reads every hub's hostblock "
-                         "and starves the frame tick); 'scan' and the "
-                         "after-timeout diagnosis still work")
+                    help="seconds between slowscans when they run; 0 turns "
+                         "the tick off")
+    ap.add_argument("--slowscan", action=argparse.BooleanOptionalAction,
+                    default=False,
+                    help="periodic slowscans from the start (debugging: they "
+                         "read every hub's hostblock, starving the frame tick "
+                         "and slowing every bolt to seconds).  Off by default "
+                         "since 2026-12-07; a bolt timeout turns them on, and "
+                         "`tick slowscan on` and 'scan' work any time")
     ap.add_argument("--slowscan-gap", type=float, default=0.2,
                     help="sleep before each chip's scan (the old Textual app used 0.2)")
-    ap.add_argument("--dwell", type=float, nargs="+", default=[3.0], metavar="SECS",
-                    help="SuperCycle dwell after RUN_EVENTS: SECS, or LO HI for a random range")
+    ap.add_argument("--dwell", type=float, nargs="+", default=[2.0, 4.0],
+                    metavar="SECS",
+                    help="SuperCycle dwell after RUN_EVENTS: SECS, or LO HI for "
+                         "a random range (default 2 4 since 2026-12-07; also "
+                         "the `dwell` command)")
     ap.add_argument("--first-leader", type=int, default=2,
                     help="leader for the first NEW_LEADER (old C++ debug default: 2)")
     ap.add_argument("-s", "--script", action="append", default=[], metavar="FILE",
@@ -171,7 +180,7 @@ def add_ticks(sh, m, cyc, args):
                 "poll the pending bolt's acks")
     sh.add_tick("cycle", 0.005, cyc.tick, True,
                 "advance the SuperCycle state machine")
-    noscan = args.no_slowscan or args.slowscan_period <= 0
+    noscan = not args.slowscan or args.slowscan_period <= 0
     scan_tick = sh.add_tick("slowscan",
                             args.slowscan_period
                             if args.slowscan_period > 0 else 2.0,

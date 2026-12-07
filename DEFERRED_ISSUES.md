@@ -132,6 +132,13 @@ read any with `git show pre-cleanup:PATH`.
 
 ## Design explorations and ideas
 
+### mfmxctl: a session.cmd of usual settings (2026-12-07, DEFERRED by Liv)
+
+- Liv: "a good idea for eventually".  A short config/session.cmd with
+  the settings a session usually wants (as experiment.cmd's opening
+  lines), loaded with -s or `source`.  The commonest ones became
+  defaults instead (CLOSED_ISSUES 2026-12-07 'Bare-session defaults').
+
 ### xulam: ulam-style lookup by name (2026-12-06, IDEA)
 
 - Today (Liv chose this to start) shared sources are named on the
