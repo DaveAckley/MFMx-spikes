@@ -673,9 +673,13 @@ attack the second.
   phys keeps its arguments in phys/NAME/build.args.  physics.cmake
   builds each phys on its own (a depfile on CMake 3.20+).  The blobs
   and headers are byte for byte what build.py made (only the header's
-  comment line changed).  Test: xulam_test.py.  Next (Liv's
-  direction): a `xulam` command in the wheel, and physics/ as the home
-  of a xulam stdlib.
+  comment line changed).  Test: xulam_test.py.  Then the same day:
+  the mfmx wheel installs it as the command `xulam` (physics/
+  install.cmake: mfmx/xulam/ with bcpasm, a copy of BytePhys.h and the
+  stdlib), and physics/stdlib/ holds shared sources, found through -I
+  DIR and then the stdlib (aging.ulam moved there from bfb).  First
+  user: the bfbdreg phys (bfb's and dreg's sources, not copies; types
+  7..10, `physics bfbdreg`).
 - **Atom symbols and the appendix (2026-12-06, Liv's design):**
   BCP_VERSION 2: header word 52 (a reserved word before) points at a
   u32-per-type symbol table, checked by verifyBCP (BCP_BAD_SYMBOL);
@@ -946,18 +950,20 @@ xulam ("MFMx's ulam"; ulam-lite until 2026-11-28) is the language and
 physics/README.md) is compiled as a whole: its *.ulam become GENERATED
 .bp files (one per quark, one per element, named after it in lower
 case), which bcpasm then assembles into the phys's .bcp and C++
-header.  xulam.py is the one command for both: sources on the command
-line like any compiler (physics/README.md "Building"); the cross build
-and the native tests run it with each phys's build.args.  The phys
-today: bfb (BFB1, BFB4; compiled into the EWP), tests (bytephys_test
-only) and dreg (DReg, Res; loaded with `physics dreg`).  Nothing
+header.  xulam.py (installed: `xulam`) is the one command for both:
+sources on the command line like any compiler, shared ones found
+through -I DIR and the stdlib (physics/README.md "Building"); the cross
+build and the native tests run it with each phys's build.args.  The
+phys today: bfb (BFB1, BFB4; compiled into the EWP), tests
+(bytephys_test only), dreg (DReg, Res; loaded with `physics dreg`) and
+bfbdreg (all four; `physics bfbdreg`).  Nothing
 generated is committed, so nothing can go stale; `xulam.py --print
 FILE.ulam` shows the assembly.
 
 The language is a small subset in ulam's spirit, grown as needed:
 
 ```
-quark Aging {                       // aging.ulam
+quark Aging {                       // physics/stdlib/aging.ulam
   Unsigned(32) fuse;
   Unsigned(32) age;
 }

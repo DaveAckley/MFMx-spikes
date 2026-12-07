@@ -72,7 +72,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
-HDR = os.path.join(ROOT, "srcs", "shared", "include", "BytePhys.h")
+# the machine's spec: beside this file when installed (the mfmx wheel
+# carries a copy, physics/install.cmake), else the tree's
+HDR = os.path.join(HERE, "BytePhys.h")
+if not os.path.isfile(HDR):
+    HDR = os.path.join(ROOT, "srcs", "shared", "include", "BytePhys.h")
 
 
 def parse_enum(text, enum_name, prefix):

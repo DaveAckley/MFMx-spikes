@@ -24,6 +24,10 @@ classifiers = [
   "Private :: Do Not Upload",
 ]
 
+[project.scripts]
+# the xulam compiler (physics/README.md "Building"; physics/install.cmake)
+xulam = "mfmx.xulam.xulam:main"
+
 [dependency-groups]
 test = ["pytest"]
 dev = [{ include-group = "test" }]

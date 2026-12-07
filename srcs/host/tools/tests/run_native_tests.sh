@@ -79,7 +79,8 @@ build_phys() {      # NAME [EXTRA SOURCE...]
 }
 if { build_phys bfb && build_phys dreg && build_phys tests &&
      python3 -I "$ROOT/physics/bcpasm/benchgen.py" "$PHYS_OUT/gen/benchsrc" &&
-     build_phys bench "$PHYS_OUT/gen/benchsrc"; } > "$OUT/physics.log" 2>&1
+     build_phys bench "$PHYS_OUT/gen/benchsrc" &&
+     build_phys bfbdreg; } > "$OUT/physics.log" 2>&1
 then
   echo "PASS  physics_build   $(grep -c '^phys ' "$OUT/physics.log") phys built"
   pass=$((pass + 1))

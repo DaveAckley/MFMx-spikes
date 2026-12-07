@@ -11,6 +11,20 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-06  xulam is a compiler command, with a stdlib
+
+- Liv: build.py becomes `xulam`, taking sources on the command line
+  relative to the cwd, installed from the wheel; physics/ becomes the
+  home of a xulam stdlib.  Done in three steps: the driver (build.py
+  and phys.cfg gone; build.args per in-tree phys; per-phys CMake
+  commands with a depfile, so editing dreg no longer recompiles the
+  EWP); the wheel's `xulam` (physics/install.cmake, [project.scripts]);
+  physics/stdlib with -I DIR search (aging.ulam moved there) and the
+  bfbdreg phys (types 7..10).  Blobs and headers byte for byte as
+  before.  xulam_test 24 checks; native 30/30; selftest 53/53; cross
+  build links.  The wheel itself awaits the QB (OPEN_ISSUES 'XULAM IN
+  THE WHEEL').  Deferred: ulam-style lookup by name.
+
 ## 2026-12-06  Atom symbols in L1, metadata in a strippable appendix
 
 - Liv's design: xulam `element DReg [symbol=DR, color=.., doc=".."] {`;

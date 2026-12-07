@@ -147,7 +147,7 @@ def setup_paths(args):
         # --mock as on the QB (where the cross build writes them)
         import subprocess
         physics = os.path.join(HERE, "..", "..", "..", "..", "physics")
-        for name in ("bfb", "dreg"):
+        for name in ("bfb", "dreg", "bfbdreg"):
             subprocess.run([sys.executable, "-I",
                             os.path.join(physics, "xulam", "xulam.py"),
                             "@build.args", "-o", os.path.join(d, "physics"),

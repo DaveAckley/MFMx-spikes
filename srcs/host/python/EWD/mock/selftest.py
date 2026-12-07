@@ -900,6 +900,13 @@ def scenario_physics_cmd():
     check("physics: a phys name does not abbreviate ('phy dr')",
           "physics: no file" in out.split("mfmx> phy dr\n")[-1] and
           "dr.bcp" in out.split("mfmx> phy dr\n")[-1], out[-600:])
+    # bfbdreg: bfb and dreg in one phys (sources shared, xulam stdlib)
+    rc, out = run("boot\nphysics bfbdreg\nstart\nphysics\nphysics types\n"
+                  "quit\n")
+    check("physics: bfbdreg loads and lists all four types",
+          "physics: bfbdreg (images EWP) (loaded at 'start')" in out and
+          "     7  BF1  BFB1\n     8  BF4  BFB4\n     9  DR   DReg\n"
+          "    10  Re   Res" in out and rc == 0, out[-1500:])
 
 
 def scenario_elide_and_repeat():

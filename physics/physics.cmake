@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # physics.cmake -- build the in-tree phys (physics/README.md) as part of
-# the cross build, with the xulam driver (physics/xulam/xulam.py).  Each
+# the cross build, with the xulam compiler (physics/xulam/xulam.py;
+# shared sources from physics/stdlib, its search path).  Each
 # phys keeps its xulam arguments in physics/phys/NAME/build.args, read
 # from that directory.  The C++ headers go to ${CMAKE_BINARY_DIR}/physics/
 # include, the .bcp files to ${CMAKE_BINARY_DIR}/bin (beside ewp.bin,
@@ -26,7 +27,8 @@ set(PHYSICS_XULAM ${PHYSICS_DIR}/xulam/xulam.py)
 
 file(GLOB PHYSICS_TOOLS CONFIGURE_DEPENDS
   ${PHYSICS_DIR}/xulam/*.py
-  ${PHYSICS_DIR}/bcpasm/*.py)
+  ${PHYSICS_DIR}/bcpasm/*.py
+  ${PHYSICS_DIR}/stdlib/*.ulam)
 list(APPEND PHYSICS_TOOLS ${CMAKE_SOURCE_DIR}/srcs/shared/include/BytePhys.h)
 
 set(PHYSICS_ALL_OUTPUTS)
@@ -51,6 +53,8 @@ function(physics_phys name)
   if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.20)
     set(depfile_args DEPFILE ${PHYSICS_OUT}/${name}.d)
     list(APPEND args --depfile ${PHYSICS_OUT}/${name}.d)
+  else()            # no depfile: sources in other phys dirs (bfbdreg)
+    file(GLOB_RECURSE own CONFIGURE_DEPENDS ${PHYSICS_DIR}/phys/*)
   endif()
   set(pre)
   if(name STREQUAL "bench")
@@ -74,5 +78,6 @@ physics_phys(bfb)
 physics_phys(dreg)
 physics_phys(tests)
 physics_phys(bench ${PHYSICS_OUT}/gen/benchsrc)
+physics_phys(bfbdreg)
 
 add_custom_target(physics ALL DEPENDS ${PHYSICS_ALL_OUTPUTS})

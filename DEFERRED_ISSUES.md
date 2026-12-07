@@ -132,6 +132,14 @@ read any with `git show pre-cleanup:PATH`.
 
 ## Design explorations and ideas
 
+### xulam: ulam-style lookup by name (2026-12-06, IDEA)
+
+- Today (Liv chose this to start) shared sources are named on the
+  command line and found along -I DIR then the stdlib.  Later option:
+  as in ulam, a source that mentions quark Aging gets Aging.ulam found
+  on the same search path by itself.  Adds on without breaking the
+  explicit form.  physics/README.md "Building".
+
 ### Full-grid AERre pair (2026-12-06, IDEA)
 
 The 2026-12-06 AERre pair (0.915 at 800, 1.545 at 1350) ran with DReg on

@@ -28,13 +28,16 @@ srcs/.
       README.md        this file
       BYTEPHYS.md      the manual (machine, assembly, xulam, results)
       physics.cmake    the cross build's hook (srcs/cross/CMakeLists.txt)
+      install.cmake    puts xulam into the mfmx wheel (the `xulam` command)
       xulam/xulam.py   the compiler: .ulam (and .bp) -> NAME.bcp, header
+      stdlib/          shared .ulam (aging.ulam), xulam's last search dir
       bcpasm/          bcpasm.py (.bp -> .bcp + header; xulam runs it),
                        benchgen.py (writes the bench phys's .bp), hand/
                        (the old hand-written FB1/FB4, reference only)
       phys/NAME/       build.args + sources, one directory per phys:
         bfb/           BFB1, BFB4 (types 7, 8); compiled into the EWP
         dreg/          DReg, Res (types 9, 10)
+        bfbdreg/       bfb and dreg in one (types 7..10), sources shared
         tests/         test-only programs for bytephys_test
         bench/         the per-opcode microbenchmark (type 31)
 
@@ -55,15 +58,26 @@ srcs/.
 
 xulam is a compiler like any other: sources on the command line,
 relative to the current directory, outputs into -o DIR (default `.`).
+In the tree it is physics/xulam/xulam.py; `pip install .` (build_all.sh
+does it) also installs it as the command `xulam`, with its stdlib and
+the instruction set it was built for, for xulam code developed outside
+the MFMx tree.
 
-    xulam.py -o out --first-type 9 dreg.ulam res.ulam   # out/dreg.bcp
-    xulam.py -o out --name bfbdreg ../bfb ../dreg       # one phys from two
+    xulam -o out --first-type 9 dreg.ulam res.ulam   # out/dreg.bcp
+    xulam -o out --name bfbdreg ../bfb ../dreg aging.ulam
+                                                     # one phys from two
 
 - A SOURCE is a .ulam file (compiled), a .bp file (assembled as is) or
   a directory (its .ulam and .bp files).  The whole set is one phys:
   elements are numbered from --first-type (default 7) in order of NAME,
   so bfb + dreg gives BFB1 7, BFB4 8, DReg 9, Res 10.  A file given
   twice, or two sources making one .bp, is an error.
+- The search path: a relative SOURCE not in the current directory is
+  looked for in each -I DIR in order, then in the xulam stdlib
+  (physics/stdlib in the tree, mfmx/xulam/stdlib installed;
+  --no-stdlib drops it).  So `aging.ulam` names the stdlib's quark
+  Aging unless an earlier one shadows it.  Sources are still named
+  explicitly; nothing is pulled in just because a source mentions it.
 - Outputs: NAME.bcp (--name, default the first source's name;
   --bcp-dir DIR puts it elsewhere, --no-bcp skips it) and, with
   --header FILE, a C++ header (--namespace NS inside MFM::BytePhys).
@@ -83,9 +97,15 @@ relative to the current directory, outputs into -o DIR (default `.`).
   BytePhys.h changes, or (CMake 3.20+, the depfile) anything else it
   read; only that phys rebuilds.  The EWP gets the include directory and
   depends on the target.
-- srcs/host/tools/tests/run_native_tests.sh builds the four in its
+- The installed `xulam` (physics/install.cmake; pyproject.toml
+  [project.scripts]) is mfmx/xulam/{xulam.py, bcpasm.py, BytePhys.h,
+  stdlib/}: bcpasm reads the opcode numbers from the BytePhys.h beside
+  it, so a .bcp matches the build it came from; one built by an old
+  wheel for a newer EWP is refused at `start` (verifyBCP).
+- srcs/host/tools/tests/run_native_tests.sh builds the five in its
   temporary directory first (test `physics_build`), for bytephys_test;
-  xulam_test checks the command itself.  `bcpasm.py --list DIR` lists
+  xulam_test checks the command itself, the search path, and the
+  installed layout.  `bcpasm.py --list DIR` lists
   an image's code.
 
 To add an in-tree phys: a new directory with its .ulam files and a
@@ -98,6 +118,7 @@ draw it) its types in BytePhys::isBytecodeType and the host renderers.
 
     python mfmxctl.py ... --physics dreg       # or, in a .cmd file,
     physics dreg                               # before 'start'
+    physics bfbdreg                            # bfb's and dreg's together
 
 A bare name is NAME.bcp searched in the bindirs (the cross build's bin/;
 under --mock, mfmxctl builds them into its temporary bin dir); anything

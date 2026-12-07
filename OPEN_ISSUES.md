@@ -14,6 +14,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Waiting on a QB run
 
+- XULAM IN THE WHEEL (2026-12-06): build_all.sh's `pip install .` is
+  the first real test of physics/install.cmake and pyproject.toml's
+  [project.scripts] (no pybind11 here; xulam_test only simulates the
+  installed layout).  Check: `xulam --help` in the venv, and from any
+  directory `xulam -o /tmp/x --first-type 9 ../dreg.ulam ...`.  Then a
+  run with `physics bfbdreg` (BFB1, BFB4, DReg, Res together).
+
 - Lost-acks fix (2026-12-05, Bugs: FOURTH CASE): T6 acts on a PHASER
   bolt only when the block is complete, and the host fences its
   multicast write of the bolt.  Both first compiled by the QB build.
@@ -253,17 +260,6 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   that wedge.
 
 ## Next work (needs Liv's go-ahead)
-
-- XULAM AS A COMPILER (Liv 2026-12-06; go-ahead for all three steps):
-  1. DONE: xulam.py takes sources on the command line, build.py and
-     phys.cfg gone (physics/README.md "Building").
-  2. A `xulam` command in the mfmx wheel ([project.scripts]); the
-     wheel must carry the instruction set (BytePhys.h or a table made
-     from it) since bcpasm reads opcode numbers from it.
-  3. physics/stdlib/ of shared .ulam, found through -I DIR and the
-     installed stdlib (searched last); aging.ulam the first member; a
-     bfbdreg phys as the first user.  Later maybe ulam-style lookup
-     by name (a source mentions Aging, Aging.ulam is found).
 
 - ATOM SYMBOLS, NEXT USES (built 2026-12-06, BYTEPHYS.md sec 3 and
   13; first QB run with a v2 .bcp still to come): `seed ... DR` by

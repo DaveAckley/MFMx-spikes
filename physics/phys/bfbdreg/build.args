@@ -1,0 +1,11 @@
+# bfbdreg: the bfb and dreg phys in one, sources shared, not copied:
+# BFB1 7, BFB4 8, DReg 9, Res 10 (numbered in order of name), the same
+# numbers they have alone, so the host draws them alike.  `physics
+# bfbdreg` runs all four at once (`physics dreg` alone leaves BFB1 and
+# BFB4 unknown).  No sources of its own; no header.
+# xulam arguments, read from this directory (physics/README.md).
+--name bfbdreg
+--first-type 7
+../bfb
+../dreg
+aging.ulam      # quark Aging, from the xulam stdlib (physics/stdlib)

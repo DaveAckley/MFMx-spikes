@@ -78,13 +78,41 @@ def main():
         check(rc == 0 and read(os.path.join(out3, "dreg.bcp")) == ref,
               f".bp sources assemble to the same blob: {text}")
 
-        # two phys directories make one phys: numbered in order of name
+        # two phys directories make one phys, numbered in order of name;
+        # aging.ulam comes from the stdlib (physics/stdlib)
         out4 = os.path.join(tmp, "d")
         rc, text = xulam(PHYS, "--name", "bfbdreg", "-o", out4, "bfb",
-                         "dreg")
-        check(rc == 0 and types(os.path.join(out4, "bfbdreg.bcp")) ==
-              [(7, "BF1", "BFB1"), (8, "BF4", "BFB4"), (9, "DR", "DReg"),
-               (10, "Re", "Res")], f"bfb + dreg in one phys: {text}")
+                         "dreg", "aging.ulam")
+        both = [(7, "BF1", "BFB1"), (8, "BF4", "BFB4"), (9, "DR", "DReg"),
+                (10, "Re", "Res")]
+        check(rc == 0 and types(os.path.join(out4, "bfbdreg.bcp")) == both,
+              f"bfb + dreg in one phys: {text}")
+        rc, text = xulam(os.path.join(PHYS, "bfbdreg"), "@build.args",
+                         "-o", out4)
+        check(rc == 0 and types(os.path.join(out4, "bfbdreg.bcp")) == both,
+              f"the bfbdreg phys: {text}")
+
+        # the search path: the cwd first, then -I DIRs in order, then
+        # the stdlib; --no-stdlib drops it
+        mine = os.path.join(tmp, "mine")
+        os.makedirs(mine)
+        with open(os.path.join(mine, "aging.ulam"), "w") as f:
+            f.write("quark Aging { Unsigned(32) fuse; Unsigned(32) age; "
+                    "Unsigned(3) extra; }\n")
+        rc, text = xulam(bfb, "--print", "-I", mine, ".", "aging.ulam")
+        check(rc == 0 and "unsigned extra 3" in text,
+              f"-I comes before the stdlib: {text[:300]}")
+        rc, text = xulam(bfb, "--print", ".", "aging.ulam")
+        check(rc == 0 and "unsigned extra" not in text and
+              "from physics/stdlib/aging.ulam" in text,
+              f"the stdlib: {text[:300]}")
+        rc, text = xulam(mine, "--print", "-I", bfb, "aging.ulam",
+                         "bfb1.ulam")
+        check(rc == 0 and "unsigned extra 3" in text,
+              f"the cwd comes first, -I finds the rest: {text[:300]}")
+        rc, text = xulam(bfb, "--print", "--no-stdlib", ".", "aging.ulam")
+        check(rc == 1 and "aging.ulam: no such file" in text and
+              "searched nowhere else" in text, f"--no-stdlib: {text}")
 
         # @FILE: comments, quoting; --no-bcp; --bcp-dir; --outputs
         args = os.path.join(tmp, "my.args")
@@ -112,9 +140,58 @@ def main():
               "BytePhys.h" in d, f"depfile: {d}")
 
         # --print
-        rc, text = xulam(bfb, "--print", ".")
+        rc, text = xulam(bfb, "--print", ".", "aging.ulam")
         check(rc == 0 and "==== aging.bp" in text and
               "==== bfb1.bp" in text, "--print")
+
+        # installed as the wheel does it (physics/install.cmake): three
+        # files in mfmx/xulam/, run through the entry point
+        # (pyproject.toml: xulam = "mfmx.xulam.xulam:main"), far from
+        # the tree; the BytePhys.h beside it is the one it reads
+        site = os.path.join(tmp, "site", "mfmx", "xulam")
+        os.makedirs(site)
+        for src in (XULAM, os.path.join(ROOT, "physics", "bcpasm",
+                                        "bcpasm.py"),
+                    os.path.join(ROOT, "srcs", "shared", "include",
+                                 "BytePhys.h")):
+            with open(os.path.join(site, os.path.basename(src)), "w") as f:
+                f.write(read(src, "r"))
+        launcher = os.path.join(tmp, "bin", "xulam")
+        os.makedirs(os.path.dirname(launcher))
+        with open(launcher, "w") as f:
+            f.write("import sys\n"
+                    f"sys.path.insert(0, {os.path.join(tmp, 'site')!r})\n"
+                    "from mfmx.xulam.xulam import main\n"
+                    "sys.exit(main())\n")
+        work = os.path.join(tmp, "elsewhere")
+        os.makedirs(work)
+        for f in ("dreg.ulam", "res.ulam"):
+            with open(os.path.join(work, f), "w") as out_f:
+                out_f.write(read(os.path.join(dreg, f), "r"))
+        dep = os.path.join(tmp, "inst.d")
+        r = subprocess.run([sys.executable, "-I", launcher, "--first-type",
+                            "9", "--depfile", dep, "dreg.ulam", "res.ulam"],
+                           cwd=work, capture_output=True, text=True)
+        check(r.returncode == 0 and
+              read(os.path.join(work, "dreg.bcp")) == ref and
+              os.path.join(site, "BytePhys.h") in read(dep, "r"),
+              f"installed entry point: {r.stdout}{r.stderr}")
+        # ... with its stdlib beside it: bfb from elsewhere
+        os.makedirs(os.path.join(site, "stdlib"))
+        with open(os.path.join(site, "stdlib", "aging.ulam"), "w") as f:
+            f.write(read(os.path.join(ROOT, "physics", "stdlib",
+                                      "aging.ulam"), "r"))
+        for f in ("bfb1.ulam", "bfb4.ulam"):
+            with open(os.path.join(work, f), "w") as out_f:
+                out_f.write(read(os.path.join(bfb, f), "r"))
+        r = subprocess.run([sys.executable, "-I", launcher, "--name", "bfb",
+                            "--depfile", dep, "bfb1.ulam", "bfb4.ulam",
+                            "aging.ulam"],
+                           cwd=work, capture_output=True, text=True)
+        check(r.returncode == 0 and
+              os.path.join(site, "stdlib", "aging.ulam") in read(dep, "r")
+              and types(os.path.join(work, "bfb.bcp")) == both[:2],
+              f"installed stdlib: {r.stdout}{r.stderr}")
 
         # errors
         rc, text = xulam(tmp, "-o", out, "nosuch.ulam")

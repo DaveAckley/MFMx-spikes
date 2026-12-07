@@ -78,6 +78,9 @@ else()
   # Add the source subdirectory
   add_subdirectory(srcs/host)
 
+  # The xulam compiler into the wheel (mfmx/xulam/, the `xulam` command)
+  include(${CMAKE_SOURCE_DIR}/physics/install.cmake)
+
 endif()
 
 # --- Add subdirectories for host and cross builds ---
