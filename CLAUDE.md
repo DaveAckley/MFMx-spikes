@@ -204,8 +204,9 @@ Builds and tests:
   header or hub/EWP change => build_all.sh.
 - T6/E1 images cross-build here: rsync the tree to a scratch dir and
   `make` in its build_cross.  Host pybind glue does not compile here;
-  syntax-check host C++ with the recipe in the archive [Syntax-checking
-  host C++].
+  syntax-check host C++ with scripts/hostcheck/hostcheck.sh FILE...
+  (or --all; --pybind DIR; makes its own FileIDs.h, no cross build;
+  takes only srcs/host/src/*.cpp, so it can be allowed as a whole).
 - ARC / AI clock tools, srcs/host/arc (since 2026-12-06; were in
   tools/probes): ArcHost.h (kmd ABI, Port, queues, telemetry, MockArc)
   + arcpeek (read only), arcmsg (TEST, GET_AICLK), arcclk (host fmax
