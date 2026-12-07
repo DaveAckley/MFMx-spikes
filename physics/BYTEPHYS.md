@@ -967,10 +967,10 @@ reads the file: `.xulam` for xulam, `.bcpasm` for bcpasm; xulam
 refuses the old ones with the new name.
 
 ulam's own grammar, the reference when xulam grows (follow it unless
-there is a reason not to, and say so here): the ULAM wiki, "Appendix
-B: Grammar", https://github.com/elenasa/ULAM/wiki/Appendix-B:-Grammar
-(the wiki is a git repository: `git clone
-https://github.com/elenasa/ULAM.wiki.git` for a local copy).
+there is a reason not to, and say so here): doc/grammar/grammar.txt in
+the ULAM repository,
+https://github.com/elenasa/ULAM/blob/master/doc/grammar/grammar.txt
+(Liv's pick; the wiki's "Appendix B: Grammar" also has it).
 
 The language is a small subset in ulam's spirit, grown as needed:
 
