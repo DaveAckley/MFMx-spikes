@@ -94,7 +94,7 @@ def types_report(path):
             f"{len(p['types'])} types from {p['first']}")
     if p["note"]:
         head += f" ({p['note']})"
-    out = [head]
+    out = [head, "  type  sym  element name"]
     for t in p["types"]:
         line = f"  {t['type']:4d}  {t['symbol'] or '-':3s}  {t['name']}"
         if t["func"] is None:

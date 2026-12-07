@@ -861,8 +861,10 @@ void testBCP() {
                          g_phys.mFuncChunk + g_phys.mFuncCount);
     std::vector<u16> tf(g_phys.mTypeFunc,
                         g_phys.mTypeFunc + g_phys.mTypeCount);
+    std::vector<u32> sy(g_phys.mSymbols,
+                        g_phys.mSymbols + g_phys.mTypeCount);
     const std::vector<u32> w = packBCP(chunks, fch, &g_phys.mLayout,
-                                       g_phys.mFirstType, tf);
+                                       g_phys.mFirstType, tf, sy);
     check(w.size() * 4u == sizeof(BP_BCP) &&
           memcmp(w.data(), BP_BCP, sizeof(BP_BCP)) == 0,
           "bcp: packBCP == bcpasm.py's blob");
@@ -953,7 +955,7 @@ void testSymbols() {
         symbolOf(g_tests, Tests::BP_TYPE_TLOOPS) == symbolWord("_l9") &&
         symbolOf(g_tests, Tests::BP_TYPE_TLOCALS) == NO_SYMBOL &&
         symbolOf(g_tests, 3u) == NO_SYMBOL &&
-        symbolOf(g_phys, BP_TYPE_BFB1) == NO_SYMBOL,
+        symbolOf(g_phys, BP_TYPE_BFB1) == symbolWord("BF1"),
         "symbols: symbolOf, and unsymboled types");
   // repack dreg with its symbols: identical to bcpasm's blob
   {

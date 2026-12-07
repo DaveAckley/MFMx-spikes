@@ -975,7 +975,9 @@ keys never abbreviate (`[sy=Fo]` is an error: abbreviation is for
 mfmxctl words, not source, Liv 2026-12-06).
 New keys go in META_KINDS (xulam.py) and META_KEYS (bcpasm.py), which
 writes them to the .bp as `meta KEY VALUE` lines after the element
-line.  Today: dreg's DReg and Res are DR and Re; bfb has no symbols.
+line.  Today: dreg's DReg and Res are DR and Re; bfb's BFB1 and BFB4 are
+BF1 and BF4.  `physics types` heads its columns `type sym element
+name`, so a 4-char element name is not taken for a symbol.
 
 **Type numbers:** as in culam, the compiler assigns them, which is why
 a whole physics compiles at once (every `is TYPE` and every table then

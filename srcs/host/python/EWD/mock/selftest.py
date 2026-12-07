@@ -873,7 +873,8 @@ def scenario_physics_cmd():
           "usage: physics NAME|PATH|none" in out, out[:600])
     check("physics: 'type' before a choice lists the compiled-in bfb",
           "the compiled-in one, as bfb.bcp" in out and
-          "   7  -    BFB1" in out, out[:900])
+          "  type  sym  element name\n     7  BF1  BFB1" in out,
+          out[:900])
     check("physics: bare after a choice names its file",
           "physics: dreg (images EWP) (applied at next 'start')\n  file "
           in out, out[:1400])
