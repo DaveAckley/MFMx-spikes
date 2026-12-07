@@ -1392,6 +1392,20 @@ def scenario_runsum():
           out[-500:])
     if not m:
         return
+    # trouble lines: a healthy run has none, even with settings, status
+    # and zhd output (Liv 2026-12-07: `bolt timeout ...`, `bolt
+    # timeouts: ...` and `0 desynced` were counted); a real TIMEOUT is
+    sys.path.insert(0, EWD)
+    import runsum
+    check("runsum: settings, status and zhd lines are not trouble",
+          not any(runsum.is_trouble(l) for l in (
+              "bolt timeout RUN_EVENTS 10",
+              "bolt timeouts: HOLD_AT_BIRTH=60s NEW_LEADER=60s "
+              "RUN_EVENTS=10s  diagnose-on-timeout=True",
+              "zhd: 140 report streams, 0 desynced; 0 restarts done"))
+          and runsum.is_trouble("bolt #7 RUN_EVENTS(3) TIMEOUT 10.006s")
+          and runsum.is_trouble("zhd: 140 report streams, 2 desynced"),
+          "is_trouble")
     names = tarfile.open(m.group(2)).getnames()
     check("runsum: send-RUNDIR.tgz has the summary, console and misc logs",
           "runsum.txt" in names and "console.txt" in names

@@ -34,8 +34,24 @@ import Records
 from machine_clock import SENSOR_UNITS
 
 TROUBLE = re.compile(
-    r"FATAL|Aborted|Traceback|FROZEN|TIMEOUT|desync|BORKEN|"
+    r"FATAL|Aborted|Traceback|FROZEN|desync|BORKEN|"
     r"Error|failed|NO DATA", re.I)
+# a real bolt timeout says `CMD(args) TIMEOUT`; matched in capitals only,
+# so `bolt timeout CMD SECS` (settings) and `bolt timeouts: ...` (status)
+# are not trouble (run 20261207-031627 counted 3, -034724 one)
+TROUBLE_CASED = re.compile(r"TIMEOUT")
+# a zero count is not trouble: zhd's summary says `0 desynced` every time
+# (runs 20261205-203819, 20261206-024143 counted each one)
+NOT_TROUBLE = re.compile(r"\b0 desynced")
+
+
+def is_trouble(line):
+    """A console line worth showing under 'trouble lines'."""
+    if line.startswith("{") or "CONSENSUS" in line or \
+       "abort-on-error" in line:
+        return False
+    rest = NOT_TROUBLE.sub("", line)
+    return bool(TROUBLE.search(rest) or TROUBLE_CASED.search(rest))
 
 
 def read_lines(path):
@@ -373,8 +389,7 @@ def console(out):
     for l in out:
         if l.startswith("seeded") or l.startswith("live AER final"):
             r.append(cut(l))
-    bad = [l for l in out if TROUBLE.search(l) and not l.startswith("{")
-           and "CONSENSUS" not in l and "abort-on-error" not in l]
+    bad = [l for l in out if is_trouble(l)]
     r.append(f"trouble lines: {len(bad)} (first 25, last 10)")
     r.extend(cut(l.strip()) for l in bad[:25])
     if len(bad) > 35:

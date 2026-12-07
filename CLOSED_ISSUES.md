@@ -11,6 +11,16 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  runsum: no false 'trouble lines'
+
+- `timeout` matched in any case, so settings' `bolt timeout CMD SECS`
+  and status's `bolt timeouts: ...` counted (runs 20261207-031627: 3,
+  -034724: 1); and zhd's summary `0 desynced` counted every time
+  (20261206-024143: 10 of 19).  Now TIMEOUT only in capitals (a real
+  one is `CMD(args) TIMEOUT`) and `0 desynced` is not trouble
+  (runsum.is_trouble).  Healthy runs 3, 1, 19, 13 -> 0; the frozen run
+  20261205-122746 keeps its 11 real lines.  selftest runsum checks it.
+
 ## 2026-12-07  mfmxctl -c CMD; too many arguments is an error
 
 - Liv: `status MySettings.dat` (meant `settings ...`) ran status and
