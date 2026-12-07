@@ -51,28 +51,50 @@ def c_autoseed(ctx, a):
             "the autoseed type is 'decay')")
 
 
+COMPILED_IN_PHYS = "bfb"       # the phys built into the EWP (BytePrograms.h)
+PHYSICS_USAGE = ("usage: physics NAME|PATH|none (before 'start'); "
+                 "physics types [NAME|PATH] (any time)")
+
+
 def c_physics(ctx, a):
     m = ctx.m
-    if a and a[0] == "types":
-        name = a[1] if len(a) > 1 else m.physics
-        if not name:
-            return ("physics types: no phys chosen; give a NAME or a path "
-                    "(the compiled-in one is not a file)")
-        path = m.find_physics(name)
-        try:
-            return bcpfile.types_report(path)
-        except (OSError, ValueError) as e:
-            return f"physics types: {e}"
+    deployed = bool(m.inited and m.steps() and
+                    any(p >= m.M.Step.HAS_T6_CODE_DEPLOYED
+                        for _c, p in m.steps()))
+    if a and a[0] in ("type", "types"):
+        return physics_types(m, a[1] if len(a) > 1 else None)
     if a:
-        if m.inited and m.steps() and any(p >= m.M.Step.HAS_T6_CODE_DEPLOYED
-                                          for _c, p in m.steps()):
-            return ("the physics is written with the code (at 'start'): "
-                    "set it before 'start'")
+        if deployed:
+            return ("physics: the phys is written with the code at 'start': "
+                    "choose it before 'start'\n" + PHYSICS_USAGE)
         m.physics = None if a[0] == "none" else a[0]
         if m.physics and not os.path.isfile(m.find_physics(m.physics)):
             bad, m.physics = m.find_physics(m.physics), None
-            return f"physics: no file {bad}"
-    return f"physics: {m.physics_report()} (applied at next 'start')"
+            return f"physics: no file {bad}\n{PHYSICS_USAGE}"
+    when = "loaded at 'start'" if deployed else "applied at next 'start'"
+    out = [f"physics: {m.physics_report()} ({when})"]
+    if m.physics:
+        out.append(f"  file {m.find_physics(m.physics)}")
+    out.append(PHYSICS_USAGE)
+    return "\n".join(out)
+
+
+def physics_types(m, name):
+    """`physics types [NAME|PATH]`: the types of NAME, else of the chosen
+    phys, else of the compiled-in one (its .bcp from the same build)."""
+    note = ""
+    if not name:
+        name = m.physics or COMPILED_IN_PHYS
+        if not m.physics:
+            note = (f"(no phys chosen: the compiled-in one, as "
+                    f"{COMPILED_IN_PHYS}.bcp)\n")
+    path = m.find_physics(name)
+    if not os.path.isfile(path):
+        return f"physics types: no file {path}"
+    try:
+        return note + bcpfile.types_report(path)
+    except (OSError, ValueError) as e:
+        return f"physics types: {e}"
 
 
 def c_clock(ctx, a):
@@ -329,9 +351,10 @@ def register(ctx):
         "physics [NAME|none]: the phys to load (NAME.bcp in the bindirs, as "
         "the cross build writes it, or a path) for images whose config "
         "says physics = true; none = their "
-        "compiled-in one (before 'start').  physics types [NAME|PATH]: "
-        "its atom types: number, symbol, name (and color, doc), read from "
-        "the .bcp file (default: the chosen phys)")
+        "compiled-in one (before 'start'); bare: what is chosen.  physics "
+        "type[s] [NAME|PATH]: atom types: number, symbol, name (and color, "
+        "doc), read from the .bcp file, any time (default: the chosen "
+        "phys, else the compiled-in bfb)")
     sh.command("clock", partial(c_clock, ctx),
         "clock [busy|idle]: show each chip's AI clock (sysfs); busy = every "
         "chip to the firmware fmax (arcclk --busy, firmware limits stay, "

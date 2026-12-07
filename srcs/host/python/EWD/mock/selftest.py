@@ -864,6 +864,29 @@ def scenario_events_mode():
           "every_event=True" in out, out[-500:])
 
 
+def scenario_physics_cmd():
+    rc, out = run("boot\nphysics\nphysics type\nphysics dreg\nphysics\n"
+                  "start\nphysics\nphysics types\nphysics bfb\n"
+                  "physics types nosuch\nquit\n")
+    check("physics: bare shows the choice and the usage",
+          "physics: compiled-in" in out and
+          "usage: physics NAME|PATH|none" in out, out[:600])
+    check("physics: 'type' before a choice lists the compiled-in bfb",
+          "the compiled-in one, as bfb.bcp" in out and
+          "   7  -    BFB1" in out, out[:900])
+    check("physics: bare after a choice names its file",
+          "physics: dreg (images EWP) (applied at next 'start')\n  file "
+          in out, out[:1400])
+    check("physics: after start, bare says loaded and 'types' lists",
+          "(loaded at 'start')" in out and "   9  DR   DReg" in out and
+          "  10  Re   Res" in out, out[-1500:])
+    check("physics: a change after start is refused, with the usage",
+          "choose it before 'start'\nusage:" in out, out[-900:])
+    check("physics: types of a missing phys says no file",
+          "physics types: no file" in out and "nosuch.bcp" in out,
+          out[-500:])
+
+
 def scenario_elide_and_repeat():
     rc, out = run("elide\nelide on\nelide of\nelide on\nboot\nstart\nmock\n"
                   "status\nelide off\nquit\n")

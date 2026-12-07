@@ -93,9 +93,12 @@ stays compiled in.
   missing, refused or too-big file stops the run there.  The file's
   APPENDIX (names, colors, docs after the blob; BYTEPHYS.md section 3)
   stays on the host: only the blob goes to L1.
-- `physics types [NAME|PATH]` lists a phys's types from its .bcp file:
-  number, atom symbol (xulam `[symbol=DR]`, '-' if none), name, and any
-  color or doc.  No NAME: the chosen phys.
+- `physics types [NAME|PATH]` (or `type`; any time, also after
+  `start`) lists a phys's types from its .bcp file: number, atom symbol
+  (xulam `[symbol=DR]`, '-' if none), name, and any color or doc.  No
+  NAME: the chosen phys, else the compiled-in bfb (its bfb.bcp from the
+  same build).  Bare `physics` shows the choice, its file, whether it
+  is loaded yet, and the usage.
 - The host writes the blob right after the image in L1, at the end of
   the bin file rounded up to 16.  With no physics chosen it writes four
   zero words there instead, so a blob left from an earlier run is never
