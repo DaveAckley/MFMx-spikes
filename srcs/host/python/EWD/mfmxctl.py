@@ -247,7 +247,7 @@ def main(argv=None):
     from shell import Shell
     from sequencer import SuperCycle
     from cmdutil import Ctx
-    import cmd_machine, cmd_bolts, cmd_cycle, cmd_view, cmd_mock
+    import cmd_machine, cmd_bolts, cmd_cycle, cmd_view, cmd_mock, cmd_settings
 
     sh = Shell(prompt="mfmx> ")
     _ver = _git_version()
@@ -286,7 +286,8 @@ def main(argv=None):
 
     # ---- commands (cmd_*.py: functions taking (ctx, args)) -----------------------
     ctx = Ctx(sh=sh, m=m, cyc=cyc, args=args, MFMx=MFMx, mock=mock, state=state)
-    for mod in (cmd_machine, cmd_bolts, cmd_cycle, cmd_view, cmd_mock):
+    for mod in (cmd_machine, cmd_bolts, cmd_cycle, cmd_view, cmd_mock,
+                cmd_settings):
         mod.register(ctx)
     add_ticks(sh, m, cyc, args)
     listener = None

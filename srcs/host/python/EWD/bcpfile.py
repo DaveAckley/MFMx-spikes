@@ -103,6 +103,16 @@ def type_number(path, word):
                      f"{', '.join(have) or 'no types'}; or give a number)")
 
 
+def summary(path):
+    """One phrase for a phys: '4 types from 7: BF1 BF4 DR Re' (each by
+    its symbol, else its element name)."""
+    p = read(path)
+    ts = p["types"]
+    words = " ".join(t["symbol"] or t["name"] or str(t["type"]) for t in ts)
+    return (f"{len(ts)} type{'' if len(ts) == 1 else 's'} from "
+            f"{p['first']}" + (f": {words}" if words else ""))
+
+
 def types_report(path):
     """`physics types`: one line per type."""
     p = read(path)

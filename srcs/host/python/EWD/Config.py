@@ -35,7 +35,8 @@ class Config:
         # Read whole file for storage
         with open(self.path,"rb") as file:
             self.rawfile = file.read()
-        print("CONFIGLEN =",len(self.rawfile),"FOR",self.path)
+        # (no CONFIGLEN print since 2026-12-07: configure's report names
+        # the file, and a bare `physics NAME` before boot loads it too)
 
         # Save its hash for checking
         h = hashlib.sha256()

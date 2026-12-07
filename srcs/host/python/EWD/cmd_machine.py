@@ -99,10 +99,23 @@ def c_physics(ctx, a):
         if deployed:
             return ("physics: the phys is written with the code at 'start': "
                     "choose it before 'start'\n" + PHYSICS_USAGE)
-        m.physics = None if key == "none" else a[0]
-        if m.physics and not os.path.isfile(m.find_physics(m.physics)):
-            bad, m.physics = m.find_physics(m.physics), None
-            return f"physics: no file {bad}{old_bcp_note(a[0])}\n{PHYSICS_USAGE}"
+        want = None if key == "none" else a[0]
+        if want is None:
+            m.physics = None
+            return (f"physics: none chosen: the images' compiled-in "
+                    f"{COMPILED_IN_PHYS} runs")
+        path = m.find_physics(want)
+        if not os.path.isfile(path):
+            return (f"physics: no file {path}{old_bcp_note(want)}"
+                    f"\n{PHYSICS_USAGE}")
+        try:
+            what = bcpfile.summary(path)
+        except (OSError, ValueError) as e:
+            return f"physics: {e}\n{PHYSICS_USAGE}"
+        m.physics = want
+        # the one-line answer to a choice (Liv 2026-12-07: the old reply,
+        # usage and all, was hard to read as a success)
+        return f"physics: {want} ({what}), loaded at 'start': {path}"
     when = "loaded at 'start'" if deployed else "applied at next 'start'"
     out = [f"physics: {m.physics_report()} ({when})"]
     if m.physics:

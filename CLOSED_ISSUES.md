@@ -11,6 +11,22 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  `settings`; a plain `physics NAME` reply; no CONFIGLEN
+
+- Liv: `phy test10` worked but did not look like it (a CONFIGLEN line,
+  "(not configured yet)", the usage).  A choice now answers in one
+  line: `physics: test10 (4 types from 7: BF1 BF4 DR Re), loaded at
+  'start': PATH` (bcpfile.summary; a file that is no BCP is refused
+  then, and a missing one keeps the earlier choice).  Config.load's
+  CONFIGLEN print is gone; boot's layout line ends `; config PATH`.
+- Liv: one command for all of mfmxctl's settings, pasteable back in.
+  `settings [FILE]` (cmd_settings.py; not `config`, a prefix of
+  `configure`): start-time settings first, then any-time ones, then
+  after-boot ones; command-line-only ones and run state as comments.
+  selftest settings: every value changed, saved, `-s FILE` in a fresh
+  session, the same listing back.  session.cmd (DEFERRED) is now just
+  `settings session.cmd`.
+
 ## 2026-12-07  xulam names the phys after the current directory
 
 - Liv: default the phys name to basename($CWD).  A phys is a

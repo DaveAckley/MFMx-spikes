@@ -902,7 +902,26 @@ def scenario_physics_cmd():
           out.count("   9  DR   DReg") == 2 and
           "physics: dreg (images EWP)" in out, out[:1800])
     check("physics: 'phy n' = none",
-          out.count("physics: compiled-in (images EWP)") == 2, out[-1500:])
+          "physics: none chosen: the images' compiled-in bfb runs\n" in out
+          and "physics: compiled-in (images EWP)" in out, out[-1500:])
+    # a choice that works is one line (Liv 2026-12-07: the old reply,
+    # usage and all, was hard to read as a success); before boot too,
+    # with no CONFIGLEN line and no "(not configured yet)"
+    check("physics: a choice is one line: name, types, when, file",
+          "mfmx> phy dreg\nphysics: dreg (2 types from 9: DR Re), loaded "
+          "at 'start': " in out and "dreg.phys\nmfmx> phy\n" in out,
+          out[:1800])
+    rc, pre = run("physics bfbdreg\nphysics\nphysics nosuch\nphysics\n"
+                  "quit\n")
+    check("physics: before boot, plainly",
+          "physics: bfbdreg (4 types from 7: BF1 BF4 DR Re), loaded at "
+          "'start': " in pre and "CONFIGLEN" not in pre and
+          "not configured" not in pre and
+          "physics: bfbdreg (applied at next 'start')" in pre, pre[:1500])
+    check("physics: a missing file keeps the earlier choice",
+          "physics: no file " in pre and
+          pre.count("physics: bfbdreg (applied at next 'start')") == 2,
+          pre[:1500])
     check("physics: a phys name does not abbreviate ('phy dr')",
           "physics: no file" in out.split("mfmx> phy dr\n")[-1] and
           "dr.phys" in out.split("mfmx> phy dr\n")[-1], out[-600:])
@@ -972,12 +991,54 @@ def scenario_defaults():
         return p.returncode, p.stdout + p.stderr
     rc, out = bare("boot\nquit\n")
     check("defaults: default10.dtoml boots seam4 on all four cards",
-          rc == 0 and "/config/default10.dtoml\n" in out and
+          rc == 0 and "; config " in out and
+          "/config/default10.dtoml\n" in out and "CONFIGLEN" not in out and
           "layout 'seam4', chips [0, 1, 2, 3]" in out, out[:1500])
     rc, out = bare("boot\nquit\n", "--layout", "seamtest")
     check("defaults: it offers no other layout",
           "unknown layout 'seamtest'; the config has ['seam4']" in out,
           out[:1500])
+
+
+def scenario_settings():
+    """settings (Liv 2026-12-07): every setting as the commands that set
+    it; saved to a file and run with -s in a fresh session, it gives the
+    same settings back.  Every value here is a non-default one."""
+    d = tempfile.mkdtemp(prefix="selftest-settings-")
+    f = os.path.join(d, "mine.cmd")
+    change = ("physics dreg\ndecay DR\nautoseed off\nevents honest\n"
+              "elide off\npolicy ewsnap10\nclock busy\ndwell 1 5\n"
+              "cycle repeat on\ncycle first 3\nbolt timeout RUN_EVENTS 7\n"
+              "bolt diagnose off\nbolt dump lamers\nzoom 3\nzoom shrink off\n"
+              "grid edges on\nnotch hold on\nzhd restart off\nfeed off\n"
+              "tick slowscan on\ntick sensors period 120\nboot\ngrid off\n"
+              "autonuke on 10 20 50 60\ncycle holdat NEW_LEADER 5\n")
+    rc, out = run(change + "settings\n" + f"settings {f}\nquit\n")
+    first = out.split("mfmx> settings\n")[1].split("mfmx> ")[0]
+    check("settings: every changed value is listed as its command",
+          all(l in first.splitlines() for l in (
+              "physics dreg", "decay DR", "autoseed off", "events honest",
+              "elide off", "policy ewsnap10", "clock busy", "dwell 1 5",
+              "cycle repeat on", "cycle first 3",
+              "bolt timeout RUN_EVENTS 7", "bolt diagnose off",
+              "bolt dump lamers", "zoom 3", "zoom shrink off",
+              "grid edges on", "notch hold on", "zhd restart off",
+              "feed off", "tick slowscan on", "tick sensors period 120",
+              "grid off", "autonuke on 10 20 50 60")), first)
+    check("settings: start-time ones first, state as a comment",
+          first.index("physics dreg") < first.index("# any time:")
+          < first.index("# after boot:") and
+          "# state of this run, not restored: cycle holdat NEW_LEADER 5"
+          in first, first)
+    check("settings FILE writes them", rc == 0 and os.path.isfile(f) and
+          f"written to {f}" in out, out[-600:])
+    rc, out = run("settings\nquit\n", extra_args=("--boot", "-s", f))
+    again = out.split("mfmx> settings\n")[1].split("mfmx> ")[0]
+    body = lambda s: [l for l in s.splitlines()[1:]
+                      if not l.startswith("# state")]
+    check("settings: -s FILE in a fresh session gives them all back",
+          body(again) == body(first),
+          "\n".join(x for x in body(first) if x not in body(again)) or again)
 
 
 def scenario_elide_and_repeat():

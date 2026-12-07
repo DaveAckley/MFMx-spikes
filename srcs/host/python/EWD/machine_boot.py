@@ -96,7 +96,8 @@ class BootMixin:
             for hmname in modules:
                 bh.addCommsModule(im.getCommsModule(hmname))
         self.configured = True
-        return f"layout '{act}', chips {list(chips)}, images {keys}, modules {modules}"
+        return (f"layout '{act}', chips {list(chips)}, images {keys}, "
+                f"modules {modules}; config {cfg.path}")
 
     @staticmethod
     def _set_seed_chips(seedchips, chips):
@@ -197,8 +198,9 @@ class BootMixin:
     def physics_report(self):
         imgs = getattr(self, "physics_images", None)
         which = self.physics or "compiled-in"
+        # before boot the images are not known yet: name just the choice
         return (f"{which} (images {', '.join(imgs) or 'none'})"
-                if imgs is not None else f"{which} (not configured yet)")
+                if imgs is not None else which)
 
     def autoseed_report(self):
         if self.autoseed != "layout":

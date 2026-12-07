@@ -138,6 +138,8 @@ read any with `git show pre-cleanup:PATH`.
   the settings a session usually wants (as experiment.cmd's opening
   lines), loaded with -s or `source`.  The commonest ones became
   defaults instead (CLOSED_ISSUES 2026-12-07 'Bare-session defaults').
+  Since `settings FILE` (2026-12-07) making one is a single command;
+  what is left is choosing what goes in it and committing it.
 
 ### xulam: ulam-style lookup by name (2026-12-06, IDEA)
 
