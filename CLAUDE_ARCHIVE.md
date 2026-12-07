@@ -374,6 +374,9 @@ ERISC_NOTES.md) and a one-liner in CLAUDE.md.
   scripts/cachepolicy/cachepolicy_test.cpp checks the invariants on the host
   (g++ line in its header): pair agreement, non-overlapping event reach,
   never touching a lent band or an unexchanged cache.
+- Since 2026-12-07 scripts/hostcheck/hostcheck.sh does all of this
+  (FileIDs.h generated fresh, no cross build; t6-exports.h no longer
+  needed).  The old recipe, for the record:
 - Syntax-checking host C++ without the QB (no tt libraries needed): pybind11
   headers from `pip install --target DIR pybind11`, the generated FileIDs.h
   and t6-exports.h from a cross build (build_cross), then from srcs/host:
