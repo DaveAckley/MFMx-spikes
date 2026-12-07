@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// fallback.ulam -- TEST ONLY: for counters that cannot stay on the
+// fallback.xulam -- TEST ONLY: for counters that cannot stay on the
 // operand stack (assigned in the body, read too deep, an outer counter
 // read from an inner loop) and returns from inside stack-counter loops
 // (the counters must be dropped).  Results: r0..r3 at bits 0, 16, 32, 48.

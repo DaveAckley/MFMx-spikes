@@ -19,8 +19,12 @@ srcs/.
   ulam-like language and its compiler, physics/xulam/xulam.py, which
   takes sources on the command line like any compiler and writes
   NAME.bcp (section "Building" below).  BYTEPHYS.md section 13.
-- **bcpasm**: the bcp assembler, physics/bcpasm/bcpasm.py: .bp
+- **bcpasm**: the bcp assembler, physics/bcpasm/bcpasm.py: .bcpasm
   assembly to a .bcp and a C++ header.  BYTEPHYS.md section 7.
+- **The extensions** name the tool that reads the file: `.xulam`
+  (xulam source), `.bcpasm` (bcp assembly, mostly xulam's own output),
+  `.bcp` (the loadable blob).  Until 2026-12-07 they were `.ulam` and
+  `.bp`; xulam refuses those, giving the new name.
 
 ## Layout
 
@@ -29,10 +33,12 @@ srcs/.
       BYTEPHYS.md      the manual (machine, assembly, xulam, results)
       physics.cmake    the cross build's hook (srcs/cross/CMakeLists.txt)
       install.cmake    puts xulam into the mfmx wheel (the `xulam` command)
-      xulam/xulam.py   the compiler: .ulam (and .bp) -> NAME.bcp, header
-      stdlib/          shared .ulam (aging.ulam), xulam's last search dir
-      bcpasm/          bcpasm.py (.bp -> .bcp + header; xulam runs it),
-                       benchgen.py (writes the bench phys's .bp), hand/
+      xulam/xulam.py   the compiler: .xulam (and .bcpasm) -> NAME.bcp,
+                       header
+      stdlib/          shared .xulam (aging.xulam), xulam's last search dir
+      bcpasm/          bcpasm.py (.bcpasm -> .bcp + header; xulam runs
+                       it), benchgen.py (writes the bench phys's
+                       .bcpasm), hand/
                        (the old hand-written FB1/FB4, reference only)
       phys/NAME/       build.args + sources, one directory per phys:
         bfb/           BFB1, BFB4 (types 7, 8); compiled into the EWP
@@ -63,36 +69,38 @@ does it) also installs it as the command `xulam`, with its stdlib and
 the instruction set it was built for, for xulam code developed outside
 the MFMx tree.
 
-    xulam -o out --first-type 9 dreg.ulam res.ulam   # out/dreg.bcp
-    xulam -o out --name bfbdreg ../bfb ../dreg aging.ulam
-                                                     # one phys from two
+    xulam -o out --first-type 9 dreg.xulam res.xulam   # out/dreg.bcp
+    xulam -o out --name bfbdreg ../bfb ../dreg aging.xulam
+                                                       # one phys from two
 
-- A SOURCE is a .ulam file (compiled), a .bp file (assembled as is) or
-  a directory (its .ulam and .bp files).  The whole set is one phys:
+- A SOURCE is a .xulam file (compiled), a .bcpasm file (assembled as
+  is) or a directory (its .xulam and .bcpasm files).  The whole set is
+  one phys:
   elements are numbered from --first-type (default 7) in order of NAME,
   so bfb + dreg gives BFB1 7, BFB4 8, DReg 9, Res 10.  A file given
-  twice, or two sources making one .bp, is an error.  Types below 7
+  twice, or two sources making one .bcpasm, is an error.  Types below 7
   get a warning: 0..6 are the EWP's native types, which run instead
   (run 20261207-002824 seeded native FB4 that way).  -Werror makes
   warnings errors (nothing written, exit 1).
 - The search path: a relative SOURCE not in the current directory is
   looked for in each -I DIR in order, then in the xulam stdlib
   (physics/stdlib in the tree, mfmx/xulam/stdlib installed;
-  --no-stdlib drops it).  So `aging.ulam` names the stdlib's quark
+  --no-stdlib drops it).  So `aging.xulam` names the stdlib's quark
   Aging unless an earlier one shadows it.  Sources are still named
   explicitly; nothing is pulled in just because a source mentions it.
 - Outputs: NAME.bcp (--name, default the first source's name;
   --bcp-dir DIR puts it elsewhere, --no-bcp skips it) and, with
   --header FILE, a C++ header (--namespace NS inside MFM::BytePhys).
-  -S DIR keeps the .bp assembly; --depfile FILE writes a make-style
+  -S DIR keeps the .bcpasm assembly; --depfile FILE writes a make-style
   dependency file (every file read); --outputs lists the output paths;
   --print shows the generated assembly instead.  Options never
   abbreviate.  `xulam.py --help` has them all.
 - @FILE reads more arguments from FILE: shell-like words, `#` comments.
   Each in-tree phys keeps its arguments in phys/NAME/build.args, run
   from that directory: `cd physics/phys/dreg && xulam.py @build.args -o
-  OUT`.  The bench phys's sources are generated: `benchgen.py GENDIR`,
-  then `xulam.py @build.args -o OUT GENDIR` in phys/bench.
+  OUT`.  The bench phys's sources are generated: `benchgen.py GENDIR`
+  (which also removes its own stale files there), then `xulam.py
+  @build.args -o OUT GENDIR` in phys/bench.
 - The cross build runs it per phys (physics.cmake, target `physics`):
   headers in build_cross/physics/include/, .bcp files in
   build_cross/bin/ beside ewp.bin, the assembly in build_cross/physics/
@@ -111,7 +119,7 @@ the MFMx tree.
   installed layout.  `bcpasm.py --list DIR` lists
   an image's code.
 
-To add an in-tree phys: a new directory with its .ulam files and a
+To add an in-tree phys: a new directory with its .xulam files and a
 build.args (--name, --first-type clear of every other phys, --header,
 --namespace, or --no-bcp), a physics_phys(NAME) line in physics.cmake
 and a build_phys line in run_native_tests.sh, and (if the host should

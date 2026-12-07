@@ -1,12 +1,12 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
-; fb1.bp -- FB1 in BytePhys bytecode: the same steps and the SAME ORDER
+; fb1.bcpasm -- FB1 in BytePhys bytecode: the same steps and the SAME ORDER
 ; OF RANDOM DRAWS as PHY_FB1 in srcs/cross/images/ewp/src/Physics.cpp
 ; (the native test checks that site by site).  Differs from native only
 ; where native would wrap a 32-bit counter: here it saturates.  Not
 ; copied: the one-time SPLAT! log mark.  Site 0 is the center (ca).
 
 element BFB1 7
-  Aging a               ; a.fuse, a.age (aging.bp)
+  Aging a               ; a.fuse, a.age (aging.bcpasm)
 
         push 0          ; ca.age++
         push 0

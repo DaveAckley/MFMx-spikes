@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// window.ulam -- TEST ONLY: is, ew[a] = ew[b], = Empty, = self, member
+// window.xulam -- TEST ONLY: is, ew[a] = ew[b], = Empty, = self, member
 // saturation (Unsigned(4), Bool), short-circuit draws.  The C++ test
 // sets the window: ew[1] empty, ew[2] a TWindow, ew[3] a TLoops, ew[4]
 // some other non-empty atom.  Results: count bits 0..3, armed bit 4,

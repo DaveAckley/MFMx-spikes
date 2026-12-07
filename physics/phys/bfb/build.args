@@ -7,4 +7,4 @@
 --first-type 7
 --header BytePrograms.h
 .
-aging.ulam      # quark Aging, from the xulam stdlib (physics/stdlib)
+aging.xulam     # quark Aging, from the xulam stdlib (physics/stdlib)

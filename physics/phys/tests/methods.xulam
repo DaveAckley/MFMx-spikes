@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// methods.ulam -- TEST ONLY (bytephys_test, not the EWP): value
+// methods.xulam -- TEST ONLY (bytephys_test, not the EWP): value
 // methods, parameters, recursion, Bool and narrow parameters and
 // returns, a value call used as a statement.  Results: r0..r4 at state
 // bits 0, 16, 32, 48, 64.

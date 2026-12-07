@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """xulam.py -- the xulam compiler ("MFMx's ulam", a small ulam-like
-language; it was called ulam-lite until 2026-11-28): .ulam and .bp
-sources in, one phys out (NAME.bcp, and a C++ header if asked).
+language; it was called ulam-lite until 2026-11-28): .xulam and
+.bcpasm sources in, one phys out (NAME.bcp, and a C++ header if asked).
+(Until 2026-12-07 they were .ulam and .bp; xulam has left ulam behind,
+and the extension names the tool that reads the file.)
 
 A phys (physics/README.md) is compiled as a whole, like any compiler's
-program: the .ulam sources given become one GENERATED .bp per quark and
-per element (aging.bp, bfb1.bp, ...), and bcpasm assembles those, with
-any .bp sources given, into NAME.bcp.  Manual: physics/BYTEPHYS.md
+program: the .xulam sources given become one GENERATED .bcpasm per
+quark and per element (aging.bcpasm, bfb1.bcpasm, ...), and bcpasm
+assembles those, with any .bcpasm sources given, into NAME.bcp.  Manual: physics/BYTEPHYS.md
 section 13.  `xulam.py --help` lists the options; @FILE reads more
 arguments from FILE (the in-tree phys keep theirs in build.args).  A
 relative source not in the current directory is looked for in each
@@ -65,7 +67,7 @@ that, and any other warning, an error.
 
 Usage:
   xulam.py [options] SOURCE...   (xulam.py --help)
-  e.g.  xulam.py -o out --first-type 9 dreg.ulam res.ulam  -> out/dreg.bcp
+  e.g.  xulam.py -o out --first-type 9 dreg.xulam res.xulam  -> out/dreg.bcp
 """
 
 import argparse
@@ -87,7 +89,7 @@ _INSTALLED = not os.path.isdir(_TREE_BCPASM)
 sys.path.insert(0, HERE if _INSTALLED else _TREE_BCPASM)
 import bcpasm  # noqa: E402
 
-# the xulam stdlib: shared .ulam sources, searched last for a relative
+# the xulam stdlib: shared .xulam sources, searched last for a relative
 # SOURCE (-I DIR before it); physics/stdlib in the tree, stdlib/ beside
 # this file when installed
 STDLIB = os.path.normpath(os.path.join(HERE, "stdlib") if _INSTALLED
@@ -1145,9 +1147,15 @@ class Gen:
 
 # --------------------------------------------------------------- driver
 
+SRC_EXT = ".xulam"              # xulam source
+ASM_EXT = bcpasm.SRC_EXT        # bcp assembly, xulam's output and bcpasm's input
+# the extensions before 2026-12-07: refused, with the new name
+OLD_EXT = {".ulam": SRC_EXT, ".bp": ASM_EXT}
+
+
 def sources(srcdir):
     return [os.path.join(srcdir, f) for f in sorted(os.listdir(srcdir))
-            if f.endswith(".ulam")]
+            if f.endswith(SRC_EXT)]
 
 
 def compile_all(paths, first_type=FIRST_TYPE):
@@ -1165,11 +1173,11 @@ def compile_all(paths, first_type=FIRST_TYPE):
         text = [GEN_MARK + f" from {rel(path)}: edit that, not this.",
                 "", f"quark {name}"]
         text += [member_line(m, t) for m, t, _ in d[3]]
-        out[name.lower() + ".bp"] = "\n".join(text) + "\n"
+        out[name.lower() + ASM_EXT] = "\n".join(text) + "\n"
     for name, (path, d) in prog.elements.items():
         body = Gen(prog, rel(path), d).compile()
         text = [GEN_MARK + f" from {rel(path)}: edit that, not this.", ""]
-        out[name.lower() + ".bp"] = "\n".join(text + body) + "\n"
+        out[name.lower() + ASM_EXT] = "\n".join(text + body) + "\n"
     return out
 
 
@@ -1182,13 +1190,15 @@ class Args(argparse.ArgumentParser):
 
 def parser():
     p = Args(prog="xulam", allow_abbrev=False, fromfile_prefix_chars="@",
-             description="Compile xulam (.ulam) and bcp assembly (.bp) "
-             "into one phys: NAME.bcp and, if asked, a C++ header.",
+             description=f"Compile xulam ({SRC_EXT}) and bcp assembly "
+             f"({ASM_EXT}) into one phys: NAME.bcp and, if asked, a C++ "
+             "header.",
              epilog="Paths are relative to the current directory.  "
              "Manual: physics/BYTEPHYS.md section 13.")
     p.add_argument("sources", nargs="+", metavar="SOURCE",
-                   help="a .ulam file (compiled), a .bp file (assembled "
-                   "as is) or a directory (its .ulam and .bp files)")
+                   help=f"a {SRC_EXT} file (compiled), a {ASM_EXT} file "
+                   f"(assembled as is) or a directory (its {SRC_EXT} and "
+                   f"{ASM_EXT} files)")
     p.add_argument("-I", dest="incdirs", action="append", default=[],
                    metavar="DIR", help="where to look for a relative "
                    "SOURCE that is not in the current directory (in the "
@@ -1212,14 +1222,14 @@ def parser():
                    help="write NAME.bcp there, not in the output directory")
     p.add_argument("--no-bcp", action="store_true", help="write no .bcp")
     p.add_argument("-S", dest="keep", metavar="DIR",
-                   help="keep the .bp assembly in DIR")
+                   help=f"keep the {ASM_EXT} assembly in DIR")
     p.add_argument("--depfile", metavar="FILE",
                    help="write a make-style dependency file: every file "
                    "read, for every output")
     p.add_argument("--outputs", action="store_true",
                    help="print the paths it would write, and stop")
     p.add_argument("--print", action="store_true",
-                   help="print the generated .bp assembly, and stop")
+                   help=f"print the generated {ASM_EXT} assembly, and stop")
     p.add_argument("-Werror", dest="werror", action="store_true",
                    help="treat warnings as errors: report them, write "
                    "nothing and exit 1")
@@ -1258,7 +1268,21 @@ def find(s, path):
         if os.path.exists(p):
             return p
     where = ", ".join(path) if path else "nowhere else"
-    raise DriverError(f"{s}: no such file or directory (searched {where})")
+    raise DriverError(f"{s}: no such file or directory (searched {where})"
+                      + (f"; {OLD_NOTE}, so try {renamed(s)}"
+                         if renamed(s) else ""))
+
+
+OLD_NOTE = (f"xulam sources are {SRC_EXT} and bcp assembly {ASM_EXT} "
+            "since 2026-12-07 (were .ulam and .bp)")
+
+
+def renamed(path):
+    """path with an old extension -> its new name, else None."""
+    for old, new in OLD_EXT.items():
+        if path.endswith(old):
+            return path[:-len(old)] + new
+    return None
 
 
 def search_path(a):
@@ -1266,26 +1290,36 @@ def search_path(a):
 
 
 def expand(sources, search=()):
-    """SOURCEs -> (.ulam paths, .bp paths), each in order; a directory
-    gives its own files in order of name.  A relative SOURCE not found
-    in the current directory is looked for along search."""
+    """SOURCEs -> (.xulam paths, .bcpasm paths), each in order; a
+    directory gives its own files in order of name.  A relative SOURCE
+    not found in the current directory is looked for along search.  A
+    file with an old extension (.ulam, .bp), named or in a directory,
+    is an error that gives its new name: never silently skipped."""
+    exts = (SRC_EXT, ASM_EXT)
     ulams, bps = [], []
     for s in sources:
         s = find(s, search)
         if os.path.isdir(s):
             names = sorted(os.listdir(s))
-            paths = [os.path.join(s, n) for n in names
-                     if n.endswith((".ulam", ".bp"))]
+            old = [n for n in names if renamed(n)]
+            if old:
+                raise DriverError(
+                    f"{s}: has {', '.join(old)}; {OLD_NOTE}: rename "
+                    + ("it" if len(old) == 1 else "them"))
+            paths = [os.path.join(s, n) for n in names if n.endswith(exts)]
             if not paths:
-                raise DriverError(f"{s}: no .ulam or .bp files")
+                raise DriverError(f"{s}: no {SRC_EXT} or {ASM_EXT} files")
         elif os.path.isfile(s):
-            if not s.endswith((".ulam", ".bp")):
-                raise DriverError(f"{s}: not a .ulam or .bp file")
+            if renamed(s):
+                raise DriverError(f"{s}: {OLD_NOTE}: rename it "
+                                  f"{os.path.basename(renamed(s))}")
+            if not s.endswith(exts):
+                raise DriverError(f"{s}: not a {SRC_EXT} or {ASM_EXT} file")
             paths = [s]
         else:
             raise DriverError(f"{s}: no such file or directory")
         for path in paths:
-            (ulams if path.endswith(".ulam") else bps).append(path)
+            (ulams if path.endswith(SRC_EXT) else bps).append(path)
     seen = set()
     for path in ulams + bps:
         real = os.path.realpath(path)
@@ -1328,7 +1362,7 @@ def depfile(path, targets, deps):
 
 
 def build(a, workdir):
-    """-> the note line.  workdir: where generated .bp files go."""
+    """-> the note line.  workdir: where generated .bcpasm files go."""
     name = phys_name(a)
     ulams, given = expand(a.sources, search_path(a))
     gen = compile_all(ulams, a.first_type) if ulams else {}

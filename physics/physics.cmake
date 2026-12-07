@@ -5,7 +5,8 @@
 # phys keeps its xulam arguments in physics/phys/NAME/build.args, read
 # from that directory.  The C++ headers go to ${CMAKE_BINARY_DIR}/physics/
 # include, the .bcp files to ${CMAKE_BINARY_DIR}/bin (beside ewp.bin,
-# where mfmxctl looks for images), the .bp assembly to physics/gen/NAME.
+# where mfmxctl looks for images), the .bcpasm assembly to
+# physics/gen/NAME.
 # A phys rebuilds when a file in its directory changes (the glob; it
 # also sees a NEW source there), when the tools or BytePhys.h (the
 # machine) change, or when any other file it read changes (xulam's
@@ -28,7 +29,7 @@ set(PHYSICS_XULAM ${PHYSICS_DIR}/xulam/xulam.py)
 file(GLOB PHYSICS_TOOLS CONFIGURE_DEPENDS
   ${PHYSICS_DIR}/xulam/*.py
   ${PHYSICS_DIR}/bcpasm/*.py
-  ${PHYSICS_DIR}/stdlib/*.ulam)
+  ${PHYSICS_DIR}/stdlib/*.xulam)
 list(APPEND PHYSICS_TOOLS ${CMAKE_SOURCE_DIR}/srcs/shared/include/BytePhys.h)
 
 set(PHYSICS_ALL_OUTPUTS)

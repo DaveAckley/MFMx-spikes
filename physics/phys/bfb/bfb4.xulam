@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// bfb4.ulam -- FB4 in xulam: native PHY_FB4
+// bfb4.xulam -- FB4 in xulam: native PHY_FB4
 // (srcs/shared/include/NativeFB.h), no random draws.  Differs from
 // native only in that age saturates instead of wrapping.  Not copied:
 // the every-millionth FB4 log mark.

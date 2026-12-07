@@ -17,7 +17,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 - XULAM IN THE WHEEL (2026-12-06): xulam half DONE 2026-12-07 on the
   QB (03bd9fb): `xulam --help` in the venv, and an out-of-tree
   build.args (test10: -I .../physics/phys, bfb dreg aging.ulam) made
-  test10.bcp.  Still to see: a run with `physics bfbdreg` (BFB1, BFB4,
+  test10.bcp (since the 2026-12-07 rename its last word must be
+  aging.xulam).  Still to see: a run with `physics bfbdreg` (BFB1, BFB4,
   DReg, Res together), and the new `mfmxctl` command (2026-12-07,
   srcs/host/python/ctl.py.in; selftest installed_command only
   simulates it): after build_all.sh, `mfmxctl --help` from any

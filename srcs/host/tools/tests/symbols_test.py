@@ -53,7 +53,7 @@ def compile_src(tmp, decls):
         for f in os.listdir(d):
             os.remove(os.path.join(d, f))
     for name, block in decls:
-        with open(os.path.join(src, name.lower() + ".ulam"), "w") as f:
+        with open(os.path.join(src, name.lower() + xulam.SRC_EXT), "w") as f:
             f.write(ELEM.format(name=name, block=block))
     bps = xulam.compile_all(xulam.sources(src), 7)
     for f, t in bps.items():

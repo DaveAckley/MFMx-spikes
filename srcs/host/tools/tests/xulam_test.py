@@ -3,8 +3,9 @@
 """xulam_test.py -- native test of the xulam driver (physics/xulam/
 xulam.py) as a command, the way a user or the build runs it: sources
 on the command line relative to the current directory (files,
-directories, .bp), @FILE arguments, the outputs and their names,
---outputs, --depfile, --print, and the errors.  No hardware.
+directories, .bcpasm), @FILE arguments, the outputs and their names,
+--outputs, --depfile, --print, the old extensions (.ulam, .bp:
+refused with the new name), and the errors.  No hardware.
 Run: python3 xulam_test.py
 """
 import os
@@ -15,6 +16,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 XULAM = os.path.join(ROOT, "physics", "xulam", "xulam.py")
+BENCHGEN = os.path.join(ROOT, "physics", "bcpasm", "benchgen.py")
 PHYS = os.path.join(ROOT, "physics", "phys")
 sys.path.insert(0, os.path.join(ROOT, "srcs", "host", "python", "EWD"))
 import bcpfile    # noqa: E402
@@ -66,23 +68,25 @@ def main():
         # the name defaults to the first source's
         out2 = os.path.join(tmp, "b")
         rc, text = xulam(PHYS, "--first-type", "9", "-o", out2,
-                         "dreg/dreg.ulam", "dreg/res.ulam")
+                         "dreg/dreg.xulam", "dreg/res.xulam")
         check(rc == 0 and read(os.path.join(out2, "dreg.bcp")) == ref,
               f"files relative to the cwd, default name: {text}")
 
-        # the kept .bp assembly is a source too
+        # the kept .bcpasm assembly is a source too
         gen = os.path.join(tmp, "gen")
         xulam(dreg, "@build.args", "-o", out2, "-S", gen)
+        check(sorted(os.listdir(gen)) == ["dreg.bcpasm", "res.bcpasm"],
+              f"-S keeps .bcpasm files: {os.listdir(gen)}")
         out3 = os.path.join(tmp, "c")
         rc, text = xulam(tmp, "-o", out3, "--name", "dreg", "gen")
         check(rc == 0 and read(os.path.join(out3, "dreg.bcp")) == ref,
-              f".bp sources assemble to the same blob: {text}")
+              f".bcpasm sources assemble to the same blob: {text}")
 
         # two phys directories make one phys, numbered in order of name;
-        # aging.ulam comes from the stdlib (physics/stdlib)
+        # aging.xulam comes from the stdlib (physics/stdlib)
         out4 = os.path.join(tmp, "d")
         rc, text = xulam(PHYS, "--name", "bfbdreg", "-o", out4, "bfb",
-                         "dreg", "aging.ulam")
+                         "dreg", "aging.xulam")
         both = [(7, "BF1", "BFB1"), (8, "BF4", "BFB4"), (9, "DR", "DReg"),
                 (10, "Re", "Res")]
         check(rc == 0 and types(os.path.join(out4, "bfbdreg.bcp")) == both,
@@ -96,22 +100,22 @@ def main():
         # the stdlib; --no-stdlib drops it
         mine = os.path.join(tmp, "mine")
         os.makedirs(mine)
-        with open(os.path.join(mine, "aging.ulam"), "w") as f:
+        with open(os.path.join(mine, "aging.xulam"), "w") as f:
             f.write("quark Aging { Unsigned(32) fuse; Unsigned(32) age; "
                     "Unsigned(3) extra; }\n")
-        rc, text = xulam(bfb, "--print", "-I", mine, ".", "aging.ulam")
+        rc, text = xulam(bfb, "--print", "-I", mine, ".", "aging.xulam")
         check(rc == 0 and "unsigned extra 3" in text,
               f"-I comes before the stdlib: {text[:300]}")
-        rc, text = xulam(bfb, "--print", ".", "aging.ulam")
+        rc, text = xulam(bfb, "--print", ".", "aging.xulam")
         check(rc == 0 and "unsigned extra" not in text and
-              "from physics/stdlib/aging.ulam" in text,
+              "from physics/stdlib/aging.xulam" in text,
               f"the stdlib: {text[:300]}")
-        rc, text = xulam(mine, "--print", "-I", bfb, "aging.ulam",
-                         "bfb1.ulam")
+        rc, text = xulam(mine, "--print", "-I", bfb, "aging.xulam",
+                         "bfb1.xulam")
         check(rc == 0 and "unsigned extra 3" in text,
               f"the cwd comes first, -I finds the rest: {text[:300]}")
-        rc, text = xulam(bfb, "--print", "--no-stdlib", ".", "aging.ulam")
-        check(rc == 1 and "aging.ulam: no such file" in text and
+        rc, text = xulam(bfb, "--print", "--no-stdlib", ".", "aging.xulam")
+        check(rc == 1 and "aging.xulam: no such file" in text and
               "searched nowhere else" in text, f"--no-stdlib: {text}")
 
         # @FILE: comments, quoting; --no-bcp; --bcp-dir; --outputs
@@ -124,7 +128,7 @@ def main():
         check(rc == 0 and os.listdir(out5) == ["My.h"],
               f"@FILE, --no-bcp: {text} {os.listdir(out5)}")
         rc, text = xulam(dreg, "@" + args, "-o", "x", "--bcp-dir", "y",
-                         "--outputs", "nosuch.ulam")
+                         "--outputs", "nosuch.xulam")
         check(rc == 0 and text.splitlines() == ["x/My.h", "y/my phys.bcp"],
               f"--outputs: {text}")
 
@@ -135,14 +139,14 @@ def main():
         check(rc == 0 and
               d.startswith(os.path.join(out, "ByteDReg.h") + " " +
                            os.path.join(out, "dreg.bcp") + ":") and
-              os.path.join(dreg, "res.ulam") in d and
+              os.path.join(dreg, "res.xulam") in d and
               os.path.join(dreg, "build.args") in d and
               "BytePhys.h" in d, f"depfile: {d}")
 
         # --print
-        rc, text = xulam(bfb, "--print", ".", "aging.ulam")
-        check(rc == 0 and "==== aging.bp" in text and
-              "==== bfb1.bp" in text, "--print")
+        rc, text = xulam(bfb, "--print", ".", "aging.xulam")
+        check(rc == 0 and "==== aging.bcpasm" in text and
+              "==== bfb1.bcpasm" in text, "--print")
 
         # installed as the wheel does it (physics/install.cmake): three
         # files in mfmx/xulam/, run through the entry point
@@ -165,12 +169,13 @@ def main():
                     "sys.exit(main())\n")
         work = os.path.join(tmp, "elsewhere")
         os.makedirs(work)
-        for f in ("dreg.ulam", "res.ulam"):
+        for f in ("dreg.xulam", "res.xulam"):
             with open(os.path.join(work, f), "w") as out_f:
                 out_f.write(read(os.path.join(dreg, f), "r"))
         dep = os.path.join(tmp, "inst.d")
         r = subprocess.run([sys.executable, "-I", launcher, "--first-type",
-                            "9", "--depfile", dep, "dreg.ulam", "res.ulam"],
+                            "9", "--depfile", dep, "dreg.xulam",
+                            "res.xulam"],
                            cwd=work, capture_output=True, text=True)
         check(r.returncode == 0 and
               read(os.path.join(work, "dreg.bcp")) == ref and
@@ -178,50 +183,99 @@ def main():
               f"installed entry point: {r.stdout}{r.stderr}")
         # ... with its stdlib beside it: bfb from elsewhere
         os.makedirs(os.path.join(site, "stdlib"))
-        with open(os.path.join(site, "stdlib", "aging.ulam"), "w") as f:
+        with open(os.path.join(site, "stdlib", "aging.xulam"), "w") as f:
             f.write(read(os.path.join(ROOT, "physics", "stdlib",
-                                      "aging.ulam"), "r"))
-        for f in ("bfb1.ulam", "bfb4.ulam"):
+                                      "aging.xulam"), "r"))
+        for f in ("bfb1.xulam", "bfb4.xulam"):
             with open(os.path.join(work, f), "w") as out_f:
                 out_f.write(read(os.path.join(bfb, f), "r"))
         r = subprocess.run([sys.executable, "-I", launcher, "--name", "bfb",
-                            "--depfile", dep, "bfb1.ulam", "bfb4.ulam",
-                            "aging.ulam"],
+                            "--depfile", dep, "bfb1.xulam", "bfb4.xulam",
+                            "aging.xulam"],
                            cwd=work, capture_output=True, text=True)
         check(r.returncode == 0 and
-              os.path.join(site, "stdlib", "aging.ulam") in read(dep, "r")
+              os.path.join(site, "stdlib", "aging.xulam") in read(dep, "r")
               and types(os.path.join(work, "bfb.bcp")) == both[:2],
               f"installed stdlib: {r.stdout}{r.stderr}")
 
         # errors
-        rc, text = xulam(tmp, "-o", out, "nosuch.ulam")
-        check(rc == 1 and "nosuch.ulam: no such file" in text,
+        rc, text = xulam(tmp, "-o", out, "nosuch.xulam")
+        check(rc == 1 and "nosuch.xulam: no such file" in text,
               f"a missing source: {text}")
         rc, text = xulam(tmp, "-o", out, "my.args")
-        check(rc == 1 and "not a .ulam or .bp file" in text,
+        check(rc == 1 and "not a .xulam or .bcpasm file" in text,
               f"not a source: {text}")
-        rc, text = xulam(PHYS, "-o", out, "dreg", "dreg/res.ulam")
+        rc, text = xulam(PHYS, "-o", out, "dreg", "dreg/res.xulam")
         check(rc == 1 and "given twice" in text, f"twice: {text}")
-        rc, text = xulam(tmp, "-o", out, "--name", "x", "gen", "gen/dreg.bp")
-        check(rc == 1 and "given twice" in text, f".bp twice: {text}")
+        rc, text = xulam(tmp, "-o", out, "--name", "x", "gen",
+                         "gen/dreg.bcpasm")
+        check(rc == 1 and "given twice" in text, f".bcpasm twice: {text}")
         os.makedirs(os.path.join(tmp, "g2"))
-        with open(os.path.join(tmp, "g2", "dreg.bp"), "w") as f:
-            f.write(read(os.path.join(gen, "dreg.bp"), "r"))
+        with open(os.path.join(tmp, "g2", "dreg.bcpasm"), "w") as f:
+            f.write(read(os.path.join(gen, "dreg.bcpasm"), "r"))
         rc, text = xulam(tmp, "-o", out, "--name", "x", "gen", "g2")
-        check(rc == 1 and "two sources make dreg.bp" in text,
+        check(rc == 1 and "two sources make dreg.bcpasm" in text,
               f"one output name twice: {text}")
         rc, text = xulam(dreg, "--first", "9", ".")
         check(rc == 2 and "unrecognized" in text,
               f"options never abbreviate: {text}")
-        with open(os.path.join(tmp, "bad.ulam"), "w") as f:
+        with open(os.path.join(tmp, "bad.xulam"), "w") as f:
             f.write("element Bad { Void behave() { nosuch = 1; } }\n")
-        rc, text = xulam(tmp, "-o", out, "bad.ulam")
-        check(rc == 1 and text.startswith("xulam: bad.ulam:"),
+        rc, text = xulam(tmp, "-o", out, "bad.xulam")
+        check(rc == 1 and text.startswith("xulam: bad.xulam:"),
               f"a compile error: {text}")
         os.makedirs(os.path.join(tmp, "empty"))
         rc, text = xulam(tmp, "-o", out, "empty")
-        check(rc == 1 and "no .ulam or .bp files" in text,
+        check(rc == 1 and "no .xulam or .bcpasm files" in text,
               f"an empty directory: {text}")
+
+        # the old extensions (Liv 2026-12-07): refused, never skipped, the
+        # message giving the new name; a missing old name says what to try
+        old = os.path.join(tmp, "old")
+        os.makedirs(old)
+        for f in ("dreg.ulam", "res.ulam"):
+            with open(os.path.join(old, f), "w") as out_f:
+                out_f.write(read(os.path.join(dreg, f[:-5] + ".xulam"), "r"))
+        with open(os.path.join(old, "x.bp"), "w") as f:
+            f.write(read(os.path.join(gen, "dreg.bcpasm"), "r"))
+        rc, text = xulam(old, "-o", out, "dreg.ulam")
+        check(rc == 1 and "dreg.ulam: xulam sources are .xulam and bcp "
+              "assembly .bcpasm since 2026-12-07" in text and
+              "rename it dreg.xulam" in text, f"a .ulam source: {text}")
+        rc, text = xulam(old, "-o", out, "x.bp")
+        check(rc == 1 and "rename it x.bcpasm" in text,
+              f"a .bp source: {text}")
+        rc, text = xulam(tmp, "-o", out, "old")
+        check(rc == 1 and "has dreg.ulam, res.ulam, x.bp;" in text and
+              "rename them" in text, f"a directory of old files: {text}")
+        with open(os.path.join(old, "new.xulam"), "w") as f:
+            f.write(read(os.path.join(dreg, "res.xulam"), "r"))
+        rc, text = xulam(tmp, "-o", out, "old")
+        check(rc == 1 and "has dreg.ulam" in text,
+              f"old files beside new ones are not skipped: {text}")
+        rc, text = xulam(bfb, "--print", ".", "aging.ulam")
+        check(rc == 1 and "aging.ulam: no such file" in text and
+              "so try aging.xulam" in text, f"an old stdlib name: {text}")
+
+        # benchgen owns its directory: a stale generated file (an old .bp,
+        # a dropped pattern) goes; anything else stays
+        bdir = os.path.join(tmp, "benchsrc")
+        os.makedirs(bdir)
+        for f in ("bench.bp", "b03_push32.bp", "b99_gone.bcpasm",
+                  "notes.txt"):
+            with open(os.path.join(bdir, f), "w") as out_f:
+                out_f.write("stale\n")
+        r = subprocess.run([sys.executable, "-I", BENCHGEN, bdir],
+                           capture_output=True, text=True)
+        have = sorted(os.listdir(bdir))
+        check(r.returncode == 0 and "notes.txt" in have and
+              "bench.bcpasm" in have and not any(
+                  f.endswith(".bp") or f == "b99_gone.bcpasm"
+                  for f in have), f"benchgen clears stale files: {have}")
+        rc, text = xulam(os.path.join(PHYS, "bench"), "@build.args",
+                         "-o", os.path.join(tmp, "bench"), bdir)
+        check(rc == 0 and "phys bench: ByteBench.h" in text,
+              f"the bench phys from benchgen's directory: {text}")
 
         # warnings (Liv 2026-12-07, run 20261207-002824: test10 from 3
         # seeded native FB4): types below 7 warn, the phys is still made;

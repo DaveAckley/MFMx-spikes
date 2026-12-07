@@ -88,6 +88,19 @@ Rules:
   --mock; only the non-mock fallback would go, becoming an error that
   says "rebuild with build_all.sh".
 
+### COMPAT(bp-gen)  stale .bp files in benchgen's directory
+- Accepts: bench.bp and bNN_NAME.bp, the names benchgen.py wrote
+  before the 2026-12-07 rename (.bp -> .bcpasm), in the directory it
+  writes (build_cross/physics/gen/benchsrc): benchgen deletes them, as
+  it deletes any stale file of its own, so xulam (which refuses .bp)
+  can read that directory.
+- Why: an existing cross build directory keeps its old benchsrc; the
+  first build after the rename would otherwise fail there.
+- Sites: benchgen.GENERATED (the `|bp` alternative).
+- Can go: once every build directory has been built after the rename
+  (the QB's included); then GENERATED matches .bcpasm only.
+- Tests: xulam_test ("benchgen clears stale files").
+
 ## Not concessions, but decided-against paths still in the code
 
 Found 2026-12-06 (the selftest's default bolt API is now `fire`, the

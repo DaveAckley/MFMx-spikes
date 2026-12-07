@@ -22,10 +22,10 @@ Where things live:
 | How to add an opcode | section 4.1 |
 | The phys: sources + build.args, one dir each (bfb, dreg, tests, bench) | physics/phys/NAME/ |
 | xulam compiler (sources -> NAME.bcp + C++ header; README.md "Building") | physics/xulam/xulam.py |
-| bcpasm assembler (.bp -> .bcp + C++ header), benchgen | physics/bcpasm/ |
-| The hand-written version 1 programs (reference, not built) | physics/bcpasm/hand/*.bp |
+| bcpasm assembler (.bcpasm -> .bcp + C++ header), benchgen | physics/bcpasm/ |
+| The hand-written version 1 programs (reference, not built) | physics/bcpasm/hand/*.bcpasm |
 | Builds the in-tree phys with xulam (CMake; the native tests likewise) | physics/physics.cmake |
-| Generated .bp, headers (BytePrograms.h, ...) and .bcp (NEVER committed) | build_cross/physics/, build_cross/bin/ |
+| Generated .bcpasm, headers (BytePrograms.h, ...) and .bcp (NEVER committed) | build_cross/physics/, build_cross/bin/ |
 | Native twins of the programs | srcs/shared/include/NativeFB.h |
 | EWP glue (types 7, 8; timing marks) | srcs/cross/images/ewp/src/Physics.cpp |
 | Host test (bytecode == native, faults) | srcs/host/tools/tests/bytephys_test.cpp |
@@ -114,7 +114,7 @@ operations pop b, then a, and push (a op b), so `push 7 push 2 sub`
 leaves 5.
 
 **Images, functions, chunks** (since 2026-11-27).  All the code of one
-set of .bp files (one physics) is one Image (BytePhys.h `Image`): its
+set of .bcpasm files (one physics) is one Image (BytePhys.h `Image`): its
 FUNCTIONS (each program's entry, every call target, every `func`) cut
 into CHUNKS of at most 256 bytes (CHUNK_MAX), stored back to back, with
 a chunk table and a function table (function -> first chunk).  The
@@ -315,13 +315,13 @@ is never a member: atoms change type only by `copy` and `empty`.
 
 ### 5.2 Elements, quarks and members
 
-Declared in .bp source (section 7), in the spirit of ulam: an
+Declared in .bcpasm source (section 7), in the spirit of ulam: an
 **element** is an atom type with named members; a **quark** is a named
 bundle of members that elements (and other quarks) can include.
 Members pack in declaration order from state bit 0.
 
 ```
-quark Aging                 ; physics/bcpasm/hand/aging.bp
+quark Aging                 ; physics/bcpasm/hand/aging.bcpasm
   unsigned fuse 32          ; bits 0..31 of whoever holds it
   unsigned age 32           ; bits 32..63
 
@@ -395,13 +395,13 @@ it; the run-time checks that remain are the ones only the run
 can decide.
 
 
-## 7. Assembler (.bp files)
+## 7. Assembler (.bcpasm files)
 
 `physics/bcpasm/bcpasm.py` (bpasm.py until 2026-11-28) assembles every
-`*.bp` of one phys into ONE image: a .bcp file and a C++ header (for
-bfb, BytePrograms.h) holding the same BCP blob as `BP_BCP` (section
+`*.bcpasm` (`.bp` until 2026-12-07) of one phys into ONE image: a
+.bcp file and a C++ header (for bfb, BytePrograms.h) holding the same BCP blob as `BP_BCP` (section
 3; static_assert(verifyBCP(BP_BCP, sizeof(BP_BCP)) == 0)), one
-`BP_FUNC_<NAME>` (its entry function) per file (bfb1.bp ->
+`BP_FUNC_<NAME>` (its entry function) per file (bfb1.bcpasm ->
 BP_FUNC_BFB1), `BP_PROG_FUNCS` / `BP_PROG_NAMES` in source order, and
 `BP_TYPE_<ELEMENT>`, `BP_FIRST_TYPE`, `BP_TYPE_COUNT`; the layout and
 the type table live inside the blob.  A file's functions are its first
@@ -409,7 +409,7 @@ instruction, each call target and each `func`; each runs to the next.
 bcpasm cuts a function
 into chunks of at most 256 bytes, preferring a cut at a label, and picks
 the short jump form when the target is in the same chunk.
-A file holding only declarations (aging.bp) makes no program.
+A file holding only declarations (aging.bcpasm) makes no program.
 Declarations are global: every file sees every other file's.
 
 Syntax:
@@ -438,8 +438,8 @@ Commands (from the repo root):
 - `physics/xulam/xulam.py [options] SOURCE...`: build a phys
   (physics/README.md "Building"); the cross build and
   run_native_tests.sh run it for the in-tree phys themselves.
-- `physics/bcpasm/bcpasm.py --list DIR`: the image listing of the .bp
-  files in DIR (e.g. build_cross/physics/gen/bfb, or xulam's -S DIR),
+- `physics/bcpasm/bcpasm.py --list DIR`: the image listing of the
+  .bcpasm files in DIR (e.g. build_cross/physics/gen/bfb, or xulam's -S DIR),
   chunk by chunk, with offsets and bytes.
 
 After editing a phys: `srcs/host/tools/tests/run_native_tests.sh bytephys`
@@ -457,7 +457,7 @@ for (sn = 1; sn <= 40; ++sn) atom(sn) = ca;
 return true;
 ```
 
-Hand-written bytecode (physics/bcpasm/hand/fb4.bp, the version 1
+Hand-written bytecode (physics/bcpasm/hand/fb4.bcpasm, the version 1
 program; section 13 shows what the compiler makes of the same FB4),
 with its listing (member 2 is
 `Aging.age`):
@@ -486,7 +486,7 @@ element BFB4 8
   30: 01        halt1          ;               commit
 ```
 
-31 bytes; 369 instructions per event (9 per neighbor).  FB1 (hand/fb1.bp,
+31 bytes; 369 instructions per event (9 per neighbor).  FB1 (hand/fb1.bcpasm,
 139 bytes) shows branches, random draws, the kabam loop, and members
 named through the element (`BFB1.a.fuse`).
 
@@ -501,7 +501,7 @@ saturation on its own.
   compiled from physics/phys/bfb (section 13) and found through the
   BCP's type table (`entryFor(mBCP, type)`)
   (`PHY_BFB1`, `PHY_BFB4` in Physics.cpp; static_asserts tie them to the
-  types the .bp files declare).  They behave like native types 4 and 5
+  types the .bcpasm files declare).  They behave like native types 4 and 5
   (except that counters saturate).  Seed them with e.g. `seed 25 7`.
 - **Loadable physics (2026-11-28):** the physics blob may come from the
   host instead of the image.  Images whose layout config says `physics
@@ -947,8 +947,8 @@ attack the second.
 
 xulam ("MFMx's ulam"; ulam-lite until 2026-11-28) is the language and
 `physics/xulam/xulam.py` its compiler.  A phys (physics/phys/NAME/,
-physics/README.md) is compiled as a whole: its *.ulam become GENERATED
-.bp files (one per quark, one per element, named after it in lower
+physics/README.md) is compiled as a whole: its *.xulam become GENERATED
+.bcpasm files (one per quark, one per element, named after it in lower
 case), which bcpasm then assembles into the phys's .bcp and C++
 header.  xulam.py (installed: `xulam`) is the one command for both:
 sources on the command line like any compiler, shared ones found
@@ -958,17 +958,20 @@ phys today: bfb (BFB1, BFB4; compiled into the EWP), tests
 (bytephys_test only), dreg (DReg, Res; loaded with `physics dreg`) and
 bfbdreg (all four; `physics bfbdreg`).  Nothing
 generated is committed, so nothing can go stale; `xulam.py --print
-FILE.ulam` shows the assembly.
+FILE.xulam` shows the assembly.  The extensions (since 2026-12-07,
+.ulam and .bp before: xulam has left ulam behind) name the tool that
+reads the file: `.xulam` for xulam, `.bcpasm` for bcpasm; xulam
+refuses the old ones with the new name.
 
 The language is a small subset in ulam's spirit, grown as needed:
 
 ```
-quark Aging {                       // physics/stdlib/aging.ulam
+quark Aging {                       // physics/stdlib/aging.xulam
   Unsigned(32) fuse;
   Unsigned(32) age;
 }
 
-element BFB4 {                      // bfb4.ulam (type number assigned)
+element BFB4 {                      // bfb4.xulam (type number assigned)
   Aging a;
   Void behave() {
     a.age++;                        // self's member (= ew[0]'s)
@@ -994,7 +997,7 @@ ulam's two letters).  `color` (a number) and `doc` (a string) go to the
 keys never abbreviate (`[sy=Fo]` is an error: abbreviation is for
 mfmxctl words, not source, Liv 2026-12-06).
 New keys go in META_KINDS (xulam.py) and META_KEYS (bcpasm.py), which
-writes them to the .bp as `meta KEY VALUE` lines after the element
+writes them to the .bcpasm as `meta KEY VALUE` lines after the element
 line.  Today: dreg's DReg and Res are DR and Re; bfb's BFB1 and BFB4 are
 BF1 and BF4.  `physics types` heads its columns `type sym element
 name`, so a 4-char element name is not taken for a symbol.
@@ -1045,7 +1048,7 @@ templates, virtual methods.
 
 **Testing:** FB1 and FB4 are checked against native (bytephys_test).
 Everything else is checked by a separate TEST-ONLY phys,
-`physics/phys/tests/*.ulam` (TMethods, TLoops, TLocals, TWindow,
+`physics/phys/tests/*.xulam` (TMethods, TLoops, TLocals, TWindow,
 TFallback: every way a stack counter falls back to a slot, and returns
 from inside stack-counter loops), compiled with its own type numbers
 and assembled into BytePhysTests.h (namespace

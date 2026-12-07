@@ -8,4 +8,4 @@
 --first-type 7
 ../bfb
 ../dreg
-aging.ulam      # quark Aging, from the xulam stdlib (physics/stdlib)
+aging.xulam     # quark Aging, from the xulam stdlib (physics/stdlib)

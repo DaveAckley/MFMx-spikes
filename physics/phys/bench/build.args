@@ -1,5 +1,5 @@
-# bench: the per-opcode microbenchmark (Bench atoms, type 31).  Its .bp
-# files are GENERATED: physics/bcpasm/benchgen.py GENDIR writes them,
+# bench: the per-opcode microbenchmark (Bench atoms, type 31).  Its
+# .bcpasm files are GENERATED: physics/bcpasm/benchgen.py GENDIR writes them,
 # and the caller adds GENDIR as the source:
 #   xulam.py @build.args -o OUTDIR GENDIR
 # The EWP compiles the header in (ByteBench.h).  No .bcp.

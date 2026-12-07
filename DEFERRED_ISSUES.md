@@ -143,7 +143,7 @@ read any with `git show pre-cleanup:PATH`.
 
 - Today (Liv chose this to start) shared sources are named on the
   command line and found along -I DIR then the stdlib.  Later option:
-  as in ulam, a source that mentions quark Aging gets Aging.ulam found
+  as in ulam, a source that mentions quark Aging gets aging.xulam found
   on the same search path by itself.  Adds on without breaking the
   explicit form.  physics/README.md "Building".
 

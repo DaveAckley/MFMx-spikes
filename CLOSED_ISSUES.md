@@ -11,6 +11,26 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  .ulam -> .xulam, .bp -> .bcpasm
+
+- Liv: xulam has diverged from ulam and will keep going, so leave the
+  .ulam extension; .xul is taken (XML User interface Language).  Rule:
+  the extension names the tool that reads the file, so .xulam and
+  .bcpasm (.bp was a leftover of bpasm, the assembler's old name; few
+  will write .bcpasm by hand).  One commit: 13 files git mv'd (sources,
+  stdlib/aging, hand/*), xulam/bcpasm/benchgen, physics.cmake,
+  install.cmake, build.args, tests, docs.
+- No silent acceptance: a .ulam or .bp source (named, in a directory,
+  or a missing old name) is an error giving the new name.  bcpasm had
+  cut program names at [:-3] (the length of ".bp"): now stem().
+- benchgen now removes its own stale files (also a dropped pattern's),
+  COMPAT(bp-gen) for the old .bp ones.
+- Checked: every phys and header byte for byte as before (comments
+  aside); xulam_test 35, native 30/30, selftest; the scratch cross
+  build upgraded in place from old outputs (stale depfiles, old
+  benchsrc), and a second make rebuilt nothing.  Out of tree: test10's
+  build.args needs aging.xulam.
+
 ## 2026-12-07  config/default10.dtoml: four cards by default
 
 - Liv: a layout mixes the cell layout (2x2 won; it should be stiff)
