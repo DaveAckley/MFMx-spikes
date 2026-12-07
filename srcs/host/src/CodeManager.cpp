@@ -429,18 +429,33 @@ XXX    u32 hostblockaddr = mRVCodeSiez - sizeof(HostBlock);
                    tlbi, hb.mTLBI
                    );
       if (true) {
-        HostBlock::LogBuffer & lb = hb.mLogBuffer;
-        const u32 BUF_SIZE = 1000u;
-        u16 buf[BUF_SIZE+1u];
-        u32 idx = 0u;
-        while (!lb.isEmpty()) {
-          lb.remove(buf[idx]);
-          if (++idx >= BUF_SIZE)
-            break;
+        // The tile's whole HostBlock ring, as text: two chars a word,
+        // low byte first (HostBlock::addBytes).  At most the ring's size
+        // (its indices came from the tile).  Printed a line at a time:
+        // BHLog cuts a message at 4 KB and the ring holds 16 KB.  Until
+        // 2026-12-07 this read the first 1000 words only, so it kept
+        // the OLDEST 2000 chars and dropped the newest marks (Liv).
+        typedef HostBlock::LogBuffer LB;
+        LB & lb = hb.mLogBuffer;
+        std::string text;
+        u16 w;
+        for (u32 i = 0u; i < LB::RING_BUFFER_SIZE && lb.remove(w); ++i) {
+          text += (char) (w & 0xff);
+          text += (char) (w >> 8);
         }
-        if (idx != 0u) {
-          buf[idx] = 0;
-          LOGprintf(mChipNum,"(%u,%u)HB<%s>\n",hb.mNoC0.x,hb.mNoC0.y,buf);
+        if (!text.empty()) {
+          LOGprintf(mChipNum,"(%u,%u)HB< %u chars\n",
+                    hb.mNoC0.x,hb.mNoC0.y,(u32) text.size());
+          size_t at = 0u;
+          while (at < text.size()) {
+            size_t nl = text.find('\n', at);
+            if (nl == std::string::npos) nl = text.size();
+            std::string line = text.substr(at, nl - at);
+            if (line.find_first_not_of(" ") != std::string::npos)
+              LOGprintf(mChipNum,"%s\n",line.c_str());
+            at = nl + 1u;
+          }
+          LOGprintf(mChipNum,"(%u,%u)HB>\n",hb.mNoC0.x,hb.mNoC0.y);
         }
       }
     }

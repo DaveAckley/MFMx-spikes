@@ -27,6 +27,10 @@ read any with `git show pre-cleanup:PATH`.
   HostBlock dump `(x,y)HB<...>` (up to ~2000 chars) overflowed.  Now
   4 KB, and a cut line ends ` ...\n` with no NUL.  Syntax-checked
   here; first compiled by the QB build.
+- That dump was still cut (Liv, next run: `{82:209 0 >`): it read the
+  first 1000 words of a 8192-word ring, so it kept the OLDEST 2000
+  chars and dropped the newest marks.  Now the whole ring, one line
+  per message, between `(x,y)HB< N chars` and `(x,y)HB>`.
 
 ## 2026-12-07  Trouble as records (TROUBLE in misc/mfmxctl-TROUBLE.mfmk)
 
