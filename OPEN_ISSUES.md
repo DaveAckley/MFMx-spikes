@@ -254,6 +254,25 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
+- ATOM SYMBOLS (Liv 2026-12-06; rules decided, syntax proposed):
+  every xulam element gets a symbol, like ulam's `\symbol DR`, kept in
+  L1 so EWP code (and commands) can name atoms by symbol, not number.
+  RULES: 1-3 chars, a variable name: [A-Za-z_][A-Za-z0-9_]{0,2}, case
+  sensitive, unique within the phys.  DEFAULT with no symbol: the
+  first two chars of the element name (ulam's rule), an error if that
+  breaks the rules or collides.  Today's defaults collide: BFB1/BFB4
+  (BF) and TLocals/TLoops (TL) would need explicit symbols.  BCP:
+  BCP_VERSION 2, a reserved header word points at a table of one u32
+  per type (type - first_type), ASCII NUL-padded, so slot byte 3 is
+  always NUL and a compare is one word; verifyBCP checks the chars,
+  padding and uniqueness.  SYNTAX (proposed): a declaration block
+  after the name that can grow, `element BFB4 [symbol B4] {`, later
+  `[symbol B4, color 0xff8000, ...]`; keys say which go to L1
+  (symbol) and which to the strippable appendix (everything else,
+  record lines after SIZE, never sent to L1).  USES: `physics types`
+  (number, symbol, name), `seed ... B4`, a PHYSTYPES record at start,
+  EWP lookup by symbol.  Native types 0-6: symbols undecided.
+
 - WOW NUMBERS (Liv 2026-12-06): a runsum 'totals' section for
   semicasual observers: total EWs committed (sum of each hub's last
   `.es`/`.ev`), EW books (`.eo`), sites reported (`.dl` POPPED),
