@@ -122,7 +122,7 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
     # Every other key stays .txt.  (docs/MARKS.md sec 4)
     MARK_KEYS = frozenset(("SENSORS", "CLOCK", "BOLT", "CYCLE", "NUKE",
                            "SEED", "LIVEAER", "FEEDSTAT", "NOTCH",
-                           "TROUBLE"))
+                           "TROUBLE", "ELEMENT"))
 
     # what= of a TROUBLE record (`open` is the run's first, not trouble)
     TROUBLE_WHATS = frozenset(("open", "timeout", "frozen", "desync",

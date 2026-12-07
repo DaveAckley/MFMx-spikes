@@ -22,7 +22,7 @@ namespace MFM {
   // Bytecode physics (BYTEPHYS.md): FB1 and FB4 run by the BytePhys
   // machine, so 'decay 7' vs 'decay 4' compares them.  Every compiled
   // type runs from the default case (entryFor in mBCP); these
-  // names are for timing slots and the checks below.
+  // names are for the checks below (timing slots no longer name types).
   static constexpr u32 PHY_BFB1 = 7u;
   static constexpr u32 PHY_BFB4 = 8u;
   static constexpr u32 BP_FUEL = 10'000u; // instructions per event
@@ -88,36 +88,62 @@ namespace MFM {
     }
   };
 
-  /* Slot of a timed type, or PT_SLOTS if not timed. */
-  static u32 ptSlot(u32 type) {
-    return type == PHY_FB1 ? 0u
-         : type == PHY_FB4 ? 1u
-         : type == PHY_BFB1 ? 2u
-         : type == PHY_BFB4 ? 3u
-         : (u32) Physics::PT_SLOTS;
-  }
+  /* `.pt:TYPE:EVENTS:TICKS:INSNS.` (hex) per EWP and timed type:
+     TICKS = AI clock cycles spent in guardedPhysics, INSNS = bytecode
+     instructions (0 for native).  runsum.py sums them over all tiles:
+     mean cycles per event per type.
 
-  /* `.pt:TYPE:EVENTS:TICKS:INSNS.` (hex) per EWP and timed type, every
-     PT_EVENTS_PER_MARK events of that type (or before TICKS could
-     overflow): TICKS = AI clock cycles spent in guardedPhysics, INSNS =
-     bytecode instructions (0 for native).  runsum.py sums them over all
-     tiles: mean cycles per event, native vs bytecode. */
-  void Physics::notePhysicsTime(u32 type, u32 ticks) {
-    const u32 s = ptSlot(type);
-    if (s >= PT_SLOTS) return;
-    ++mPtEvents[s];
-    mPtTicks[s] += ticks;
-    if (s >= 2u) mPtInsns[s] += mVM.mExecuted;
-    if (mPtEvents[s] >= PT_EVENTS_PER_MARK || mPtTicks[s] >= (1u << 31)) {
+     Every type but Empty and Bench (which has its own `.pb` marks) can
+     be timed.  PT_SLOTS slots: an event of a type with no slot takes a
+     free one if there is one, else it goes untimed.  A slot reports and
+     is freed after PT_EVENTS_PER_MARK events of its type (or before
+     TICKS could overflow), and every PT_FLUSH_EVENTS timed-type events
+     all slots report what they have and are freed, so a type that
+     stopped running does not hold a slot, and which types are timed
+     follows the event mix (Liv 2026-12-07; before, the slots were
+     fixed to types 4, 5, 7, 8).  With PT_SLOTS or fewer types every
+     event is timed; with more, `.pt` EVENTS are a sample. */
+  static constexpr u32 PT_FLUSH_EVENTS = 1u << 15;
+  static_assert(P4Atom::EMPTY_TYPE == 0u,
+                "mPtType uses 0 (Empty, never timed) for a free slot");
+
+  void Physics::reportPhysicsTime(u32 s) {
+    if (mPtEvents[s] != 0u) {
       char buf[48];
-      snprintf(buf, sizeof(buf), "%x:%x:%x:%x.", (unsigned) type,
+      snprintf(buf, sizeof(buf), "%x:%x:%x:%x.", (unsigned) mPtType[s],
                (unsigned) mPtEvents[s], (unsigned) mPtTicks[s],
                (unsigned) mPtInsns[s]);
       LOGPTAG(.pt,buf);
       HBPTAG(.pt,buf);
-      mPtEvents[s] = 0u;
-      mPtTicks[s] = 0u;
-      mPtInsns[s] = 0u;
+    }
+    mPtType[s] = 0u;                  // free
+    mPtEvents[s] = 0u;
+    mPtTicks[s] = 0u;
+    mPtInsns[s] = 0u;
+  }
+
+  void Physics::notePhysicsTime(u32 type, u32 ticks) {
+    if (type == P4Atom::EMPTY_TYPE || type == PHY_BENCH) return;
+    u32 s = PT_SLOTS, free = PT_SLOTS;
+    for (u32 i = 0u; i < PT_SLOTS; ++i) {
+      if (mPtType[i] == type) { s = i; break; }
+      if (mPtType[i] == 0u && free == PT_SLOTS) free = i;
+    }
+    if (s == PT_SLOTS && free != PT_SLOTS) {
+      s = free;
+      mPtType[s] = type;
+    }
+    if (s != PT_SLOTS) {
+      ++mPtEvents[s];
+      mPtTicks[s] += ticks;
+      mPtInsns[s] += mVM.mExecuted;   // zeroed before each event
+      if (mPtEvents[s] >= PT_EVENTS_PER_MARK || mPtTicks[s] >= (1u << 31))
+        reportPhysicsTime(s);
+    }
+    if (++mPtSinceFlush >= PT_FLUSH_EVENTS) {
+      for (u32 i = 0u; i < PT_SLOTS; ++i)
+        reportPhysicsTime(i);
+      mPtSinceFlush = 0u;
     }
   }
 
@@ -292,6 +318,7 @@ namespace MFM {
       ++mEWsAttempted;
       ewL1ToFast(ewt.mOld);
       const u32 ptType = mFastEW.mAtoms[0].getType();
+      mVM.mExecuted = 0u;               // native and faulted events: 0
       const u32 ptStart = *PT_WALL_CLOCK_LO;
       GuardedResult gr = guardedPhysics();
       notePhysicsTime(ptType, *PT_WALL_CLOCK_LO - ptStart);

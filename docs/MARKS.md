@@ -169,6 +169,9 @@ records and still reads the old `KEY:text` lines of runs made before
     NOTCHPOINTS corner edge center   (points per kind, at `notch on`)
     NOTCH     t [scy] kind x y quad side before fill outside px py
               [owner]   (fractions 0..1)
+    ELEMENT   type [sym] [name] [start=yes] phys   (machine_boot, at
+              `start`: one per type of the phys the EWPs run; runsum
+              names `.pt` types from them, since 2026-12-07)
     TROUBLE   t what [fields] note   (Machine.trouble; runsum's trouble
               list, since 2026-12-07).  what= and its fields:
               open (the run's first record: this run writes TROUBLE,

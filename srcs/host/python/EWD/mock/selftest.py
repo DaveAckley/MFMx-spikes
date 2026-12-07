@@ -1495,6 +1495,45 @@ def scenario_runsum():
     check("runsum: says so when no bolt was torn",
           "none in 2 tile logs" in torn, torn)
 
+    # physics timing: any type, named from the run's ELEMENT records
+    # (Liv 2026-12-07: test10's DR, type 9, had no timing); a run with
+    # none names 7 and 8 as bfb's bytecode FB1/FB4, as before
+    pt = tempfile.mkdtemp(prefix="runsum-pt-")
+    os.mkdir(os.path.join(pt, "tiles"))
+    os.mkdir(os.path.join(pt, "misc"))
+    with open(os.path.join(pt, "tiles", "at0a6.mfmk"), "w") as f:
+        f.write("---100---\n"
+                "{5:116 1 0 10,6 hb .pt:9:3e8:2710:3e8.}\n"
+                "{5:116 2 0 10,6 hb .pt:7:800:c80:0.}\n"
+                "{5:116 3 0 10,6 hb .pt:4:100:64:0.}\n")
+    plain = "\n".join(runsum.physics_timing(runsum.scan_tiles(pt),
+                                            os.path.join(pt, "misc")))
+    with open(os.path.join(pt, "misc", "mfmxctl-ELEMENT.mfmk"), "w") as f:
+        f.write("{1:2 1 5 0,0 hp ELEMENT type=7 sym=BF1 name=BFB1 "
+                "phys=test10.phys}\n"
+                "{1:2 1 5 0,0 hp ELEMENT type=9 sym=DR name=DReg start=yes "
+                "phys=test10.phys}\n")
+    named = "\n".join(runsum.physics_timing(runsum.scan_tiles(pt),
+                                            os.path.join(pt, "misc")))
+    check("runsum: physics timing names every type from ELEMENT records",
+          "type 9 (DR DReg): 1000 events on 1 tiles, 10 cycles/event, "
+          "1.0 bytecode insns/event" in named
+          and "type 7 (BF1 BFB1): 2048 events" in named
+          and "type 4 (FB1 native): 256 events" in named
+          and "timed events per" in named and "share" not in named
+          and "bytecode / native, FB1" in named
+          and "type 7 (FB1 bytecode)" in plain and "type 9 (type 9)" in plain,
+          named + "\n--\n" + plain)
+    # a phys whose type 7 is not BFB1 (blinky's MyElement): no FB1 ratio
+    with open(os.path.join(pt, "misc", "mfmxctl-ELEMENT.mfmk"), "w") as f:
+        f.write("{1:2 1 5 0,0 hp ELEMENT type=7 sym=ME name=MyElement "
+                "start=yes phys=blinky.phys}\n")
+    other = "\n".join(runsum.physics_timing(runsum.scan_tiles(pt),
+                                            os.path.join(pt, "misc")))
+    check("runsum: no FB1 bytecode/native ratio when type 7 is not BFB1",
+          "type 7 (ME MyElement)" in other
+          and "bytecode / native" not in other, other)
+
     # the clock the host gave the tiles, from the head of all.mfmk
     with open(os.path.join(d, "all.mfmk"), "w") as fh:
         for c in range(4):
@@ -1561,6 +1600,13 @@ def scenario_records():
           and any(f.get("step") == "RUN_EVENTS" and "lamers" in f.get("why")
                   for f in ev(cyc, "frozen")),
           "\n".join(r.text for r in cyc[-6:]))
+    el = recs("ELEMENT", "ELEMENT")
+    check("records: ELEMENT per type of the phys run (compiled-in bfb)",
+          {(e.get("type"), e.get("sym"), e.get("name")) for e in el}
+          >= {("7", "BF1", "BFB1"), ("8", "BF4", "BFB4")}
+          and all(e.get("phys") == "bfb.phys" for e in el)
+          and [e.get("type") for e in el if e.has("start")] == ["7"],
+          "\n".join(e.text for e in el))
     tr = recs("TROUBLE", "TROUBLE")
     whats = [t.get("what") for t in tr]
     check("records: TROUBLE open first, then the timeout and the freeze",

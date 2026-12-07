@@ -123,6 +123,17 @@ Rules:
 - Can go: when no run from before 2026-12-07 will be summarized again.
 - Tests: selftest `runsum` (is_trouble on settings/status/zhd lines).
 
+### COMPAT(pt-fixed-names)  runs without ELEMENT records
+- Accepts: a run whose misc/ has no ELEMENT records (every run before
+  2026-12-07); runsum then names `.pt` types 7 and 8 "FB1 bytecode"
+  and "FB4 bytecode", as the fixed timing slots meant then.
+- Why: since 2026-12-07 any type can be timed and the names come from
+  the phys the run loaded (ELEMENT records); older runs timed only
+  4, 5, 7, 8 and recorded no names.
+- Sites: runsum.OLD_PT_NAMES and its use in physics_timing.
+- Can go: when no run from before 2026-12-07 will be summarized again.
+- Tests: selftest `runsum` (a fake run without ELEMENT records).
+
 ## Not concessions, but decided-against paths still in the code
 
 Found 2026-12-06 (the selftest's default bolt API is now `fire`, the

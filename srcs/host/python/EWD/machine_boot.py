@@ -209,7 +209,27 @@ class BootMixin:
                 img.attachNoPhysics()
             out.append(img.describePhysics())
             self.logkt("PHYS", out[-1])
+        self._record_elements(path)
         return out
+
+    def _record_elements(self, path):
+        """One ELEMENT record per type of the phys the EWPs run (the chosen
+        one, else the compiled-in one as its .phys from the same build),
+        so runsum can name the types in `.pt` marks (docs/MARKS.md sec 5).
+        A phys that cannot be read is said, not raised: the run goes on."""
+        import bcpfile
+        if path is None:
+            path = self.find_physics(COMPILED_IN_PHYS)
+        try:
+            p = bcpfile.read(path)
+        except (OSError, ValueError) as e:
+            self.say(f"physics: no ELEMENT records ({e})")
+            return
+        for t in p["types"]:
+            self.rec("ELEMENT", "ELEMENT", ("type", t["type"]),
+                     ("sym", t["symbol"] or None), ("name", t["name"] or None),
+                     ("start", "yes" if t["type"] == p["start"] else None),
+                     ("phys", os.path.basename(path)))
 
     def atom_type(self, word):
         """A type as given to decay or seed -> its number: digits as they

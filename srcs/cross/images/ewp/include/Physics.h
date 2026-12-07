@@ -51,16 +51,21 @@ namespace MFM {
     u32 mBCPLoaded;             //< 1: the physics came from the host
     u32 mBCPSum;                //< the physics blob's checksum word
 
-    // Physics timing (`.pt` mark): per timed type, events, wall-clock
-    // ticks (AI clock cycles) spent in guardedPhysics, and bytecode
-    // instructions, since the last mark.
+    // Physics timing (`.pt` mark): per slot, its type's events,
+    // wall-clock ticks (AI clock cycles) spent in guardedPhysics, and
+    // bytecode instructions, since the slot's last mark.  A slot belongs
+    // to the first untimed type that needs one and is freed when it
+    // reports, so the timed types follow the event mix (Liv 2026-12-07).
     enum : u32 {
-      PT_SLOTS = 4,             //< FB1, FB4, BFB1, BFB4
+      PT_SLOTS = 4,             //< types timed at once
     };
+    u32 mPtType[PT_SLOTS];      //< owner; 0 (Empty, never timed) = free
     u32 mPtEvents[PT_SLOTS];
     u32 mPtTicks[PT_SLOTS];
     u32 mPtInsns[PT_SLOTS];
+    u32 mPtSinceFlush;          //< timed-type events since the last flush
     void notePhysicsTime(u32 type, u32 ticks) ;
+    void reportPhysicsTime(u32 slot) ;
 
     enum GuardedResult : u32 { GR_FALSE = 0, GR_TRUE = 1, GR_JUMPED = 2 };
     GuardedResult guardedPhysics() ;

@@ -169,7 +169,7 @@ Reference docs:
   records (marks with a key=value body, for host output that programs
   read; Records.py, Machine.rec; since 2026-12-06 every misc/ log a
   program reads: SENSORS CLOCK BOLT CYCLE NUKE SEED LIVEAER FEEDSTAT
-  NOTCH TROUBLE, keys in MARKS.md sec 5; new trouble goes through
+  NOTCH TROUBLE ELEMENT, keys in MARKS.md sec 5; new trouble goes through
   Machine.trouble, which runsum lists).  Every run
   keeps the build's file ids in build/FileIDs.py (sent in the tgz).
 - CLAUDE_ARCHIVE.md  the old long CLAUDE.md sections 3 and 4.

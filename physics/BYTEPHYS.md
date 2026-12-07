@@ -524,10 +524,19 @@ saturation on its own.
 - **On screen:** the host draws a bytecode type as a darker copy (5/8
   brightness) of its native twin's color.  `BytePhys::isBytecodeType`
   lists the bytecode types.
-- **Timing:** every EWP logs `.pt:TYPE:EVENTS:TICKS:INSNS.` (hex) every
-  4096 events of types 4, 5, 7, 8: AI clock cycles spent in physics and
-  bytecode instructions executed.  runsum.txt's "physics timing" section
-  turns them into cycles per event and bytecode/native ratios.
+- **Timing:** every EWP logs `.pt:TYPE:EVENTS:TICKS:INSNS.` (hex): AI
+  clock cycles spent in physics and bytecode instructions executed (0
+  for native types).  Any type but Empty and Bench can be timed
+  (since 2026-12-07; before, types 4, 5, 7, 8 only): 4 slots per EWP,
+  each owned by the first type that needs a free one; a slot reports
+  and is freed after 4096 events of its type, and every 32768 timed
+  events all slots report what they have and are freed, so which
+  types are timed follows the event mix.  With more than 4 types the
+  event counts are a sample (cycles per event stay means).  `start`
+  writes one ELEMENT record per type of the phys it runs, and
+  runsum.txt's "physics timing" section names the types from them:
+  cycles per event, and bytecode/native ratios when the phys's 7, 8
+  are bfb's BF1, BF4.
 - **The Env interface** (a template parameter, so the EWP and the host
   test run the same interpreter):
   - `P4Atom & atom(u32 sn)`: window site sn.
@@ -1022,9 +1031,11 @@ renumber the ones after it.  bcpasm turns the numbers into a table,
 inside the BCP blob (type -> entry function; `BP_FIRST_TYPE` /
 `BP_TYPE_COUNT` in BytePrograms.h), and the EWP runs any type it finds
 there (entryFor) (Physics.cpp's
-default case).  Seeding and timing are still by number (`seed 3 8`,
-the `.pt` slots), so Physics.cpp static_asserts that BFB1 and BFB4 kept
+default case).  Some tests and command files still seed by number
+(`seed 3 8`), so Physics.cpp static_asserts that BFB1 and BFB4 kept
 7 and 8; a renumbering fails the build with a message saying so.
+(`.pt` timing no longer depends on the numbers: since 2026-12-07 its
+slots go to whatever types run.)
 
 **Methods:** `Void behave()` is the event (entry, offset 0); returning
 from it commits the window (halt1).  Other methods take Unsigned(n) /

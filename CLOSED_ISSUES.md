@@ -11,6 +11,23 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  Physics timing for any type, named from the phys
+
+- The EWP's `.pt` timing had 4 slots fixed to types 4, 5, 7, 8, so
+  test10's DR (9) and Re (10) got none (20261207-102449: no physics
+  timing section).  Now a slot goes to the first type that needs a
+  free one, is freed when it reports (4096 events), and every 32768
+  timed events all slots flush and free (Liv), so the timed types
+  follow the event mix; Empty and Bench are never timed.  Bytecode
+  instructions are zeroed before each event, so any type can use any
+  slot.  Same memory (plus 5 words), same mark format.
+- `start` writes ELEMENT records (type, sym, name, start, phys) and
+  runsum names the types from them; the FB1/FB4 bytecode/native ratio
+  shows only when the phys's 7, 8 are BF1, BF4.  Older runs keep the
+  old names (COMPAT(pt-fixed-names)).
+- Cross build links (stack check passes); selftest runsum and records
+  check the names and records.  Not yet run on the QB.
+
 ## 2026-12-07  `start` says each step as it happens; no NUL in host lines
 
 - `start` collected its report and printed it when done, while the C++
