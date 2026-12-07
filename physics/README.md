@@ -134,9 +134,11 @@ draw it) its types in BytePhys::isBytecodeType and the host renderers.
 
 A bare name is NAME.phys searched in the bindirs (the cross build's
 bin/; under --mock, mfmxctl builds them into its temporary bin dir);
-anything else is a path (to a BCP blob, whatever its file is called).  A loaded phys replaces the compiled-in bfb: types it
-lacks are unknown that run (erased at their first event).  The bench
-stays compiled in.
+anything else is a path (to a BCP blob, whatever its file is called).
+A choice answers in one line: `physics: dreg (2 types from 9: DR Re),
+loaded at 'start': PATH`.  A loaded phys replaces the compiled-in bfb:
+types it lacks are unknown that run (erased at their first event).  The
+bench stays compiled in.
 
 - The layout config (config/default10.dtoml) says which images take a
   physics: `physics = true` under [image.EWP].
@@ -147,16 +149,17 @@ stays compiled in.
   missing, refused or too-big file stops the run there.  The file's
   APPENDIX (names, colors, docs after the blob; BYTEPHYS.md section 3)
   stays on the host: only the blob goes to L1.
-- `physics types [NAME|PATH]` (or `type`; any time, also after
-  `start`) lists a phys's types from its .phys file: number, atom symbol
-  (xulam `[symbol=DR]`, '-' if none), name, and any color or doc.  No
-  NAME: the chosen phys, else the compiled-in bfb (its bfb.phys from the
-  same build).  Bare `physics` shows the choice, its file, whether it
-  is loaded yet, and the usage.  The command and its keywords
-  abbreviate like every mfmxctl command and subcommand (`phy t dreg` =
-  `physics types dreg`, `phy n` = `physics none`); phys names are
-  values and never abbreviate (a name that is a keyword prefix goes as
-  a path).
+- `elements [NAME|PATH]` (`physics types` until 2026-12-07; any time,
+  also after `start`) lists a phys's element types from its .phys file:
+  number, atom symbol (xulam `[symbol=DR]`, '-' if none), name, and any
+  color or doc.  No NAME: the chosen phys, else the compiled-in bfb (its
+  bfb.phys from the same build).
+- Bare `physics` shows the choice, its file, whether it is loaded yet,
+  and the usage.  Its argument is only ever a value, a phys's name or
+  path, which never abbreviates, so no keyword competes with a name
+  (`physics n` chooses a phys named n); `none` is the one reserved
+  word, exact.  The commands themselves abbreviate like every mfmxctl
+  command (`phy dreg`, `ele dreg`).
 - The host writes the blob right after the image in L1, at the end of
   the bin file rounded up to 16.  With no physics chosen it writes four
   zero words there instead, so a blob left from an earlier run is never

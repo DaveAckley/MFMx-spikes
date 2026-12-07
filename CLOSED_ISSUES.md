@@ -11,6 +11,17 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  `elements`; `physics` takes only a value
+
+- Liv: "sort of weird that abbreviate-able subtypes compete with
+  arbitrary filenames" (`phy ty` listed, but a phys named t, ty, n ...
+  could not be chosen by name).  The listing is its own command,
+  `elements [NAME|PATH]` (Liv's name); `physics NAME|PATH|none` takes
+  a value only, never abbreviated, `none` exact.  `physics types` is
+  now a phys named types, whose not-found error points at `elements`.
+  Checked every other command: none shares an argument between an
+  abbreviating keyword and a free-form value.  selftest physics_cmd.
+
 ## 2026-12-07  `settings`; a plain `physics NAME` reply; no CONFIGLEN
 
 - Liv: `phy test10` worked but did not look like it (a CONFIGLEN line,

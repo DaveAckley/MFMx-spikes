@@ -169,7 +169,7 @@ b[0..size), size from the header; stripping is truncating the file):
 
 The first line carries the blob's checksum, so a reader ignores an
 appendix from another blob.  Values are words or "quoted" strings (JSON
-escapes).  `physics types [NAME|PATH]` (mfmxctl, EWD/bcpfile.py) prints
+escapes).  `elements [NAME|PATH]` (mfmxctl, EWD/bcpfile.py) prints
 it with the symbol table: number, symbol, name, color, doc.
 
 `verifyBCP(bytes, size)` checks the header (BCP_BAD_SIZE, _MAGIC,
@@ -1002,7 +1002,7 @@ mfmxctl words, not source, Liv 2026-12-06).
 New keys go in META_KINDS (xulam.py) and META_KEYS (bcpasm.py), which
 writes them to the .bcpasm as `meta KEY VALUE` lines after the element
 line.  Today: dreg's DReg and Res are DR and Re; bfb's BFB1 and BFB4 are
-BF1 and BF4.  `physics types` heads its columns `type sym element
+BF1 and BF4.  `elements` heads its columns `type sym element
 name`, so a 4-char element name is not taken for a symbol.
 
 **Type numbers:** as in culam, the compiler assigns them, which is why

@@ -278,8 +278,9 @@ tile), `decay TYPE`;
 step|repeat|holdat|waitpause` [CYCLE HOLDAT / WAITPAUSE]; `zoom
 auto|off|SCALE|region|specks|map`, `zoom shrink on` [ZOOM]; `grid
 on|off|edges`; `feed on`; `zhd [all|restart|break]`; `notch ...`;
-`status`; `clock [busy|idle]`; `physics NAME`, `physics types` (atom
-numbers, symbols, names); `settings [FILE]` (every setting as the
+`status`; `clock [busy|idle]`; `physics NAME|PATH|none` (a value
+only: never abbreviated), `elements [NAME]` (atom numbers, symbols,
+names; was `physics types`); `settings [FILE]` (every setting as the
 commands that set it, for `source`/-s; a NEW setting goes into
 cmd_settings.settings_lines, and selftest `settings` round-trips them
 all); `quit close`.  Commands live in srcs/host/python/EWD/cmd_*.py

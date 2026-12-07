@@ -3,7 +3,7 @@
 """symbols_test.py -- native test of atom symbols and element metadata
 (BytePhys.h 'SYMBOLS' and 'APPENDIX'), the Python side: xulam's
 [key=value, ...] block and its errors, bcpasm's meta lines, symbol table
-and appendix, bcpfile's `physics types` report, and the mock module
+and appendix, bcpfile's `elements` report, and the mock module
 stripping the appendix before it loads a blob.  (The C++ side,
 verifyBCP and the lookups, is bytephys_test's testSymbols.)  No hardware.
 Run: python3 symbols_test.py
@@ -92,7 +92,7 @@ def main():
                       (9, "g_2", "Gamma")], f"bcpfile: types {got}")
         check(p["types"][0]["color"] == "0x123456" and
               p["types"][0]["doc"] == 'a "b" c', "bcpfile: color, doc")
-        rep = bcpfile.types_report(path)
+        rep = bcpfile.elements_report(path)
         check("   8  -    Beta" in rep, "report: unsymboled type")
 
         # the mock loads the blob only, appendix stripped

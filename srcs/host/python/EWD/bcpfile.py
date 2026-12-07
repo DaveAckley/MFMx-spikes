@@ -4,7 +4,7 @@ inside, a BCP blob) on the host: the blob's header and its
 type tables (entry functions, atom symbols), plus the file's appendix
 (names, colors, docs).  The format is srcs/shared/include/BytePhys.h
 'BCP', 'SYMBOLS' and 'APPENDIX'; physics/bcpasm/bcpasm.py writes it.
-Used by `physics types` (cmd_machine.py).  Reads only: the EWP's own
+Used by `elements` and `physics` (cmd_machine.py).  Reads only: the EWP's own
 check is verifyBCP, run host side by T6Image::attachPhysics."""
 
 import json
@@ -113,10 +113,10 @@ def summary(path):
             f"{p['first']}" + (f": {words}" if words else ""))
 
 
-def types_report(path):
-    """`physics types`: one line per type."""
+def elements_report(path):
+    """`elements` (mfmxctl): one line per element type."""
     p = read(path)
-    head = (f"physics types: {p['path']}: BCP v{p['version']}, "
+    head = (f"elements: {p['path']}: BCP v{p['version']}, "
             f"{p['size']} bytes, checksum 0x{p['checksum']:08x}, "
             f"{len(p['types'])} types from {p['first']}")
     if p["note"]:

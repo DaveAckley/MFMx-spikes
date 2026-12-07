@@ -56,7 +56,7 @@ def c_decay(ctx, a):
 
 
 DECAY_USAGE = ("usage: decay [TYPE]  (TYPE: a number, or a symbol or "
-               "element name of the phys, as 'physics types' lists them)")
+               "element name of the phys, as `elements` lists them)")
 
 
 def c_autoseed(ctx, a):
@@ -71,42 +71,35 @@ def c_autoseed(ctx, a):
             "the autoseed type is 'decay')")
 
 
-PHYSICS_KEYS = ("types", "none")
 PHYSICS_USAGE = ("usage: physics NAME|PATH|none (before 'start'); "
-                 "physics types [NAME|PATH] (any time)")
-
-
-def physics_key(word):
-    """word as a physics keyword (a unique prefix: t, typ, n ...), or
-    None if it is a NAME or PATH.  Keywords abbreviate (mfmxctl
-    subcommands always do); phys names never (Liv: values do not), so
-    a keyword prefix wins and a clashing name goes as a path."""
-    w = word.lower()
-    if os.sep in word or not any(k.startswith(w) for k in PHYSICS_KEYS):
-        return None
-    return kw(w, PHYSICS_KEYS, "physics option")
+                 "elements [NAME|PATH] lists a phys's elements (any time)")
 
 
 def c_physics(ctx, a):
+    """physics [NAME|PATH|none].  The argument is only ever a VALUE, so
+    it never abbreviates and no keyword competes with a phys's name
+    (Liv 2026-12-07); `none` is the one reserved word, exact.  The
+    listing that was `physics types` is the `elements` command."""
     m = ctx.m
     deployed = bool(m.inited and m.steps() and
                     any(p >= m.M.Step.HAS_T6_CODE_DEPLOYED
                         for _c, p in m.steps()))
-    key = physics_key(a[0]) if a else None
-    if key == "types":
-        return physics_types(m, a[1] if len(a) > 1 else None)
+    if len(a) > 1:
+        return PHYSICS_USAGE
     if a:
         if deployed:
             return ("physics: the phys is written with the code at 'start': "
                     "choose it before 'start'\n" + PHYSICS_USAGE)
-        want = None if key == "none" else a[0]
-        if want is None:
+        want = a[0]
+        if want == "none":
             m.physics = None
             return (f"physics: none chosen: the images' compiled-in "
                     f"{COMPILED_IN_PHYS} runs")
         path = m.find_physics(want)
         if not os.path.isfile(path):
-            return (f"physics: no file {path}{old_bcp_note(want)}"
+            moved = (" (the listing is the `elements` command now)"
+                     if want in ("types", "type") else "")
+            return (f"physics: no file {path}{old_bcp_note(want)}{moved}"
                     f"\n{PHYSICS_USAGE}")
         try:
             what = bcpfile.summary(path)
@@ -132,9 +125,14 @@ def old_bcp_note(word):
             f"try {word[:-4]})")
 
 
-def physics_types(m, name):
-    """`physics types [NAME|PATH]`: the types of NAME, else of the chosen
-    phys, else of the compiled-in one (its .phys from the same build)."""
+def c_elements(ctx, a):
+    """`elements [NAME|PATH]` (`physics types` until 2026-12-07): the
+    element types of NAME, else of the chosen phys, else of the
+    compiled-in one (its .phys from the same build).  Any time."""
+    m = ctx.m
+    if len(a) > 1:
+        return "usage: elements [NAME|PATH]"
+    name = a[0] if a else None
     note = ""
     if not name:
         name = m.physics or COMPILED_IN_PHYS
@@ -143,11 +141,11 @@ def physics_types(m, name):
                     f"{COMPILED_IN_PHYS}{PHYS_EXT})\n")
     path = m.find_physics(name)
     if not os.path.isfile(path):
-        return f"physics types: no file {path}{old_bcp_note(name)}"
+        return f"elements: no file {path}{old_bcp_note(name)}"
     try:
-        return note + bcpfile.types_report(path)
+        return note + bcpfile.elements_report(path)
     except (OSError, ValueError) as e:
-        return f"physics types: {e}"
+        return f"elements: {e}"
 
 
 def c_clock(ctx, a):
@@ -407,14 +405,15 @@ def register(ctx):
         "autoseed [off|on|layout]: whether hubs drop a 'decay' atom of their "
         "own a while after start (layout: its seedchips; before 'start')")
     sh.command("physics", partial(c_physics, ctx),
-        "physics [NAME|none]: the phys to load (NAME.phys in the bindirs, as "
-        "the cross build writes it, or a path) for images whose config "
-        "says physics = true; none = their "
-        "compiled-in one (before 'start'); bare: what is chosen.  physics "
-        "types [NAME|PATH]: atom types: number, symbol, name (and color, "
-        "doc), read from the .phys file, any time (default: the chosen "
-        "phys, else the compiled-in bfb).  The keywords abbreviate: "
-        "'phy t dreg' = 'physics types dreg'")
+        "physics [NAME|PATH|none]: the phys to load (NAME.phys in the "
+        "bindirs, as the cross build writes it, or a path) for images whose "
+        "config says physics = true; none (exact) = their compiled-in one "
+        "(before 'start'); bare: what is chosen.  The argument is a name, "
+        "never abbreviated.  Its elements: the `elements` command")
+    sh.command("elements", partial(c_elements, ctx),
+        "elements [NAME|PATH]: a phys's element types: number, symbol, name "
+        "(and color, doc), read from its .phys file, any time (default: the "
+        "chosen phys, else the compiled-in bfb).  Was `physics types`")
     sh.command("clock", partial(c_clock, ctx),
         "clock [busy|idle]: show each chip's AI clock (sysfs); busy = every "
         "chip to the firmware fmax (arcclk --busy, firmware limits stay, "

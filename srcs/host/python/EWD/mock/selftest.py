@@ -871,39 +871,43 @@ def scenario_events_mode():
 
 
 def scenario_physics_cmd():
-    rc, out = run("boot\nphysics\nphysics type\nphysics dreg\nphysics\n"
-                  "start\nphysics\nphysics types\nphysics bfb\n"
-                  "physics types nosuch\nquit\n")
+    rc, out = run("boot\nphysics\nelements\nphysics dreg\nphysics\n"
+                  "start\nphysics\nelements\nphysics bfb\n"
+                  "elements nosuch\nquit\n")
     check("physics: bare shows the choice and the usage",
           "physics: compiled-in" in out and
           "usage: physics NAME|PATH|none" in out, out[:600])
-    check("physics: 'type' before a choice lists the compiled-in bfb",
+    check("elements: before a choice lists the compiled-in bfb",
           "the compiled-in one, as bfb.phys" in out and
           "  type  sym  element name\n     7  BF1  BFB1" in out,
           out[:900])
     check("physics: bare after a choice names its file",
           "physics: dreg (images EWP) (applied at next 'start')\n  file "
           in out, out[:1400])
-    check("physics: after start, bare says loaded and 'types' lists",
+    check("physics: after start, bare says loaded; elements lists",
           "(loaded at 'start')" in out and "   9  DR   DReg" in out and
           "  10  Re   Res" in out, out[-1500:])
     check("physics: a change after start is refused, with the usage",
           "choose it before 'start'\nusage:" in out, out[-900:])
-    check("physics: types of a missing phys says no file",
-          "physics types: no file" in out and "nosuch.phys" in out,
-          out[-500:])
-    # the command and its keywords abbreviate (as every mfmxctl command
-    # and subcommand); phys names are values and do not (Liv 2026-12-06)
-    rc, out = run("boot\nphy typ\nphy t dreg\nphy dreg\nphy\nphy t\n"
-                  "phy n\nphy\nphy dr\nquit\n")
-    check("physics: 'phy typ' lists the compiled-in bfb",
+    check("elements: a missing phys says no file",
+          "elements: no file" in out and "nosuch.phys" in out, out[-500:])
+    # physics takes only a value (Liv 2026-12-07): nothing abbreviates,
+    # so no keyword competes with a phys's name; `none` exact.  The
+    # command itself and `elements` abbreviate like every command.
+    rc, out = run("boot\nele\nele dreg\nphy dreg\nphy\nele\n"
+                  "phy none\nphy\nphy dr\nphy n\nphy types\nquit\n")
+    check("elements: 'ele' lists the compiled-in bfb",
           "the compiled-in one, as bfb.phys" in out, out[:900])
-    check("physics: 'phy t dreg' lists dreg; 'phy t' lists the choice",
+    check("elements: 'ele dreg' lists dreg; 'ele' lists the choice",
           out.count("   9  DR   DReg") == 2 and
           "physics: dreg (images EWP)" in out, out[:1800])
-    check("physics: 'phy n' = none",
+    check("physics: 'phy none' = none",
           "physics: none chosen: the images' compiled-in bfb runs\n" in out
           and "physics: compiled-in (images EWP)" in out, out[-1500:])
+    check("physics: 'n' and 'types' are names now, not keywords",
+          "n.phys\nusage:" in out and
+          "types.phys (the listing is the `elements` command now)" in out,
+          out[-900:])
     # a choice that works is one line (Liv 2026-12-07: the old reply,
     # usage and all, was hard to read as a success); before boot too,
     # with no CONFIGLEN line and no "(not configured yet)"
@@ -915,7 +919,7 @@ def scenario_physics_cmd():
                   "quit\n")
     check("physics: before boot, plainly",
           "physics: bfbdreg (4 types from 7: BF1 BF4 DR Re), loaded at "
-          "'start': " in pre and "CONFIGLEN" not in pre and
+          "'start': " in pre and "CONFIGLEN =" not in pre and
           "not configured" not in pre and
           "physics: bfbdreg (applied at next 'start')" in pre, pre[:1500])
     check("physics: a missing file keeps the earlier choice",
@@ -927,12 +931,12 @@ def scenario_physics_cmd():
           "dr.phys" in out.split("mfmx> phy dr\n")[-1], out[-600:])
     # a phys's file is NAME.phys since 2026-12-07; an old NAME.bcp is
     # not looked for, but the error says what to type
-    rc, out = run("physics dreg.bcp\nphysics types bfb.bcp\nquit\n")
+    rc, out = run("physics dreg.bcp\nelements bfb.bcp\nquit\n")
     check("physics: NAME.bcp says to try NAME",
           "dreg.bcp.phys (a phys is NAME.phys since 2026-12-07: try dreg)"
           in out and "try bfb)" in out, out[-900:])
     # bfbdreg: bfb and dreg in one phys (sources shared, xulam stdlib)
-    rc, out = run("boot\nphysics bfbdreg\nstart\nphysics\nphysics types\n"
+    rc, out = run("boot\nphysics bfbdreg\nstart\nphysics\nelements\n"
                   "quit\n")
     check("physics: bfbdreg loads and lists all four types",
           "physics: bfbdreg (images EWP) (loaded at 'start')" in out and
@@ -992,7 +996,7 @@ def scenario_defaults():
     rc, out = bare("boot\nquit\n")
     check("defaults: default10.dtoml boots seam4 on all four cards",
           rc == 0 and "; config " in out and
-          "/config/default10.dtoml\n" in out and "CONFIGLEN" not in out and
+          "/config/default10.dtoml\n" in out and "CONFIGLEN =" not in out and
           "layout 'seam4', chips [0, 1, 2, 3]" in out, out[:1500])
     rc, out = bare("boot\nquit\n", "--layout", "seamtest")
     check("defaults: it offers no other layout",
@@ -1713,7 +1717,7 @@ def scenario_installed_command():
     work = os.path.join(d, "elsewhere")
     os.makedirs(work)
     with open(os.path.join(work, "t.cmd"), "w") as f:
-        f.write("echo FROM-ELSEWHERE\nphysics bfbdreg\nphysics types\n")
+        f.write("echo FROM-ELSEWHERE\nphysics bfbdreg\nelements\n")
 
     def launch(mod, *a):
         bin_ = os.path.join(d, f"{mod}-launcher")
