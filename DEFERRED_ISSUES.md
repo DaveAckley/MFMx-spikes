@@ -132,6 +132,19 @@ read any with `git show pre-cleanup:PATH`.
 
 ## Design explorations and ideas
 
+### Site occupancy % beside sAER, in a bigger logo block (2026-12-07, IDEA)
+
+- Liv: the site occupancy rate (%) was a figure "i looked at a lot in
+  mfms"; "have to look towards expanding the logo block for such
+  things at some point".  Why now: blinky (MyElement from `xulam
+  --init`) pins sAER_HD because a hub with 1 or 2 MEs counts as
+  occupied and its empty picks, free in shortcut mode, all count; a
+  sparse run reads like a dense one.  Occupancy % (non-empty sites /
+  sites, whole grid or per occupied hub) next to sAER would show it.
+  Needs a count of non-empty sites (hubs know theirs; the host's
+  report stream or a hub mark could carry it) and room on the video's
+  logo block, which LIVE line and overlays share today.
+
 ### Rename mfmxctl to mfmx (2026-12-07, IDEA, Liv: "at some point")
 
 - The command `mfmx` (the prompt is already `mfmx> `).  What it
