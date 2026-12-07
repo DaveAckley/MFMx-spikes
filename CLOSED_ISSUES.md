@@ -11,6 +11,19 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  `mfmxctl` is a command too
+
+- Liv, after the QB built 03bd9fb and an out-of-tree `xulam
+  @build.args` worked: make mfmxctl accessible like xulam.  The wheel
+  installs mfmx/ctl.py (configured from srcs/host/python/ctl.py.in
+  with the checkout's path, like the module's SPIKE_DIR) and
+  [project.scripts] `mfmxctl = "mfmx.ctl:main"`.  It execs the
+  checkout's EWD/mfmxctl.py with the same arguments, from the current
+  directory: tree edits apply at once, and --mock's own mfmx package
+  still wins (importing mfmxctl from inside the installed mfmx package
+  would not).  selftest installed_command (4 checks); the real install
+  awaits the QB (OPEN_ISSUES 'XULAM IN THE WHEEL').
+
 ## 2026-12-06  xulam is a compiler command, with a stdlib
 
 - Liv: build.py becomes `xulam`, taking sources on the command line

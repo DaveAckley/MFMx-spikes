@@ -1558,6 +1558,57 @@ def scenario_command_file():
     check("script: missing file is a clear startup error", rc != 0 and "command file not found" in out, out[:300])
 
 
+def scenario_installed_command():
+    """`mfmxctl` as the wheel installs it: srcs/host/python/ctl.py.in,
+    configured as CMake does, in site/mfmx/ beside a stand-in for the real
+    module, run through the entry point (pyproject.toml: mfmxctl =
+    "mfmx.ctl:main") from somewhere else."""
+    root = os.path.normpath(os.path.join(EWD, "..", "..", "..", ".."))
+    with open(os.path.join(root, "srcs", "host", "python", "ctl.py.in")) as f:
+        text = f.read()
+    d = tempfile.mkdtemp(prefix="selftest-inst-")
+    pkg = os.path.join(d, "site", "mfmx")
+    os.makedirs(pkg)
+    for tree, name in ((root, "ctl.py"), (os.path.join(d, "gone"), "old.py")):
+        with open(os.path.join(pkg, name), "w") as f:
+            f.write(text.replace("@CMAKE_SOURCE_DIR@", tree))
+    # the installed real module: --mock must never reach it
+    with open(os.path.join(pkg, "MFMx.py"), "w") as f:
+        f.write("raise ImportError('the installed MFMx, not the mock')\n")
+    work = os.path.join(d, "elsewhere")
+    os.makedirs(work)
+    with open(os.path.join(work, "t.cmd"), "w") as f:
+        f.write("echo FROM-ELSEWHERE\nphysics bfbdreg\nphysics types\n")
+
+    def launch(mod, *a):
+        bin_ = os.path.join(d, f"{mod}-launcher")
+        with open(bin_, "w") as f:
+            f.write("import sys\n"
+                    f"sys.path.insert(0, {os.path.join(d, 'site')!r})\n"
+                    f"from mfmx.{mod} import main\n"
+                    "sys.exit(main())\n")
+        env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API,
+                   MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"),
+                   PYTHONPATH=os.path.join(d, "site"))
+        p = subprocess.run([sys.executable, "-I", bin_, *a], cwd=work,
+                           input="", capture_output=True, text=True,
+                           timeout=90, env=env)
+        return p.returncode, p.stdout + p.stderr
+
+    rc, out = launch("ctl", "--mock", "-s", "t.cmd", "--script-exit")
+    check("installed: mfmxctl runs the tree's mfmxctl.py from elsewhere",
+          rc == 0 and "FROM-ELSEWHERE" in out and "shutting down" in out,
+          f"rc={rc} {out[-600:]}")
+    check("installed: --mock gets the mock, not the installed module",
+          "the installed MFMx" not in out and "    10" in out, out[-600:])
+    rc, out = launch("ctl", "--help")
+    check("installed: --help is mfmxctl's", rc == 0 and "--mock" in out,
+          out[-300:])
+    rc, out = launch("old")
+    check("installed: a checkout that is gone says so",
+          rc != 0 and "was built from" in out and "Rebuild" in out, out)
+
+
 def scenario_wait_quiet():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     from sequencer import wait_quiet

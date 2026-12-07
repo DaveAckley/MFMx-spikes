@@ -27,6 +27,8 @@ classifiers = [
 [project.scripts]
 # the xulam compiler (physics/README.md "Building"; physics/install.cmake)
 xulam = "mfmx.xulam.xulam:main"
+# the controller: runs the checkout's EWD/mfmxctl.py (srcs/host/python/ctl.py.in)
+mfmxctl = "mfmx.ctl:main"
 
 [dependency-groups]
 test = ["pytest"]

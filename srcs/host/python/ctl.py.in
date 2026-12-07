@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""mfmxctl, as installed by the wheel (pyproject.toml [project.scripts]).
+
+GENERATED from srcs/host/python/ctl.py.in by CMake (srcs/host/
+CMakeLists.txt).  `mfmxctl ARGS` runs the checkout's mfmxctl.py with
+ARGS, exactly as `python .../EWD/mfmxctl.py ARGS` would, from the current
+directory: the controller's Python, config/ and fonts stay in the
+checkout this wheel was built from, like the module's own SPIKE_DIR.
+
+It replaces this process (exec) rather than importing mfmxctl, so --mock
+can still put its own mfmx package first: this launcher lives in the
+installed mfmx package, which would otherwise already be imported.
+"""
+import os
+import sys
+
+TREE = "@CMAKE_SOURCE_DIR@"
+SCRIPT = os.path.join(TREE, "srcs", "host", "python", "EWD", "mfmxctl.py")
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if not os.path.isfile(SCRIPT):
+        sys.exit(f"mfmxctl: {SCRIPT} is gone; this wheel was built from "
+                 f"{TREE}.\n  Rebuild the wheel (build_all.sh) from the "
+                 "checkout you want to run.")
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execv(sys.executable, [sys.executable, SCRIPT] + argv)
+
+
+if __name__ == "__main__":
+    main()

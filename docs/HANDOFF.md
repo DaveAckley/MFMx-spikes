@@ -13,6 +13,14 @@ Minimal CLI controller (`mfmxctl.py`) for the Tenstorrent Blackhole "QuietBox" -
 replaces the old Textual-based apps (nu1010-nu1012, removed; see git history).  One Python thread: a `select()`
 loop reads commands from stdin and runs periodic ticks in between.
 
+Starting it: `python mfmxctl.py ARGS` in srcs/host/python/EWD, or, once
+build_all.sh has installed the wheel, just `mfmxctl ARGS` from any
+directory in the venv.  The command (srcs/host/python/ctl.py.in) runs
+the EWD/mfmxctl.py of the checkout the wheel was built from, so edits
+there take effect at once, as before; --config, -s files and other paths
+are relative to the current directory (--config also next to the
+script).  Moving or deleting that checkout means rebuilding the wheel.
+
 ## User preferences
 - 7-bit ASCII only in all output: source comments, strings, commit messages, docs.
   Use -> or => instead of ->, -- instead of em-dash, etc.  No Unicode arrows,

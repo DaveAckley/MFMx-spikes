@@ -68,6 +68,11 @@ target_compile_options(MFMx PRIVATE
 install(FILES "${FILE_IDS_HEADER_DIR_FOR_THIS_BUILD}/FileIDs.py"
   DESTINATION mfmx)
 
+# The `mfmxctl` command (pyproject.toml [project.scripts]): a launcher
+# that runs this checkout's EWD/mfmxctl.py (ctl.py.in says why)
+configure_file(python/ctl.py.in "${CMAKE_CURRENT_BINARY_DIR}/ctl.py" @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/ctl.py" DESTINATION mfmx)
+
 # The host ARC tools (arcclk for `clock`), installed beside the module
 add_subdirectory(arc)
 
