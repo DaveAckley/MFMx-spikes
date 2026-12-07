@@ -50,11 +50,13 @@ DEFAULT_API = "fire"
 HOLD_BOLTS = 0 if DEFAULT_API == "fire" else 1
 
 
-def run(script, api=DEFAULT_API, extra_args=(), timeout=90, env_extra=None):
+def run(script, api=DEFAULT_API, extra_args=(), timeout=90, env_extra=None,
+        cwd=None):
     env = dict(os.environ, MFMX_MOCK_API=api, MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"),
                **(env_extra or {}))
     p = subprocess.run([sys.executable, CTL, *MOCK, *extra_args], input=script,
-                       capture_output=True, text=True, timeout=timeout, env=env)
+                       capture_output=True, text=True, timeout=timeout, env=env,
+                       cwd=cwd)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -944,6 +946,26 @@ def scenario_physics_cmd():
           "physics: bfbdreg (images EWP) (loaded at 'start')" in out and
           "     7  BF1  BFB1\n     8  BF4  BFB4\n     9  DR   DReg  (start)\n"
           "    10  Re   Res" in out and rc == 0, out[-1500:])
+    # a bare name is looked for in the current directory first (an
+    # out-of-tree xulam project; Liv 2026-12-07), then in the bindirs
+    proj = tempfile.mkdtemp(prefix="selftest-proj-")
+    physics = os.path.join(EWD, "..", "..", "..", "..", "physics")
+    subprocess.run([sys.executable, "-I",
+                    os.path.join(physics, "xulam", "xulam.py"),
+                    "@build.args", "--name", "MyProj",
+                    "-o", os.path.join(proj, "gen"), "--phys-dir", proj],
+                   cwd=os.path.join(physics, "phys", "dreg"),
+                   capture_output=True, timeout=60)
+    check("physics: xulam made MyProj.phys for the next check",
+          os.path.isfile(os.path.join(proj, "MyProj.phys")),
+          str(os.listdir(proj)))
+    rc, out = run("physics MyProj\nelements MyProj\nphysics bfb\nquit\n",
+                  extra_args=("--physics", "MyProj"), cwd=proj)
+    mine = os.path.join(os.path.realpath(proj), "MyProj.phys")
+    check("physics: a bare name finds NAME.phys in the current directory",
+          out.count(mine) >= 2 and "   9  DR   DReg" in out
+          and "bfb.phys" in out and proj not in out.split("physics bfb")[-1],
+          out[-1500:])
 
 
 def scenario_type_names():

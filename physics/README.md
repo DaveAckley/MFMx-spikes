@@ -158,9 +158,11 @@ draw it) its types in BytePhys::isBytecodeType and the host renderers.
     physics dreg                               # before 'start'
     physics bfbdreg                            # bfb's and dreg's together
 
-A bare name is NAME.phys searched in the bindirs (the cross build's
-bin/; under --mock, mfmxctl builds them into its temporary bin dir);
-anything else is a path (to a BCP blob, whatever its file is called).
+A bare name is NAME.phys in the current directory first (an
+out-of-tree xulam project: `mfmxctl --physics MyProj` from inside it),
+else searched in the bindirs (the cross build's bin/; under --mock,
+mfmxctl builds them into its temporary bin dir); anything else is a
+path (to a BCP blob, whatever its file is called).
 A choice answers in one line: `physics: dreg (2 types from 9: DR Re),
 loaded at 'start': PATH`.  A loaded phys replaces the compiled-in bfb:
 types it lacks are unknown that run (erased at their first event).  The

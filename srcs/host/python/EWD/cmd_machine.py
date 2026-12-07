@@ -418,7 +418,8 @@ def register(ctx):
         "own a while after start (layout: its seedchips; before 'start')")
     sh.command("physics", partial(c_physics, ctx),
         "physics [NAME|PATH|none]: the phys to load (NAME.phys in the "
-        "bindirs, as the cross build writes it, or a path) for images whose "
+        "current directory, else in the bindirs, as the cross build "
+        "writes it; or a path) for images whose "
         "config says physics = true; none (exact) = their compiled-in one "
         "(before 'start'); bare: what is chosen.  The argument is a name, "
         "never abbreviated.  Its elements: the `elements` command")
