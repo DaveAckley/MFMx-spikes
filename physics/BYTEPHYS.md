@@ -966,6 +966,12 @@ FILE.xulam` shows the assembly.  The extensions (since 2026-12-07,
 reads the file: `.xulam` for xulam, `.bcpasm` for bcpasm; xulam
 refuses the old ones with the new name.
 
+ulam's own grammar, the reference when xulam grows (follow it unless
+there is a reason not to, and say so here): the ULAM wiki, "Appendix
+B: Grammar", https://github.com/elenasa/ULAM/wiki/Appendix-B:-Grammar
+(the wiki is a git repository: `git clone
+https://github.com/elenasa/ULAM.wiki.git` for a local copy).
+
 The language is a small subset in ulam's spirit, grown as needed:
 
 ```
