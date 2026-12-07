@@ -44,6 +44,17 @@ def _git_version():
         return ""
 
 
+class Queued(argparse.Action):
+    """-s FILE and -c CMD: appended to their own list and, in the order
+    given, to args.queue as (kind, value), the script mfmxctl runs."""
+
+    def __call__(self, parser, ns, value, option_string=None):
+        getattr(ns, self.dest).append(value)
+        if getattr(ns, "queue", None) is None:
+            ns.queue = []
+        ns.queue.append((self.dest, value))
+
+
 def parse_args(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config", default="config/default10.dtoml",
@@ -116,17 +127,25 @@ def parse_args(argv):
                          "the `dwell` command)")
     ap.add_argument("--first-leader", type=int, default=2,
                     help="leader for the first NEW_LEADER (old C++ debug default: 2)")
-    ap.add_argument("-s", "--script", action="append", default=[], metavar="FILE",
+    ap.add_argument("-s", "--script", action=Queued, default=[], metavar="FILE",
                     help="run the commands in FILE as if typed at the prompt (after --boot); "
                          "may be repeated; then continue with stdin")
+    ap.add_argument("-c", "--command", action=Queued, default=[],
+                    metavar="CMD",
+                    help="run CMD as if typed at the prompt (after --boot), "
+                         "e.g. -c 'physics dreg' -c start -c 'cycle start'; "
+                         "may be repeated; -s files and -c commands run in "
+                         "the order given, as one script (--script-exit, "
+                         "--abort-on-error)")
     ap.add_argument("--abort-on-error", action="store_true",
                     help="a command-file line that fails (error, unknown "
                          "command) ends the run with exit status 1 after an "
                          "orderly shutdown, and a failed --boot skips the "
                          "script (typed lines never abort)")
     ap.add_argument("--script-exit", action="store_true",
-                    help="quit (orderly, like 'quit') when the --script files are used up, "
-                         "instead of continuing with stdin")
+                    help="quit (orderly, like 'quit') when the -s files and "
+                         "-c commands are used up, instead of continuing "
+                         "with stdin")
     ap.add_argument("--listen", type=int, default=None, metavar="PORT",
                     help="also take commands over HTTP on PORT (POST /cmd, "
                          "GET /state; see netctl.py); 0 picks a free port")
@@ -289,6 +308,9 @@ def main(argv=None):
     for mod in (cmd_machine, cmd_bolts, cmd_cycle, cmd_view, cmd_mock,
                 cmd_settings):
         mod.register(ctx)
+    if sh.undeclared():                 # a command module's bug: say so now
+        sys.exit("mfmxctl: commands with no maxargs (Shell.set_maxargs): "
+                 + ", ".join(sh.undeclared()))
     add_ticks(sh, m, cyc, args)
     listener = None
     if args.listen is not None:
@@ -335,8 +357,12 @@ def main(argv=None):
         sh.script_exit = args.script_exit
         sh.abort_on_error = args.abort_on_error
         if not sh.aborted:
-            for f in args.script:
-                sh.load_script(f)
+            # -s files and -c commands, in the order given, as one script
+            for kind, v in getattr(args, "queue", None) or []:
+                if kind == "script":
+                    sh.load_script(v)
+                else:
+                    sh.queue_line(v)
             sh.run()
     finally:
         if listener is not None:

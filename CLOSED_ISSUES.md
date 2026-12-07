@@ -11,6 +11,19 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  mfmxctl -c CMD; too many arguments is an error
+
+- Liv: `status MySettings.dat` (meant `settings ...`) ran status and
+  said nothing: no command checked for extra arguments.  Now each
+  declares its most (Shell.set_maxargs: a MAXARGS table per cmd_*.py;
+  None = any, for echo, shoot, dumpl1, zhd, mock) and dispatch refuses
+  a line with more: `status: too many arguments ('MySettings.dat' is
+  extra); usage: status`, a failure --abort-on-error stops at.  mfmxctl
+  refuses to start if a command declares none.
+- Liv: "do it all on the command line": `-c CMD`, repeatable, runs CMD
+  as if typed; -s FILE and -c CMD run in the order given as one script
+  (--script-exit, --abort-on-error).  selftest args_and_c; 59/59.
+
 ## 2026-12-07  A phys's start element; no EWP default seeding
 
 - Run 20261207-031627: test10 loaded, decay not set, so autoseed

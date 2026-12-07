@@ -144,3 +144,8 @@ def register(ctx):
         "autonuke [on|off|status] [DELAY_LO DELAY_HI [R_LO R_HI]]: repeatedly "
         "nuke a random place after a random delay (defaults 5-300 s, radius "
         "40-400) while the cycle runs")
+    # the most arguments each takes (Shell.set_maxargs)
+    sh.set_maxargs({"cycle": 5,         # cycle waitpause SECS quiet SECS
+                    "dwell": 2,
+                    "nuke": 4,          # nuke big X Y R
+                    "autonuke": 5})     # autonuke on DLO DHI RLO RHI

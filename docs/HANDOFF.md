@@ -21,6 +21,18 @@ there take effect at once, as before; --config, -s files and other paths
 are relative to the current directory (--config also next to the
 script).  Moving or deleting that checkout means rebuilding the wheel.
 
+Commands can come from the command line too: `-c CMD` (repeatable)
+runs CMD as if typed, and `-s FILE` a command file; together they are
+one script in the order given (then stdin, or quit with
+--script-exit; --abort-on-error stops at a failing line):
+
+    mfmxctl --boot -c 'physics dreg' -c start -c 'cycle start'
+
+A line with more arguments than its command takes is refused with the
+command's usage (it used to run and ignore them); every command
+declares its most (Shell.set_maxargs; mfmxctl will not start if one
+does not).
+
 The default config (since 2026-12-07) is config/default10.dtoml: one
 layout, seam4 (all four cards, four eth-seams, 2x2 EWP/HUB cells),
 with every stanza it does not use commented out.  The cell layout is

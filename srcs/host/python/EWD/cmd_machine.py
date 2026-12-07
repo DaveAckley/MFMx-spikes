@@ -464,3 +464,18 @@ def register(ctx):
         "X,Y (as Seed@X,Y reports); seed hub TAG [COUNT [TYPE]]: at random "
         "sites of hub tile TAG (at023 style; must run HUB) that no caching "
         "policy touches")
+    sh.set_maxargs(MAXARGS)
+
+
+# the most arguments each command takes (Shell.set_maxargs; a line with
+# more is refused); None: any number
+MAXARGS = {
+    "boot": 0, "configure": 0, "chipreset": 0, "init": 0, "start": 0,
+    "seams": 0, "stop": 0, "close": 0, "status": 0, "where": 0, "frame": 0,
+    "step": 1, "decay": 1, "autoseed": 1, "physics": 1, "elements": 1,
+    "clock": 1, "events": 1, "elide": 1, "policy": 1, "quit": 1, "scan": 1,
+    "tlbi": 1,
+    "grid": 2,                          # grid edges on|off
+    "seed": 4,                          # seed hub TAG COUNT TYPE
+    "dumpl1": None,                     # any number of tags
+}

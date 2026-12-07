@@ -41,4 +41,5 @@ def register(ctx):
     sh, mock = ctx.sh, ctx.mock
     if mock is not None:
         sh.command("mock", partial(c_mock, ctx),
-            "mock [lamers CHIP TLBI.. | delay CMD LO HI | clear]: mock-only knobs")
+            "mock [lamers CHIP TLBI.. | delay CMD LO HI | clear]: mock-only knobs",
+            maxargs=None)

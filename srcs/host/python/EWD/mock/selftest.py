@@ -1006,6 +1006,44 @@ def scenario_defaults():
           out[:1500])
 
 
+def scenario_args_and_c():
+    """Too many arguments is an error, not ignored (Liv 2026-12-07:
+    `status MySettings.dat` ran status); every command declares its
+    most.  -c CMD (repeatable) runs commands from the command line, in
+    order with -s FILEs, as one script."""
+    rc, out = run("status x\nwhere a b\nstart now\ndecay 7 8\nseed 1 2 3 4 5\n"
+                  "echo a b c d e f\nquit\n", extra_args=("--boot",))
+    check("args: extra arguments refused, with the usage",
+          "status: too many arguments ('x' is extra); usage: status" in out
+          and "where: too many arguments ('a b' is extra)" in out and
+          "start: too many arguments ('now' is extra)" in out and
+          "decay: too many arguments ('8' is extra); usage: decay [TYPE]"
+          in out and "seed: too many arguments ('5' is extra)" in out and
+          "a b c d e f" in out and "seeding type" not in out, out[-2000:])
+    rc, out = run("", extra_args=("--boot", "--abort-on-error",
+                                  "--script-exit", "-c", "status x",
+                                  "-c", "echo NEVER"))
+    check("args: --abort-on-error stops at a line with extra arguments",
+          rc == 1 and "too many arguments" in out and "NEVER" not in out,
+          out[-800:])
+    d = tempfile.mkdtemp(prefix="selftest-c-")
+    f = os.path.join(d, "mid.cmd")
+    with open(f, "w") as fh:
+        fh.write("echo FROM-FILE\n")
+    rc, out = run("echo FROM-STDIN\nquit\n",
+                  extra_args=("--boot", "-c", "echo FIRST", "-s", f,
+                              "-c", "physics dreg", "-c", "start",
+                              "-c", "echo LAST"))
+    i = [out.find(t) for t in ("FIRST", "FROM-FILE", "seeding type: DR",
+                               "LAST", "FROM-STDIN")]
+    check("-c: commands and -s files run in the order given, then stdin",
+          rc == 0 and all(x >= 0 for x in i) and i == sorted(i), str(i))
+    rc, out = run("echo NEVER\n", extra_args=("-c", "echo ONLY",
+                                              "--script-exit"))
+    check("-c: --script-exit quits when they are used up",
+          rc == 0 and "ONLY" in out and "NEVER" not in out, out[-500:])
+
+
 def scenario_start_element():
     """A phys's start element (xulam --start; Liv 2026-12-07, after run
     20261207-031627 seeded native FB4 with test10 loaded) stands in for

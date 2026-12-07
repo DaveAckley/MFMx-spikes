@@ -84,3 +84,7 @@ def register(ctx):
         " every tile of a chip with lamers)")
     sh.command("waitbolt", partial(c_waitbolt, ctx),
                "waitbolt [SECS]: let ticks run until the pending bolt settles (default: its timeout + 5s)")
+    # the most arguments each takes (Shell.set_maxargs)
+    sh.set_maxargs({"shoot": None,      # CMD and its int args
+                    "bolt": 3,          # bolt timeout CMD SECS
+                    "waitbolt": 1})

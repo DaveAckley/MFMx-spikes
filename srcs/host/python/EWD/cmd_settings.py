@@ -114,4 +114,5 @@ def register(ctx):
     ctx.sh.command("settings", partial(c_settings, ctx),
         "settings [FILE]: every setting, as the commands that set it (the "
         "start-time ones first); paste them back, or give FILE to write "
-        "them there and `source FILE` (or -s FILE) to set them again")
+        "them there and `source FILE` (or -s FILE) to set them again",
+        maxargs=1)

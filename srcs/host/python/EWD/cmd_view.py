@@ -161,3 +161,7 @@ def register(ctx):
                "zhd [all | restart on|off | break TAG[,TAG..]]: report-stream health (desynced hubs; "
                "all: every hub); restart: ask desynced hubs to restart their stream (default on); "
                "break: TEST, lose a byte of that hub's stream")
+    # the most arguments each takes (Shell.set_maxargs)
+    sh.set_maxargs({"who": 2, "notch": 2, "feed": 1,
+                    "zoom": 5,          # zoom region X0 Y0 X1 Y1
+                    "zhd": None})       # zhd break TAG TAG ...

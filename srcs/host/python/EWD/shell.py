@@ -20,6 +20,8 @@ import shlex
 import sys
 import time
 
+UNSET = object()        # a command that has not declared its maxargs
+
 
 class Tick:
     def __init__(self, name, period, fn, enabled, help):
@@ -47,6 +49,8 @@ class Shell:
         self.transcript = collections.deque(maxlen=200_000)
         self.clock = clock
         self.cmds = {}        # name -> (fn, help)
+        self.maxargs = {}     # name -> the most arguments (None: any)
+        self.aliases = {}     # name -> its aliases
         self.ticks = {}       # name -> Tick
         self.buf = b""
         self.eof = False
@@ -71,23 +75,48 @@ class Shell:
         self.listeners = []
         self._serving = False
         self._captures = []                # dispatch_capture's lists
-        self.command("help", self._cmd_help, "help [CMD]: list commands, or show one")
+        self.command("help", self._cmd_help, "help [CMD]: list commands, or show one",
+                     maxargs=1)
         self.command("tick", self._cmd_tick,
-                     "tick [NAME on|off|period SECS|now]: list or control periodic ticks")
+                     "tick [NAME on|off|period SECS|now]: list or control periodic ticks",
+                     maxargs=3)
         self.command("wait", self._cmd_wait,
                      "wait SECS: let ticks run for SECS; on a terminal, lines "
-                     "typed meanwhile run (so 'quit' ends the wait)")
+                     "typed meanwhile run (so 'quit' ends the wait)", maxargs=1)
         self.command("source", self._cmd_source,
-                     "source FILE: run the commands in FILE as if typed (comments with #)")
+                     "source FILE: run the commands in FILE as if typed (comments with #)",
+                     maxargs=1)
         self.command("echo", lambda a: " ".join(a),
-                     "echo TEXT...: print TEXT (handy for annotating command files)")
+                     "echo TEXT...: print TEXT (handy for annotating command files)",
+                     maxargs=None)
 
     # ---- registration -------------------------------------------------------
-    def command(self, name, fn, help, aliases=()):
-        """fn(args:list[str]) -> str | None"""
+    def command(self, name, fn, help, aliases=(), maxargs=UNSET):
+        """fn(args:list[str]) -> str | None.  maxargs: the most arguments
+        it takes; dispatch refuses a line with more (Liv 2026-12-07:
+        `status MySettings.dat` ran status and said nothing).  None:
+        any number (echo, shoot ...).  Every command must declare it,
+        here or with set_maxargs; undeclared() lists any that did not."""
         self.cmds[name] = (fn, help)
+        self.maxargs[name] = maxargs
+        self.aliases[name] = tuple(aliases)
         for a in aliases:
             self.cmds[a] = (fn, f"alias for {name}")
+            self.maxargs[a] = maxargs
+
+    def set_maxargs(self, table):
+        """{command: most arguments (None: any)} for commands registered
+        without maxargs (each cmd_*.py keeps one table)."""
+        for name, most in table.items():
+            if name not in self.cmds:
+                raise KeyError(f"set_maxargs: no command {name!r}")
+            self.maxargs[name] = most
+            for a in self.aliases.get(name, ()):
+                self.maxargs[a] = most
+
+    def undeclared(self):
+        """Commands that never said how many arguments they take."""
+        return sorted(n for n, m in self.maxargs.items() if m is UNSET)
 
     def add_listener(self, listener):
         self.listeners.append(listener)
@@ -246,6 +275,11 @@ class Shell:
         self._script_ran = True
         return len(lines)
 
+    def queue_line(self, line):
+        """Queue one command line as a script line (mfmxctl -c CMD)."""
+        self.script.append((1, line))
+        self._script_ran = True
+
     def _next_script_line(self):
         if not self.script:
             self._source_depth = 0
@@ -296,6 +330,13 @@ class Shell:
             name = self.resolve(name, self.cmds, "command")
         except AbbrevError as e:
             self.say(str(e))
+            return False
+        most = self.maxargs.get(name)
+        if most is not None and most is not UNSET and len(args) > most:
+            usage = self.cmds[name][1].split(":", 1)[0]
+            extra = " ".join(args[most:])
+            self.say(f"{name}: too many arguments ({extra!r} is extra); "
+                     f"usage: {usage}")
             return False
         ok = True
         try:

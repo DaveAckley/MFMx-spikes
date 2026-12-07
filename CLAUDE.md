@@ -283,7 +283,11 @@ only: never abbreviated), `elements [NAME]` (atom numbers, symbols,
 names; was `physics types`); `settings [FILE]` (every setting as the
 commands that set it, for `source`/-s; a NEW setting goes into
 cmd_settings.settings_lines, and selftest `settings` round-trips them
-all); `quit close`.  Commands live in srcs/host/python/EWD/cmd_*.py
+all); `quit close`.  From the command line: `-c CMD` (repeatable, in
+order with -s FILE).  A NEW command declares its most arguments (the
+MAXARGS table of its cmd_*.py, or sh.command(..., maxargs=N); None =
+any): a line with more is refused, and mfmxctl will not start while a
+command has none.  Commands live in srcs/host/python/EWD/cmd_*.py
 [PYTHON CLEANUP].
 
 Hub diagnostics and analysis scripts:
