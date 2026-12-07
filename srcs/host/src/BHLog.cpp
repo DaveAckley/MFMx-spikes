@@ -55,9 +55,9 @@ namespace MFM {
 
     if (!wantsTag(tag)) return;
     //Eprintf("vprintf11 (%u) POST wantsTag\n",getThrId());
-    // 4 KB: CodeManager's init-time HostBlock dump, `(x,y)HB<...>`, is
-    // up to 1000 u16 words (2000 chars) plus the prefix; 1 KB cut it
-    const u32 BUF_SIZ = 4096u;
+    // 1 KB: plenty since the init-time HostBlock dump, the one message
+    // that overflowed it, went to tiles/*.mfmk (2026-12-07)
+    const u32 BUF_SIZ = 1024u;
     char buf[BUF_SIZ];
     int n = snprintf(buf, BUF_SIZ, "(%d)", getThrId());
     n += vsnprintf(buf+n, BUF_SIZ-n, fmt, va);

@@ -29,8 +29,13 @@ read any with `git show pre-cleanup:PATH`.
   here; first compiled by the QB build.
 - That dump was still cut (Liv, next run: `{82:209 0 >`): it read the
   first 1000 words of a 8192-word ring, so it kept the OLDEST 2000
-  chars and dropped the newest marks.  Now the whole ring, one line
-  per message, between `(x,y)HB< N chars` and `(x,y)HB>`.
+  chars and dropped the newest marks.  Now the whole ring goes to the
+  tile's own log, tiles/atCXY.mfmk, between `---HostBlock ring at
+  start ...---` and `---HostBlock ring end---` (Liv: off the console);
+  the console keeps one line per chip, `ALL HBMAGIC+ IS GOOD; HostBlock
+  rings of N tiles (M chars) in tiles/*.mfmk`.  The single bytes at a
+  ring's head are the tile's logging coming up, not junk (Liv).  BHLog
+  is back to 1 KB, still with no NUL on a cut.
 
 ## 2026-12-07  Trouble as records (TROUBLE in misc/mfmxctl-TROUBLE.mfmk)
 

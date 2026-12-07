@@ -46,6 +46,10 @@ namespace MFM {
     void releaseTheHounds() ;
 
     void assertGoodMagic() ;
+
+    // a tile's HostBlock ring text to tiles/atCXY.mfmk (assertGoodMagic)
+    void writeHostBlockRing(u32 tlbi, u32 hostblockaddr,
+                            const std::string & text) ;
     s32 awaitResults() ;
 
     s32 scanHubGrid() ;

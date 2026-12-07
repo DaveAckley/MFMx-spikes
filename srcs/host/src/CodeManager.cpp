@@ -391,6 +391,7 @@ XXX    u32 hostblockaddr = mRVCodeSiez - sizeof(HostBlock);
 
   void CodeManager::assertGoodMagic() {
     sleepUsec(1'000'000);
+    u32 tiles = 0u, chars = 0u;       // rings written to tiles/ (below)
     for (u32 tlbi = OurTLBs::AHAX_TLBI_L1_FIRST_UNI;
          tlbi <= OurTLBs::AHAX_TLBI_L1_LAST_UNI; ++tlbi) {
       OurTLBs::TLBInfo & tinfo = mOurTLBs.getTLBInfo(tlbi);
@@ -402,7 +403,6 @@ XXX    u32 hostblockaddr = mRVCodeSiez - sizeof(HostBlock);
       const T6Image & t6i = *t6ip;
 
       u32 hostblockaddr = t6i.getBinFileSize() - sizeof(HostBlock);
-      LOGprintf(mChipNum,"GOODMAGICKING HB AT %u/%x\n",hostblockaddr,hostblockaddr);
       HostBlock hb;
       memset_s(&hb,0u,sizeof(hb)); //<< memset_s(,0,) uses explicit_bzero host side
 
@@ -430,11 +430,12 @@ XXX    u32 hostblockaddr = mRVCodeSiez - sizeof(HostBlock);
                    );
       if (true) {
         // The tile's whole HostBlock ring, as text: two chars a word,
-        // low byte first (HostBlock::addBytes).  At most the ring's size
-        // (its indices came from the tile).  Printed a line at a time:
-        // BHLog cuts a message at 4 KB and the ring holds 16 KB.  Until
-        // 2026-12-07 this read the first 1000 words only, so it kept
-        // the OLDEST 2000 chars and dropped the newest marks (Liv).
+        // low byte first (HostBlock::addBytes); at most the ring's size
+        // (its indices came from the tile).  Its lines are HB marks
+        // ({FID:LINE ...}) and the single bytes the tile writes as its
+        // logging comes up.  Until 2026-12-07 this went to the console
+        // and kept only the OLDEST 2000 chars (Liv); now all of it goes
+        // to the tile's own log, tiles/atCXY.mfmk, between --- lines.
         typedef HostBlock::LogBuffer LB;
         LB & lb = hb.mLogBuffer;
         std::string text;
@@ -444,22 +445,42 @@ XXX    u32 hostblockaddr = mRVCodeSiez - sizeof(HostBlock);
           text += (char) (w >> 8);
         }
         if (!text.empty()) {
-          LOGprintf(mChipNum,"(%u,%u)HB< %u chars\n",
-                    hb.mNoC0.x,hb.mNoC0.y,(u32) text.size());
-          size_t at = 0u;
-          while (at < text.size()) {
-            size_t nl = text.find('\n', at);
-            if (nl == std::string::npos) nl = text.size();
-            std::string line = text.substr(at, nl - at);
-            if (line.find_first_not_of(" ") != std::string::npos)
-              LOGprintf(mChipNum,"%s\n",line.c_str());
-            at = nl + 1u;
-          }
-          LOGprintf(mChipNum,"(%u,%u)HB>\n",hb.mNoC0.x,hb.mNoC0.y);
+          writeHostBlockRing(tlbi, hostblockaddr, text);
+          ++tiles;
+          chars += (u32) text.size();
         }
       }
     }
-    LOGprintf(mChipNum,"  ALL HBMAGIC+ IS GOOD\n");
+    LOGprintf(mChipNum,"  ALL HBMAGIC+ IS GOOD; HostBlock rings of %u "
+              "tiles (%u chars) in tiles/*.mfmk\n", tiles, chars);
+  }
+
+  void CodeManager::writeHostBlockRing(u32 tlbi, u32 hostblockaddr,
+                                       const std::string & text) {
+    // The transport thread appends this tile's log marks to the same
+    // file meanwhile (OurTLBs, its own open).  Both open it to append
+    // (O_APPEND), so nothing is overwritten; line buffering makes each
+    // line here one write(), so a line of ours is never split by one
+    // of theirs.
+    BHTag tag(TagType::T6TADR, mChipNum, tlbi);
+    FILE * f = getHostLogForKey(tag);
+    if (!f) return;
+    setvbuf(f, nullptr, _IOLBF, 0);
+    fprintf(f, "---HostBlock ring at start: HB at %u/%x, %u chars---\n",
+            hostblockaddr, hostblockaddr, (u32) text.size());
+    size_t at = 0u;
+    while (at < text.size()) {
+      size_t nl = text.find('\n', at);
+      if (nl == std::string::npos) nl = text.size();
+      std::string line = text.substr(at, nl - at);
+      for (char & c : line)                       // no NUL or controls
+        if ((unsigned char) c < ' ') c = '_';
+      if (line.find_first_not_of(" ") != std::string::npos)
+        fprintf(f, "%s\n", line.c_str());
+      at = nl + 1u;
+    }
+    fprintf(f, "---HostBlock ring end---\n");
+    fclose(f);
   }
 
   s32 CodeManager::awaitResults() {

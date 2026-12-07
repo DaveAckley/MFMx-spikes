@@ -40,6 +40,13 @@ Every mark is one line, braces around it:
   marks from KTEEprintf end the braces with `->}` and put the text
   after them.
 
+HB marks (HBPTAG and friends, the HostBlock ring) are written whole,
+`{FID:LINE MILLIS CHIP X,Y hH TAG:VALUE} `, TIME being the tile's
+low milliseconds.  At `start` (CodeManager::assertGoodMagic) each
+tile's whole ring is appended to its tiles/atCXY.mfmk between
+`---HostBlock ring at start: ...---` and `---HostBlock ring end---`
+(since 2026-12-07; it was printed to the console, cut at 2000 chars).
+
 Tile messages stay compact: they are packed into small rings on the
 tiles, so they keep their terse `.tag:` form.  Section 2 is for host
 producers, where bytes are cheap.
