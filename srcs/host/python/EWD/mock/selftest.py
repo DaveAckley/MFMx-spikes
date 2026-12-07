@@ -885,6 +885,20 @@ def scenario_physics_cmd():
     check("physics: types of a missing phys says no file",
           "physics types: no file" in out and "nosuch.bcp" in out,
           out[-500:])
+    # the command and its keywords abbreviate (as every mfmxctl command
+    # and subcommand); phys names are values and do not (Liv 2026-12-06)
+    rc, out = run("boot\nphy typ\nphy t dreg\nphy dreg\nphy\nphy t\n"
+                  "phy n\nphy\nphy dr\nquit\n")
+    check("physics: 'phy typ' lists the compiled-in bfb",
+          "the compiled-in one, as bfb.bcp" in out, out[:900])
+    check("physics: 'phy t dreg' lists dreg; 'phy t' lists the choice",
+          out.count("   9  DR   DReg") == 2 and
+          "physics: dreg (images EWP)" in out, out[:1800])
+    check("physics: 'phy n' = none",
+          out.count("physics: compiled-in (images EWP)") == 2, out[-1500:])
+    check("physics: a phys name does not abbreviate ('phy dr')",
+          "physics: no file" in out.split("mfmx> phy dr\n")[-1] and
+          "dr.bcp" in out.split("mfmx> phy dr\n")[-1], out[-600:])
 
 
 def scenario_elide_and_repeat():

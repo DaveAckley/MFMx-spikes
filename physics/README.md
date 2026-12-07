@@ -98,7 +98,11 @@ stays compiled in.
   (xulam `[symbol=DR]`, '-' if none), name, and any color or doc.  No
   NAME: the chosen phys, else the compiled-in bfb (its bfb.bcp from the
   same build).  Bare `physics` shows the choice, its file, whether it
-  is loaded yet, and the usage.
+  is loaded yet, and the usage.  The command and its keywords
+  abbreviate like every mfmxctl command and subcommand (`phy t dreg` =
+  `physics types dreg`, `phy n` = `physics none`); phys names are
+  values and never abbreviate (a name that is a keyword prefix goes as
+  a path).
 - The host writes the blob right after the image in L1, at the end of
   the bin file rounded up to 16.  With no physics chosen it writes four
   zero words there instead, so a blob left from an earlier run is never

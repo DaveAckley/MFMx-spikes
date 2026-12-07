@@ -970,7 +970,9 @@ matters; unique within the phys) goes into the blob's symbol table,
 the only key that reaches L1 (section 3 'Atom symbols'); an element
 without one has a number only, with no default from its name (unlike
 ulam's two letters).  `color` (a number) and `doc` (a string) go to the
-.bcp file's appendix.  Any other key, or one given twice, is an error.
+.bcp file's appendix.  Any other key, or one given twice, is an error;
+keys never abbreviate (`[sy=Fo]` is an error: abbreviation is for
+mfmxctl words, not source, Liv 2026-12-06).
 New keys go in META_KINDS (xulam.py) and META_KEYS (bcpasm.py), which
 writes them to the .bp as `meta KEY VALUE` lines after the element
 line.  Today: dreg's DReg and Res are DR and Re; bfb has no symbols.

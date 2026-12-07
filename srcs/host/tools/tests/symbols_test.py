@@ -110,6 +110,9 @@ def main():
               "xulam: one symbol twice")
         check(compile_fails(tmp, [("A", "[smybol=Xy]")], "no element key"),
               "xulam: an unknown key")
+        # source keys never abbreviate (only mfmxctl words do; Liv)
+        check(compile_fails(tmp, [("A", "[sy=Xy]")], "no element key sy"),
+              "xulam: an abbreviated key is an error")
         check(compile_fails(tmp, [("A", "[symbol=Xy, symbol=Xz]")],
                             "twice"), "xulam: a key twice")
         check(compile_fails(tmp, [("A", "[color=red]")], "expected num"),

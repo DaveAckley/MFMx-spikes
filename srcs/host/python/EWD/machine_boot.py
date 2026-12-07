@@ -129,16 +129,19 @@ class BootMixin:
             return os.path.abspath(name)
         if not name.endswith(".bcp"):
             name += ".bcp"
-        if not self.config.hash or "Config" not in self.config.hash:
-            self.config.load()
-        dirs = self.extra_bindirs + list(self.config.hash["Config"]["bindirs"])
         found = first = None
-        for bindir in dirs:
-            bd = os.path.abspath(bindir.replace("$script_dir", self.scriptDir, 1))
+        for bd in self._physics_dirs():
             first = first or os.path.join(bd, name)
             if os.path.isfile(os.path.join(bd, name)):
                 found = os.path.join(bd, name)
         return found or first or os.path.abspath(name)
+
+    def _physics_dirs(self):
+        if not self.config.hash or "Config" not in self.config.hash:
+            self.config.load()
+        dirs = self.extra_bindirs + list(self.config.hash["Config"]["bindirs"])
+        return [os.path.abspath(d.replace("$script_dir", self.scriptDir, 1))
+                for d in dirs]
 
     def _apply_physics(self):
         """Before deploy (start): give every physics = true image the

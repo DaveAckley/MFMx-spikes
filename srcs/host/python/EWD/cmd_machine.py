@@ -52,8 +52,20 @@ def c_autoseed(ctx, a):
 
 
 COMPILED_IN_PHYS = "bfb"       # the phys built into the EWP (BytePrograms.h)
+PHYSICS_KEYS = ("types", "none")
 PHYSICS_USAGE = ("usage: physics NAME|PATH|none (before 'start'); "
                  "physics types [NAME|PATH] (any time)")
+
+
+def physics_key(word):
+    """word as a physics keyword (a unique prefix: t, typ, n ...), or
+    None if it is a NAME or PATH.  Keywords abbreviate (mfmxctl
+    subcommands always do); phys names never (Liv: values do not), so
+    a keyword prefix wins and a clashing name goes as a path."""
+    w = word.lower()
+    if os.sep in word or not any(k.startswith(w) for k in PHYSICS_KEYS):
+        return None
+    return kw(w, PHYSICS_KEYS, "physics option")
 
 
 def c_physics(ctx, a):
@@ -61,13 +73,14 @@ def c_physics(ctx, a):
     deployed = bool(m.inited and m.steps() and
                     any(p >= m.M.Step.HAS_T6_CODE_DEPLOYED
                         for _c, p in m.steps()))
-    if a and a[0] in ("type", "types"):
+    key = physics_key(a[0]) if a else None
+    if key == "types":
         return physics_types(m, a[1] if len(a) > 1 else None)
     if a:
         if deployed:
             return ("physics: the phys is written with the code at 'start': "
                     "choose it before 'start'\n" + PHYSICS_USAGE)
-        m.physics = None if a[0] == "none" else a[0]
+        m.physics = None if key == "none" else a[0]
         if m.physics and not os.path.isfile(m.find_physics(m.physics)):
             bad, m.physics = m.find_physics(m.physics), None
             return f"physics: no file {bad}\n{PHYSICS_USAGE}"
@@ -352,9 +365,10 @@ def register(ctx):
         "the cross build writes it, or a path) for images whose config "
         "says physics = true; none = their "
         "compiled-in one (before 'start'); bare: what is chosen.  physics "
-        "type[s] [NAME|PATH]: atom types: number, symbol, name (and color, "
+        "types [NAME|PATH]: atom types: number, symbol, name (and color, "
         "doc), read from the .bcp file, any time (default: the chosen "
-        "phys, else the compiled-in bfb)")
+        "phys, else the compiled-in bfb).  The keywords abbreviate: "
+        "'phy t dreg' = 'physics types dreg'")
     sh.command("clock", partial(c_clock, ctx),
         "clock [busy|idle]: show each chip's AI clock (sysfs); busy = every "
         "chip to the firmware fmax (arcclk --busy, firmware limits stay, "
