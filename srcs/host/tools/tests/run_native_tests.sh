@@ -65,15 +65,26 @@ run() {
 }
 
 cd "$HERE"
-# The phys (physics/build.py) first: bytephys_test includes their
-# generated headers, which are never in the tree.
+# The phys first (the xulam driver, each with its build.args, as
+# physics/physics.cmake does): bytephys_test includes their generated
+# headers, which are never in the tree.
 PHYS_OUT="$OUT/physics"
-if python3 -I "$ROOT/physics/build.py" "$PHYS_OUT" > "$OUT/physics.log" 2>&1
+XULAM="$ROOT/physics/xulam/xulam.py"
+build_phys() {      # NAME [EXTRA SOURCE...]
+  n=$1
+  shift
+  (cd "$ROOT/physics/phys/$n" &&
+   python3 -I "$XULAM" @build.args "$@" -o "$PHYS_OUT/include" \
+     --bcp-dir "$PHYS_OUT/bin" -S "$PHYS_OUT/gen/$n")
+}
+if { build_phys bfb && build_phys dreg && build_phys tests &&
+     python3 -I "$ROOT/physics/bcpasm/benchgen.py" "$PHYS_OUT/gen/benchsrc" &&
+     build_phys bench "$PHYS_OUT/gen/benchsrc"; } > "$OUT/physics.log" 2>&1
 then
   echo "PASS  physics_build   $(grep -c '^phys ' "$OUT/physics.log") phys built"
   pass=$((pass + 1))
 else
-  echo "FAIL  physics_build (physics/build.py)"
+  echo "FAIL  physics_build (xulam)"
   sed 's/^/        /' "$OUT/physics.log" | tail -10
   fail=$((fail + 1))
 fi
@@ -136,6 +147,8 @@ run zoom_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/zoom_test.py" 
 run notch_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/notch_test.py" > "$1/notch_test" && chmod +x "$1/notch_test"' x "$OUT"
 # atom symbols and element metadata: xulam, bcpasm, bcpfile, the mock
 run symbols_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/symbols_test.py" > "$1/symbols_test" && chmod +x "$1/symbols_test"' x "$OUT"
+# the xulam driver as a command: sources, @FILE, outputs, depfile, errors
+run xulam_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/xulam_test.py" > "$1/xulam_test" && chmod +x "$1/xulam_test"' x "$OUT"
 
 echo
 echo "$pass passed, $fail failed"

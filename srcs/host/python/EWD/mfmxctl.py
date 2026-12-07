@@ -142,14 +142,19 @@ def setup_paths(args):
         for n in ("ewp.bin", "hub.bin", "e1fwd16.bin"):
             with open(os.path.join(d, n), "wb") as f:
                 f.write(bytes(range(64)))
-        # real phys .bcp files (physics/build.py), so `physics NAME` works
-        # under --mock as on the QB (where the cross build writes them)
+        # real phys .bcp files (the xulam driver, each phys's build.args,
+        # as physics/physics.cmake does), so `physics NAME` works under
+        # --mock as on the QB (where the cross build writes them)
         import subprocess
-        subprocess.run([sys.executable, "-I",
-                        os.path.join(HERE, "..", "..", "..", "..", "physics",
-                                     "build.py"),
-                        os.path.join(d, "physics"), "--bcpdir", d],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        physics = os.path.join(HERE, "..", "..", "..", "..", "physics")
+        for name in ("bfb", "dreg"):
+            subprocess.run([sys.executable, "-I",
+                            os.path.join(physics, "xulam", "xulam.py"),
+                            "@build.args", "-o", os.path.join(d, "physics"),
+                            "--bcp-dir", d],
+                           cwd=os.path.join(physics, "phys", name),
+                           stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
         extra_bindirs.append(d)
     sys.path.insert(0, HERE)
     return extra_bindirs

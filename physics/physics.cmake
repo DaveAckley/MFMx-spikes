@@ -1,54 +1,78 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# physics.cmake -- build every phys (physics/README.md) as part of the
-# cross build.  physics/build.py writes the generated .bp files and C++
-# headers under ${CMAKE_BINARY_DIR}/physics and each phys's .bcp into
-# ${CMAKE_BINARY_DIR}/bin (beside ewp.bin, where mfmxctl looks for
-# images).  It reruns when any phys source, any tool, or BytePhys.h (the
-# machine) changes; images that include a generated header get
-# PHYSICS_INCLUDE_DIR and depend on the `physics` target.  Included from
+# physics.cmake -- build the in-tree phys (physics/README.md) as part of
+# the cross build, with the xulam driver (physics/xulam/xulam.py).  Each
+# phys keeps its xulam arguments in physics/phys/NAME/build.args, read
+# from that directory.  The C++ headers go to ${CMAKE_BINARY_DIR}/physics/
+# include, the .bcp files to ${CMAKE_BINARY_DIR}/bin (beside ewp.bin,
+# where mfmxctl looks for images), the .bp assembly to physics/gen/NAME.
+# A phys rebuilds when a file in its directory changes (the glob; it
+# also sees a NEW source there), when the tools or BytePhys.h (the
+# machine) change, or when any other file it read changes (xulam's
+# depfile, CMake 3.20+).  Only that phys rebuilds.  Images that include a generated header get PHYSICS_INCLUDE_DIR
+# and depend on the `physics` target.  Included from
 # srcs/cross/CMakeLists.txt.
 include_guard()
 
 find_program(PHYSICS_PYTHON NAMES python3 python NO_CMAKE_FIND_ROOT_PATH)
 if(NOT PHYSICS_PYTHON)
-  message(FATAL_ERROR "physics: no python3 to run physics/build.py")
+  message(FATAL_ERROR "physics: no python3 to run physics/xulam/xulam.py")
 endif()
 
 set(PHYSICS_DIR ${CMAKE_SOURCE_DIR}/physics)
 set(PHYSICS_OUT ${CMAKE_BINARY_DIR}/physics)
 set(PHYSICS_INCLUDE_DIR ${PHYSICS_OUT}/include)
 set(PHYSICS_BCP_DIR ${CMAKE_BINARY_DIR}/bin)
+set(PHYSICS_XULAM ${PHYSICS_DIR}/xulam/xulam.py)
 
-file(GLOB_RECURSE PHYSICS_INPUTS CONFIGURE_DEPENDS
-  ${PHYSICS_DIR}/build.py
+file(GLOB PHYSICS_TOOLS CONFIGURE_DEPENDS
   ${PHYSICS_DIR}/xulam/*.py
-  ${PHYSICS_DIR}/bcpasm/*.py
-  ${PHYSICS_DIR}/phys/*.ulam
-  ${PHYSICS_DIR}/phys/*.bp
-  ${PHYSICS_DIR}/phys/*.cfg)
-list(APPEND PHYSICS_INPUTS ${CMAKE_SOURCE_DIR}/srcs/shared/include/BytePhys.h)
+  ${PHYSICS_DIR}/bcpasm/*.py)
+list(APPEND PHYSICS_TOOLS ${CMAKE_SOURCE_DIR}/srcs/shared/include/BytePhys.h)
 
-# what build.py writes (asked at configure time; a new phys reconfigures
-# through the glob above)
-execute_process(
-  COMMAND ${PHYSICS_PYTHON} -I ${PHYSICS_DIR}/build.py --outputs
-          ${PHYSICS_OUT} --bcpdir ${PHYSICS_BCP_DIR}
-  OUTPUT_VARIABLE PHYSICS_OUTPUTS
-  OUTPUT_STRIP_TRAILING_WHITESPACE
-  RESULT_VARIABLE PHYSICS_RC)
-if(NOT PHYSICS_RC EQUAL 0)
-  message(FATAL_ERROR "physics: build.py --outputs failed")
-endif()
-string(REPLACE "\n" ";" PHYSICS_OUTPUTS "${PHYSICS_OUTPUTS}")
+set(PHYSICS_ALL_OUTPUTS)
 
-# build.py rewrites a file only when it changes, so the stamp is the
-# OUTPUT and the headers / .bcp files are BYPRODUCTS
-add_custom_command(
-  OUTPUT ${PHYSICS_OUT}/build.stamp
-  BYPRODUCTS ${PHYSICS_OUTPUTS}
-  COMMAND ${PHYSICS_PYTHON} -I ${PHYSICS_DIR}/build.py ${PHYSICS_OUT}
-          --bcpdir ${PHYSICS_BCP_DIR}
-  DEPENDS ${PHYSICS_INPUTS}
-  COMMENT "Building the phys (physics/build.py)"
-  VERBATIM)
-add_custom_target(physics ALL DEPENDS ${PHYSICS_OUT}/build.stamp)
+# physics_phys(NAME [EXTRA SOURCE...]): one phys, from its build.args
+function(physics_phys name)
+  set(dir ${PHYSICS_DIR}/phys/${name})
+  file(GLOB own CONFIGURE_DEPENDS ${dir}/*)
+  set(args @build.args ${ARGN} -o ${PHYSICS_INCLUDE_DIR}
+           --bcp-dir ${PHYSICS_BCP_DIR})
+  execute_process(
+    COMMAND ${PHYSICS_PYTHON} -I ${PHYSICS_XULAM} ${args} --outputs
+    WORKING_DIRECTORY ${dir}
+    OUTPUT_VARIABLE outs
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE rc)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "physics: xulam --outputs failed for ${name}")
+  endif()
+  string(REPLACE "\n" ";" outs "${outs}")
+  set(depfile_args)
+  if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.20)
+    set(depfile_args DEPFILE ${PHYSICS_OUT}/${name}.d)
+    list(APPEND args --depfile ${PHYSICS_OUT}/${name}.d)
+  endif()
+  set(pre)
+  if(name STREQUAL "bench")
+    set(pre COMMAND ${PHYSICS_PYTHON} -I ${PHYSICS_DIR}/bcpasm/benchgen.py
+            ${ARGN})
+  endif()
+  add_custom_command(
+    OUTPUT ${outs}
+    ${pre}
+    COMMAND ${PHYSICS_PYTHON} -I ${PHYSICS_XULAM} ${args}
+            -S ${PHYSICS_OUT}/gen/${name}
+    WORKING_DIRECTORY ${dir}
+    DEPENDS ${own} ${PHYSICS_TOOLS}
+    ${depfile_args}
+    COMMENT "Building the ${name} phys (xulam)"
+    VERBATIM)
+  set(PHYSICS_ALL_OUTPUTS ${PHYSICS_ALL_OUTPUTS} ${outs} PARENT_SCOPE)
+endfunction()
+
+physics_phys(bfb)
+physics_phys(dreg)
+physics_phys(tests)
+physics_phys(bench ${PHYSICS_OUT}/gen/benchsrc)
+
+add_custom_target(physics ALL DEPENDS ${PHYSICS_ALL_OUTPUTS})

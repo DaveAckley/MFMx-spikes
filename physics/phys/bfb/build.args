@@ -1,8 +1,9 @@
 # bfb: FB1 and FB4 as bytecode (BFB1 = type 7, BFB4 = 8) and their quark
 # Aging.  The EWP compiles this phys in (BytePrograms.h) and runs it
 # unless the host loads another one (mfmxctl `physics NAME`).
-generator = xulam
-first_type = 7
-header = BytePrograms.h
-namespace =
-bcp = yes
+# xulam arguments, read from this directory (physics/README.md):
+#   cd physics/phys/bfb && xulam.py @build.args -o OUTDIR
+--name bfb
+--first-type 7
+--header BytePrograms.h
+.

@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """benchgen.py -- the BytePhys per-opcode microbenchmark programs.
 
-The bench phys (physics/phys/bench, `generator = benchgen` in its
-phys.cfg): physics/build.py calls texts() for its .bp files (GENERATED,
-in the build directory) and bcpasm assembles them into ByteBench.h,
+The bench phys (physics/phys/bench): benchgen.py DIR writes its .bp
+files (GENERATED, in a build directory), and the xulam driver assembles
+them (`xulam.py @physics/phys/bench/build.args DIR`) into ByteBench.h,
 namespace BytePhys::Bench.  The
 EWP runs them when an event lands on a Bench atom (type 31, `seed 3
 31`): ewp/src/Physics.cpp runBench, `.pb` marks, runsum.py's
@@ -29,8 +29,7 @@ pattern leaves the operand stack as it found it.  `{n}` in a pattern
 is a label unique to that copy.
 
 Usage:
-  benchgen.py            print the generated files' names
-  (to build the bench phys: physics/build.py)
+  benchgen.py DIR        write the generated .bp files into DIR
 """
 
 import os
@@ -131,7 +130,16 @@ def texts():
 
 
 def main(argv):
-    print("\n".join(texts()))
+    if len(argv) != 1 or argv[0].startswith("-"):
+        print(__doc__.split("Usage:")[1].strip())
+        return 2
+    os.makedirs(argv[0], exist_ok=True)
+    for name, text in texts().items():
+        path = os.path.join(argv[0], name)
+        old = open(path).read() if os.path.exists(path) else None
+        if old != text:                 # untouched: make sees no change
+            with open(path, "w") as f:
+                f.write(text)
     return 0
 
 

@@ -45,7 +45,7 @@ ELEM = """element {name} {block} {{
 
 def compile_src(tmp, decls):
     """decls: [(name, block)] -> (header text, .bcp bytes), via xulam and
-    bcpasm as physics/build.py does."""
+    bcpasm as the xulam driver does."""
     src = os.path.join(tmp, "src")
     gen = os.path.join(tmp, "gen")
     for d in (src, gen):

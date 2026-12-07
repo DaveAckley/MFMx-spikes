@@ -16,8 +16,9 @@ srcs/.
   its own type numbering, in physics/phys/NAME/.  "Try the dreg phys"
   means physics/phys/dreg/, which builds to dreg.bcp.
 - **xulam** ("MFMx's ulam"; ulam-lite until 2026-11-28): the small
-  ulam-like language and its compiler, physics/xulam/xulam.py.
-  BYTEPHYS.md section 13.
+  ulam-like language and its compiler, physics/xulam/xulam.py, which
+  takes sources on the command line like any compiler and writes
+  NAME.bcp (section "Building" below).  BYTEPHYS.md section 13.
 - **bcpasm**: the bcp assembler, physics/bcpasm/bcpasm.py: .bp
   assembly to a .bcp and a C++ header.  BYTEPHYS.md section 7.
 
@@ -26,13 +27,12 @@ srcs/.
     physics/
       README.md        this file
       BYTEPHYS.md      the manual (machine, assembly, xulam, results)
-      build.py         builds every phys (or the named ones)
       physics.cmake    the cross build's hook (srcs/cross/CMakeLists.txt)
-      xulam/xulam.py   .ulam -> .bp
-      bcpasm/          bcpasm.py (.bp -> .bcp + header), benchgen.py
-                       (writes the bench phys's .bp), hand/ (the old
-                       hand-written FB1/FB4, reference only, not built)
-      phys/NAME/       phys.cfg + sources, one directory per phys:
+      xulam/xulam.py   the compiler: .ulam (and .bp) -> NAME.bcp, header
+      bcpasm/          bcpasm.py (.bp -> .bcp + header; xulam runs it),
+                       benchgen.py (writes the bench phys's .bp), hand/
+                       (the old hand-written FB1/FB4, reference only)
+      phys/NAME/       build.args + sources, one directory per phys:
         bfb/           BFB1, BFB4 (types 7, 8); compiled into the EWP
         dreg/          DReg, Res (types 9, 10)
         tests/         test-only programs for bytephys_test
@@ -53,25 +53,46 @@ srcs/.
 
 ## Building
 
-`physics/build.py OUTDIR [--bcpdir DIR] [NAME...]` builds each phys
-into OUTDIR/gen/NAME/*.bp (assembly), OUTDIR/include/HEADER and
-BCPDIR/NAME.bcp (when its phys.cfg says bcp = yes; BCPDIR defaults to
-OUTDIR/bin).  It rewrites a file only when its contents change.
+xulam is a compiler like any other: sources on the command line,
+relative to the current directory, outputs into -o DIR (default `.`).
 
-- The cross build runs it (physics.cmake, target `physics`): outputs in
-  build_cross/physics/, .bcp files in build_cross/bin/ beside ewp.bin.
-  It reruns when a phys source, a tool or BytePhys.h changes; the EWP
-  gets the include directory and depends on it.
-- srcs/host/tools/tests/run_native_tests.sh runs it into its temporary
-  directory first (test `physics_build`), for bytephys_test.
-- `xulam.py --print F.ulam` and `bcpasm.py --list DIR` show one step.
+    xulam.py -o out --first-type 9 dreg.ulam res.ulam   # out/dreg.bcp
+    xulam.py -o out --name bfbdreg ../bfb ../dreg       # one phys from two
 
-phys.cfg is `key = value` lines (`#` comments): generator (xulam or
-benchgen), first_type (xulam: the first element type number), header,
-namespace (nested in MFM::BytePhys, or empty), bcp (yes or no).  To add
-a phys: a new directory with a phys.cfg and its .ulam files, a
-first_type clear of every other phys, and (if the host should draw it)
-its types in BytePhys::isBytecodeType and the host renderers.
+- A SOURCE is a .ulam file (compiled), a .bp file (assembled as is) or
+  a directory (its .ulam and .bp files).  The whole set is one phys:
+  elements are numbered from --first-type (default 7) in order of NAME,
+  so bfb + dreg gives BFB1 7, BFB4 8, DReg 9, Res 10.  A file given
+  twice, or two sources making one .bp, is an error.
+- Outputs: NAME.bcp (--name, default the first source's name;
+  --bcp-dir DIR puts it elsewhere, --no-bcp skips it) and, with
+  --header FILE, a C++ header (--namespace NS inside MFM::BytePhys).
+  -S DIR keeps the .bp assembly; --depfile FILE writes a make-style
+  dependency file (every file read); --outputs lists the output paths;
+  --print shows the generated assembly instead.  Options never
+  abbreviate.  `xulam.py --help` has them all.
+- @FILE reads more arguments from FILE: shell-like words, `#` comments.
+  Each in-tree phys keeps its arguments in phys/NAME/build.args, run
+  from that directory: `cd physics/phys/dreg && xulam.py @build.args -o
+  OUT`.  The bench phys's sources are generated: `benchgen.py GENDIR`,
+  then `xulam.py @build.args -o OUT GENDIR` in phys/bench.
+- The cross build runs it per phys (physics.cmake, target `physics`):
+  headers in build_cross/physics/include/, .bcp files in
+  build_cross/bin/ beside ewp.bin, the assembly in build_cross/physics/
+  gen/NAME/.  A phys rebuilds when a file in its directory, a tool or
+  BytePhys.h changes, or (CMake 3.20+, the depfile) anything else it
+  read; only that phys rebuilds.  The EWP gets the include directory and
+  depends on the target.
+- srcs/host/tools/tests/run_native_tests.sh builds the four in its
+  temporary directory first (test `physics_build`), for bytephys_test;
+  xulam_test checks the command itself.  `bcpasm.py --list DIR` lists
+  an image's code.
+
+To add an in-tree phys: a new directory with its .ulam files and a
+build.args (--name, --first-type clear of every other phys, --header,
+--namespace, or --no-bcp), a physics_phys(NAME) line in physics.cmake
+and a build_phys line in run_native_tests.sh, and (if the host should
+draw it) its types in BytePhys::isBytecodeType and the host renderers.
 
 ## Loading a phys at start
 

@@ -20,11 +20,11 @@ Where things live:
 |------|-------|
 | The machine (opcodes, fields, layouts, faults, interpreter) | srcs/shared/include/BytePhys.h |
 | How to add an opcode | section 4.1 |
-| The phys: sources + phys.cfg, one dir each (bfb, dreg, tests, bench) | physics/phys/NAME/ |
-| xulam compiler (.ulam -> .bp) | physics/xulam/xulam.py |
+| The phys: sources + build.args, one dir each (bfb, dreg, tests, bench) | physics/phys/NAME/ |
+| xulam compiler (sources -> NAME.bcp + C++ header; README.md "Building") | physics/xulam/xulam.py |
 | bcpasm assembler (.bp -> .bcp + C++ header), benchgen | physics/bcpasm/ |
 | The hand-written version 1 programs (reference, not built) | physics/bcpasm/hand/*.bp |
-| Builds every phys (CMake runs it; so do the native tests) | physics/build.py, physics/physics.cmake |
+| Builds the in-tree phys with xulam (CMake; the native tests likewise) | physics/physics.cmake |
 | Generated .bp, headers (BytePrograms.h, ...) and .bcp (NEVER committed) | build_cross/physics/, build_cross/bin/ |
 | Native twins of the programs | srcs/shared/include/NativeFB.h |
 | EWP glue (types 7, 8; timing marks) | srcs/cross/images/ewp/src/Physics.cpp |
@@ -278,7 +278,8 @@ Then:
    the list, if one can run in a loop without wrecking the window
    (`empty` and `new` have none).
 5. **Rebuild the phys**: the cross build does it (BytePhys.h is a
-   dependency of every phys); by hand, `physics/build.py OUTDIR`.  The
+   dependency of every phys); by hand, xulam.py @build.args in each
+   phys directory (README.md "Building").  The
    blob header records OP_COUNT, so every old .bcp is refused from now
    on (nothing generated is committed, so there is nothing stale to
    chase).
@@ -434,11 +435,12 @@ Syntax:
   (name the member through the element instead).
 
 Commands (from the repo root):
-- `physics/build.py OUTDIR [NAME...]`: build the phys (physics/README.md);
-  the cross build and run_native_tests.sh run it themselves.
+- `physics/xulam/xulam.py [options] SOURCE...`: build a phys
+  (physics/README.md "Building"); the cross build and
+  run_native_tests.sh run it for the in-tree phys themselves.
 - `physics/bcpasm/bcpasm.py --list DIR`: the image listing of the .bp
-  files in DIR (e.g. OUTDIR/gen/bfb), chunk by chunk, with offsets and
-  bytes.
+  files in DIR (e.g. build_cross/physics/gen/bfb, or xulam's -S DIR),
+  chunk by chunk, with offsets and bytes.
 
 After editing a phys: `srcs/host/tools/tests/run_native_tests.sh bytephys`
 (bytecode must still match native), then ./build_all.sh on the QB.
@@ -663,6 +665,17 @@ attack the second.
 
 ## 12. Change log
 
+- **xulam is a compiler command (2026-12-06, Liv):** physics/build.py
+  and the phys.cfg files are gone.  xulam.py takes .ulam, .bp and
+  directory sources on the command line (relative to the current
+  directory), -o DIR, --name, --first-type, --header, --namespace,
+  --no-bcp, --bcp-dir, -S, --depfile, --outputs, @FILE; each in-tree
+  phys keeps its arguments in phys/NAME/build.args.  physics.cmake
+  builds each phys on its own (a depfile on CMake 3.20+).  The blobs
+  and headers are byte for byte what build.py made (only the header's
+  comment line changed).  Test: xulam_test.py.  Next (Liv's
+  direction): a `xulam` command in the wheel, and physics/ as the home
+  of a xulam stdlib.
 - **Atom symbols and the appendix (2026-12-06, Liv's design):**
   BCP_VERSION 2: header word 52 (a reserved word before) points at a
   u32-per-type symbol table, checked by verifyBCP (BCP_BAD_SYMBOL);
@@ -932,13 +945,14 @@ xulam ("MFMx's ulam"; ulam-lite until 2026-11-28) is the language and
 `physics/xulam/xulam.py` its compiler.  A phys (physics/phys/NAME/,
 physics/README.md) is compiled as a whole: its *.ulam become GENERATED
 .bp files (one per quark, one per element, named after it in lower
-case) in the build directory, which bcpasm then assembles into the
-phys's .bcp and C++ header.  physics/build.py drives both; the cross
-build and the native tests run it.  The phys today: bfb (BFB1, BFB4;
-compiled into the EWP), tests (bytephys_test only) and dreg (DReg,
-Res; loaded with `physics dreg`).  Nothing generated is committed, so
-nothing can go stale; `xulam.py --print FILE.ulam` shows the assembly
-for one file.
+case), which bcpasm then assembles into the phys's .bcp and C++
+header.  xulam.py is the one command for both: sources on the command
+line like any compiler (physics/README.md "Building"); the cross build
+and the native tests run it with each phys's build.args.  The phys
+today: bfb (BFB1, BFB4; compiled into the EWP), tests (bytephys_test
+only) and dreg (DReg, Res; loaded with `physics dreg`).  Nothing
+generated is committed, so nothing can go stale; `xulam.py --print
+FILE.ulam` shows the assembly.
 
 The language is a small subset in ulam's spirit, grown as needed:
 
@@ -982,8 +996,8 @@ name`, so a 4-char element name is not taken for a symbol.
 **Type numbers:** as in culam, the compiler assigns them, which is why
 a whole physics compiles at once (every `is TYPE` and every table then
 agrees).  Elements are numbered from the phys's first type
-(first_type in its phys.cfg; 7 = `FIRST_TYPE`, above the native types
-0..6) in order of name: BFB1 is 7, BFB4 is 8; dreg starts at 9, so DReg
+(xulam's --first-type; 7 = `FIRST_TYPE`, above the native types 0..6)
+in order of name: BFB1 is 7, BFB4 is 8; dreg starts at 9, so DReg
 is 9 and Res 10 and no two phys share a number.  Adding an element can
 renumber the ones after it.  bcpasm turns the numbers into a table,
 inside the BCP blob (type -> entry function; `BP_FIRST_TYPE` /
@@ -1035,7 +1049,7 @@ recursion, narrow and Bool parameters, returns and locals, while /
 break / continue (inner loop only), `|| && !`, comparisons as values,
 shadowing, a local re-zeroed on every pass of a loop, `is`, site
 copies, and that short-circuited random draws are never drawn.
-physics/build.py builds every phys each time.
+run_native_tests.sh builds every in-tree phys each time.
 
 **Code quality:** close to hand-written.  The compiler tracks the
 operand stack depth through every instruction it emits, and:
