@@ -111,6 +111,18 @@ Rules:
 - Can go: when no run from before 2026-12-07 will be summarized again.
 - Tests: none automatic (the mock always prints the line now).
 
+### COMPAT(trouble-grep)  runs without TROUBLE records
+- Accepts: a run whose misc/ has no `TROUBLE what=open` record (every
+  run before 2026-12-07); runsum then greps the console for trouble
+  words (runsum.is_trouble) as it always did, and prints `trouble
+  lines: N` instead of `trouble records: N`.
+- Why: the trouble list now comes from TROUBLE records
+  (docs/MARKS.md sec 5); older runs wrote none.
+- Sites: runsum.console (the fallback after trouble_records),
+  runsum.is_trouble and TROUBLE/TROUBLE_CASED/NOT_TROUBLE.
+- Can go: when no run from before 2026-12-07 will be summarized again.
+- Tests: selftest `runsum` (is_trouble on settings/status/zhd lines).
+
 ## Not concessions, but decided-against paths still in the code
 
 Found 2026-12-06 (the selftest's default bolt API is now `fire`, the

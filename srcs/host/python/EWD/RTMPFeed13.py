@@ -341,6 +341,7 @@ class RTMPFeed:
                     raise
                 self.ewd.logkt(
                     self.key, f"BORKEN PIPE {e} AFTER {self.bytesWritten}")
+                self.pipeTrouble(e)
                 self.restartSubProc()
                 return
             t1 = time.monotonic()
@@ -535,7 +536,16 @@ class RTMPFeed:
             if e.errno != errno.EPIPE:
                 raise
             self.ewd.logkt(self.key,f"BORKEN PIPE {e} AFTER {self.bytesWritten}")
+            self.pipeTrouble(e)
             self.restartSubProc()
+
+    def pipeTrouble(self, e):
+        """A TROUBLE record for a broken ffmpeg pipe, if the owner keeps
+        them (Machine.trouble; docs/MARKS.md sec 5)."""
+        trouble = getattr(self.ewd, "trouble", None)
+        if trouble is not None:
+            trouble("pipe", f"ffmpeg pipe broken: {e}; restarting it",
+                    ("bytes", self.bytesWritten))
 
 
     @staticmethod

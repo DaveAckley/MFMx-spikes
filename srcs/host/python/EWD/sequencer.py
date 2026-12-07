@@ -353,6 +353,9 @@ class SuperCycle:
         self.active, self.late, self._late_at = None, False, self.clock()
         self.m.rec("CYCLE", "CYCLE", ("event", "frozen"), ("step", step),
                    ("scy", self.scy), ("why", reason))
+        self.m.trouble("frozen", f"cycle FROZEN at scy {self.scy}, "
+                       f"step {step}: {reason}",
+                       ("step", step), ("scy", self.scy))
         self.say(f"[cycle] FROZEN at scy {self.scy}, step {step}: {reason}\n"
                  "        nothing further will be fired; slowscans keep running.\n"
                  "        'cycle status' for detail; 'cycle retry' to re-fire once; 'cycle stop' to abandon")

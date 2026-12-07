@@ -97,6 +97,9 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         self.notch_hold_fn = None       # callback: pause the cycle (mfmxctl)
         self.frames_real = self.frames_idle = 0
         self.t0_ns = time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
+        # the first TROUBLE record says this run writes them, so runsum
+        # knows an empty list means no trouble (docs/MARKS.md sec 5)
+        self.trouble("open", "TROUBLE records are written in this run")
         self.timeouts = dict(DEFAULT_TIMEOUTS)
         self.diagnose = True                 # slowscan right after a bolt timeout
         self.dump_on_timeout = "chip"        # dumpl1 on a timeout: off|lamers|chip
@@ -118,7 +121,12 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
     # opens them in its mode; their text lines (KEY:text) go there too.
     # Every other key stays .txt.  (docs/MARKS.md sec 4)
     MARK_KEYS = frozenset(("SENSORS", "CLOCK", "BOLT", "CYCLE", "NUKE",
-                           "SEED", "LIVEAER", "FEEDSTAT", "NOTCH"))
+                           "SEED", "LIVEAER", "FEEDSTAT", "NOTCH",
+                           "TROUBLE"))
+
+    # what= of a TROUBLE record (`open` is the run's first, not trouble)
+    TROUBLE_WHATS = frozenset(("open", "timeout", "frozen", "desync",
+                               "pipe", "tick", "command"))
 
     def logpath(self, key):
         ext = ".mfmk" if key in self.MARK_KEYS else ".txt"
@@ -146,6 +154,19 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         (Records.record up=1).  Returns the line."""
         line = Records.record(kind, *fields, up=1)
         self.logrec(key, [line])
+        return line
+
+    def trouble(self, what, note, *fields):
+        """A TROUBLE record to misc/<prefix>-TROUBLE.mfmk, its FID:LINE
+        the CALLER's: runsum's trouble list.  The console line stays the
+        caller's job.  what: one of TROUBLE_WHATS; fields: (key, value)
+        pairs between what= and note=."""
+        if what not in self.TROUBLE_WHATS:
+            raise ValueError(f"TROUBLE what={what}: add it to TROUBLE_WHATS")
+        t = Records.num(self._run_secs(), "s", 1)
+        line = Records.record("TROUBLE", ("t", t),
+                              ("what", what), *fields, ("note", note), up=1)
+        self.logrec("TROUBLE", [line])
         return line
 
     def trace(self, *a):

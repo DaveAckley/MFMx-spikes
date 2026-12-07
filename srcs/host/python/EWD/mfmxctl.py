@@ -285,6 +285,7 @@ def main(argv=None):
                 layout=args.layout, link_wait=args.link_wait,
                 link_resets=args.link_resets,
                 link_linger=args.link_linger, physics=args.physics)
+    sh.on_trouble = m.trouble            # exceptions -> TROUBLE records
     m.clock_mock = args.mock             # `clock` drives arcclk --mock
     # busy at 'start' unless told otherwise (Liv 2026-12-06); the mock
     # scenarios stay idle unless they ask, so they need not build arcclk

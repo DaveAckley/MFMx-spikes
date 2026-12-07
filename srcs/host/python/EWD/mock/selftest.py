@@ -1406,6 +1406,22 @@ def scenario_runsum():
           and runsum.is_trouble("bolt #7 RUN_EVENTS(3) TIMEOUT 10.006s")
           and runsum.is_trouble("zhd: 140 report streams, 2 desynced"),
           "is_trouble")
+    # a command's exception reaches Shell.on_trouble (mfmxctl: a TROUBLE
+    # record); a refused or unknown command does not
+    from shell import Shell
+    sh = Shell(fd=os.open(os.devnull, os.O_RDONLY),
+               out=open(os.devnull, "w"))
+    told = []
+    sh.on_trouble = lambda what, note: told.append((what, note))
+
+    def boom(args):
+        raise RuntimeError("kaboom")
+    sh.command("boom", boom, "boom: raises", maxargs=0)
+    sh.dispatch("boom")
+    sh.dispatch("nosuchcommand")
+    sh.dispatch("boom extra")
+    check("runsum: a command's exception is trouble, a bad line is not",
+          told == [("command", "boom: RuntimeError: kaboom")], str(told))
     names = tarfile.open(m.group(2)).getnames()
     check("runsum: send-RUNDIR.tgz has the summary, console and misc logs",
           "runsum.txt" in names and "console.txt" in names
@@ -1413,6 +1429,10 @@ def scenario_runsum():
     text = open(m.group(1)).read()
     check("runsum: summary has consensus times and the command line",
           "NEW_LEADER" in text and "mfmxctl.py --mock" in text, text[:600])
+    check("runsum: a healthy run has no trouble records, no crash lines",
+          "trouble records: 0\n" in text
+          and "crash lines in the console: 0" in text,
+          text[text.find("== console highlights"):][:600])
     check("runsum: summary times itself, report gives the total",
           re.search(r"== runsum timing\nstarted \d{4}-\d\d-\d\d [0-9:]+.*"
                     r", took [0-9.]+ s \(tile logs [0-9.]+ s\)", text)
@@ -1510,6 +1530,16 @@ def scenario_records():
           and any(f.get("step") == "RUN_EVENTS" and "lamers" in f.get("why")
                   for f in ev(cyc, "frozen")),
           "\n".join(r.text for r in cyc[-6:]))
+    tr = recs("TROUBLE", "TROUBLE")
+    whats = [t.get("what") for t in tr]
+    check("records: TROUBLE open first, then the timeout and the freeze",
+          whats[:1] == ["open"] and "timeout" in whats and "frozen" in whats
+          and all(t.num("t", "s") >= 0 for t in tr),
+          "\n".join(t.text for t in tr))
+    check("records: runsum lists trouble from the records",
+          re.search(r"trouble records: \d+ \(frozen 1, timeout 1\)", text)
+          is not None and "crash lines in the console: 0" in text,
+          text[text.find("== console highlights"):][:900])
     nk = ev(recs("NUKE", "NUKE"), "shoot")
     check("records: NUKE shoot with its disc",
           len(nk) == 1 and nk[0].num("x") == 100 and nk[0].num("y") == 50
@@ -1531,7 +1561,7 @@ def scenario_records():
     # each names the file that decided to log (Machine.rec passes up=1),
     # never machine.py, where Machine.rec lives
     want = {"BOLT": {2}, "CYCLE": {3}, "NUKE": {3}, "SEED": {4},
-            "CLOCK": {5}, "LIVEAER": {6, 7}}
+            "CLOCK": {5}, "LIVEAER": {6, 7}, "TROUBLE": {1, 2, 3}}
     got = {kind: {r.fid for r in recs(kind, kind)} for kind in want}
     check("records: each names its producer's file, not Machine.rec",
           all(got[k] and got[k] <= want[k] for k in want), str(got))

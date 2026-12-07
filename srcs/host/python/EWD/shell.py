@@ -52,6 +52,9 @@ class Shell:
         self.maxargs = {}     # name -> the most arguments (None: any)
         self.aliases = {}     # name -> its aliases
         self.ticks = {}       # name -> Tick
+        # (what, note) -> None: told of a command's or tick's exception
+        # (mfmxctl: Machine.trouble, a TROUBLE record); None: nobody
+        self.on_trouble = None
         self.buf = b""
         self.eof = False
         self._stop = False
@@ -158,6 +161,8 @@ class Shell:
             except Exception as e:        # a bad tick must not kill the shell
                 t.errors += 1
                 self.say(f"[tick {t.name}] {type(e).__name__}: {e}")
+                self._trouble("tick", f"tick {t.name}: "
+                              f"{type(e).__name__}: {e}")
                 if t.errors >= self.MAX_TICK_ERRORS:
                     t.enabled = False
                     self.say(f"[tick {t.name}] disabled after {t.errors} consecutive errors")
@@ -349,9 +354,20 @@ class Shell:
         except Exception as e:             # keep the shell alive
             out = f"error: {type(e).__name__}: {e}"
             ok = False
+            self._trouble("command", f"{line}: {type(e).__name__}: {e}")
         if out:
             self.say(str(out))
         return ok
+
+    def _trouble(self, what, note):
+        """Tell on_trouble, if set; a failure there must not hide the
+        first one."""
+        if self.on_trouble is None:
+            return
+        try:
+            self.on_trouble(what, note)
+        except Exception as e:  # noqa: BLE001
+            self.say(f"(trouble record failed: {type(e).__name__}: {e})")
 
     def dispatch_capture(self, line):
         """dispatch(line), also returning the lines it said (a list)."""

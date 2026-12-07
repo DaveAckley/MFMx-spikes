@@ -24,6 +24,7 @@ to 200 columns) of the console and of all.mfmk, for a closer look at one
 thing without sending the whole file.  Standard library only.
 """
 import argparse
+import collections
 import os
 import re
 import sys
@@ -46,7 +47,8 @@ NOT_TROUBLE = re.compile(r"\b0 desynced")
 
 
 def is_trouble(line):
-    """A console line worth showing under 'trouble lines'."""
+    """A console line worth showing under 'trouble lines', for runs
+    made before TROUBLE records (COMPAT(trouble-grep))."""
     if line.startswith("{") or "CONSENSUS" in line or \
        "abort-on-error" in line:
         return False
@@ -378,7 +380,7 @@ def misc_counts(misc):
     return r
 
 
-def console(out):
+def console(out, misc):
     r = section("console highlights")
     for l in reversed(out):
         if l.startswith("zhd:"):
@@ -389,13 +391,46 @@ def console(out):
     for l in out:
         if l.startswith("seeded") or l.startswith("live AER final"):
             r.append(cut(l))
+    recs = list(Records.records(misc_lines(misc, "TROUBLE"), "TROUBLE"))
+    if any(t.get("what") == "open" for t in recs):
+        return r + trouble_records(recs, out)
+    # a run before TROUBLE records: grep the console
+    # (COMPAT(trouble-grep))
     bad = [l for l in out if is_trouble(l)]
     r.append(f"trouble lines: {len(bad)} (first 25, last 10)")
-    r.extend(cut(l.strip()) for l in bad[:25])
-    if len(bad) > 35:
+    return r + first_last(bad)
+
+
+# what no TROUBLE record can carry: the process dying, or another
+# program's output.  Capitals as written, so `error`, `failed` in
+# ordinary replies do not count.
+CRASH = re.compile(r"FATAL|Aborted|Traceback|Segmentation fault|"
+                   r"core dumped|Killed")
+
+
+def first_last(lines, first=25, last=10):
+    """The first `first` and last `last` of lines, cut, '...' between."""
+    r = [cut(l.strip()) for l in lines[:first]]
+    if len(lines) > first + last:
         r.append("...")
-    r.extend(cut(l.strip()) for l in bad[max(25, len(bad) - 10):])
+    r.extend(cut(l.strip()) for l in lines[max(first, len(lines) - last):])
     return r
+
+
+def trouble_records(recs, out):
+    """runsum's trouble list from the run's TROUBLE records (since
+    2026-12-07), and console lines of crashes no record can hold."""
+    bad = [t for t in recs if t.get("what") != "open"]
+    kinds = collections.Counter(t.get("what") for t in bad)
+    r = [f"trouble records: {len(bad)}"
+         + (" (" + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items()))
+            + ")" if bad else "")
+         + (" (first 25, last 10)" if bad else "")]
+    r += first_last([f"{t.get('t')} {t.get('what')}: {t.get('note')}"
+                     for t in bad])
+    crash = [l for l in out if not l.startswith("{") and CRASH.search(l)]
+    r.append(f"crash lines in the console: {len(crash)}")
+    return r + first_last(crash, 10, 5)
 
 
 def tail(out, n=40):
@@ -943,7 +978,7 @@ def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
                  hub_marks(tiles), host_aiclk(rundir),
                  physics_timing(tiles), cache_and_stack(tiles),
                  bench_timing(tiles),
-                 console(out), tail(out)):
+                 console(out, misc), tail(out)):
         lines.extend(part)
     if pat:
         lines.extend(grep(outpath, rundir, pat, mx))

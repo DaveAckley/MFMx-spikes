@@ -162,6 +162,24 @@ records and still reads the old `KEY:text` lines of runs made before
     NOTCHPOINTS corner edge center   (points per kind, at `notch on`)
     NOTCH     t [scy] kind x y quad side before fill outside px py
               [owner]   (fractions 0..1)
+    TROUBLE   t what [fields] note   (Machine.trouble; runsum's trouble
+              list, since 2026-12-07).  what= and its fields:
+              open (the run's first record: this run writes TROUBLE,
+                   so none after it means no trouble; not trouble)
+              timeout  seq cmd chips   (a bolt timed out; chips left
+                   tiles out)
+              frozen   step scy        (the cycle froze)
+              desync   hubs desynced   (hubs newly desynced; desynced
+                   = all now)
+              pipe     bytes           (ffmpeg's pipe broke; restarted)
+              tick     (a periodic tick raised)
+              command  (a command raised; a refused or unknown command
+                   line is not trouble)
+              A new kind of trouble: a new what= in
+              Machine.TROUBLE_WHATS, and a line here.  What no record
+              can hold (FATAL, Aborted, a Traceback, a crash of
+              another program) runsum still finds in the console
+              (runsum.CRASH: `crash lines in the console`).
 
 STAYS TEXT (nothing reads it but people): FFMPEG, KEYK, QB, PHYS,
 LINKTIME, ZHD, NUKE QUEUED and the nuke command's answers, FEEDSTAT

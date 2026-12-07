@@ -247,6 +247,11 @@ class BoltMixin:
                 self.rec("BOLT", "BOLT", ("event", "lamers"),
                          ("seq", b.seq), ("chip", f"bh{c}"),
                          ("onphase", o), ("tlbis", fmt_ints(l)))
+        if b.state == "timeout":
+            lamers = sum(1 for r in b.rows if r[3])
+            self.trouble("timeout", f"bolt {b.describe(now)}",
+                         ("seq", b.seq), ("cmd", b.cmd),
+                         ("chips", lamers))
         self.say(f"bolt {b.describe(now)}")
 
     def tick_bolts(self):

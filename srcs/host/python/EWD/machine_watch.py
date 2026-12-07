@@ -371,7 +371,13 @@ class WatchMixin:
             self.say(f"zhd check disabled: {e}")
             return
         if bad != getattr(self, "zhd_bad", ((), 0, 0)):
+            new = [t for t in bad[0]
+                   if t not in getattr(self, "zhd_bad", ((), 0, 0))[0]]
             self.zhd_bad = bad
+            if new:                          # hubs newly desynced
+                self.trouble("desync", f"report streams desynced: "
+                             f"{' '.join(new)}", ("hubs", len(new)),
+                             ("desynced", len(bad[0])))
             text = self.zhd_text()
             self.say(text)
             self.logkt("ZHD", f"{self._run_secs():.0f}s {text}")

@@ -11,6 +11,20 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  Trouble as records (TROUBLE in misc/mfmxctl-TROUBLE.mfmk)
+
+- The code that sees trouble says so: Machine.trouble writes a TROUBLE
+  record (what= timeout, frozen, desync, pipe, tick, command; MARKS.md
+  sec 5), so runsum no longer guesses from console words and a new
+  kind of failure is not silently missed.  The run's first record is
+  `what=open`, so an empty list means no trouble.
+- runsum: `trouble records: N (by kind)`, then `crash lines in the
+  console` for what no record can hold (FATAL, Aborted, Traceback ...).
+  Runs before it are grepped as before (COMPAT(trouble-grep)):
+  20261207-034724 still 0, 20261205-122746 still 11.
+- Selftest: `records` (open, timeout, frozen, runsum's list), `runsum`
+  (healthy run 0; a command's exception is trouble, a refused line not).
+
 ## 2026-12-07  runsum: no false 'trouble lines'
 
 - `timeout` matched in any case, so settings' `bolt timeout CMD SECS`
