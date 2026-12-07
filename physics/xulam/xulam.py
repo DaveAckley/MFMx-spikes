@@ -1237,6 +1237,11 @@ def parser():
                    help="where the outputs go (default .)")
     p.add_argument("--name", help=f"the phys's name: NAME{PHYS_EXT} (default: "
                    "the current directory's name)")
+    p.add_argument("--start", metavar="ELEMENT",
+                   help="the phys's start element: what a run of it seeds "
+                   "(mfmxctl's autoseed and seed) when mfmxctl's decay is "
+                   f"not set; an element name, into the {PHYS_EXT} file's "
+                   "appendix")
     p.add_argument("--first-type", type=int, default=FIRST_TYPE,
                    metavar="N", help="the first element's type number "
                    f"(default {FIRST_TYPE}); elements are numbered in "
@@ -1418,9 +1423,15 @@ def build(a, workdir):
             raise DriverError(f"two sources make {f}: {', '.join(paths)}")
     order = [bps[f][0] for f in sorted(bps)]
     text, blob = bcpasm.assemble_files(order, a.header or "", name,
-                                       a.namespace or None)
+                                       a.namespace or None, start=a.start)
     if blob is not None:
         check_blob(a, name, blob)
+        if not a.start and not a.no_phys:
+            # run 20261207-031627: test10 loaded, autoseed dropped native
+            # FB4, test10's elements never ran
+            warn(a, f"phys {name}: no --start ELEMENT, so a run of it "
+                 "seeds nothing until something does (mfmxctl's decay, "
+                 "or seed N TYPE)")
     outs = outputs(a, name)
     note = [f"phys {name}:"]
     if a.header:
@@ -1432,7 +1443,8 @@ def build(a, workdir):
         write(outs[-1], blob)
         size = int.from_bytes(blob[8:12], "little")
         note.append(f"{name}{PHYS_EXT} ({size} bytes + {len(blob) - size} "
-                    "of appendix)")
+                    "of appendix)"
+                    + (f", start {a.start}" if a.start else ""))
     if a.depfile:
         tools = [os.path.abspath(__file__), bcpasm.__file__, bcpasm.HDR]
         depfile(a.depfile, outs, ulams + given + tools + a.argfiles)
@@ -1453,7 +1465,8 @@ INIT_ELEMENT = """\
 // ew[0] is this atom's own site; ew[1]..ew[8] its eight neighbors
 // (1..4 the nearest), out to ew[40].  The language: physics/BYTEPHYS.md
 // section 13 in the MFMx tree.  Load the phys in mfmxctl with
-// `physics PATH/NAME.phys` before 'start'; then `seed 1 ME`.
+// `physics PATH/NAME.phys` before 'start'.  build.args names MyElement
+// the start element, so autoseed seeds it (and `seed 3` adds three).
 element MyElement [symbol=ME] {
   Void behave() {
     for (Unsigned sn = 1; sn <= 8; sn++) {
@@ -1496,7 +1509,9 @@ def init_args(a):
              "#   make   (or: xulam @build.args)",
              "# The phys is named after this directory, NAME.phys,"
              " unless --name says.",
-             f"--first-type {a.first_type}"]
+             f"--first-type {a.first_type}",
+             f"--start {a.start or 'MyElement'}"
+             "    # what a run seeds (mfmxctl), unless its decay is set"]
     if a.name:
         lines.append(f"--name {shlex.quote(a.name)}")
     lines += [".               # every .xulam and .bcpasm here",

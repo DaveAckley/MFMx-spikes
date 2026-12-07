@@ -912,13 +912,15 @@ def scenario_physics_cmd():
     # usage and all, was hard to read as a success); before boot too,
     # with no CONFIGLEN line and no "(not configured yet)"
     check("physics: a choice is one line: name, types, when, file",
-          "mfmx> phy dreg\nphysics: dreg (2 types from 9: DR Re), loaded "
+          "mfmx> phy dreg\nphysics: dreg (2 types from 9: DR Re; start DR), "
+          "loaded "
           "at 'start': " in out and "dreg.phys\nmfmx> phy\n" in out,
           out[:1800])
     rc, pre = run("physics bfbdreg\nphysics\nphysics nosuch\nphysics\n"
                   "quit\n")
     check("physics: before boot, plainly",
-          "physics: bfbdreg (4 types from 7: BF1 BF4 DR Re), loaded at "
+          "physics: bfbdreg (4 types from 7: BF1 BF4 DR Re; start DR), "
+          "loaded at "
           "'start': " in pre and "CONFIGLEN =" not in pre and
           "not configured" not in pre and
           "physics: bfbdreg (applied at next 'start')" in pre, pre[:1500])
@@ -940,7 +942,7 @@ def scenario_physics_cmd():
                   "quit\n")
     check("physics: bfbdreg loads and lists all four types",
           "physics: bfbdreg (images EWP) (loaded at 'start')" in out and
-          "     7  BF1  BFB1\n     8  BF4  BFB4\n     9  DR   DReg\n"
+          "     7  BF1  BFB1\n     8  BF4  BFB4\n     9  DR   DReg  (start)\n"
           "    10  Re   Res" in out and rc == 0, out[-1500:])
 
 
@@ -1002,6 +1004,39 @@ def scenario_defaults():
     check("defaults: it offers no other layout",
           "unknown layout 'seamtest'; the config has ['seam4']" in out,
           out[:1500])
+
+
+def scenario_start_element():
+    """A phys's start element (xulam --start; Liv 2026-12-07, after run
+    20261207-031627 seeded native FB4 with test10 loaded) stands in for
+    an unset decay: at 'start', for `seed` with no TYPE, in `decay`'s
+    report and in settings.  decay, when set, still wins."""
+    rc, out = run("physics dreg\ndecay\nsettings\nboot\nstart\nmock\n"
+                  "seed 2\nquit\n")
+    check("start element: physics shows it, decay says it will apply",
+          "physics: dreg (2 types from 9: DR Re; start DR), loaded" in out
+          and "start decay type: not set; at 'start': DR = 9, dreg's "
+          "start element" in out and
+          "# decay: not set; 'start' seeds DR = 9, dreg's start element"
+          in out, out[:2500])
+    check("start element: 'start' seeds it and says so; seed too",
+          "seeding type: DR = 9, dreg's start element" in out and
+          "decay=9" in out and "seeded 2/2 type 9" in out, out[-2500:])
+    rc, out = run("physics dreg\ndecay Re\nboot\nstart\nmock\nquit\n")
+    check("start element: a set decay still wins",
+          "seeding type: decay Re" in out and "decay=10" in out,
+          out[-2000:])
+    # no decay, no start element: nothing seeds (Liv 2026-12-07: no EWP
+    # default; the grid sits empty until a command seeds it)
+    rc, out = run("boot\nstart\nmock\nseed 2\nseed 2 7\nquit\n")
+    check("start element: neither: nothing autoseeds, said",
+          "seeding type: nothing: decay is not set and no phys is chosen, "
+          "so nothing autoseeds" in out and "decay=None" in out,
+          out[-2000:])
+    check("start element: neither: seed needs a TYPE",
+          "seed: no TYPE given, and decay is not set and no phys is "
+          "chosen: give one (seed N TYPE)" in out and
+          "seeded 2/2 type 7" in out, out[-2000:])
 
 
 def scenario_settings():

@@ -6,6 +6,7 @@
 # xulam arguments, read from this directory (physics/README.md).
 --name bfbdreg
 --first-type 7
+--start DReg    # what a run seeds unless decay says
 ../bfb
 ../dreg
 aging.xulam     # quark Aging, from the xulam stdlib (physics/stdlib)

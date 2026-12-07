@@ -113,11 +113,15 @@ class BootMixin:
                 raise ValueError(f"seedchips: chip {c} is not in the layout's bhchips {chips}")
         os.environ["MFMX_AUTOSEED_CHIPS"] = ",".join(str(c) for c in sc)
 
-    def _apply_autoseed(self):
+    def _apply_autoseed(self, nothing=False):
         """mfmxctl 'autoseed': off = no chip autoseeds (an empty
         MFMX_AUTOSEED_CHIPS lists no chip), on = every chip does, layout =
-        the layout's seedchips.  CodeManager reads it at deploy ('start')."""
-        env = {"off": "", "on": None}.get(self.autoseed, self.layout_seed_env)
+        the layout's seedchips.  CodeManager reads it at deploy ('start').
+        nothing: there is no type to seed (no decay, no start element), so
+        no chip autoseeds whatever autoseed says (Liv 2026-12-07: no more
+        EWP default; the grid sits empty until a command seeds it)."""
+        env = "" if nothing else \
+            {"off": "", "on": None}.get(self.autoseed, self.layout_seed_env)
         if env is None:
             os.environ.pop("MFMX_AUTOSEED_CHIPS", None)
         else:
@@ -194,6 +198,28 @@ class BootMixin:
             raise ValueError(f"type {word!r}: no file {path} to look it up "
                              "in; give a number")
         return bcpfile.type_number(path, word)
+
+    def seeding_type(self):
+        """What a run seeds (autoseed, and seed with no TYPE): -> (type
+        number or None, why).  `decay` if set; else the chosen phys's
+        start element (xulam --start, in its .phys appendix; Liv
+        2026-12-07, after run 20261207-031627 seeded native FB4 with
+        test10 loaded); else None: nothing seeds (no EWP default, Liv
+        2026-12-07: the grid sits empty until a command seeds it)."""
+        if self.decay is not None:
+            return self.atom_type(self.decay), f"decay {self.decay}"
+        if self.physics:
+            import bcpfile
+            path = self.find_physics(self.physics)
+            st = bcpfile.start_type(path) if os.path.isfile(path) else None
+            if st:
+                return st[0], (f"{st[1]} = {st[0]}, {self.physics}'s start "
+                               "element")
+            return None, (f"nothing: {self.physics} names no start element "
+                          "and decay is not set, so nothing autoseeds; "
+                          "`seed N TYPE` puts atoms in")
+        return None, ("nothing: decay is not set and no phys is chosen, so "
+                      "nothing autoseeds; `seed N TYPE` puts atoms in")
 
     def physics_report(self):
         imgs = getattr(self, "physics_images", None)
@@ -381,10 +407,14 @@ class BootMixin:
         if self.seams:
             out.append(self._declare_seams())
         self.events_running = self.events      # what the hubs now do (AER label)
-        self._apply_autoseed()
+        # a decay given by symbol or name means it in the phys loaded now;
+        # with none, the phys's start element; with neither, nothing
+        # autoseeds.  Said either way, so the console (and runsum)
+        # records what the run seeds
+        decay, why = self.seeding_type()
+        self._apply_autoseed(nothing=decay is None)
         out += self._apply_physics()
-        # a decay given by symbol or name means it in the phys loaded now
-        decay = None if self.decay is None else self.atom_type(self.decay)
+        out.append(f"seeding type: {why}")
         for bh in self.bhs:
             if decay is not None:
                 bh.setStartDecayType(decay)

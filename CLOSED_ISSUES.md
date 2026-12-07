@@ -11,6 +11,25 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  A phys's start element; no EWP default seeding
+
+- Run 20261207-031627: test10 loaded, decay not set, so autoseed
+  dropped the EWP's default (native FB4) and test10 never ran.
+- Liv: a build.args way to declare the start element, falling through
+  to decay in mfmxctl.  `xulam --start ELEMENT` writes `start N
+  name=NAME` into the .phys appendix (bcpfile.start_type); an unknown
+  name is an error; a .phys without one gets a warning.  In mfmxctl
+  Machine.seeding_type: decay if set, else the chosen phys's start
+  element.  'start' prints `seeding type: ...` (runsum shows it;
+  COMPAT(no-seeding-line) for older consoles); `physics` shows
+  `; start DR`, `elements` marks `(start)`, `decay` and `settings` say
+  what will apply, `seed` with no TYPE uses it.  bfb: BFB1, dreg and
+  bfbdreg: DReg, --init's template: MyElement.
+- Liv: no more EWP default.  With neither decay nor a start element
+  nothing autoseeds (the deploy gets an empty autoseed chip list) and
+  `seed` needs a TYPE; the grid sits empty until a command seeds it.
+- xulam_test 56, native 30/30, selftest 58/58 (new: start_element).
+
 ## 2026-12-07  xulam: ew[i].isAccessible(), as in ulam; Empty reserved
 
 - Liv: in ulam it is `is TYPENAME`, and accessibility is the method

@@ -132,6 +132,18 @@ read any with `git show pre-cleanup:PATH`.
 
 ## Design explorations and ideas
 
+### Rename mfmxctl to mfmx (2026-12-07, IDEA, Liv: "at some point")
+
+- The command `mfmx` (the prompt is already `mfmx> `).  What it
+  touches: the wheel's [project.scripts] entry and ctl.py.in's
+  launcher; EWD/mfmxctl.py itself (and its --log-prefix default, the
+  misc/mfmxctl-KEY.mfmk log names runsum and ptrace read: old runs
+  would need a COMPAT entry, or keep the log prefix); the docs
+  (HANDOFF, CLAUDE.md, README, experiment.cmd's comments).  No clash
+  with the Python package `mfmx` (a console script is a file in bin/,
+  the package a directory in site-packages).  Keep `mfmxctl` as a
+  second entry for a while only if Liv wants it (a COMPAT entry).
+
 ### mfmxctl: a session.cmd of usual settings (2026-12-07, DEFERRED by Liv)
 
 - Liv: "a good idea for eventually".  A short config/session.cmd with

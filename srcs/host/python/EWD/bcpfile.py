@@ -15,6 +15,7 @@ HEADER = 64
 NO_FUNC = 0xffff
 APPENDIX_HEAD = re.compile(r"BCP-APPENDIX 1 checksum=(0x[0-9a-fA-F]+)$")
 APPENDIX_TYPE = re.compile(r"type (\d+) (.*)$")
+APPENDIX_START = re.compile(r"start (\d+) name=(\S+)$")   # xulam --start
 KEYVAL = re.compile(r'(\w+)=("(?:[^"\\]|\\.)*"|\S+)')
 
 
@@ -47,7 +48,8 @@ def read(path):
     otf = rd32(b, 48)
     osym = rd32(b, 52) if version >= 2 else 0
     out = {"path": path, "size": size, "version": version,
-           "checksum": rd32(b, 12), "first": first, "types": [], "note": ""}
+           "checksum": rd32(b, 12), "first": first, "types": [], "note": "",
+           "start": None}             # the start element's type (--start)
     for i in range(ntypes):
         f = rd16(b, otf + 2 * i)
         out["types"].append({
@@ -76,6 +78,10 @@ def _appendix(text, out):
         return
     by_type = {t["type"]: t for t in out["types"]}
     for line in lines[1:]:
+        sm = APPENDIX_START.match(line)
+        if sm and int(sm.group(1)) in by_type:
+            out["start"] = int(sm.group(1))
+            continue
         tm = APPENDIX_TYPE.match(line)
         if not tm or int(tm.group(1)) not in by_type:
             continue
@@ -108,9 +114,21 @@ def summary(path):
     its symbol, else its element name)."""
     p = read(path)
     ts = p["types"]
-    words = " ".join(t["symbol"] or t["name"] or str(t["type"]) for t in ts)
+    word = lambda t: t["symbol"] or t["name"] or str(t["type"])
+    words = " ".join(word(t) for t in ts)
+    start = [word(t) for t in ts if t["type"] == p["start"]]
     return (f"{len(ts)} type{'' if len(ts) == 1 else 's'} from "
-            f"{p['first']}" + (f": {words}" if words else ""))
+            f"{p['first']}" + (f": {words}" if words else "")
+            + (f"; start {start[0]}" if start else ""))
+
+
+def start_type(path):
+    """The phys's start element (xulam --start) as (type, name), or None."""
+    p = read(path)
+    for t in p["types"]:
+        if t["type"] == p["start"]:
+            return t["type"], t["symbol"] or t["name"]
+    return None
 
 
 def elements_report(path):
@@ -130,5 +148,7 @@ def elements_report(path):
             line += f"  color={t['color']}"
         if t["doc"]:
             line += f"  doc={json.dumps(t['doc'])}"
+        if t["type"] == p["start"]:
+            line += "  (start)"
         out.append(line.rstrip())
     return "\n".join(out)

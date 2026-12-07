@@ -99,7 +99,13 @@ def head_info(out, cmdline=None, elapsed=None):
         if l.startswith("mfmx> #"):     # the script's first comment: its name
             r.append("script: " + cut(l[len("mfmx> #"):].strip(), 160))
             break
-    if not any(re.match(r"mfmx> decay ", l) for l in out):
+    # 'start' says what it seeds since 2026-12-07 (decay, or the phys's
+    # start element, or the EWP's default); before that, only `decay`
+    seeding = [l.strip() for l in out if l.startswith("seeding type: ")]
+    if seeding:
+        r.append(seeding[-1])
+    elif not any(re.match(r"mfmx> decay ", l) for l in out):
+        # COMPAT(no-seeding-line): a console from before 2026-12-07
         r.append("decay: NOT SET (the default autoseed type applies, not 4)")
     return r
 

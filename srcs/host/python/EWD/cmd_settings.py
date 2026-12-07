@@ -35,8 +35,14 @@ def settings_lines(ctx):
 
     out.append("# applied at 'start' (refused after it):")
     out.append(f"physics {m.physics}" if m.physics else "physics none")
-    out.append(f"decay {m.decay}" if m.decay is not None else
-               "# decay: none set (the EWP's own start type)")
+    if m.decay is not None:
+        out.append(f"decay {m.decay}")
+    else:
+        try:
+            why = m.seeding_type()[1]
+        except (OSError, ValueError) as e:
+            why = str(e)
+        out.append(f"# decay: not set; 'start' seeds {why}")
     out.append(f"autoseed {m.autoseed}")
     out.append(f"events {m.events}")
     out.append(f"elide {'on' if m.elide else 'off'}")

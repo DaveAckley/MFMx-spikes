@@ -47,7 +47,13 @@ def c_decay(ctx, a):
             return f"decay: {e}\n{DECAY_USAGE}"
         m.decay = a[0]
     t = m.decay
-    if t is not None and not str(t).isdigit():
+    if t is None:                       # what 'start' will seed instead
+        try:
+            return (f"start decay type: not set; at 'start': "
+                    f"{m.seeding_type()[1]}")
+        except (OSError, ValueError) as e:
+            return f"start decay type: not set ({e})"
+    if not str(t).isdigit():
         try:
             t = f"{t} = {m.atom_type(t)} in {m.physics or COMPILED_IN_PHYS}"
         except (OSError, ValueError) as e:
@@ -335,7 +341,8 @@ def c_seed(ctx, a):
     m = ctx.m
     m.need_booted()
     # TYPE (a number, or a symbol or element name of the phys: atom_type)
-    # defaults to the 'decay' start type (FB1 = 4 if never set)
+    # defaults to the 'decay' start type, else the chosen phys's start
+    # element (seeding_type); with neither, it must be given
     where = None                        # None: anywhere; else [(x, y)]
     if a and a[0][:1].isalpha():
         sub = kw(a[0], ("at", "hub"), "seed option")
@@ -364,8 +371,13 @@ def c_seed(ctx, a):
     if not 1 <= n <= 1000:
         return "seed count must be 1..1000"
     try:
-        t = m.atom_type(a[1] if len(a) > 1 else
-                        4 if m.decay is None else m.decay)
+        if len(a) > 1:
+            t = m.atom_type(a[1])
+        else:                           # decay, else the phys's start
+            t, why = m.seeding_type()   # element; else ask (no default)
+            if t is None:
+                return ("seed: no TYPE given, and " + why.split(": ", 1)[1]
+                        .split(", so")[0] + ": give one (seed N TYPE)")
     except (OSError, ValueError) as e:
         return f"seed: {e}"
     if not 0 < t < 511:

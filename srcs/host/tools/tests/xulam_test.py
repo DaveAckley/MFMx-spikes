@@ -67,8 +67,8 @@ def main():
         # the same files named one by one, relative to another directory;
         # the name defaults to the current directory's (Liv 2026-12-07)
         out2 = os.path.join(tmp, "b")
-        rc, text = xulam(PHYS, "--first-type", "9", "-o", out2,
-                         "dreg/dreg.xulam", "dreg/res.xulam")
+        rc, text = xulam(PHYS, "--first-type", "9", "--start", "DReg",
+                         "-o", out2, "dreg/dreg.xulam", "dreg/res.xulam")
         check(rc == 0 and "phys phys: phys.phys" in text and
               read(os.path.join(out2, "phys.phys")) == ref,
               f"files relative to the cwd, named after it: {text}")
@@ -88,7 +88,8 @@ def main():
         check(sorted(os.listdir(gen)) == ["dreg.bcpasm", "res.bcpasm"],
               f"-S keeps .bcpasm files: {os.listdir(gen)}")
         out3 = os.path.join(tmp, "c")
-        rc, text = xulam(tmp, "-o", out3, "--name", "dreg", "gen")
+        rc, text = xulam(tmp, "-o", out3, "--name", "dreg", "--start",
+                         "DReg", "gen")
         check(rc == 0 and read(os.path.join(out3, "dreg.phys")) == ref,
               f".bcpasm sources assemble to the same blob: {text}")
 
@@ -184,8 +185,8 @@ def main():
                 out_f.write(read(os.path.join(dreg, f), "r"))
         dep = os.path.join(tmp, "inst.d")
         r = subprocess.run([sys.executable, "-I", launcher, "--first-type",
-                            "9", "--depfile", dep, "dreg.xulam",
-                            "res.xulam"],
+                            "9", "--start", "DReg", "--depfile", dep,
+                            "dreg.xulam", "res.xulam"],
                            cwd=work, capture_output=True, text=True)
         check(r.returncode == 0 and
               read(os.path.join(work, "elsewhere.phys")) == ref and
@@ -286,6 +287,33 @@ def main():
         rc, text = xulam(tmp, "-o", out, "bad.xulam")
         check(rc == 1 and text.startswith("xulam: bad.xulam:"),
               f"a compile error: {text}")
+        # the start element (Liv 2026-12-07, after run 20261207-031627):
+        # --start NAME into the appendix; bcpfile reads it; an unknown
+        # name is an error; a .phys without one gets a warning
+        st = os.path.join(tmp, "start")
+        rc, text = xulam(dreg, "@build.args", "-o", st)
+        check(rc == 0 and ", start DReg" in text and "warning" not in text
+              and bcpfile.start_type(os.path.join(st, "dreg.phys")) ==
+              (9, "DR") and
+              b"\nstart 9 name=DReg\n" in read(os.path.join(st, "dreg.phys")),
+              f"--start DReg: {text}")
+        check("     9  DR   DReg  (start)" in
+              bcpfile.elements_report(os.path.join(st, "dreg.phys")) and
+              bcpfile.summary(os.path.join(st, "dreg.phys")).endswith(
+                  "; start DR"), "elements and summary show the start")
+        rc, text = xulam(dreg, "@build.args", "--start", "Nope", "-o", st)
+        check(rc == 1 and "--start Nope: no such element in phys dreg "
+              "(it has DReg, Res)" in text, f"--start unknown: {text}")
+        rc, text = xulam(dreg, "--name", "nostart", "--first-type", "9",
+                         "-o", st, ".")
+        check(rc == 0 and "warning: phys nostart: no --start ELEMENT" in text
+              and bcpfile.start_type(os.path.join(st, "nostart.phys")) is
+              None, f"no --start warns: {text}")
+        rc, text = xulam(os.path.join(PHYS, "tests"), "@build.args",
+                         "-o", st)
+        check(rc == 0 and "warning" not in text,
+              f"--no-phys needs no start: {text}")
+
         # as in ulam (Liv 2026-12-07): a site off the edge is
         # !ew[i].isAccessible(), not a type; Empty is built in; so an
         # element may be called Inaccessible but not Empty

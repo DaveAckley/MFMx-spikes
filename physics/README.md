@@ -80,8 +80,21 @@ itself), a Makefile (`make` rebuilds when a source, build.args or any
 file the last build read changes, via --depfile; `make clean`) and a
 .gitignore (left alone if there is one).  It refuses, writing nothing,
 in a directory that already has build.args, a Makefile, or any .xulam,
-.bcpasm or .phys file.  Then `physics PATH/blinky.phys` in mfmxctl,
-and `seed 1 ME` after 'start'.
+.bcpasm or .phys file.  Then `physics PATH/blinky.phys` in mfmxctl
+before 'start': its build.args names MyElement the start element, so
+autoseed seeds it.
+
+- **The start element** (`--start ELEMENT`, in build.args): what a run
+  of the phys seeds, autoseed and a `seed` with no TYPE, when mfmxctl's
+  `decay` is not set.  It rides in the .phys file's appendix (`start
+  N name=NAME`); `physics NAME` shows it (`...; start DR`), `elements`
+  marks it `(start)`, and 'start' says what it seeds (`seeding type:
+  DR = 9, dreg's start element`, or `decay DR`).  With neither decay
+  nor a start element nothing autoseeds and `seed` needs a TYPE: the
+  grid sits empty until a command seeds it (Liv 2026-12-07; there is
+  no EWP default any more, which in run 20261207-031627 filled the grid
+  with native FB4 while test10 sat unused).  So xulam warns about a
+  phys without --start.  bfb: BFB1, dreg and bfbdreg: DReg.
 
     cd dreg; xulam --first-type 9 .                    # ./dreg.phys
     xulam -o out --name bfbdreg ../bfb ../dreg aging.xulam

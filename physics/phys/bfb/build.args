@@ -5,6 +5,7 @@
 #   cd physics/phys/bfb && xulam.py @build.args -o OUTDIR
 --name bfb
 --first-type 7
+--start BFB1    # what a run seeds unless decay says (experiments: decay 7)
 --header BytePrograms.h
 .
 aging.xulam     # quark Aging, from the xulam stdlib (physics/stdlib)

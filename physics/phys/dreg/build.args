@@ -4,6 +4,7 @@
 # xulam arguments, read from this directory (physics/README.md).
 --name dreg
 --first-type 9
+--start DReg    # what a run seeds unless decay says
 --header ByteDReg.h
 --namespace DReg
 .

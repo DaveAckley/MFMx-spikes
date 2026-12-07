@@ -20,7 +20,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   test10.bcp; after the 2026-12-07 renames (aging.xulam) it made
   test10 again, and now makes test10.phys.  New (2026-12-07): `mkdir
   blinky && cd blinky && xulam --init && make`, then a run with
-  `physics PATH/blinky.phys` and `seed 1 ME`: MyElement has only been
+  `physics PATH/blinky.phys` (its start element MyElement autoseeds;
+  'start' says `seeding type: ME = 7, blinky's start element`; runsum
+  `.bv` LOADED 1): MyElement has only been
   compiled and read, never run (expect sparse blinking).  Still to see: a run with `physics bfbdreg` (BFB1, BFB4,
   DReg, Res together), and the new `mfmxctl` command (2026-12-07,
   srcs/host/python/ctl.py.in; selftest installed_command only

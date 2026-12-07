@@ -101,6 +101,16 @@ Rules:
   (the QB's included); then GENERATED matches .bcpasm only.
 - Tests: xulam_test ("benchgen clears stale files").
 
+### COMPAT(no-seeding-line)  consoles without 'start's seeding line
+- Accepts: a console.txt whose 'start' did not print `seeding type:
+  ...` (every run before 2026-12-07); runsum then infers "decay: NOT
+  SET" from the absence of a `decay` command, as it always did.
+- Why: 'start' says what it seeds since the phys start element
+  (xulam --start) can stand in for decay; older runs never said.
+- Sites: runsum.head_info (the `elif` after `seeding`).
+- Can go: when no run from before 2026-12-07 will be summarized again.
+- Tests: none automatic (the mock always prints the line now).
+
 ## Not concessions, but decided-against paths still in the code
 
 Found 2026-12-06 (the selftest's default bolt API is now `fire`, the

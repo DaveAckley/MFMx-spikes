@@ -42,8 +42,11 @@ A declaration ends at the first line that is not a member or meta line.
 
 The .phys FILE is the blob, then an APPENDIX the host strips (BytePhys.h
 'APPENDIX'): text lines, the first `BCP-APPENDIX 1 checksum=0x...` (the
-blob's), then one per element type, `type N name=NAME` and its meta
-keys as key=value (doc as a "quoted" string).
+blob's), then, if the phys has a start element (xulam --start NAME:
+what a run seeds when mfmxctl's decay is not set), `start N
+name=NAME`, then one per element type, `type N name=NAME` and its meta
+keys as key=value (doc as a "quoted" string).  A reader skips lines it
+does not know.
 
 Frames and calls:
 
@@ -689,10 +692,14 @@ def pack_bcp(code, cstarts, fchunks, refs, ats, first, tfunc, opcount,
     return bytes(blob)
 
 
-def appendix(blob, decls):
-    """The text after the blob in a .phys file (see the module doc)."""
+def appendix(blob, decls, start=None):
+    """The text after the blob in a .phys file (see the module doc).
+    start: the phys's start element (xulam --start), the type a run
+    seeds when mfmxctl's decay is not set: a `start N name=NAME` line."""
     csum = int.from_bytes(blob[12:16], "little")
     out = [f"BCP-APPENDIX 1 checksum=0x{csum:08x}"]
+    if start is not None:
+        out.append(f"start {decls.elements[start][0]} name={start}")
     for name, (t, _) in sorted(decls.elements.items(),
                                key=lambda e: e[1][0]):
         meta = decls.meta[name]
@@ -702,7 +709,7 @@ def appendix(blob, decls):
     return ("\n".join(out) + "\n").encode("ascii")
 
 
-def render(progs, decls, header, phys, inner=None, image=None):
+def render(progs, decls, header, phys, inner=None, image=None, start=None):
     """progs: [(name, entry function)]; image: assemble_image's (code,
     chunk starts, functions, listing) or None; header: the output file
     name; phys: the phys it comes from; inner: a namespace nested in
@@ -792,7 +799,7 @@ def render(progs, decls, header, phys, inner=None, image=None):
         out.append("  }")
     out += ["  }", "}", ""]
     if blob is not None:
-        blob += appendix(blob, decls)
+        blob += appendix(blob, decls, start)
     return "\n".join(out), blob
 
 
@@ -808,12 +815,18 @@ def assemble(srcdir, header, phys, inner=None, listing=False):
     return assemble_files(sources(srcdir), header, phys, inner, listing)
 
 
-def assemble_files(paths, header, phys, inner=None, listing=False):
+def assemble_files(paths, header, phys, inner=None, listing=False,
+                   start=None):
     """Assemble the .bcpasm files paths, in that order.  -> (header text, blob
     or None); with listing, the image tuple (or None if there is no
-    code)."""
+    code).  start: the start element's name (xulam --start), into the
+    appendix; it must be one of the phys's elements."""
     ops, fields = load_tables()
     decls, rest = load_decls(paths)
+    if start is not None and start not in decls.elements:
+        have = ", ".join(sorted(decls.elements)) or "no elements"
+        raise SystemExit(f"--start {start}: no such element in phys {phys} "
+                         f"(it has {have})")
     files = [(p, l) for p, l in rest.items() if l]
     image = None
     progs = []
@@ -824,7 +837,7 @@ def assemble_files(paths, header, phys, inner=None, listing=False):
         progs = list(entries.items())
     if listing:
         return image
-    return render(progs, decls, header, phys, inner, image)
+    return render(progs, decls, header, phys, inner, image, start)
 
 
 def main(argv):
