@@ -7,6 +7,8 @@ import time
 
 from machine_util import CACHE_POLICIES, DEFAULT_E1IMAGE, parse_ethseams
 
+COMPILED_IN_PHYS = "bfb"       # the phys built into the EWP (BytePrograms.h)
+
 
 class BootMixin:
     """Machine methods: boot and lifecycle."""
@@ -173,6 +175,21 @@ class BootMixin:
             out.append(img.describePhysics())
             self.logkt("PHYS", out[-1])
         return out
+
+    def atom_type(self, word):
+        """A type as given to decay or seed -> its number: digits as they
+        are, else a symbol or element name of the chosen phys (or of the
+        compiled-in one, as its .bcp from the same build), looked up now:
+        bcpfile.type_number.  ValueError if there is no such type."""
+        word = str(word)
+        if word.isdigit():
+            return int(word)
+        import bcpfile
+        path = self.find_physics(self.physics or COMPILED_IN_PHYS)
+        if not os.path.isfile(path):
+            raise ValueError(f"type {word!r}: no file {path} to look it up "
+                             "in; give a number")
+        return bcpfile.type_number(path, word)
 
     def physics_report(self):
         imgs = getattr(self, "physics_images", None)
@@ -361,9 +378,11 @@ class BootMixin:
         self.events_running = self.events      # what the hubs now do (AER label)
         self._apply_autoseed()
         out += self._apply_physics()
+        # a decay given by symbol or name means it in the phys loaded now
+        decay = None if self.decay is None else self.atom_type(self.decay)
         for bh in self.bhs:
-            if self.decay is not None:
-                bh.setStartDecayType(int(self.decay))
+            if decay is not None:
+                bh.setStartDecayType(decay)
             if hasattr(bh, "setCachePolicy"):
                 bh.setCachePolicy(CACHE_POLICIES.index(self.policy))
             if hasattr(bh, "setEveryEvent"):

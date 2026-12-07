@@ -9,6 +9,7 @@ from functools import partial
 
 import bcpfile
 from cmdutil import kw
+from machine_boot import COMPILED_IN_PHYS
 from machine_util import EW_TILE_RADIUS
 
 
@@ -33,10 +34,29 @@ def c_step(ctx, a):
 
 
 def c_decay(ctx, a):
+    """decay [TYPE]: a number, or a symbol or element name of the phys
+    (looked up now to check it, and again at 'start' in the phys loaded
+    then)."""
     m = ctx.m
+    if len(a) > 1:
+        return DECAY_USAGE
     if a:
-        m.decay = int(a[0])
-    return f"start decay type: {m.decay} (applied at next 'start')"
+        try:
+            m.atom_type(a[0])
+        except (OSError, ValueError) as e:
+            return f"decay: {e}\n{DECAY_USAGE}"
+        m.decay = a[0]
+    t = m.decay
+    if t is not None and not str(t).isdigit():
+        try:
+            t = f"{t} = {m.atom_type(t)} in {m.physics or COMPILED_IN_PHYS}"
+        except (OSError, ValueError) as e:
+            t = f"{t} ({e})"
+    return f"start decay type: {t} (applied at next 'start')"
+
+
+DECAY_USAGE = ("usage: decay [TYPE]  (TYPE: a number, or a symbol or "
+               "element name of the phys, as 'physics types' lists them)")
 
 
 def c_autoseed(ctx, a):
@@ -51,7 +71,6 @@ def c_autoseed(ctx, a):
             "the autoseed type is 'decay')")
 
 
-COMPILED_IN_PHYS = "bfb"       # the phys built into the EWP (BytePrograms.h)
 PHYSICS_KEYS = ("types", "none")
 PHYSICS_USAGE = ("usage: physics NAME|PATH|none (before 'start'); "
                  "physics types [NAME|PATH] (any time)")
@@ -296,21 +315,22 @@ def _seed_hub_sites(m, tag, n):
 def c_seed(ctx, a):
     m = ctx.m
     m.need_booted()
-    # TYPE defaults to the 'decay' start type (FB1 = 4 if never set)
-    dflt = 4 if m.decay is None else int(m.decay)
+    # TYPE (a number, or a symbol or element name of the phys: atom_type)
+    # defaults to the 'decay' start type (FB1 = 4 if never set)
     where = None                        # None: anywhere; else [(x, y)]
     if a and a[0][:1].isalpha():
         sub = kw(a[0], ("at", "hub"), "seed option")
         rest = a[1:]
         try:
             if sub == "at":
-                if not 2 <= len(rest) <= 3 or not all(w.isdigit() for w in rest):
+                if not 2 <= len(rest) <= 3 or \
+                   not all(w.isdigit() for w in rest[:2]):
                     return SEED_USAGE
                 where = [(int(rest[0]), int(rest[1]))]
                 a = ["1"] + rest[2:]
             else:
                 if not 1 <= len(rest) <= 3 or \
-                   not all(w.isdigit() for w in rest[1:]):
+                   not all(w.isdigit() for w in rest[1:2]):
                     return SEED_USAGE
                 a = rest[1:]
                 n = int(a[0]) if a else 1
@@ -319,12 +339,16 @@ def c_seed(ctx, a):
                 where = _seed_hub_sites(m, rest[0], n)
         except ValueError as e:
             return f"seed {sub}: {e}"
-    if len(a) > 2 or not all(w.isdigit() for w in a):
+    if len(a) > 2 or not all(w.isdigit() for w in a[:1]):
         return SEED_USAGE
     n = int(a[0]) if a else 1
     if not 1 <= n <= 1000:
         return "seed count must be 1..1000"
-    t = int(a[1]) if len(a) > 1 else dflt
+    try:
+        t = m.atom_type(a[1] if len(a) > 1 else
+                        4 if m.decay is None else m.decay)
+    except (OSError, ValueError) as e:
+        return f"seed: {e}"
     if not 0 < t < 511:
         return "seed type must be 1..510"
     res = []
@@ -356,7 +380,8 @@ def register(ctx):
     sh.command("step", partial(c_step, ctx),
         "step [NAME|N]: show chip init steps and all step names, or setStep to "
         "NAME (exact, e.g. HAS_T6_CODE_RUNNING; settable up to that one)")
-    sh.command("decay", partial(c_decay, ctx), "decay [N]: show/set start decay type")
+    sh.command("decay", partial(c_decay, ctx), "decay [TYPE]: show/set the start decay type: a number, or a "
+               "symbol or element name of the phys ('decay DR')")
     sh.command("autoseed", partial(c_autoseed, ctx),
         "autoseed [off|on|layout]: whether hubs drop a 'decay' atom of their "
         "own a while after start (layout: its seedchips; before 'start')")
@@ -401,7 +426,8 @@ def register(ctx):
         "tlbi [CHIP:]N[,N...] | lamers: show tag+image for TLBIs (e.g. tlbi "
         "lamers, tlbi 15, tlbi 0:15,19)")
     sh.command("seed", partial(c_seed, ctx),
-        "seed [COUNT [TYPE]]: COUNT random seeds (1..1000) of TYPE (default: "
+        "seed [COUNT [TYPE]]: COUNT random seeds (1..1000) of TYPE (a "
+        "number, or a symbol or element name of the phys; default: the "
         "decay type) anywhere; seed at X Y [TYPE]: one at global grid site "
         "X,Y (as Seed@X,Y reports); seed hub TAG [COUNT [TYPE]]: at random "
         "sites of hub tile TAG (at023 style; must run HUB) that no caching "

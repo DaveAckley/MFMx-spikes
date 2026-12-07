@@ -265,7 +265,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 - ATOM SYMBOLS, NEXT USES (built 2026-12-06, BYTEPHYS.md sec 3 and
   13; first QB run with a v2 .bcp still to come): `seed ... DR` by
-  symbol, a PHYSTYPES record at `start` (runsum could then name
+  symbol DONE 2026-12-07 (also `decay`, --decay, element names;
+  CLOSED_ISSUES), a PHYSTYPES record at `start` (runsum could then name
   types), EWP code looking types up by symbol (typeOfSymbol), color
   from the appendix for the host's drawing.  Open: symbols for the
   native types 0-6 (only useful if commands take them).

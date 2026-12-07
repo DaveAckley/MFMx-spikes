@@ -86,6 +86,22 @@ def _appendix(text, out):
                 t[key] = val
 
 
+def type_number(path, word):
+    """word -> its type number in the phys at path: a symbol (DR), else
+    an element name (DReg).  Exact and case sensitive, like the symbols
+    themselves; never a prefix (values do not abbreviate).  ValueError,
+    listing what there is, if neither matches."""
+    p = read(path)
+    for key in ("symbol", "name"):
+        for t in p["types"]:
+            if t[key] and t[key] == word:
+                return t["type"]
+    have = [f"{t['symbol'] or '-'} {t['name']}".rstrip() + f" = {t['type']}"
+            for t in p["types"]]
+    raise ValueError(f"no type {word!r} in {path} (it has "
+                     f"{', '.join(have) or 'no types'}; or give a number)")
+
+
 def types_report(path):
     """`physics types`: one line per type."""
     p = read(path)

@@ -47,6 +47,7 @@ class _Mock:
         self.last_elide = None               # last setElideCaches() value
         self.last_every_event = None         # last setEveryEvent() value
         self.last_policy = None              # last setCachePolicy() value
+        self.last_decay = None               # last setStartDecayType() value
         self.t_start = time.monotonic()      # liveAERSnapshot's clock
         self.rng = random.Random(1234)
         self.clock = time.monotonic
@@ -96,7 +97,8 @@ class _Mock:
                 f"lamers={ {c: sorted(s) for c, s in self.lamers.items()} } "
                 f"cmd_lamers={ {k: sorted(s) for k, s in self.cmd_lamers.items()} } "
                 f"slow={self.slow} legacy_timeout={self.legacy_timeout} api={API} "
-                f"policy={self.last_policy} every_event={self.last_every_event} elide={self.last_elide}")
+                f"policy={self.last_policy} every_event={self.last_every_event} elide={self.last_elide} "
+                f"decay={self.last_decay}")
 
 
 _mock = _Mock()
@@ -562,6 +564,7 @@ class Blackhole:
 
     def setStartDecayType(self, t):
         self.decay = int(t)
+        _mock.last_decay = self.decay
 
     def setElideCaches(self, on):
         self.elide_caches = bool(on)

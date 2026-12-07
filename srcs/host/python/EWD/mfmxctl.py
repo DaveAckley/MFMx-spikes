@@ -68,7 +68,9 @@ def parse_args(argv):
     ap.add_argument("--rtmp", action="store_true", help="enable the RTMP video feed")
     ap.add_argument("--no-chip-reset", action="store_true", help="skip 'tt-smi -r' during boot")
     ap.add_argument("--tt-smi", default=TT_SMI_DEFAULT)
-    ap.add_argument("--decay", type=int, default=None, help="start decay type (was argv[1])")
+    ap.add_argument("--decay", default=None, metavar="TYPE",
+                    help="start decay type: a number, or a symbol or element "
+                         "name of the phys (also the 'decay' command)")
     ap.add_argument("--events", default="shortcut",
                     help="AER mode: shortcut (default; empty draws are free events) or "
                          "honest (every drawn center is shipped)")

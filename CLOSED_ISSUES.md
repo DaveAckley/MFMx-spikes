@@ -11,6 +11,16 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-07  Types by symbol or name: `decay DR`, `seed 3 Res`
+
+- Liv: `decay DR` failed (int()).  decay, --decay and seed's TYPE now
+  take a number, or a symbol or element name of the chosen phys (the
+  compiled-in bfb's .bcp if none): bcpfile.type_number, exact and case
+  sensitive, symbol first.  An unknown one is refused with the phys's
+  list.  `decay` checks it at once and shows `DR = 9 in dreg`; 'start'
+  looks it up again in the phys it loads.  selftest type_names (7
+  checks), 55/55.
+
 ## 2026-12-07  `mfmxctl` is a command too
 
 - Liv, after the QB built 03bd9fb and an out-of-tree `xulam

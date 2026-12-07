@@ -909,6 +909,34 @@ def scenario_physics_cmd():
           "    10  Re   Res" in out and rc == 0, out[-1500:])
 
 
+def scenario_type_names():
+    """decay and seed take a type's symbol or element name (bcpfile.
+    type_number) as well as its number (Liv 2026-12-07: 'decay DR')."""
+    rc, out = run("decay DR\nphysics dreg\ndecay DR\ndecay Res\ndecay dr\n"
+                  "decay\ndecay 4 5\nboot\nstart\nmock\nseed 3 Re\n"
+                  "seed 2 DReg\nseed 2 nope\nseed at 5 5 DR\nseed 2\nquit\n")
+    check("types: a symbol not in the phys is refused, listing what is",
+          "decay: no type 'DR' in" in out and "bfb.bcp" in out and
+          "BF1 BFB1 = 7" in out, out[:900])
+    check("types: 'decay DR' and 'decay Res' in dreg",
+          "start decay type: DR = 9 in dreg" in out and
+          "start decay type: Res = 10 in dreg" in out, out[:1500])
+    check("types: exact and case sensitive ('decay dr'), extra words",
+          "decay: no type 'dr'" in out and
+          out.count("start decay type: Res = 10 in dreg") == 2 and
+          "usage: decay [TYPE]" in out, out[:2000])
+    check("types: 'start' gives the chips the number", "decay=10" in out,
+          out[-1500:])
+    check("types: seed by symbol and by name, junk refused",
+          "seeded 3/3 type 10" in out and "seeded 2/2 type 9" in out and
+          "seed: no type 'nope'" in out, out[-1500:])
+    check("types: seed at X Y SYMBOL; the default is the decay type",
+          "Seed@5,5" in out and "seeded 2/2 type 10" in out, out[-1500:])
+    rc, out = run("physics dreg\nboot\nstart\nmock\nquit\n",
+                  extra_args=("--decay", "DR"))
+    check("types: --decay DR", rc == 0 and "decay=9" in out, out[-1500:])
+
+
 def scenario_elide_and_repeat():
     rc, out = run("elide\nelide on\nelide of\nelide on\nboot\nstart\nmock\n"
                   "status\nelide off\nquit\n")
