@@ -133,7 +133,7 @@ run physguard_test g++ $CXXFLAGS -I$SRCS/cross/include $INC physguard_test.cpp -
 # nuke: geometry over the real 140-hub layout, and the host side (blast rides one NEW_LEADER bolt as words 2..4)
 run nukeblast_test g++ $CXXFLAGS $INC nukeblast_test.cpp $SRCS/host/src/FATAL.cpp -o "$OUT/nukeblast_test"
 # bytecode physics spike: bytecode FB1/FB4 == native FB1/FB4 window by window, machine faults; BytePrograms.h current
-run bytephys_test g++ $CXXFLAGS $INC bytephys_test.cpp $SRCS/host/src/FATAL.cpp -o "$OUT/bytephys_test"
+run bytephys_test g++ $CXXFLAGS $INC bytephys_test.cpp $SRCS/host/src/FATAL.cpp $SRCS/host/src/HostColors.cpp -o "$OUT/bytephys_test"
 # EW lattice + rect-snap hub geometry (branch diagonal-tiles): tiling, center walk, bands agree at both ends
 run ewlattice_test g++ $CXXFLAGS $INC ewlattice_test.cpp $SRCS/host/src/FATAL.cpp -o "$OUT/ewlattice_test"
 # caching policies: pair agreement, event reach, one borrower per site,

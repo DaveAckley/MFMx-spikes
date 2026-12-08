@@ -14,7 +14,17 @@
    Thread safety: the decompressor threads call colorOf all the time; a
    load swaps in a whole new Phys (each thread keeps its own Machine),
    and the old one is never freed (a few KB per physics change, at
-   most a handful per run). */
+   most a handful per run).
+
+   THE CACHE (2026-12-08).  xulam makes getColor a pure function of
+   (atom, selector) (it sees only self, read-only, no random draws), so
+   each thread keeps a direct-mapped cache of CACHE_SIZE whole atoms ->
+   colors (about 1.3 MB, allocated at the thread's first getColor);
+   a hit skips the interpreter.  A load, clear or new selector bumps
+   mGeneration, which empties every thread's cache at once.  The
+   counters (calls, hits, interpreter runs and their time) are kept
+   per thread and added to the shared ones every FLUSH_EVERY calls, so
+   describe() lags a little. */
 #include <atomic>
 #include <string>
 #include <vector>
@@ -26,6 +36,11 @@ namespace MFM {
 
   class HostColors {
   public:
+    enum : u32 {
+      CACHE_SIZE = 1u << 16,            //< entries per thread, a power of 2
+      FLUSH_EVERY = 1024u,              //< calls between counter flushes
+    };
+
     static HostColors & get();
 
     /* The phys about to run: its blob's words (verified by the caller)
@@ -40,8 +55,23 @@ namespace MFM {
        its appendix color); false: the renderer's own. */
     bool colorOf(const P4Atom & a, u32 & argb);
 
-    void setSelector(u32 sel) { mSelector.store(sel); }
+    void setSelector(u32 sel) {
+      mSelector.store(sel);
+      mGeneration.fetch_add(1u);        // the caches hold the old colors
+    }
     u32 getSelector() const { return mSelector.load(); }
+
+    /* getColor's counters since the last load (flushed ones only). */
+    struct Stats {
+      u64 mCalls;                       //< atoms of types with getColor
+      u64 mHits;                        //< answered by a thread's cache
+      u64 mRuns;                        //< interpreter runs (misses)
+      u64 mRunNs;                       //< their time, nanoseconds
+    };
+    Stats stats() const;
+
+    /* TEST: send this thread's unflushed counts now. */
+    void flushCounts();
 
     /* getColor calls that failed (a fault, or out of fuel) since the
        last load; those atoms got their appendix or own colors. */
@@ -56,5 +86,12 @@ namespace MFM {
     std::atomic<const Phys *> mPhys{nullptr};
     std::atomic<u32> mSelector{0u};
     std::atomic<u64> mFaults{0u};
+    std::atomic<u32> mGeneration{1u};   //< a cache entry of another is stale
+    std::atomic<u64> mCalls{0u};
+    std::atomic<u64> mHits{0u};
+    std::atomic<u64> mRuns{0u};
+    std::atomic<u64> mRunNs{0u};
+
+    void resetStats();
   };
 }

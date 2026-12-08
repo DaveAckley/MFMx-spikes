@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "HostColors.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <sstream>
 
 #include "BytePhys.h"
@@ -23,6 +25,61 @@ namespace MFM {
   HostColors & HostColors::get() {
     static HostColors theColors;
     return theColors;
+  }
+
+  namespace {
+
+  /* One thread's getColor cache: whole atom -> color, for one
+     generation (phys and selector). */
+  struct ColorCache {
+    struct Entry {
+      P4Atom mAtom;
+      u32 mARGB;
+      u32 mGen;                         //< 0: never filled
+    };
+    Entry mE[HostColors::CACHE_SIZE];
+  };
+  static_assert(sizeof(P4Atom) == 12u, "the cache compares whole atoms");
+
+  /* One thread's counters, not yet added to the shared ones. */
+  struct ColorCounts {
+    u64 mCalls = 0u;
+    u64 mHits = 0u;
+    u64 mRuns = 0u;
+    u64 mRunNs = 0u;
+  };
+  thread_local ColorCounts tCounts;
+
+  }  // namespace
+
+  static u32 atomHash(const P4Atom & a) {
+    u32 w[3];
+    memcpy(w, &a, sizeof(w));
+    u32 h = w[0] * 0x9e3779b1u;
+    h = (h ^ (h >> 15) ^ w[1]) * 0x85ebca77u;
+    h = (h ^ (h >> 13) ^ w[2]) * 0xc2b2ae3du;
+    return h ^ (h >> 16);
+  }
+
+  void HostColors::flushCounts() {
+    ColorCounts & c = tCounts;
+    mCalls.fetch_add(c.mCalls, std::memory_order_relaxed);
+    mHits.fetch_add(c.mHits, std::memory_order_relaxed);
+    mRuns.fetch_add(c.mRuns, std::memory_order_relaxed);
+    mRunNs.fetch_add(c.mRunNs, std::memory_order_relaxed);
+    c = ColorCounts{};
+  }
+
+  void HostColors::resetStats() {
+    mFaults.store(0u);
+    mCalls.store(0u);
+    mHits.store(0u);
+    mRuns.store(0u);
+    mRunNs.store(0u);
+  }
+
+  HostColors::Stats HostColors::stats() const {
+    return Stats{mCalls.load(), mHits.load(), mRuns.load(), mRunNs.load()};
   }
 
   /* `type N name=NAME color=0xRRGGBB ...` lines of a .phys appendix
@@ -55,23 +112,49 @@ namespace MFM {
     p->mFirst = p->mView.mFirstType;
     p->mRGB.assign(p->mView.mTypeCount, 0u);
     appendixColors(appendix, p->mFirst, p->mRGB);
-    mFaults.store(0u);
+    resetStats();
     mPhys.store(p);                     // the old one stays (see the .h)
+    mGeneration.fetch_add(1u);
   }
 
   void HostColors::clear() {
     mPhys.store(nullptr);
+    mGeneration.fetch_add(1u);
   }
 
   bool HostColors::colorOf(const P4Atom & a, u32 & argb) {
     const Phys * p = mPhys.load(std::memory_order_acquire);
     if (!p) return false;
-    thread_local BytePhys::Machine vm{};
-    u32 why = 0u;
-    if (BytePhys::runColor(vm, p->mView, a, mSelector.load(
-                             std::memory_order_relaxed), argb, &why))
-      return true;
-    if (why != 0u) mFaults.fetch_add(1u, std::memory_order_relaxed);
+    if (BytePhys::colorFor(p->mView, a.getType()) != BytePhys::NO_FUNC) {
+      // getColor: this thread's cache, else the interpreter
+      thread_local std::unique_ptr<ColorCache> cache;
+      thread_local BytePhys::Machine vm{};
+      ColorCounts & c = tCounts;
+      if (++c.mCalls >= FLUSH_EVERY) flushCounts();
+      if (!cache) cache.reset(new ColorCache());   // zeroed: mGen 0
+      const u32 gen = mGeneration.load(std::memory_order_relaxed);
+      ColorCache::Entry & e = cache->mE[atomHash(a) & (CACHE_SIZE - 1u)];
+      if (e.mGen == gen && memcmp(&e.mAtom, &a, sizeof(a)) == 0) {
+        ++c.mHits;
+        argb = e.mARGB;
+        return true;
+      }
+      u32 why = 0u;
+      const auto t0 = std::chrono::steady_clock::now();
+      const bool ran = BytePhys::runColor(vm, p->mView, a, mSelector.load(
+                                            std::memory_order_relaxed),
+                                          argb, &why);
+      c.mRunNs += (u64) std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now() - t0).count();
+      ++c.mRuns;
+      if (ran) {
+        e.mAtom = a;
+        e.mARGB = argb;
+        e.mGen = gen;
+        return true;
+      }
+      if (why != 0u) mFaults.fetch_add(1u, std::memory_order_relaxed);
+    }
     const u32 i = (u32) a.getType() - p->mFirst;     // wraps below
     if (i < p->mRGB.size() && p->mRGB[i] != 0u) {
       argb = 0xff000000u | (p->mRGB[i] & 0xffffffu);
@@ -102,6 +185,18 @@ namespace MFM {
     out << "; getColor:" << (getc.empty() ? " none" : getc)
         << "; appendix colors:" << (app.empty() ? " none" : app)
         << "; getColor faults " << mFaults.load();
+    const Stats s = stats();
+    if (s.mCalls > 0u) {
+      char buf[200];
+      snprintf(buf, sizeof(buf), "; getColor calls %llu, cache hits "
+               "%.1f%%, runs %llu, %.0f ns per run, %.2f s in runs",
+               (unsigned long long) s.mCalls,
+               100.0 * (double) s.mHits / (double) s.mCalls,
+               (unsigned long long) s.mRuns,
+               s.mRuns ? (double) s.mRunNs / (double) s.mRuns : 0.0,
+               (double) s.mRunNs * 1e-9);
+      out << buf;
+    }
     return out.str();
   }
 }

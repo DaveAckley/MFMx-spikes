@@ -306,7 +306,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   getColor(Unsigned s)`), `colors 1` mid-run should repaint at once;
   check no 'getColor faults' in `colors`.  FIRST RUN 2026-12-08: Grass
   greens by its own getColor on the QB (Liv).  * / % added the same day.
-  Liv to reevaluate the path.  Known gaps: no *= /= %=, no ColorUtils,
+  Liv to reevaluate the path.  Host cost: run 20261208-040641 (133
+  hubs of Grass) showed feed 'owed max 20' and 0.50 s writes (were ~1
+  and 0.34); the getColor cache (2026-12-08) and its `colors` counters
+  should say whether getColor was it: read `colors` late in a long run.
+  If the hit rate is low, key the cache on only the bits getColor reads
+  (xulam could put that mask in the appendix).  Known gaps: no *= /=
+  %=, no ColorUtils,
   the repaint paints from the host's last-known atoms (QuietBox
   mFullSimGrid), getColor faults are counted but not a TROUBLE record.
   Casts: Liv 2026-12-07 'keep it loose for now' (a Bool counts as 0 or

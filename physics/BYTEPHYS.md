@@ -184,7 +184,11 @@ mDepth).  xulam makes it a stub, `call m_getColor; halt1` (`colorfunc`
 in bcpasm), so behave() may call getColor too.  `colorFor(view, type)`.
 The host's order: getColor, else the appendix color, else its own
 colors.  mfmxctl `colors N` sets the selector and repaints the picture
-from the host's copy of the grid.  The EWP ignores the table.
+from the host's copy of the grid.  The EWP ignores the table.  Since
+getColor is pure (xulam sees to it), each decoder thread (one per hub)
+caches whole atom -> color, 64K entries, about 1.3 MB per thread
+(HostColors.h 'THE CACHE'); `colors` shows the calls, the hit rate
+and the interpreter's ns per run.
 
 `verifyBCP(bytes, size)` checks the header (BCP_BAD_SIZE, _MAGIC,
 _VERSION, _CHECKSUM, _TABLE, _LAYOUT, _TYPES, _SYMBOL) and then the code exactly
@@ -698,6 +702,13 @@ attack the second.
 
 
 ## 12. Change log
+
+- **The host caches getColor (2026-12-08, Liv: 'RAM to burn', Grass's
+  getColor growing):** per decoder thread, a direct-mapped cache of
+  64K whole atoms -> colors (about 1.3 MB a thread, 140 threads), emptied
+  by a generation bump on any load, clear or selector change; counters
+  (calls, hits, runs, run ns) in `colors`.  Test: bytephys_test runs
+  HostColors itself (run, hit, new selector, appendix color, clear).
 
 - **random.oddsOf(a, b) (2026-12-08, Liv):** ulam's/MFM's oddsOf, a
   Bool: between(0, b-1) < a, the same single draw as create(b) < a; no

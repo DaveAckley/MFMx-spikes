@@ -45,6 +45,8 @@
 #include "NativeFB.h"
 #include "ByteCache.h"         // fast-RAM program cache (EWP)
 #include "ByteColor.h"         // getColor on the host
+#include "HostColors.h"        // ... with its per-thread cache
+#include <string>
 
 using namespace MFM;
 
@@ -691,6 +693,41 @@ void testCompiler() {
     P4Atom wrong = P4Atom::makeAtom(BP_TYPE_TARRAYS);
     check(runColor(vm, g_tests, wrong, 0u, argb, &why) &&
           argb == 0xff000000u, "getColor of a fresh atom");
+  }
+  {
+    // the host's HostColors: getColor through each thread's cache, the
+    // counters, a new selector, the appendix color for a type without
+    // getColor (2026-12-08)
+    HostColors & hc = HostColors::get();
+    std::vector<u32> words((sizeof(Tests::BP_BCP) + 3u) / 4u);
+    memcpy(words.data(), Tests::BP_BCP, sizeof(Tests::BP_BCP));
+    hc.setSelector(0u);
+    hc.load(words, "type " + std::to_string(BP_TYPE_TLOOPS) +
+            " name=TLoops color=0x123456\n");
+    P4Atom g = P4Atom::makeAtom(BP_TYPE_TARRAYS);
+    setBits(g, 16u, 24u, 0x204060u);              // hue
+    u32 argb = 0u;
+    const bool c1 = hc.colorOf(g, argb);
+    check(c1 && argb == 0xff204060u, "HostColors: getColor(0), a run");
+    argb = 0u;
+    const bool c2 = hc.colorOf(g, argb);
+    check(c2 && argb == 0xff204060u, "HostColors: the same atom, a hit");
+    hc.setSelector(5u);
+    const bool c3 = hc.colorOf(g, argb);
+    check(c3 && argb == 0xff150505u, "HostColors: a new selector, a run");
+    hc.flushCounts();
+    const HostColors::Stats s = hc.stats();
+    check(s.mCalls == 3u && s.mHits == 1u && s.mRuns == 2u,
+          "HostColors: 3 calls, 1 hit, 2 runs");
+    P4Atom l = P4Atom::makeAtom(BP_TYPE_TLOOPS);
+    check(hc.colorOf(l, argb) && argb == 0xff123456u,
+          "HostColors: the appendix color without getColor");
+    P4Atom m = P4Atom::makeAtom(BP_TYPE_TMETHODS);
+    check(!hc.colorOf(m, argb), "HostColors: no color at all");
+    check(hc.describe().find("cache hits 33.3%") != std::string::npos,
+          "HostColors: describe() shows the hit rate");
+    hc.clear();
+    check(!hc.colorOf(g, argb), "HostColors: cleared, nothing");
   }
   printf("compiler: test programs (methods, loops, locals, window, "
          "incdec, fallback, arrays) give "

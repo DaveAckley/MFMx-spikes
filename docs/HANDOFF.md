@@ -233,7 +233,8 @@ source files' HB marks on every tile (a 256-bit table riding
 HOLD_AT_BIRTH, so it holds through init, and RUN_EVENTS; FILE is a
 name, a path ending or a file id; docs/MARKS.md);
 `colors [N]` shows how the phys colors its types (getColor, appendix
-color=) and sets getColor's selector, repainting the picture at once
+color=; getColor calls, cache hit rate, ns per interpreter run) and
+sets getColor's selector, repainting the picture at once
 (before boot: kept for the boot; physics/BYTEPHYS.md section 3
 'Colors').  Script
 lines are echoed after the prompt; ticks run between lines; errors do not stop
