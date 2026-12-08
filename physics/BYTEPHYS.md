@@ -677,6 +677,11 @@ attack the second.
 
 ## 12. Change log
 
+- **Gen trusts Check (2026-12-07, restructure step 3):** every error
+  in an element's code is now Check's (the behave() and method-name
+  checks moved too); Gen makes only INTERNAL checks and reads the
+  types Check stored (.typ) for calls, ++/-- and Bool stores.  Same
+  output byte for byte, same messages.
 - **xulam's type-check pass, roughed in (2026-12-07):** class Check
   runs on each element after parsing and before Gen: it resolves every
   name, stores each expression's type on its node (.typ) and reports

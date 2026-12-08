@@ -300,10 +300,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
-- XULAM RESTRUCTURE (Liv 2026-12-07: steps 1 and 2 done that day;
-  BYTEPHYS.md sec 12): step 3, Gen reads the checker's .typ and drops
-  its own duplicate checks (keep the golden-output comparison: every
-  in-tree phys byte for byte).  Casts: Liv 2026-12-07 'keep it loose
+- XULAM RESTRUCTURE (Liv 2026-12-07: steps 1-3 all done that day,
+  BYTEPHYS.md sec 12; first QB build of it still to come).  Casts: Liv 2026-12-07 'keep it loose
   for now': a Bool still counts as 0 or 1 outside == != and ++ += (no
   casts, no stricter rules; ulam would want (Unsigned) b).  After
   that: 32-bit 1-D arrays
