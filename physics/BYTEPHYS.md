@@ -677,6 +677,13 @@ attack the second.
 
 ## 12. Change log
 
+- **xulam's syntax tree has named nodes (2026-12-07, Liv's go-ahead):**
+  the parser builds dataclasses (Block, If, Assign, Bin, Call, Dot,
+  Index, ...; xulam.py "AST") instead of positional tuples, and the
+  code generator reads fields by name.  Step 1 of the restructure
+  (step 2: a type-check pass).  No change in output: every in-tree
+  phys, the --init template and 56 error cases compile byte for byte
+  as before.
 - **xulam is a compiler command (2026-12-06, Liv):** physics/build.py
   and the phys.cfg files are gone.  xulam.py takes .ulam, .bp and
   directory sources on the command line (relative to the current

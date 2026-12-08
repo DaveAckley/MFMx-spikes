@@ -83,7 +83,9 @@ import shlex
 import sys
 import tempfile
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import ClassVar
 now = datetime.now(timezone.utc)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -152,8 +154,180 @@ def lex(src, path):
     return out
 
 
+# ------------------------------------------------------------------ AST
+# Named nodes (since 2026-12-07; were positional tuples).  Every node
+# has the source line it starts on.  Types are still tuples:
+# ("u", BITS), ("bool",), ("void",), ("quark", NAME).
+
+@dataclass
+class Node:
+    line: int
+
+
+# -- declarations
+
+@dataclass
+class Member(Node):             # a quark's or element's data member
+    name: str
+    typ: tuple
+
+
+@dataclass
+class Param(Node):              # a method parameter
+    name: str
+    typ: tuple
+
+
+@dataclass
+class Method(Node):
+    name: str
+    ret: tuple                  # ("void",) for Void
+    params: list                # of Param
+    body: "Block"
+
+
+@dataclass
+class Quark(Node):
+    name: str
+    members: list               # of Member
+
+
+@dataclass
+class Element(Node):
+    name: str
+    num: object                 # the type number (Program assigns it)
+    members: list               # of Member
+    methods: list               # of Method
+    consts: dict                # constant name -> value
+    meta: dict                  # [key=value, ...] -> {key: value text}
+
+
+# -- statements (kind: Gen's s_KIND compiles it)
+
+@dataclass
+class Block(Node):
+    kind: ClassVar[str] = "block"
+    body: list                  # of statements
+
+
+@dataclass
+class If(Node):
+    kind: ClassVar[str] = "if"
+    cond: Node
+    then: Node
+    other: object               # a statement, or None
+
+
+@dataclass
+class While(Node):
+    kind: ClassVar[str] = "while"
+    cond: Node
+    body: Node
+
+
+@dataclass
+class For(Node):
+    kind: ClassVar[str] = "for"
+    init: object                # a Local or simple statement, or None
+    cond: object                # an expression, or None
+    step: object                # a simple statement, or None
+    body: Node
+
+
+@dataclass
+class Break(Node):
+    kind: ClassVar[str] = "break"
+
+
+@dataclass
+class Continue(Node):
+    kind: ClassVar[str] = "continue"
+
+
+@dataclass
+class Return(Node):
+    kind: ClassVar[str] = "return"
+    value: object               # an expression, or None
+
+
+@dataclass
+class Local(Node):              # a local declaration
+    kind: ClassVar[str] = "local"
+    name: str
+    typ: tuple
+    init: object                # an expression, or None
+
+
+@dataclass
+class Assign(Node):             # target op value; op is = += -=
+    kind: ClassVar[str] = "assign"
+    op: str
+    target: Node
+    value: Node
+
+
+@dataclass
+class ExprStmt(Node):           # an expression as a statement (a call)
+    kind: ClassVar[str] = "expr"
+    expr: Node
+
+
+# -- expressions
+
+@dataclass
+class Num(Node):                # a literal (true and false are 1 and 0)
+    value: int
+
+
+@dataclass
+class Name(Node):
+    name: str
+
+
+@dataclass
+class Bin(Node):                # left op right
+    op: str
+    left: Node
+    right: Node
+
+
+@dataclass
+class Not(Node):
+    expr: Node
+
+
+@dataclass
+class IncDec(Node):             # ++x --x (when "pre"), x++ x-- ("post")
+    when: str
+    op: str                     # "++" or "--"
+    target: Node
+
+
+@dataclass
+class Dot(Node):                # obj.name
+    obj: Node
+    name: str
+
+
+@dataclass
+class Index(Node):              # base[index]
+    base: Node
+    index: Node
+
+
+@dataclass
+class Call(Node):               # fn(args)
+    fn: Node
+    args: list
+
+
+@dataclass
+class Is(Node):                 # site is TYPE
+    site: Node
+    tname: str
+
+
 # --------------------------------------------------------------- parser
-# The AST is tuples: (kind, line, ...).
 
 class Parser:
     def __init__(self, toks, path):
@@ -206,8 +380,8 @@ class Parser:
             typ = self.type_()
             mname = self.take(kind="name").text
             self.take(";")
-            members.append((mname, typ, line))
-        return ("quark", line, name, members)
+            members.append(Member(line, mname, typ))
+        return Quark(line, name, members)
 
     def element(self):
         line = self.take("element").line
@@ -236,8 +410,8 @@ class Parser:
                 if typ == ("void",):
                     self.err("a member cannot be Void")
                 self.take(";")
-                members.append((mname, typ, tline))
-        return ("element", line, name, num, members, methods, consts, meta)
+                members.append(Member(tline, mname, typ))
+        return Element(line, name, num, members, methods, consts, meta)
 
     def meta_block(self):
         """[key=value, ...] after an element's name -> {key: value text}.
@@ -290,11 +464,11 @@ class Parser:
                 typ = self.type_()
                 if typ[0] == "quark":
                     self.err("parameters are Unsigned(n) or Bool")
-                params.append((self.take(kind="name").text, typ))
+                params.append(Param(line, self.take(kind="name").text, typ))
                 if not self.maybe(","):
                     break
         self.take(")")
-        return ("method", line, name, ret, params, self.block())
+        return Method(line, name, ret, params, self.block())
 
     # -- statements
 
@@ -303,7 +477,7 @@ class Parser:
         body = []
         while not self.maybe("}"):
             body.append(self.stmt())
-        return ("block", line, body)
+        return Block(line, body)
 
     def is_local_decl(self):
         tok = self.peek()
@@ -322,13 +496,13 @@ class Parser:
             self.take(")")
             then = self.stmt()
             other = self.stmt() if self.maybe("else") else None
-            return ("if", line, cond, then, other)
+            return If(line, cond, then, other)
         if tok.text == "while":
             self.i += 1
             self.take("(")
             cond = self.expr()
             self.take(")")
-            return ("while", line, cond, self.stmt())
+            return While(line, cond, self.stmt())
         if tok.text == "for":
             self.i += 1
             self.take("(")
@@ -338,16 +512,16 @@ class Parser:
             self.take(";")
             step = None if self.at(")") else self.simple()
             self.take(")")
-            return ("for", line, init, cond, step, self.stmt())
+            return For(line, init, cond, step, self.stmt())
         if tok.text in ("break", "continue"):
             self.i += 1
             self.take(";")
-            return (tok.text, line)
+            return Break(line) if tok.text == "break" else Continue(line)
         if tok.text == "return":
             self.i += 1
             val = None if self.at(";") else self.expr()
             self.take(";")
-            return ("return", line, val)
+            return Return(line, val)
         s = self.simple()
         self.take(";")
         return s
@@ -359,15 +533,15 @@ class Parser:
             typ = self.type_()
             name = self.take(kind="name").text
             init = self.expr() if self.maybe("=") else None
-            return ("local", line, name, typ, init)
+            return Local(line, name, typ, init)
         e = self.expr()
         for op in ("=", "+=", "-="):
             if self.maybe(op):
-                return ("assign", line, op, e, self.expr())
-        if e[0] == "incdec":    # x++; ++x; whose value goes unused
-            return ("assign", line, "+=" if e[3] == "++" else "-=", e[4],
-                    ("num", line, 1))
-        return ("expr", line, e)
+                return Assign(line, op, e, self.expr())
+        if isinstance(e, IncDec):   # x++; ++x; whose value goes unused
+            return Assign(line, "+=" if e.op == "++" else "-=", e.target,
+                          Num(line, 1))
+        return ExprStmt(line, e)
 
     # -- expressions, loosest first
 
@@ -384,16 +558,16 @@ class Parser:
         while self.peek().text in self.LEVELS[level]:
             tok = self.take()
             right = self.binary(level + 1)
-            left = ("bin", tok.line, tok.text, left, right)
+            left = Bin(tok.line, tok.text, left, right)
         return left
 
     def unary(self):
         if self.at("!"):
             line = self.take().line
-            return ("not", line, self.unary())
+            return Not(line, self.unary())
         if self.at("++") or self.at("--"):  # ++x: as in ulam, a value
             tok = self.take()
-            return ("incdec", tok.line, "pre", tok.text, self.postfix())
+            return IncDec(tok.line, "pre", tok.text, self.postfix())
         return self.postfix()
 
     def postfix(self):
@@ -401,12 +575,12 @@ class Parser:
         while True:
             if self.at("."):
                 self.take()
-                e = ("dot", e[1], e, self.take(kind="name").text)
+                e = Dot(e.line, e, self.take(kind="name").text)
             elif self.at("["):
                 self.take()
                 idx = self.expr()
                 self.take("]")
-                e = ("index", e[1], e, idx)
+                e = Index(e.line, e, idx)
             elif self.at("("):
                 self.take()
                 args = []
@@ -416,12 +590,12 @@ class Parser:
                         if not self.maybe(","):
                             break
                 self.take(")")
-                e = ("call", e[1], e, args)
+                e = Call(e.line, e, args)
             elif self.at("is"):
                 self.take()
-                e = ("is", e[1], e, self.take(kind="name").text)
+                e = Is(e.line, e, self.take(kind="name").text)
             elif self.at("++") or self.at("--"):  # x++: the old value
-                return ("incdec", e[1], "post", self.take().text, e)
+                return IncDec(e.line, "post", self.take().text, e)
             else:
                 return e
 
@@ -431,13 +605,13 @@ class Parser:
             v = int(tok.text, 0)
             if v >= 1 << 32:
                 self.err("number too big for 32 bits", tok)
-            return ("num", tok.line, v)
+            return Num(tok.line, v)
         if tok.kind == "name":
             if tok.text == "true":
-                return ("num", tok.line, 1)
+                return Num(tok.line, 1)
             if tok.text == "false":
-                return ("num", tok.line, 0)
-            return ("name", tok.line, tok.text)
+                return Num(tok.line, 0)
+            return Name(tok.line, tok.text)
         if tok.text == "(":
             e = self.expr()
             self.take(")")
@@ -454,39 +628,36 @@ class Program:
         self.quarks, self.elements = {}, {}
         for path, decls in units:
             for d in decls:
-                table = self.quarks if d[0] == "quark" else self.elements
-                if d[2] == "Empty":     # built in, as in ulam (type 0)
-                    raise CompileError(f"{path}:{d[1]}: Empty is a built-in "
-                                       "element (type 0); choose another "
-                                       "name")
-                if d[2] == "Self":      # as in ulam: the type being defined
-                    raise CompileError(f"{path}:{d[1]}: Self names the "
+                table = self.quarks if isinstance(d, Quark) else \
+                    self.elements
+                if d.name == "Empty":   # built in, as in ulam (type 0)
+                    raise CompileError(f"{path}:{d.line}: Empty is a "
+                                       "built-in element (type 0); choose "
+                                       "another name")
+                if d.name == "Self":    # as in ulam: the type being defined
+                    raise CompileError(f"{path}:{d.line}: Self names the "
                                        "type being defined; choose another "
                                        "name")
-                if d[2] in self.quarks or d[2] in self.elements:
-                    raise CompileError(f"{path}:{d[1]}: {d[2]} declared "
+                if d.name in self.quarks or d.name in self.elements:
+                    raise CompileError(f"{path}:{d.line}: {d.name} declared "
                                        f"twice")
-                table[d[2]] = (path, d)
+                table[d.name] = (path, d)
         for i, name in enumerate(sorted(self.elements)):
-            path, d = self.elements[name]
-            d = d[:3] + (first_type + i,) + d[4:]
-            self.elements[name] = (path, d)
+            self.elements[name][1].num = first_type + i
         if first_type + len(self.elements) >= INACCESSIBLE_TYPE:
             raise CompileError("too many element types")
         symbols = {}                    # unique within the phys; optional
         for name, (path, d) in sorted(self.elements.items()):
-            sym = d[7].get("symbol")
+            sym = d.meta.get("symbol")
             if sym in symbols:
-                raise CompileError(f"{path}:{d[1]}: symbol {sym} is also "
+                raise CompileError(f"{path}:{d.line}: symbol {sym} is also "
                                    f"{symbols[sym]}'s")
             if sym:
                 symbols[sym] = name
-        for name, (path, d) in self.elements.items():
-            for m, typ, line in d[4]:
-                self.check_type(typ, path, line)
-        for name, (path, d) in self.quarks.items():
-            for m, typ, line in d[3]:
-                self.check_type(typ, path, line)
+        for table in (self.elements, self.quarks):
+            for name, (path, d) in table.items():
+                for m in d.members:
+                    self.check_type(m.typ, path, m.line)
 
     def check_type(self, typ, path, line):
         if typ[0] == "quark" and typ[1] not in self.quarks:
@@ -494,7 +665,7 @@ class Program:
 
     def members_of(self, typ):
         """Member list of a quark type."""
-        return self.quarks[typ[1]][1][3]
+        return self.quarks[typ[1]][1].members
 
 
 # --------------------------------------------------------------- codegen
@@ -525,6 +696,8 @@ EFFECT = {"push": 1, "dup": 1, "drop": -1, "swap": 0, "over": 1,
           "setf": -2, "copy": -2, "empty": -1, "between": -1, "onein": 0,
           "getm": 0, "setm": -2, "loadl": 1, "storel": -1, "new": -1}
 
+COMPARISONS = ("==", "!=", "<", "<=", ">", ">=")
+
 
 class Gen:
     """Code for one element.
@@ -540,18 +713,19 @@ class Gen:
 
     def __init__(self, prog, path, elem):
         self.prog, self.path = prog, path
-        (_, self.line, self.name, self.num, self.members, methods,
-         self.consts, self.meta) = elem
-        self.methods = {m[2]: m for m in methods}
-        if len(self.methods) != len(methods):
+        self.line, self.name, self.num = elem.line, elem.name, elem.num
+        self.members, self.consts = elem.members, elem.consts
+        self.meta = elem.meta
+        self.methods = {m.name: m for m in elem.methods}
+        if len(self.methods) != len(elem.methods):
             raise CompileError(f"{path}:{self.line}: two methods with one "
                                f"name in {self.name}")
         if "behave" not in self.methods:
             raise CompileError(f"{path}:{self.line}: {self.name} has no "
                                f"behave()")
         b = self.methods["behave"]
-        if b[3] != ("void",) or b[4]:
-            raise CompileError(f"{path}:{b[1]}: behave() must be "
+        if b.ret != ("void",) or b.params:
+            raise CompileError(f"{path}:{b.line}: behave() must be "
                                f"Void behave()")
         self.out = []
         self.nlabel = 0
@@ -565,7 +739,7 @@ class Gen:
         op = s.split()[0]
         if op == "call":
             m = self.methods[s.split()[1][2:]]
-            self.depth += -len(m[4]) + (0 if m[3] == ("void",) else 1)
+            self.depth += -len(m.params) + (0 if m.ret == ("void",) else 1)
         else:
             self.depth += EFFECT[op]
 
@@ -591,14 +765,15 @@ class Gen:
     def compile(self):
         lines = [f"element {self.name} {self.num}"]
         lines += [f"meta {k} {v}" for k, v in self.meta.items()]
-        lines += [member_line(m, t) for m, t, _ in self.members]
+        lines += [member_line(m.name, m.typ) for m in self.members]
         order = ["behave"] + [n for n in self.methods if n != "behave"]
         for name in order:
             self.method(self.methods[name])
         return lines + [""] + self.out
 
     def method(self, m):
-        _, line, name, ret, params, body = m
+        line, name, ret, params, body = m.line, m.name, m.ret, m.params, \
+            m.body
         self.ret = ret
         self.is_behave = name == "behave"
         self.locals = {}            # name -> (slot, type); flat per method
@@ -607,8 +782,8 @@ class Gen:
         self.stackvars = {}         # for counter name -> its stack index
         self.counters = []          # stack indexes of live for counters
         self.depth = 0              # operand stack depth after enter
-        for p, typ in params:
-            self.declare(p, typ, line)
+        for p in params:
+            self.declare(p.name, p.typ, line)
         self.out.append(f"; {'Void' if ret == ('void',) else 'value'} "
                         f"{name}() -- {self.path}:{line}")
         enter_at = len(self.out)
@@ -654,15 +829,15 @@ class Gen:
         return None
 
     def member(self, name):
-        for m, typ, _ in self.members:
-            if m == name:
-                return typ
+        for m in self.members:
+            if m.name == name:
+                return m.typ
         return None
 
     # -- statements
 
     def stmt(self, s):
-        kind, line = s[0], s[1]
+        kind, line = s.kind, s.line
         d = self.depth
         getattr(self, "s_" + kind)(s)
         if self.depth != d:
@@ -673,7 +848,7 @@ class Gen:
     def s_block(self, s):
         self.scopes.append(set())
         saved = dict(self.locals)
-        for x in s[2]:
+        for x in s.body:
             self.stmt(x)
         # names leave scope; their slots stay allocated (flat frame)
         gone = self.scopes.pop()
@@ -683,7 +858,7 @@ class Gen:
                 self.locals[f"~{key}#{slot}"] = (slot, typ)
 
     def s_local(self, s):
-        _, line, name, typ, init = s
+        line, name, typ, init = s.line, s.name, s.typ, s.init
         if init is not None:
             self.value(init)
         slot = self.declare(name, typ, line)
@@ -694,48 +869,48 @@ class Gen:
             self.emit(f"storel {slot}")
 
     def s_expr(self, s):
-        e = s[2]
-        if e[0] != "call":
-            self.err(s[1], "an expression statement must be a call")
+        e = s.expr
+        if not isinstance(e, Call):
+            self.err(s.line, "an expression statement must be a call")
         if self.call(e) is not None:
             self.emit("drop              ; unused result")
 
     def s_assign(self, s):
-        _, line, op, lhs, rhs = s
-        if lhs[0] == "index":                 # ew[dst] = src
+        line, op, lhs, rhs = s.line, s.op, s.target, s.value
+        if isinstance(lhs, Index):              # ew[dst] = src
             if op != "=":
                 self.err(line, "only = for a whole site")
-            self.window(lhs[2], line)
+            self.window(lhs.base, line)
             src = rhs
-            if src[0] == "dot" and src[3] == "instanceof":
+            if isinstance(src, Dot) and src.name == "instanceof":
                 # ew[dst] = TYPE.instanceof: a new atom, as in ulam
-                tname = src[2][2] if src[2][0] == "name" else None
+                tname = src.obj.name if isinstance(src.obj, Name) else None
                 tname = self.type_name(tname, line, "instanceof")
-                self.value(lhs[3])
-                self.site_check(lhs[3])
+                self.value(lhs.index)
+                self.site_check(lhs.index)
                 self.emit("empty" if tname == "Empty" else f"new {tname}")
                 return
-            if src[0] == "name" and (src[2] in ("Empty", "Self") or
-                                     src[2] in self.prog.elements):
+            if isinstance(src, Name) and (src.name in ("Empty", "Self") or
+                                          src.name in self.prog.elements):
                 # gone 2026-12-07 (Liv): ulam has no bare form
-                self.err(line, f"a new atom is {src[2]}.instanceof, as in "
-                         f"ulam (ew[i] = {src[2]}.instanceof)")
-            if src[0] == "name" and src[2] == "self":
+                self.err(line, f"a new atom is {src.name}.instanceof, as "
+                         f"in ulam (ew[i] = {src.name}.instanceof)")
+            if isinstance(src, Name) and src.name == "self":
                 self.emit("push 0            ; self")
-            elif src[0] == "index":
-                self.window(src[2], line)
-                self.value(src[3])
+            elif isinstance(src, Index):
+                self.window(src.base, line)
+                self.value(src.index)
             else:
                 self.err(line, "a site takes self, ew[i], or "
                          "TYPE.instanceof (a new atom; TYPE an element, "
                          "Self or Empty)")
-            self.value(lhs[3])
+            self.value(lhs.index)
             self.emit("copy")
             return
-        if lhs[0] == "name" and lhs[2] in self.stackvars:
-            raise NeedSlot(lhs[2])  # the body changes the counter
-        if lhs[0] == "name" and self.find_local(lhs[2]) is not None:
-            slot, typ = self.find_local(lhs[2])
+        if isinstance(lhs, Name) and lhs.name in self.stackvars:
+            raise NeedSlot(lhs.name)    # the body changes the counter
+        if isinstance(lhs, Name) and self.find_local(lhs.name) is not None:
+            slot, typ = self.find_local(lhs.name)
             if op == "=":
                 self.value(rhs)
             else:
@@ -758,14 +933,15 @@ class Gen:
         self.emit(f"setm {path}")
 
     def s_if(self, s):
-        _, line, cond, then, other = s
+        cond, then, other = s.cond, s.then, s.other
         jump = then
-        while jump[0] == "block" and len(jump[2]) == 1:
-            jump = jump[2][0]
-        if other is None and jump[0] in ("break", "continue") and self.loops:
+        while isinstance(jump, Block) and len(jump.body) == 1:
+            jump = jump.body[0]
+        if other is None and isinstance(jump, (Break, Continue)) and \
+                self.loops:
             # if (c) break; / if (c) continue;  ->  one conditional jump
             lend, lcont = self.loops[-1]
-            self.cond_true(cond, lend if jump[0] == "break" else lcont)
+            self.cond_true(cond, lend if isinstance(jump, Break) else lcont)
             return
         lelse = self.new_label("else")
         self.cond_false(cond, lelse)
@@ -781,7 +957,7 @@ class Gen:
 
     def s_while(self, s):
         """Rotated: jmp test; top: body; test: if cond goto top."""
-        _, line, cond, body = s
+        cond, body = s.cond, s.body
         ltop, ltest, lend = (self.new_label("while"),
                              self.new_label("wtest"), self.new_label("wend"))
         self.emit(f"jmp {ltest}")
@@ -794,17 +970,16 @@ class Gen:
         self.label(lend)
 
     def s_for(self, s):
-        _, line, init, cond, step, body = s
-        if (init is not None and init[0] == "local" and
-                init[3] == ("u", 32) and step is not None and
-                step[0] == "assign" and step[3][0] == "name" and
-                step[3][2] == init[2]):
+        init, step = s.init, s.step
+        if (isinstance(init, Local) and init.typ == ("u", 32) and
+                isinstance(step, Assign) and isinstance(step.target, Name)
+                and step.target.name == init.name):
             snap = self.snapshot()
             try:
                 self.for_on_stack(s)
                 return
             except NeedSlot as e:
-                if e.name != init[2]:
+                if e.name != init.name:
                     raise               # an outer loop's counter
                 self.restore(snap)
         self.for_in_slot(s)
@@ -813,10 +988,10 @@ class Gen:
         """for (Unsigned i = a; cond; i op= e) with i on the operand
         stack:  push a; jmp test; top: body; next: step; test: if cond
         goto top; end: drop."""
-        _, line, init, cond, step, body = s
-        name = init[2]
-        if init[4] is not None:
-            self.value(init[4])
+        init, cond, step, body = s.init, s.cond, s.step, s.body
+        name = init.name
+        if init.init is not None:
+            self.value(init.init)
         else:
             self.emit("push 0")
         outer = self.stackvars.get(name)
@@ -833,7 +1008,7 @@ class Gen:
         self.stmt(body)
         self.loops.pop()
         self.label(lnext)
-        _, _, op, _, rhs = step         # the counter is on top here
+        op, rhs = step.op, step.value   # the counter is on top here
         self.value(rhs)
         if op == "=":
             self.emit("swap")
@@ -856,7 +1031,7 @@ class Gen:
     def for_in_slot(self, s):
         """Rotated, counter in a local: init; jmp test; top: body; next:
         step; test: if cond goto top."""
-        _, line, init, cond, step, body = s
+        init, cond, step, body = s.init, s.cond, s.step, s.body
         self.scopes.append(set())
         if init is not None:
             self.stmt(init)
@@ -887,16 +1062,16 @@ class Gen:
 
     def s_break(self, s):
         if not self.loops:
-            self.err(s[1], "break outside a loop")
+            self.err(s.line, "break outside a loop")
         self.emit(f"jmp {self.loops[-1][0]}")
 
     def s_continue(self, s):
         if not self.loops:
-            self.err(s[1], "continue outside a loop")
+            self.err(s.line, "continue outside a loop")
         self.emit(f"jmp {self.loops[-1][1]}")
 
     def s_return(self, s):
-        _, line, val = s
+        line, val = s.line, s.value
         d = self.depth
         if self.ret == ("void",):
             if val is not None:
@@ -950,22 +1125,22 @@ class Gen:
         self.emit("eq")
 
     def window(self, e, line):
-        if not (e[0] == "name" and e[2] == "ew"):
+        if not (isinstance(e, Name) and e.name == "ew"):
             self.err(line, "only ew[...] can be indexed")
 
     def site_check(self, e):
-        if e[0] == "num" and e[2] >= SITES:
-            self.err(e[1], f"site {e[2]} is past 40")
+        if isinstance(e, Num) and e.value >= SITES:
+            self.err(e.line, f"site {e.value} is past 40")
 
     def member_path(self, e, line):
         """self's member access a.b.c -> (bcpasm path, scalar type)."""
         names = []
-        while e[0] == "dot":
-            names.append(e[3])
-            e = e[2]
-        if e[0] != "name":
+        while isinstance(e, Dot):
+            names.append(e.name)
+            e = e.obj
+        if not isinstance(e, Name):
             self.err(line, "not a member of self")
-        names.append(e[2])
+        names.append(e.name)
         names.reverse()
         typ = self.member(names[0])
         if typ is None:
@@ -973,7 +1148,7 @@ class Gen:
         for n in names[1:]:
             if typ[0] != "quark":
                 self.err(line, f"{n}: not inside a quark")
-            found = [t for m, t, _ in self.prog.members_of(typ) if m == n]
+            found = [m.typ for m in self.prog.members_of(typ) if m.name == n]
             if not found:
                 self.err(line, f"quark {typ[1]} has no member {n}")
             typ = found[0]
@@ -985,19 +1160,19 @@ class Gen:
 
     def value(self, e):
         """Push e's value."""
-        kind, line = e[0], e[1]
-        if kind == "num":
-            self.emit(f"push {e[2]}")
-        elif kind == "name" and e[2] in self.stackvars:
-            k = self.depth - self.stackvars[e[2]] - 1
+        line = e.line
+        if isinstance(e, Num):
+            self.emit(f"push {e.value}")
+        elif isinstance(e, Name) and e.name in self.stackvars:
+            k = self.depth - self.stackvars[e.name] - 1
             if k == 0:
-                self.emit(f"dup               ; {e[2]}")
+                self.emit(f"dup               ; {e.name}")
             elif k == 1:
-                self.emit(f"over              ; {e[2]}")
+                self.emit(f"over              ; {e.name}")
             else:
-                raise NeedSlot(e[2])    # too deep for dup/over
-        elif kind == "name":
-            name = e[2]
+                raise NeedSlot(e.name)  # too deep for dup/over
+        elif isinstance(e, Name):
+            name = e.name
             loc = self.find_local(name)
             if loc is not None:
                 self.emit(f"loadl {loc[0]}")
@@ -1007,24 +1182,24 @@ class Gen:
                 path, _ = self.member_path(e, line)
                 self.emit("push 0            ; self")
                 self.emit(f"getm {path}")
-        elif kind == "dot":
+        elif isinstance(e, Dot):
             path, _ = self.member_path(e, line)
             self.emit("push 0            ; self")
             self.emit(f"getm {path}")
-        elif kind == "call":
+        elif isinstance(e, Call):
             if self.call(e) is None:
                 self.err(line, "a Void method has no value")
-        elif kind == "bin" and e[2] in ("+", "-"):
-            self.value(e[3])
-            self.value(e[4])
-            self.emit("add" if e[2] == "+" else "sub")
-        elif kind == "bin" and e[2] in ("==", "!=", "<", "<=", ">", ">="):
+        elif isinstance(e, Bin) and e.op in ("+", "-"):
+            self.value(e.left)
+            self.value(e.right)
+            self.emit("add" if e.op == "+" else "sub")
+        elif isinstance(e, Bin) and e.op in COMPARISONS:
             self.compare(e)
-        elif kind == "is":
+        elif isinstance(e, Is):
             self.is_test(e)
-        elif kind == "incdec":
+        elif isinstance(e, IncDec):
             self.incdec(e)
-        elif kind in ("bin", "not"):        # && || ! as a value
+        elif isinstance(e, (Bin, Not)):     # && || ! as a value
             lf, lend = self.new_label("f"), self.new_label("v")
             self.cond_false(e, lf)
             d = self.depth
@@ -1034,21 +1209,21 @@ class Gen:
             self.label(lf)
             self.emit("push 0")
             self.label(lend)
-        elif kind == "index":
+        elif isinstance(e, Index):
             self.err(line, "a whole site is not a value (use ew[i] is T)")
         else:
-            self.err(line, f"cannot compute {kind}")
+            self.err(line, f"cannot compute {type(e).__name__.lower()}")
 
     def incdec(self, e):
         """++x / --x push the new value, x++ / x-- the old (as in ulam);
         either way x changes as x += 1 / x -= 1 would (saturating, then
         clamped to x's bits), and ++x's value is what x now holds."""
-        _, line, when, op, x = e
-        if x[0] == "name" and x[2] in self.stackvars:
-            raise NeedSlot(x[2])        # the body changes the counter
+        line, when, op, x = e.line, e.when, e.op, e.target
+        if isinstance(x, Name) and x.name in self.stackvars:
+            raise NeedSlot(x.name)      # the body changes the counter
         step = "add" if op == "++" else "sub"
-        if x[0] == "name" and self.find_local(x[2]) is not None:
-            slot, typ = self.find_local(x[2])
+        if isinstance(x, Name) and self.find_local(x.name) is not None:
+            slot, typ = self.find_local(x.name)
             if typ[0] != "u":
                 self.err(line, f"{op} needs an Unsigned")
             self.emit(f"loadl {slot}")
@@ -1062,7 +1237,7 @@ class Gen:
                 self.emit("dup               ; the new value")
             self.emit(f"storel {slot}")
             return
-        if x[0] not in ("name", "dot"):
+        if not isinstance(x, (Name, Dot)):
             self.err(line, f"{op} needs a local or a member of self")
         path, typ = self.member_path(x, line)
         if typ[0] != "u":
@@ -1097,14 +1272,14 @@ class Gen:
         self.err(line, f"no element {tname}")
 
     def is_test(self, e):
-        _, line, site, tname = e
-        if site[0] != "index":
+        line, site, tname = e.line, e.site, e.tname
+        if not isinstance(site, Index):
             self.err(line, "is: ew[i] is TYPE")
-        self.window(site[2], line)
+        self.window(site.base, line)
         shown = tname
         tname = self.type_name(tname, line, "is")
-        num = 0 if tname == "Empty" else self.prog.elements[tname][1][3]
-        self.value(site[3])
+        num = 0 if tname == "Empty" else self.prog.elements[tname][1].num
+        self.value(site.index)
         self.emit("getf type")
         self.emit(f"push {num}           ; {tname}"
                   + (" (Self)" if shown == "Self" else ""))
@@ -1112,7 +1287,7 @@ class Gen:
 
     def compare(self, e):
         """Push 1 or 0 for a comparison."""
-        _, line, op, a, b = e
+        op, a, b = e.op, e.left, e.right
         self.value(a)
         self.value(b)
         if op in (">", "<="):
@@ -1124,9 +1299,10 @@ class Gen:
 
     def call(self, e):
         """Push a call's result; return its type (None for Void)."""
-        _, line, fn, args = e
-        if fn[0] == "dot" and fn[2][0] == "name" and fn[2][2] == "random":
-            what = fn[3]
+        line, fn, args = e.line, e.fn, e.args
+        if isinstance(fn, Dot) and isinstance(fn.obj, Name) and \
+                fn.obj.name == "random":
+            what = fn.name
             want = {"between": 2, "oneIn": 1}.get(what)
             if want is None:
                 self.err(line, f"random has no {what} (between, oneIn)")
@@ -1136,53 +1312,52 @@ class Gen:
                 self.value(a)
             self.emit("between" if what == "between" else "onein")
             return ("u", 32)
-        if fn[0] == "dot" and fn[2][0] == "index":
+        if isinstance(fn, Dot) and isinstance(fn.obj, Index):
             # ew[i].isAccessible(), as in ulam (Liv 2026-12-07): false for
             # a site off the edge of the universe (INACCESSIBLE_TYPE)
-            site = fn[2]
-            if fn[3] != "isAccessible" or args:
+            site = fn.obj
+            if fn.name != "isAccessible" or args:
                 self.err(line, "a site's only method is ew[i].isAccessible()")
-            self.window(site[2], line)
-            self.value(site[3])
+            self.window(site.base, line)
+            self.value(site.index)
             self.emit("getf type")
             self.emit(f"push {INACCESSIBLE_TYPE}           ; off the edge")
             self.emit("eq")
             self.emit("push 0")
             self.emit("eq")
             return ("bool",)
-        if fn[0] != "name" or fn[2] not in self.methods:
+        if not isinstance(fn, Name) or fn.name not in self.methods:
             self.err(line, "unknown method")
-        m = self.methods[fn[2]]
-        if fn[2] == "behave":
+        m = self.methods[fn.name]
+        if fn.name == "behave":
             self.err(line, "behave() cannot be called")
-        if len(args) != len(m[4]):
-            self.err(line, f"{fn[2]} takes {len(m[4])} argument(s)")
-        for a, (pname, ptyp) in zip(args, m[4]):
+        if len(args) != len(m.params):
+            self.err(line, f"{fn.name} takes {len(m.params)} argument(s)")
+        for a, p in zip(args, m.params):
             self.value(a)
-            if ptyp[0] == "u" and ptyp[1] < 32:
-                self.clamp(ptyp[1])
-            elif ptyp[0] == "bool":
+            if p.typ[0] == "u" and p.typ[1] < 32:
+                self.clamp(p.typ[1])
+            elif p.typ[0] == "bool":
                 self.to_bool()
-        self.emit(f"call m_{fn[2]}")
-        return None if m[3] == ("void",) else m[3]
+        self.emit(f"call m_{fn.name}")
+        return None if m.ret == ("void",) else m.ret
 
     def cond_false(self, e, lf):
         """Jump to lf if e is false, else fall through."""
-        kind = e[0]
-        if kind == "num":               # constant: jump or not, no test
-            if e[2] == 0:
+        if isinstance(e, Num):          # constant: jump or not, no test
+            if e.value == 0:
                 self.emit(f"jmp {lf}")
-        elif kind == "not":
-            self.cond_true(e[2], lf)
-        elif kind == "bin" and e[2] == "&&":
-            self.cond_false(e[3], lf)
-            self.cond_false(e[4], lf)
-        elif kind == "bin" and e[2] == "||":
+        elif isinstance(e, Not):
+            self.cond_true(e.expr, lf)
+        elif isinstance(e, Bin) and e.op == "&&":
+            self.cond_false(e.left, lf)
+            self.cond_false(e.right, lf)
+        elif isinstance(e, Bin) and e.op == "||":
             lt = self.new_label("or")
-            self.cond_true(e[3], lt)
-            self.cond_false(e[4], lf)
+            self.cond_true(e.left, lt)
+            self.cond_false(e.right, lf)
             self.label(lt)
-        elif kind == "bin" and e[2] in ("==", "!=", "<", "<=", ">", ">="):
+        elif isinstance(e, Bin) and e.op in COMPARISONS:
             self.cmp_jump(e, lf, False)
         else:
             self.value(e)
@@ -1190,21 +1365,20 @@ class Gen:
 
     def cond_true(self, e, lt):
         """Jump to lt if e is true, else fall through."""
-        kind = e[0]
-        if kind == "num":
-            if e[2] != 0:
+        if isinstance(e, Num):
+            if e.value != 0:
                 self.emit(f"jmp {lt}")
-        elif kind == "not":
-            self.cond_false(e[2], lt)
-        elif kind == "bin" and e[2] == "||":
-            self.cond_true(e[3], lt)
-            self.cond_true(e[4], lt)
-        elif kind == "bin" and e[2] == "&&":
+        elif isinstance(e, Not):
+            self.cond_false(e.expr, lt)
+        elif isinstance(e, Bin) and e.op == "||":
+            self.cond_true(e.left, lt)
+            self.cond_true(e.right, lt)
+        elif isinstance(e, Bin) and e.op == "&&":
             lf = self.new_label("and")
-            self.cond_false(e[3], lf)
-            self.cond_true(e[4], lt)
+            self.cond_false(e.left, lf)
+            self.cond_true(e.right, lt)
             self.label(lf)
-        elif kind == "bin" and e[2] in ("==", "!=", "<", "<=", ">", ">="):
+        elif isinstance(e, Bin) and e.op in COMPARISONS:
             self.cmp_jump(e, lt, True)
         else:
             self.value(e)
@@ -1212,8 +1386,8 @@ class Gen:
 
     def cmp_jump(self, e, lab, on_true):
         """Jump to lab when the comparison is on_true."""
-        _, line, op, a, b = e
-        zero = b[0] == "num" and b[2] == 0
+        op, a, b = e.op, e.left, e.right
+        zero = isinstance(b, Num) and b.value == 0
         if zero and op in ("==", "!=", ">", "<="):
             # x == 0 / x <= 0: x is zero; x != 0 / x > 0: x is nonzero
             self.value(a)
@@ -1259,7 +1433,7 @@ def compile_all(paths, first_type=FIRST_TYPE):
     for name, (path, d) in prog.quarks.items():
         text = [GEN_MARK + f" from {rel(path)}: edit that, not this.",
                 "", f"quark {name}"]
-        text += [member_line(m, t) for m, t, _ in d[3]]
+        text += [member_line(m.name, m.typ) for m in d.members]
         out[name.lower() + ASM_EXT] = "\n".join(text) + "\n"
     for name, (path, d) in prog.elements.items():
         body = Gen(prog, rel(path), d).compile()
