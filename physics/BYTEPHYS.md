@@ -240,6 +240,9 @@ the right.
 | 1f | new | u16 type | ( sn -- ) | atom sn = a new atom of that type (verify refuses INACCESSIBLE); `new NAME` or `new N` |
 | 20 | getel | u8 w, u8 n | ( arr i -- e ) | element i of arr, n elements of w bits, element 0 the most significant; i >= n faults BF_INDEX; verify wants w, n >= 1, w * n <= 32 |
 | 21 | setel | u8 w, u8 n | ( arr i v -- arr' ) | arr with element i = v, saturated to w bits |
+| 22 | mul | | ( a b -- a*b ) | saturates at 2^32-1 |
+| 23 | div | | ( a b -- a/b ) | unsigned; b == 0 faults BF_DIVZERO |
+| 24 | mod | | ( a b -- a%b ) | unsigned; b == 0 faults BF_DIVZERO |
 
 Notes:
 - Every jump, call and return target is checked against the program
@@ -405,6 +408,7 @@ own FAIL line, so `.pw` names the fault.
 | 12 | BF_FRAME | enter: nargs > nlocals, or not enough free local slots |
 | 13 | BF_LOCAL | loadl/storel slot outside the current frame (or no frame) |
 | 14 | BF_INDEX | getel/setel index past the array (verify: a bad w or n) |
+| 15 | BF_DIVZERO | div or mod by 0 |
 
 Since 2026-11-27 (VERIFY ONCE, section 12) the verifier (verifyBCP
 since 2026-11-28) checks an image before it runs (at compile time for
@@ -694,6 +698,13 @@ attack the second.
 
 
 ## 12. Change log
+
+- **\* / % (2026-12-08, Liv: 'we need * and /'):** opcodes mul (0x22,
+  saturating), div (0x23), mod (0x24), unsigned, fault BF_DIVZERO
+  (15; the EWP FAILs ZERO); OP_COUNT 37, so every .phys is rebuilt.
+  xulam: `* / %` above `+ -`, a constant 0 divisor an error.  Tests:
+  bytephys_test (ops, saturation, faults; TArrays getColor(4) blends
+  with them), xulam_test 95.
 
 - **super.getColor(s) (2026-12-08, Liv):** UrSelf's getColor, the
   declared color= (white without one), so a getColor can fall back to
@@ -1105,7 +1116,9 @@ giving the new form); if/else, while, for, break, continue, return;
 calls; and any `++`/`--` below, whose value then goes unused.
 
 **Expressions:** unsigned literals (decimal, 0x), true/false,
-constants, locals, self's members (`a.age`), `+ -` (saturating),
+constants, locals, self's members (`a.age`), `+ -` (saturating), `*`
+(saturating), `/ %` (unsigned; by 0 faults, a constant 0 is an
+error; since 2026-12-08, binding tighter than `+ -`, as in C),
 `== != < <= > >=`, `&& || !` (short-circuit, so random draws happen
 only when reached), `++x`, `--x`, `x++`, `x--` on an Unsigned local
 or member (since 2026-12-07; as in ulam, `++x` is the new value and
@@ -1166,12 +1179,11 @@ where).  behave() may call it like any method.  `super.getColor(s)`
 is UrSelf's, as in ulam: the element's declared `color=` (alpha 0xff),
 white if it declares none; xulam has no inheritance yet, so super is
 always UrSelf and this is its only super call (a constant; the
-selector is still evaluated).  No multiplication yet, so blends are
-by hand.
+selector is still evaluated).  Blends: `(a[1] * 3 + b[1]) / 4`.
 
 **Not yet:** other atoms' members (`ew[i]` as an element, i.e. ulam's
-casts and references); quark methods; signed Int(n); multiplication,
-division, bit ops; arrays over 32 bits, arrays of quarks, arrays in
+casts and references); quark methods; signed Int(n); `*= /= %=`,
+bit ops; arrays over 32 bits, arrays of quarks, arrays in
 quarks' code; ulam's ColorUtils; making atoms of a declared type;
 inheritance, templates, virtual methods.
 

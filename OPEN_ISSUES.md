@@ -304,8 +304,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   'Colors', 13, 12; restructure steps 1-3 done 2026-12-07).  Awaiting
   the first QB run: a phys with getColor (e.g. Grass: `ARGB
   getColor(Unsigned s)`), `colors 1` mid-run should repaint at once;
-  check no 'getColor faults' in `colors`.  Liv to reevaluate the path
-  after that.  Known gaps: no multiply (blends by hand), no ColorUtils,
+  check no 'getColor faults' in `colors`.  FIRST RUN 2026-12-08: Grass
+  greens by its own getColor on the QB (Liv).  * / % added the same day.
+  Liv to reevaluate the path.  Known gaps: no *= /= %=, no ColorUtils,
   the repaint paints from the host's last-known atoms (QuietBox
   mFullSimGrid), getColor faults are counted but not a TROUBLE record.
   Casts: Liv 2026-12-07 'keep it loose for now' (a Bool counts as 0 or

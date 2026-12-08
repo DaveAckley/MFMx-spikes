@@ -57,6 +57,15 @@ element TArrays [color=0x808080] {
       return g;
     }
     if (selector == 3) return super.getColor(selector);   // 0xff808080
+    if (selector == 4) {                // a 3:1 blend of 0 and 3, * / %
+      ARGB a = getColor(0);
+      ARGB b = super.getColor(selector);
+      ARGB m = 0xff000000;
+      m[1] = (a[1] * 3 + b[1]) / 4;     // (0x20*3 + 0x80) / 4 = 0x38
+      m[2] = (a[2] * 3 + b[2]) / 4;     // 0x50
+      m[3] = (a[3] * 3 + b[3]) / 4 + 13 % 5;   // 0x68 + 3 = 0x6b
+      return m;                         // 0xff38506b
+    }
     return colors(selector);
   }
 }

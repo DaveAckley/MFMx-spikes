@@ -418,6 +418,15 @@ def main():
             rc, text = compile1(f"element A {{ {members} Void behave() {{ "
                                 f"{body} }} {extra} }}\n")
             check(rc == 1 and want in text, f"{what}: {text}")
+        refused("n = 3 / 0;", "/ by 0", "a constant / 0")
+        refused("n = 3 % 0;", "% by 0", "a constant % 0")
+        refused("n = c * 2;", "an array is not a number", "ARGB * 2")
+        rc, text = compile1("element A { Unsigned n; Void behave() { "
+                            "n = 1 + 2 * 3 - 8 / 2 % 3; } }\n")
+        check(rc == 0 and "push 2\n        push 3\n        mul" in text
+              and "push 8\n        push 2\n        div\n        push 3\n"
+              "        mod" in text, f"* / % bind tighter than + -, "
+              f"left to right: {text}")
         refused("Unsigned(8) a[5];", "at most 32 bits", "Unsigned(8)[5]")
         refused("c[4] = 1;", "index 4 is past the end of ARGB", "c[4]")
         refused("n[0] = 1;", "only ew[...] and arrays can be indexed",

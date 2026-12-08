@@ -45,7 +45,7 @@ window sites (ew[e] = self / ew[e] / TYPE.instanceof, the last a new
 atom of that type, as in ulam; the bare ew[e] = TYPE went 2026-12-07),
 if / else, while, for, break, continue, return, method calls.
 Expressions: unsigned literals, constants, locals, self's members,
-+ - (saturating), == != < <= > >=, && || ! (short-circuit), ++x --x
++ - * (saturating), / % (unsigned; by 0 faults), == != < <= > >=, && || ! (short-circuit), ++x --x
 x++ x-- on an Unsigned local or member (as in ulam: ++x gives the new
 value, x++ the old; alone as statements, both just step x), method
 calls, random.between(lo, hi), random.oneIn(n), ew[e] is TYPE,
@@ -131,7 +131,7 @@ TOKEN = re.compile(r"""
   | (?P<str>"(?:[^"\\\n]|\\.)*")
   | (?P<num>0[xX][0-9a-fA-F]+|\d+)
   | (?P<name>[A-Za-z_]\w*)
-  | (?P<op>\+\+|--|\+=|-=|==|!=|<=|>=|&&|\|\||[-+<>=!(){}\[\];,.])
+  | (?P<op>\+\+|--|\+=|-=|==|!=|<=|>=|&&|\|\||[-+*/%<>=!(){}\[\];,.])
 """, re.S | re.X)
 
 
@@ -606,7 +606,7 @@ class Parser:
         return self.binary(0)
 
     LEVELS = [("||",), ("&&",), ("==", "!="), ("<", "<=", ">", ">="),
-              ("+", "-")]
+              ("+", "-"), ("*", "/", "%")]
 
     def binary(self, level):
         if level == len(self.LEVELS):
@@ -1139,6 +1139,9 @@ class Check:
                      "value (name an element)")
         if op in ("==", "!=") and a[0] == b[0] == "array" and a != b:
             self.err(e.line, f"{op} compares {show(a)} with {show(b)}")
+        if op in ("/", "%") and isinstance(e.right, Num) and \
+                e.right.value == 0:
+            self.err(e.line, f"{op} by 0")
         if op in ("&&", "||"):
             return BOOL
         if op in ("==", "!="):
@@ -1254,9 +1257,10 @@ EFFECT = {"push": 1, "dup": 1, "drop": -1, "swap": 0, "over": 1,
           "jnz": -1, "ret": 0, "halt0": 0, "halt1": 0, "getf": 0,
           "setf": -2, "copy": -2, "empty": -1, "between": -1, "onein": 0,
           "getm": 0, "setm": -2, "loadl": 1, "storel": -1, "new": -1,
-          "getel": -1, "setel": -2}
+          "getel": -1, "setel": -2, "mul": -1, "div": -1, "mod": -1}
 
 COMPARISONS = ("==", "!=", "<", "<=", ">", ">=")
+ARITHMETIC = {"+": "add", "-": "sub", "*": "mul", "/": "div", "%": "mod"}
 
 
 class Gen:
@@ -1725,10 +1729,10 @@ class Gen:
             self.emit(f"getm {self.member_path(e)}")
         elif isinstance(e, Call):
             self.call(e)
-        elif isinstance(e, Bin) and e.op in ("+", "-"):
+        elif isinstance(e, Bin) and e.op in ARITHMETIC:
             self.value(e.left)
             self.value(e.right)
-            self.emit("add" if e.op == "+" else "sub")
+            self.emit(ARITHMETIC[e.op])
         elif isinstance(e, Bin) and e.op in COMPARISONS:
             self.compare(e)
         elif isinstance(e, Is):

@@ -103,8 +103,10 @@
    for run() and the cache.  Nothing outside a blob carries code or
    tables.
 
-   ARITHMETIC SATURATES.  ADD and SUB clamp to [0, 2^32-1] instead of
-   wrapping, and SETM clamps a value to its member's declared width.
+   ARITHMETIC SATURATES.  ADD, SUB and MUL clamp to [0, 2^32-1] instead
+   of wrapping, and SETM clamps a value to its member's declared width.
+   DIV and MOD are unsigned and fault BF_DIVZERO on a 0 divisor
+   (2026-12-08).
 
    DECLARED MEMBERS.  bcpasm source declares elements and quarks (named
    members of given bit widths, packed into the atom's 80 STATE BITS: bits
@@ -167,6 +169,9 @@ namespace MFM {
       OP_NEW,                           //< imm16 type: sn -> (atom sn = new atom)
       OP_GETEL,                         //< imm8 w, imm8 n: arr i -> element i
       OP_SETEL,                         //< imm8 w, imm8 n: arr i v -> arr'
+      OP_MUL,                           //< a b -> a*b (saturates at 2^32-1)
+      OP_DIV,                           //< a b -> a/b (unsigned; b 0 faults)
+      OP_MOD,                           //< a b -> a%b (unsigned; b 0 faults)
       OP_COUNT
     };
 
@@ -195,6 +200,7 @@ namespace MFM {
       BF_FRAME,                         //< ENTER: no room, or nargs > nlocals
       BF_LOCAL,                         //< LOADL/STOREL outside the frame
       BF_INDEX,                         //< array index >= n (or a bad shape)
+      BF_DIVZERO,                       //< div or mod by 0
       BF_COUNT
     };
 
@@ -479,7 +485,7 @@ namespace MFM {
           &&L_JZ, &&L_JNZ, &&L_CALL, &&L_RET, &&L_GETF, &&L_SETF,
           &&L_COPY, &&L_EMPTY, &&L_BETWEEN, &&L_ONEIN, &&L_GETM, &&L_SETM,
           &&L_ENTER, &&L_LOADL, &&L_STOREL, &&L_XJMP, &&L_XJZ, &&L_XJNZ,
-          &&L_NEW, &&L_GETEL, &&L_SETEL,
+          &&L_NEW, &&L_GETEL, &&L_SETEL, &&L_MUL, &&L_DIV, &&L_MOD,
         };
         static_assert(sizeof(kOps) / sizeof(kOps[0]) == OP_COUNT,
                       "kOps must list every Op, in order");
@@ -575,6 +581,27 @@ namespace MFM {
         const u32 b = stk[--sp];
         const u32 a = stk[sp - 1];
         stk[sp - 1] = a < b ? 0u : a - b;
+        BP_NEXT;
+      }
+      L_MUL: {
+        BP_NEED(2);
+        const u32 b = stk[--sp];
+        const u64 p = (u64) stk[sp - 1] * (u64) b;
+        stk[sp - 1] = p > 0xffffffffull ? 0xffffffffu : (u32) p;
+        BP_NEXT;
+      }
+      L_DIV: {
+        BP_NEED(2);
+        const u32 b = stk[--sp];
+        if (b == 0u) env.fault(BF_DIVZERO);
+        stk[sp - 1] /= b;
+        BP_NEXT;
+      }
+      L_MOD: {
+        BP_NEED(2);
+        const u32 b = stk[--sp];
+        if (b == 0u) env.fault(BF_DIVZERO);
+        stk[sp - 1] %= b;
         BP_NEXT;
       }
       L_EQ: {

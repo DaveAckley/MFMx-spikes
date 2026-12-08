@@ -673,6 +673,8 @@ void testCompiler() {
     check(r5 && argb == 0xff150505u, "getColor(5): colors(5)");
     const bool r3 = runColor(vm, g_tests, a, 3u, argb, &why);
     check(r3 && argb == 0xff808080u, "getColor(3): super, the color=");
+    const bool r4 = runColor(vm, g_tests, a, 4u, argb, &why);
+    check(r4 && argb == 0xff38506bu, "getColor(4): a blend by * / %");
     check(colorFor(g_tests, BP_TYPE_TLOOPS) == NO_FUNC &&
           !runColor(vm, g_tests, e.mW[3], 0u, argb, &why) && why == 0u,
           "no getColor: runColor says no, no fault");
@@ -1210,6 +1212,18 @@ void testArrays() {
     check(top({OP_GETEL, 8, 4, OP_HALT1}) ==
           (0xdead0000u | BF_STACK_UNDER), "getel: stack under");
   }
+  // mul saturates; div and mod are unsigned and fault on 0 (2026-12-08)
+  check(top({P8, 7, P8, 6, OP_MUL, OP_HALT1}) == 42u, "mul");
+  check(top({P32, 0, 0, 1, 0, P32, 0, 0, 1, 0, OP_MUL, OP_HALT1}) ==
+        0xffffffffu, "mul saturates (2^16 * 2^16)");
+  check(top({P8, 200, P8, 7, OP_DIV, OP_HALT1}) == 28u, "div");
+  check(top({P8, 200, P8, 7, OP_MOD, OP_HALT1}) == 4u, "mod");
+  check(top({P8, 1, P8, 0, OP_DIV, OP_HALT1}) ==
+        (0xdead0000u | BF_DIVZERO), "div by 0 faults");
+  check(top({P8, 1, P8, 0, OP_MOD, OP_HALT1}) ==
+        (0xdead0000u | BF_DIVZERO), "mod by 0 faults");
+  check(top({P8, 1, OP_MUL, OP_HALT1}) ==
+        (0xdead0000u | BF_STACK_UNDER), "mul: stack under");
   // preloaded operands: the selector arrives as the stack's only value
   check(top({P8, 1, OP_ADD, OP_HALT1}, {41u}) == 42u, "nargs: preloaded");
   check(top({OP_HALT1}, {7u, 8u}) == 8u, "nargs: depth at the halt");
