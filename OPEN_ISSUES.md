@@ -311,7 +311,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   and 0.34); the getColor cache (2026-12-08) and its `colors` counters
   should say whether getColor was it: read `colors` late in a long run.
   If the hit rate is low, key the cache on only the bits getColor reads
-  (xulam could put that mask in the appendix).  Known gaps: no *= /=
+  (xulam could put that mask in the appendix).  If getColor WAS it,
+  consider ONE shared cache for all decoder threads instead of 140
+  copies (~183 MB): a seqlock per entry (u32 seq + gen + 96-bit atom +
+  ARGB in four atomic u64s, 32 B); a reader takes odd seq, a changed
+  seq or a key mismatch as a miss; a writer CASes seq even->odd or
+  skips the store.  getColor is pure, so losses only cost a rerun.
+  Needs a threaded hammer test.  Liv 2026-12-08: wait for the numbers.
+  Known gaps: no *= /=
   %=, no ColorUtils,
   the repaint paints from the host's last-known atoms (QuietBox
   mFullSimGrid), getColor faults are counted but not a TROUBLE record.
