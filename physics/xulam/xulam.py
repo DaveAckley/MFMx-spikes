@@ -48,7 +48,8 @@ Expressions: unsigned literals, constants, locals, self's members,
 + - * (saturating), / % (unsigned; by 0 faults), == != < <= > >=, && || ! (short-circuit), ++x --x
 x++ x-- on an Unsigned local or member (as in ulam: ++x gives the new
 value, x++ the old; alone as statements, both just step x), method
-calls, random.between(lo, hi), random.oneIn(n), ew[e] is TYPE,
+calls (arguments evaluated left to right), random.between(lo, hi),
+random.oneIn(n), random.oddsOf(a, b), ew[e] is TYPE,
 ew[e].isAccessible() (false for a site off the edge; as in ulam; `is
 Inaccessible` until 2026-12-07).  A TYPE is an element, the built-in
 Empty, or Self: the element being defined, as in ulam.  (Quarks have
@@ -1185,9 +1186,10 @@ class Check:
             return ARGB
         if isinstance(fn, Dot) and isinstance(fn.obj, Name) and \
                 fn.obj.name == "random":
-            want = {"between": 2, "oneIn": 1}.get(fn.name)
+            want = {"between": 2, "oneIn": 1, "oddsOf": 2}.get(fn.name)
             if want is None:
-                self.err(line, f"random has no {fn.name} (between, oneIn)")
+                self.err(line, f"random has no {fn.name} (between, oneIn, "
+                         "oddsOf)")
             if len(args) != want:
                 self.err(line, f"random.{fn.name} takes {want} "
                          "argument(s)")
@@ -1196,7 +1198,7 @@ class Check:
                     self.err(line, f"random.{fn.name} takes Unsigneds, "
                              "not a Bool")
             self.does(line, "draws random numbers")
-            t = U32 if fn.name == "between" else BOOL
+            t = U32 if fn.name == "between" else BOOL      # oneIn, oddsOf
             e.typ = t
             return t
         if isinstance(fn, Dot) and isinstance(fn.obj, Index):
@@ -1835,6 +1837,18 @@ class Gen:
             return e.typ
         if isinstance(fn, Dot) and isinstance(fn.obj, Name) and \
                 fn.obj.name == "random":
+            if fn.name == "oddsOf":
+                # oddsOf(a, b), as MFM's: create(b) < a, one draw; a is
+                # evaluated first (arguments go left to right)
+                self.value(args[0])
+                self.emit("push 0")
+                self.value(args[1])
+                self.emit("push 1")
+                self.emit("sub")
+                self.emit("between           ; create(b) = between(0, b-1)")
+                self.emit("swap")
+                self.emit("lt                ; create(b) < a")
+                return e.typ
             for a in args:
                 self.value(a)
             self.emit("between" if fn.name == "between" else "onein")

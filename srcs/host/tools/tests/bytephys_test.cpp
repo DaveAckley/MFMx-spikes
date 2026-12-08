@@ -651,6 +651,16 @@ void testCompiler() {
     check(getBits(a, 48u, 16u) == 107u,
           "fallback: return from stack-counter loops");
   }
+  for (int mode = 1; mode <= 2; ++mode) {
+    // random.oddsOf(a, b): create(b) < a, arguments left to right
+    Env e(1u, mode);
+    fillWindow(e, 1u);
+    const P4Atom a = runTest(testProg(BP_FUNC_TODDS), BP_TYPE_TODDS, e);
+    check(getBits(a, 0u, 8u) == (mode == 1 ? 3u : 2u),
+          mode == 1 ? "oddsOf: lowest draws" : "oddsOf: highest draws, "
+          "arguments left to right");
+    check(e.mDraws.size() == 3u, "oddsOf: one draw each");
+  }
   {
     // arrays, typedef, ARGB; getColor called by behave and by the host
     Env e(1u, 0);

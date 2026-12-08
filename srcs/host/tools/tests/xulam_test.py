@@ -418,6 +418,10 @@ def main():
             rc, text = compile1(f"element A {{ {members} Void behave() {{ "
                                 f"{body} }} {extra} }}\n")
             check(rc == 1 and want in text, f"{what}: {text}")
+        refused("n = random.oddsOf(1);", "random.oddsOf takes 2 argument",
+                "oddsOf with one argument")
+        refused("if (random.oddsOf(1, 4) == 1) n = 1;", "== compares a Bool "
+                "with an Unsigned", "oddsOf is a Bool")
         refused("n = 3 / 0;", "/ by 0", "a constant / 0")
         refused("n = 3 % 0;", "% by 0", "a constant % 0")
         refused("n = c * 2;", "an array is not a number", "ARGB * 2")

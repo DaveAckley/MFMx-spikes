@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// odds.xulam -- TEST ONLY: random.oddsOf(a, b), as MFM's oddsOf:
+// create(b) < a, one draw, arguments evaluated left to right.  Results
+// in r (bits 0..7): with every draw its lowest value 3 (1 + 2), with
+// every draw its highest 2; right-to-left arguments would make the
+// first call oddsOf(2, 1), true either way, so 3 both times.
+element TOdds {
+  Unsigned(8) r;
+
+  Void behave() {
+    r = 0;
+    Unsigned k = 1;
+    if (random.oddsOf(k++, k)) r += 1;      // oddsOf(1, 2)
+    if (random.oddsOf(3, 3)) r += 2;        // always
+    if (random.oddsOf(0, 5)) r += 4;        // never
+  }
+}

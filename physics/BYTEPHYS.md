@@ -699,6 +699,12 @@ attack the second.
 
 ## 12. Change log
 
+- **random.oddsOf(a, b) (2026-12-08, Liv):** ulam's/MFM's oddsOf, a
+  Bool: between(0, b-1) < a, the same single draw as create(b) < a; no
+  new opcode.  Arguments left to right (every call's, now said in
+  section 13).  Test: tests/odds.xulam (TOdds) under lowest and highest
+  draws.
+
 - **\* / % (2026-12-08, Liv: 'we need * and /'):** opcodes mul (0x22,
   saturating), div (0x23), mod (0x24), unsigned, fault BF_DIVZERO
   (15; the EWP FAILs ZERO); OP_COUNT 37, so every .phys is rebuilt.
@@ -1124,7 +1130,9 @@ only when reached), `++x`, `--x`, `x++`, `x--` on an Unsigned local
 or member (since 2026-12-07; as in ulam, `++x` is the new value and
 `x++` the old, so `random.between(0, n++)` works; x steps as `x += 1`
 would, saturating and clamped to its bits), method calls,
-`random.between(lo, hi)`, `random.oneIn(n)`, `ew[e] is TYPE`, and
+`random.between(lo, hi)`, `random.oneIn(n)`, `random.oddsOf(a, b)`
+(true with odds a in b: MFM's create(b) < a, one draw; since
+2026-12-08), `ew[e] is TYPE`, and
 `ew[e].isAccessible()`, false for a site off the edge of the universe
 (as in ulam; `is Inaccessible` until 2026-12-07, which made
 Inaccessible a pseudo-type; it is now an ordinary name).
@@ -1139,7 +1147,8 @@ yet.
 an Unsigned(n) member or local clamps to n bits (members by setm,
 locals and arguments by compiled code), Bool stores are 0 or 1.
 `ew[dst] = src` evaluates src first (C++17 order), so draw order
-matches native C++.
+matches native C++.  A call's arguments are evaluated left to right,
+every call, built-ins too (Liv 2026-12-08).
 
 **Type rules (since 2026-12-07; xulam.py's Check pass, before any
 code):** every expression has a type: Unsigned(n), or Bool for
