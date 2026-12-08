@@ -1,0 +1,61 @@
+#pragma once  /* -*- C++ -*- */
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* ByteColor.h -- run an atom's getColor on the host (2026-12-08).
+
+   BytePhys.h 'COLORS': a phys may give an element type a color function,
+   xulam's `ARGB getColor(Unsigned selector)`, which the host runs to draw
+   that type's atoms.  Here the machine sees ONLY the atom itself, as
+   site 0, read-only in effect (it is a copy); any other site, or a
+   random draw (xulam refuses both in getColor, so only a hand-made blob
+   can try), stops the run.  Host only: it throws to stop a run
+   (Env::fault must not return).  The renderer (ZHostDecompressor.cpp,
+   HostColors) and bytephys_test share it. */
+#include "BytePhys.h"
+
+namespace MFM {
+  namespace BytePhys {
+
+    enum : u32 {
+      COLOR_FUEL = 2000,                //< instructions per getColor call
+    };
+
+    /* The machine's world during a getColor call: just the atom. */
+    struct ColorEnv {
+      struct Stop {                     //< thrown: the call failed
+        u32 mFault;
+      };
+      P4Atom mSelf;
+      P4Atom & atom(u32 sn) {
+        if (sn != 0u) fault(BF_SITE);
+        return mSelf;
+      }
+      u32 between(u32, u32) { fault(BF_SITE); }  //< no randomness here
+      bool oneIn(u32) { fault(BF_SITE); }
+      [[noreturn]] void fault(u32 f) { throw Stop{f}; }
+    };
+
+    /* Run type a.getType()'s getColor(selector) from img on vm: true and
+       argb (0xAARRGGBB) if it ran; false if the type has no getColor
+       (*why = 0) or the call failed (*why = the Fault). */
+    inline bool runColor(Machine & vm, const BCPView & img, const P4Atom & a,
+                         u32 selector, u32 & argb, u32 * why = nullptr) {
+      if (why) *why = 0u;
+      const u32 f = colorFor(img, a.getType());
+      if (f == NO_FUNC) return false;
+      ColorEnv env{a};
+      vm.mStack[0] = selector;
+      try {
+        vm.run(Program{&img, (u16) f}, env, COLOR_FUEL, 1u);
+      } catch (const ColorEnv::Stop & s) {
+        if (why) *why = s.mFault;
+        return false;
+      }
+      if (vm.mDepth == 0u) {
+        if (why) *why = BF_STACK_UNDER;
+        return false;
+      }
+      argb = vm.mStack[vm.mDepth - 1u];
+      return true;
+    }
+  }
+}

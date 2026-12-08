@@ -706,6 +706,20 @@ class _QBCore:
     def get(self):
         return self
 
+    # getColor's selector (HostColors.h); the mock has no picture
+    _selector = 0
+
+    def setColorSelector(self, sel):
+        self._selector = sel
+        return 0
+
+    def getColorSelector(self):
+        return self._selector
+
+    def describeColors(self):
+        return (f"colors: selector {self._selector}; no phys loaded (the "
+                "renderer's own colors)")
+
     def init(self):
         if self._inited:
             raise RuntimeError("QB::IHHThread already running")

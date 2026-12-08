@@ -410,6 +410,52 @@ def main():
                             "ew[b] = self; } }\n")
         check(rc == 1 and "a site number is an Unsigned" in text,
               f"ew[Bool] refused: {text}")
+
+        # arrays, typedef, ARGB and getColor (2026-12-08; tests/arrays.xulam
+        # runs them)
+        def refused(body, want, what, members="ARGB c; Unsigned n;",
+                extra=""):
+            rc, text = compile1(f"element A {{ {members} Void behave() {{ "
+                                f"{body} }} {extra} }}\n")
+            check(rc == 1 and want in text, f"{what}: {text}")
+        refused("Unsigned(8) a[5];", "at most 32 bits", "Unsigned(8)[5]")
+        refused("c[4] = 1;", "index 4 is past the end of ARGB", "c[4]")
+        refused("n[0] = 1;", "only ew[...] and arrays can be indexed",
+            "an Unsigned indexed")
+        refused("n = c + 1;", "an array is not a number", "ARGB + 1")
+        refused("c += 1;", "+= on a whole array", "ARGB += 1")
+        refused("Bool b = true; c = b;", "Bool does not go into ARGB",
+            "Bool into an ARGB")
+        refused("Unsigned(4) d[8]; c = d;", "Unsigned(4)[8] does not go into "
+            "ARGB", "one array into another")
+        refused("Unsigned i = 0; c[i++] += 1;", "plain index", "c[i++] += 1")
+        refused("", "getColor is ARGB getColor(Unsigned selector)",
+            "getColor's signature", extra="Unsigned getColor(Unsigned s) "
+            "{ return 0; }")
+        for code, what in (("if (ew[1] is Empty) return 0;", "uses ew"),
+                           ("n = 1;", "changes self's members"),
+                           ("c[1] = 2;", "changes self's members"),
+                           ("Bool b = random.oneIn(2);",
+                            "draws random numbers")):
+            refused("", f"getColor sees only self, read-only: it {what}",
+                f"getColor {what}", extra="ARGB getColor(Unsigned s) "
+                f"{{ {code} return c; }}")
+        refused("", "uses ew[...] (in look", "getColor calls an impure method",
+            extra="ARGB getColor(Unsigned s) { return look(); } "
+            "ARGB look() { ew[1] = self; return c; }")
+        rc, text = compile1("typedef Bool Flags[3];\n"
+                            "element A { Flags f; Void behave() { "
+                            "f[2] = true; ARGB k = 0xff00ff00; k[0] = 1; } "
+                            "ARGB getColor(Unsigned s) { ARGB g = c(); "
+                            "g[1] = 0; return g; } "
+                            "ARGB c() { return 0xffffffff; } }\n")
+        check(rc == 0 and "setel 1 3" in text and "getel" not in text.split(
+            "m_getColor")[0] and "colorfunc c_getColor" in text,
+              f"typedef, ARGB locals, a pure getColor: {text}")
+        rc, text = compile1("typedef Bool ARGB[2];\n"
+                            "element A { Void behave() { } }\n")
+        check(rc == 1 and "typedef ARGB: that name is taken" in text,
+              f"ARGB is built in: {text}")
         os.makedirs(os.path.join(tmp, "empty"))
         rc, text = xulam(tmp, "-o", out, "empty")
         check(rc == 1 and "no .xulam or .bcpasm files" in text,

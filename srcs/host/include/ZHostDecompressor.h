@@ -17,6 +17,8 @@
 
 namespace MFM {
 
+  struct RGBPix;                // BGRImage.h
+
   /* Stream health of one hub's compressed atom-report stream (see
      ZHostDecompressor::noteReport).  The stream is an LZ stream with no
      resync marker, so one lost or corrupted byte garbles every later
@@ -65,6 +67,10 @@ namespace MFM {
     /** Ask hub (chip,tlbi) to re-report its grid site (x,y); true if queued. */
     static bool requestRefresh(u32 chip, u32 tlbi, u32 x, u32 y) ;
     static void refreshStats(u64 & asked, u64 & answered, u64 & caught) ;
+
+    /* The color atom a is drawn in: the phys's (HostColors: getColor,
+       or its appendix color), else the renderer's own. */
+    static RGBPix atomColor(const P4Atom & a) ;
     ZHostDecompressor() ;
     ~ZHostDecompressor() ;
     void init(const u32 tlbi, const u32 chipnum) ;

@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// arrays.xulam -- TEST ONLY: 1-D arrays (at most 32 bits, getel/setel),
+// typedef, the built-in ARGB, and getColor (run by the host to draw an
+// atom, BytePhys.h 'COLORS').  Element 0 is the most significant, so
+// 0xAARRGGBB is an ARGB with c[0] = AA (alpha), c[1] = RR (red) ...
+// Results: sum 0..15 = 442, hue 16..39 = 0x204060, flags 40..47 (Bool[8],
+// elements 0 3 7 set) = 0x91, nib 48..63 (Unsigned(4)[4]) = 0x123f.
+// getColor(0) is 0xff000000 + hue, getColor(1) gray from sum (saturated:
+// 0xffffffff), getColor(N >= 2) behave's own colors(N) = 0xff, N+16, N, N.
+typedef Unsigned(4) Nibbles[4];
+
+element TArrays [color=0x808080] {
+  Unsigned(16) sum;
+  Unsigned(24) hue;
+  Bool flags[8];
+  Nibbles nib;
+
+  Void behave() {
+    ARGB c = 0x11223344;
+    Unsigned s = c[0] + c[1] + c[2] + c[3];     // 0x11+0x22+0x33+0x44 = 170
+    c[2] = 300;                                  // saturates to 0xff
+    c[3] += 1;                                   // 0x45
+    s += c[2];                                   // 170 + 255 = 425
+    Unsigned i = 1;
+    c[i] -= 2;                                   // 0x20
+    flags[0] = true;
+    flags[7] = 5;                                // a Bool: 1
+    flags[3] = flags[7];
+    nib = 0x1234;                                // nib[0] 1 .. nib[3] 4
+    nib[3] = nib[0] + nib[1] + nib[2] + nib[3] + 20;   // saturates: 15
+    s += nib[3];                                 // 425 + 15 = 440
+    ARGB d = colors(2);
+    if (d == c) s += 1000;                       // not equal
+    if (d[1] == 0x12) s += 1;                    // 441
+    sum = s;
+    hue = 0x204060;
+    ARGB me = getColor(0);                       // behave may call it
+    if (me[3] == 0x60 && c[1] == 0x20) sum = sum + 1;   // 442
+  }
+
+  ARGB colors(Unsigned k) {
+    ARGB a = 0xff000000;
+    a[1] = k + 16;                               // 0x12
+    a[2] = k;
+    a[3] = k;
+    return a;
+  }
+
+  ARGB getColor(Unsigned selector) {
+    if (selector == 0) return 0xff000000 + hue;
+    if (selector == 1) {
+      ARGB g = 0xff000000;
+      g[1] = sum;
+      g[2] = sum;
+      g[3] = sum;
+      return g;
+    }
+    return colors(selector);
+  }
+}

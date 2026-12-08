@@ -108,6 +108,12 @@ SITES = 41
 FIRST_TYPE = 7                  # ewp Physics.cpp: 0..6 are native types
 INACCESSIBLE_TYPE = 511         # P4Atom::INACCESSIBLE_TYPE (MAX_TYPE)
 
+# ulam's UrSelf typedef, built in: ARGB c; c[0] is alpha, c[1] red,
+# c[2] green, c[3] blue, so 0xAARRGGBB is a whole ARGB (BytePhys.h
+# 'ARRAYS': element 0 is the most significant)
+ARGB = ("array", ("u", 8), 4)
+BUILTIN_TYPEDEFS = {"ARGB": ARGB}
+
 
 class CompileError(Exception):
     pass
@@ -157,7 +163,10 @@ def lex(src, path):
 # ------------------------------------------------------------------ AST
 # Named nodes (since 2026-12-07; were positional tuples).  Every node
 # has the source line it starts on.  Types are still tuples:
-# ("u", BITS), ("bool",), ("void",), ("quark", NAME).
+# ("u", BITS), ("bool",), ("void",), ("quark", NAME), and since
+# 2026-12-08 ("array", ELEMENT TYPE, N): N Unsigned(n) or Bool elements
+# packed in at most 32 bits (getel/setel).  A typedef name parses as
+# ("quark", NAME) and Program resolves it.
 
 @dataclass
 class Node:
@@ -190,6 +199,12 @@ class Method(Node):
 class Quark(Node):
     name: str
     members: list               # of Member
+
+
+@dataclass
+class Typedef(Node):            # typedef TYPE NAME[N]; (global, as ARGB)
+    name: str
+    typ: tuple
 
 
 @dataclass
@@ -334,6 +349,7 @@ class Is(Node):                 # site is TYPE
 class Parser:
     def __init__(self, toks, path):
         self.t, self.i, self.path = toks, 0, path
+        self.inner_typedefs = []        # typedefs written in an element
 
     def peek(self, k=0):
         return self.t[self.i + k]
@@ -369,9 +385,36 @@ class Parser:
                 decls.append(self.quark())
             elif self.at("element"):
                 decls.append(self.element())
+            elif self.at("typedef"):
+                decls.append(self.typedef())
             else:
-                self.err("expected quark or element")
-        return decls
+                self.err("expected quark, element or typedef")
+        return decls + self.inner_typedefs
+
+    def typedef(self):
+        """typedef TYPE NAME; or typedef TYPE NAME[N]; (as in ulam).
+        Every typedef is global to the phys, wherever it is written."""
+        line = self.take("typedef").line
+        typ = self.type_()
+        name = self.take(kind="name").text
+        typ = self.array_suffix(typ)
+        self.take(";")
+        return Typedef(line, name, typ)
+
+    def array_suffix(self, typ):
+        """NAME[N] after a declared name: an array of N typ elements."""
+        if not self.at("["):
+            return typ
+        tok = self.take("[")
+        n = int(self.take(kind="num").text, 0)
+        self.take("]")
+        if typ[0] not in ("u", "bool"):
+            self.err("array elements are Unsigned(n) or Bool", tok)
+        bits = typ[1] if typ[0] == "u" else 1
+        if n < 1 or bits * n > 32:
+            self.err(f"an array is 1 or more elements in at most 32 bits "
+                     f"(here {n} x {bits})", tok)
+        return ("array", typ, n)
 
     def quark(self):
         line = self.take("quark").line
@@ -381,6 +424,7 @@ class Parser:
         while not self.maybe("}"):
             typ = self.type_()
             mname = self.take(kind="name").text
+            typ = self.array_suffix(typ)
             self.take(";")
             members.append(Member(line, mname, typ))
         return Quark(line, name, members)
@@ -403,6 +447,9 @@ class Parser:
                 consts[cname] = int(self.take(kind="num").text, 0)
                 self.take(";")
                 continue
+            if self.at("typedef"):      # (global, like a top-level one)
+                self.inner_typedefs.append(self.typedef())
+                continue
             tline = self.peek().line
             typ = self.type_(void_ok=True)
             mname = self.take(kind="name").text
@@ -411,6 +458,7 @@ class Parser:
             else:
                 if typ == ("void",):
                     self.err("a member cannot be Void")
+                typ = self.array_suffix(typ)
                 self.take(";")
                 members.append(Member(tline, mname, typ))
         return Element(line, name, num, members, methods, consts, meta)
@@ -463,10 +511,13 @@ class Parser:
         params = []
         if not self.at(")"):
             while True:
+                ptok = self.peek()
                 typ = self.type_()
-                if typ[0] == "quark":
-                    self.err("parameters are Unsigned(n) or Bool")
-                params.append(Param(line, self.take(kind="name").text, typ))
+                pname = self.take(kind="name").text
+                typ = self.array_suffix(typ)
+                if typ[0] == "quark":   # (a typedef name: Program decides)
+                    typ = ("quark", typ[1], ptok)
+                params.append(Param(line, pname, typ))
                 if not self.maybe(","):
                     break
         self.take(")")
@@ -483,8 +534,11 @@ class Parser:
 
     def is_local_decl(self):
         tok = self.peek()
-        return tok.text in ("Unsigned", "Bool") and \
-            (self.peek(1).kind == "name" or self.peek(1).text == "(")
+        if tok.text in ("Unsigned", "Bool"):
+            return self.peek(1).kind == "name" or self.peek(1).text == "("
+        # TYPE NAME: a typedef'd type (ARGB c;); no expression starts
+        # with two names
+        return tok.kind == "name" and self.peek(1).kind == "name"
 
     def stmt(self):
         tok = self.peek()
@@ -534,6 +588,7 @@ class Parser:
         if self.is_local_decl():
             typ = self.type_()
             name = self.take(kind="name").text
+            typ = self.array_suffix(typ)
             init = self.expr() if self.maybe("=") else None
             return Local(line, name, typ, init)
         e = self.expr()
@@ -628,8 +683,16 @@ class Program:
 
     def __init__(self, units, first_type=FIRST_TYPE):
         self.quarks, self.elements = {}, {}
+        self.typedefs = dict(BUILTIN_TYPEDEFS)
         for path, decls in units:
             for d in decls:
+                if isinstance(d, Typedef):
+                    if d.name in self.typedefs or d.name in ("Self",
+                                                             "Empty"):
+                        raise CompileError(f"{path}:{d.line}: typedef "
+                                           f"{d.name}: that name is taken")
+                    self.typedefs[d.name] = d.typ
+                    continue
                 table = self.quarks if isinstance(d, Quark) else \
                     self.elements
                 if d.name == "Empty":   # built in, as in ulam (type 0)
@@ -656,10 +719,37 @@ class Program:
                                    f"{symbols[sym]}'s")
             if sym:
                 symbols[sym] = name
+        for name in self.typedefs:
+            if name in self.quarks or name in self.elements:
+                where, d = (self.quarks.get(name) or self.elements[name])
+                raise CompileError(f"{where}:{d.line}: {name} is a typedef "
+                                   "too (ARGB is built in, as in ulam)")
         for table in (self.elements, self.quarks):
             for name, (path, d) in table.items():
                 for m in d.members:
+                    m.typ = self.resolve(m.typ)
                     self.check_type(m.typ, path, m.line)
+        for name, (path, d) in self.elements.items():
+            for m in d.methods:
+                for p in m.params:
+                    if p.typ[0] == "quark":
+                        p.typ = self.resolve(p.typ[:2])
+                        if p.typ[0] == "quark":
+                            raise CompileError(
+                                f"{path}:{m.line}: parameters are "
+                                f"Unsigned(n), Bool or arrays (at "
+                                f"{p.name!r})")
+                m.ret = self.resolve(m.ret)
+                if m.ret[0] == "quark":
+                    raise CompileError(f"{path}:{m.line}: {m.name} returns "
+                                       f"a {m.ret[1]}: methods return Void, "
+                                       "Unsigned(n), Bool or an array")
+
+    def resolve(self, typ):
+        """A typedef name's type; any other type as it is."""
+        if typ[0] == "quark" and typ[1] in self.typedefs:
+            return self.typedefs[typ[1]]
+        return typ
 
     def check_type(self, typ, path, line):
         if typ[0] == "quark" and typ[1] not in self.quarks:
@@ -678,6 +768,17 @@ BOOL = ("bool",)
 
 def is_bool(typ):
     return typ == BOOL
+
+
+def show(typ):
+    """A type as xulam writes it."""
+    if typ == ARGB:
+        return "ARGB"
+    if typ[0] == "array":
+        return f"{show(typ[1])}[{typ[2]}]"
+    if typ[0] == "u":
+        return "Unsigned" if typ[1] == 32 else f"Unsigned({typ[1]})"
+    return {"bool": "Bool", "void": "Void"}.get(typ[0], typ[-1])
 
 
 class Check:
@@ -707,20 +808,60 @@ class Check:
         b = self.methods["behave"]
         if b.ret != ("void",) or b.params:
             self.err(b.line, "behave() must be Void behave()")
+        g = self.methods.get("getColor")
+        if g is not None and (g.ret != ARGB or len(g.params) != 1 or
+                              g.params[0].typ[0] != "u"):
+            self.err(g.line, "getColor is ARGB getColor(Unsigned selector), "
+                     "as in ulam")
 
     def err(self, line, msg):
         raise CompileError(f"{self.path}:{line}: {msg}")
 
     def run(self):
         order = ["behave"] + [n for n in self.methods if n != "behave"]
+        self.impure = {}                # method -> (line, what it does)
+        self.calls = {}                 # method -> {callee: line}
         for name in order:
             m = self.methods[name]
+            self.cur = name
+            self.calls[name] = {}
             self.ret = m.ret
             self.scopes = [{}]
             self.loops = 0
             for p in m.params:
                 self.declare(p.name, p.typ, m.line)
             self.stmt(m.body)
+        if "getColor" in self.methods:
+            self.pure("getColor", self.methods["getColor"].line, set())
+
+    def pure(self, name, line, seen):
+        """getColor runs on the host with only self, read-only (BytePhys.h
+        'COLORS'): it and every method it calls may not touch ew[...],
+        draw random numbers or change self's members."""
+        seen.add(name)
+        if name in self.impure:
+            at, what = self.impure[name]
+            via = "" if name == "getColor" else f" (in {name}, line {at})"
+            self.err(line if name != "getColor" else at,
+                     f"getColor sees only self, read-only: it {what}{via}")
+        for callee in self.calls[name]:
+            if callee not in seen:
+                self.pure(callee, line, seen)
+
+    def does(self, line, what):
+        """Note an impure act of the current method (the first one)."""
+        self.impure.setdefault(self.cur, (line, what))
+
+    def assignable(self, dst, src, line, what):
+        """Arrays never mix with Bools or with other arrays; an Unsigned
+        goes into an array and back (loose, as Bool and Unsigned are;
+        0xAARRGGBB is an ARGB)."""
+        if src is None or dst is None or dst == src:
+            return
+        arrays = [t for t in (dst, src) if t[0] == "array"]
+        if arrays and (is_bool(dst) or is_bool(src) or len(arrays) == 2):
+            self.err(line, f"{what}: {show(src)} does not go into "
+                     f"{show(dst)}")
 
     # -- names
 
@@ -785,6 +926,7 @@ class Check:
     def window(self, e, line):
         if not (isinstance(e, Name) and e.name == "ew"):
             self.err(line, "only ew[...] can be indexed")
+        self.does(line, "uses ew[...]")
 
     def site(self, e):
         """A site number: an Unsigned."""
@@ -805,8 +947,12 @@ class Check:
         self.scopes.pop()
 
     def s_local(self, s):
+        s.typ = self.prog.resolve(s.typ)    # (Gen reads it too)
+        if s.typ[0] == "quark":
+            self.err(s.line, f"a local is Unsigned(n), Bool or an array "
+                     f"(not {s.typ[1]})")
         if s.init is not None:
-            self.value(s.init)
+            self.assignable(s.typ, self.value(s.init), s.line, s.name)
         self.declare(s.name, s.typ, s.line)
 
     def s_expr(self, s):
@@ -816,13 +962,22 @@ class Check:
 
     def s_assign(self, s):
         line, op, lhs, rhs = s.line, s.op, s.target, s.value
-        if isinstance(lhs, Index):
+        if isinstance(lhs, Index) and isinstance(lhs.base, Name) and \
+                lhs.base.name == "ew":
             self.site_assign(s)
             return
-        if isinstance(lhs, Name) and self.local(lhs.name) is not None:
+        if isinstance(lhs, Index):              # a[i] op= v
+            typ = self.element(lhs, writing=True)
+            if op != "=" and not isinstance(lhs.index, (Num, Name)):
+                self.err(line, f"{op} on an array element takes a plain "
+                         "index (a number or a name)")
+        elif isinstance(lhs, Name) and self.local(lhs.name) is not None:
             typ = self.local(lhs.name)
         else:
             typ = self.member_type(lhs, line)
+            self.does(line, "changes self's members")
+        if op != "=" and typ[0] == "array":
+            self.err(line, f"{op} on a whole array (name an element)")
         lhs.typ = typ
         shown = s.shown or op
         if op != "=" and is_bool(typ):
@@ -831,6 +986,31 @@ class Check:
         if op != "=" and is_bool(vt):
             self.err(line, f"{op} adds or subtracts an Unsigned, not a "
                      "Bool")
+        self.assignable(typ, vt, line, "=")
+
+    def element(self, e, writing=False):
+        """a[i] (a an array local or member of self) -> the element type;
+        stores the array's type on e.base."""
+        base = e.base
+        if isinstance(base, Name) and self.local(base.name) is not None:
+            at = self.local(base.name)
+        elif isinstance(base, (Name, Dot)):
+            at = self.member_type(base, e.line)
+            if writing:
+                self.does(e.line, "changes self's members")
+        else:
+            self.err(e.line, "only ew[...] and arrays can be indexed")
+        if at[0] != "array":
+            self.err(e.line, f"only ew[...] and arrays can be indexed "
+                     f"({show(at)} is no array)")
+        base.typ = at
+        if is_bool(self.value(e.index)):
+            self.err(e.line, "an array index is an Unsigned, not a Bool")
+        if isinstance(e.index, Num) and e.index.value >= at[2]:
+            self.err(e.line, f"index {e.index.value} is past the end of "
+                     f"{show(at)}")
+        e.typ = at[1]
+        return at[1]
 
     def site_assign(self, s):
         """ew[dst] = self / ew[src] / TYPE.instanceof."""
@@ -898,7 +1078,7 @@ class Check:
             return
         if s.value is None:
             self.err(s.line, "return needs a value")
-        self.value(s.value)
+        self.assignable(self.ret, self.value(s.value), s.line, "return")
 
     # -- expressions
 
@@ -944,13 +1124,21 @@ class Check:
         if isinstance(e, IncDec):
             return self.incdec(e)
         if isinstance(e, Index):
-            self.err(line, "a whole site is not a value (use ew[i] is T)")
+            if isinstance(e.base, Name) and e.base.name == "ew":
+                self.err(line, "a whole site is not a value (use ew[i] is "
+                         "T)")
+            return self.element(e)
         self.err(line, f"cannot compute {type(e).__name__.lower()}")
 
     def binary(self, e):
         op = e.op
         a = self.value(e.left)
         b = self.value(e.right)
+        if op not in ("==", "!=") and "array" in (a[0], b[0]):
+            self.err(e.line, f"{op}: an array is not a number or a truth "
+                     "value (name an element)")
+        if op in ("==", "!=") and a[0] == b[0] == "array" and a != b:
+            self.err(e.line, f"{op} compares {show(a)} with {show(b)}")
         if op in ("&&", "||"):
             return BOOL
         if op in ("==", "!="):
@@ -971,6 +1159,7 @@ class Check:
             self.err(e.line, f"{op} needs a local or a member of self")
         else:
             typ = self.member_type(x, e.line)
+            self.does(e.line, "changes self's members")
         if typ[0] != "u":
             self.err(e.line, f"{op} needs an Unsigned")
         return typ
@@ -990,6 +1179,7 @@ class Check:
                 if is_bool(self.value(a)):
                     self.err(line, f"random.{fn.name} takes Unsigneds, "
                              "not a Bool")
+            self.does(line, "draws random numbers")
             t = U32 if fn.name == "between" else BOOL
             e.typ = t
             return t
@@ -1007,8 +1197,9 @@ class Check:
             self.err(line, "behave() cannot be called")
         if len(args) != len(m.params):
             self.err(line, f"{fn.name} takes {len(m.params)} argument(s)")
-        for a in args:
-            self.value(a)
+        for a, p in zip(args, m.params):
+            self.assignable(p.typ, self.value(a), line, p.name)
+        self.calls[self.cur].setdefault(fn.name, line)
         t = None if m.ret == ("void",) else m.ret
         e.typ = t
         return t
@@ -1016,7 +1207,16 @@ class Check:
 
 # --------------------------------------------------------------- codegen
 
+def type_bits(typ):
+    """Bits of a scalar or array type."""
+    if typ[0] == "array":
+        return type_bits(typ[1]) * typ[2]
+    return typ[1] if typ[0] == "u" else 1
+
+
 def member_line(name, typ):
+    if typ[0] == "array":               # one packed member (getel/setel)
+        return f"  unsigned {name} {type_bits(typ)}"
     if typ[0] == "u":
         return f"  unsigned {name} {typ[1]}"
     if typ[0] == "bool":
@@ -1040,7 +1240,8 @@ EFFECT = {"push": 1, "dup": 1, "drop": -1, "swap": 0, "over": 1,
           "add": -1, "sub": -1, "eq": -1, "lt": -1, "jmp": 0, "jz": -1,
           "jnz": -1, "ret": 0, "halt0": 0, "halt1": 0, "getf": 0,
           "setf": -2, "copy": -2, "empty": -1, "between": -1, "onein": 0,
-          "getm": 0, "setm": -2, "loadl": 1, "storel": -1, "new": -1}
+          "getm": 0, "setm": -2, "loadl": 1, "storel": -1, "new": -1,
+          "getel": -1, "setel": -2}
 
 COMPARISONS = ("==", "!=", "<", "<=", ">", ">=")
 
@@ -1105,6 +1306,14 @@ class Gen:
         order = ["behave"] + [n for n in self.methods if n != "behave"]
         for name in order:
             self.method(self.methods[name])
+        if "getColor" in self.methods:
+            # the host's entry (BytePhys.h 'COLORS'): the selector comes
+            # preloaded; the color is left on the stack at the halt
+            self.out += ["; getColor for the host: selector -- color",
+                         "colorfunc c_getColor",
+                         "c_getColor:",
+                         "        call m_getColor",
+                         "        halt1"]
         return lines + [""] + self.out
 
     def method(self, m):
@@ -1206,6 +1415,9 @@ class Gen:
 
     def s_assign(self, s):
         line, op, lhs, rhs = s.line, s.op, s.target, s.value
+        if isinstance(lhs, Index) and getattr(lhs.base, "typ", None):
+            self.array_store(s)                 # a[i] op= v (Check typed
+            return                              # its base; never ew's)
         if isinstance(lhs, Index):              # ew[dst] = src (Check
             src = rhs                           # made sure of its form)
             if isinstance(src, Dot):
@@ -1393,10 +1605,7 @@ class Gen:
             self.depth = d              # what follows is another path
             return
         self.value(val)
-        if self.ret[0] == "u" and self.ret[1] < 32:
-            self.clamp(self.ret[1])
-        elif self.ret[0] == "bool":
-            self.to_bool()
+        self.fit(self.ret)
         for _ in self.counters:         # drop loop counters under the value
             self.emit("swap")
             self.emit("drop              ; a loop counter")
@@ -1405,11 +1614,16 @@ class Gen:
 
     # -- helpers
 
-    def store_local(self, slot, typ):
-        if typ[0] == "u" and typ[1] < 32:
-            self.clamp(typ[1])
-        elif typ[0] == "bool":
+    def fit(self, typ):
+        """( v -- v as typ holds it ): clamp to an Unsigned(n)'s or a
+        small array's bits; a Bool is 0 or 1."""
+        if typ[0] == "bool":
             self.to_bool()
+        elif typ[0] in ("u", "array") and type_bits(typ) < 32:
+            self.clamp(type_bits(typ))
+
+    def store_local(self, slot, typ):
+        self.fit(typ)
         self.emit(f"storel {slot}")
 
     def clamp(self, bits):
@@ -1429,6 +1643,36 @@ class Gen:
         self.emit("eq")
         self.emit("push 0")
         self.emit("eq")
+
+    @staticmethod
+    def shape(at):
+        """getel/setel's W N for array type at."""
+        return f"{type_bits(at[1])} {at[2]}"
+
+    def array_store(self, s):
+        """a[i] op= v: ( -- ), a an array local or member of self."""
+        lhs, op = s.target, s.op
+        base, at = lhs.base, lhs.base.typ
+        loc = self.find_local(base.name) if isinstance(base, Name) else None
+        if loc is None:
+            path = self.member_path(base)
+            self.emit("push 0            ; self")
+            self.emit("push 0")
+            self.emit(f"getm {path}")
+        else:
+            self.emit(f"loadl {loc[0]}")
+        self.value(lhs.index)
+        if op == "=":
+            self.value(s.value)
+        else:                           # the element's old value first
+            self.value(lhs)
+            self.value(s.value)
+            self.emit("add" if op == "+=" else "sub")
+        self.emit(f"setel {self.shape(at)}")
+        if loc is None:
+            self.emit(f"setm {path}")
+        else:
+            self.emit(f"storel {loc[0]}")
 
     def member_path(self, e):
         """self's member a.b.c (Check resolved it) -> its bcpasm path."""
@@ -1478,6 +1722,10 @@ class Gen:
             self.is_test(e)
         elif isinstance(e, IncDec):
             self.incdec(e)
+        elif isinstance(e, Index):          # a[i] (Check: an array)
+            self.value(e.base)
+            self.value(e.index)
+            self.emit(f"getel {self.shape(e.base.typ)}")
         elif isinstance(e, (Bin, Not)):     # && || ! as a value
             lf, lend = self.new_label("f"), self.new_label("v")
             self.cond_false(e, lf)
@@ -1578,10 +1826,7 @@ class Gen:
         m = self.methods[fn.name]
         for a, p in zip(args, m.params):
             self.value(a)
-            if p.typ[0] == "u" and p.typ[1] < 32:
-                self.clamp(p.typ[1])
-            elif p.typ[0] == "bool":
-                self.to_bool()
+            self.fit(p.typ)
         self.emit(f"call m_{fn.name}")
         return e.typ
 

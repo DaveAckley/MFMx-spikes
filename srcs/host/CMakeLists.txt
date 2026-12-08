@@ -16,6 +16,7 @@ target_sources(MFMx PRIVATE
     src/EWControl.cpp
     src/FATAL.cpp
     src/FailStrings.cpp
+    src/HostColors.cpp
     src/HostCommsMap.cpp
     src/HostRandom.cpp
     src/HostUtils.cpp

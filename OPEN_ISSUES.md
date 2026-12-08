@@ -300,12 +300,16 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
-- XULAM RESTRUCTURE (Liv 2026-12-07: steps 1-3 all done that day,
-  BYTEPHYS.md sec 12; first QB build of it still to come).  Casts: Liv 2026-12-07 'keep it loose
-  for now': a Bool still counts as 0 or 1 outside == != and ++ += (no
-  casts, no stricter rules; ulam would want (Unsigned) b).  After
-  that: 32-bit 1-D arrays
-  (getel/setel), then getColor (both proposals in chat 2026-12-07).
+- XULAM: ARRAYS, ARGB, getColor BUILT 2026-12-08 (BYTEPHYS.md sec 3
+  'Colors', 13, 12; restructure steps 1-3 done 2026-12-07).  Awaiting
+  the first QB run: a phys with getColor (e.g. Grass: `ARGB
+  getColor(Unsigned s)`), `colors 1` mid-run should repaint at once;
+  check no 'getColor faults' in `colors`.  Liv to reevaluate the path
+  after that.  Known gaps: no multiply (blends by hand), no ColorUtils,
+  the repaint paints from the host's last-known atoms (QuietBox
+  mFullSimGrid), getColor faults are counted but not a TROUBLE record.
+  Casts: Liv 2026-12-07 'keep it loose for now' (a Bool counts as 0 or
+  1 outside == != and ++ +=; an Unsigned goes into an array).
 
 - ATOM SYMBOLS, NEXT USES (built 2026-12-06, BYTEPHYS.md sec 3 and
   13; first QB run with a v2 .bcp still to come): `seed ... DR` by

@@ -252,6 +252,12 @@ namespace MFM {
     
     bool mDrawGrid;
 
+    /* getColor's selector (HostColors, mfmxctl `colors`): set it and
+       repaint the picture from mFullSimGrid; -> pixels repainted. */
+    u32 setColorSelector(u32 sel) ;
+    u32 getColorSelector() ;
+    std::string describeColors() ;
+
     // HOST-SIDE FULL GRID
     P4Atom mFullSimGrid[DG::DEMO_GLOBAL_GRID_WIDTH][DG::DEMO_GLOBAL_GRID_HEIGHT];
     void initSimGrid() ;
@@ -276,6 +282,10 @@ namespace MFM {
       qb.def("__str__",&QuietBox::to_string);
       qb.def("__repr__",&QuietBox::to_repr);
       qb.def_readwrite("mDrawGrid",&QuietBox::mDrawGrid);
+      qb.def("setColorSelector",&QuietBox::setColorSelector,
+             py::call_guard<py::gil_scoped_release>());
+      qb.def("getColorSelector",&QuietBox::getColorSelector);
+      qb.def("describeColors",&QuietBox::describeColors);
       qb.def("init",&QuietBox::init);
       qb.def("shutdown",&QuietBox::shutdown,py::call_guard<py::gil_scoped_release>());
       qb.def("suspendIHH",&QuietBox::suspendInterHubHacks);

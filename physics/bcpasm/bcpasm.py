@@ -56,6 +56,12 @@ Frames and calls:
   enter NARGS NLOCALS             the raw form
   loadl SLOT / storel SLOT        SLOT is a number or a func name
   call NAME / ret                 results come back on the operand stack
+  colorfunc LABEL                 LABEL starts a function: this program's
+                                  color function, the host's getColor
+                                  entry (BytePhys.h 'COLORS'); once a file
+
+Arrays: getel W N / setel W N (N elements of W bits packed in a u32,
+W * N <= 32, element 0 the most significant; BytePhys.h 'ARRAYS').
 
 The program starts at offset 0, so its first func (or enter) is the
 entry; a program needing no locals needs no enter.
@@ -395,8 +401,14 @@ def parse_items(path, lines, ops):
     funcs = []
     slots = {}                  # the current func's local names
     pending = []                # labels waiting for their instruction
+    color = None                # `colorfunc LABEL`: the getColor entry
     for n, s in lines:
         words = s.split()
+        if words[0] == "colorfunc":
+            if len(words) != 2 or color is not None:
+                raise SystemExit(f"{path}:{n}: colorfunc LABEL, once a file")
+            color = words[1]
+            continue
         if words[0] == "func":
             if len(words) < 2 or words[1].endswith(":"):
                 raise SystemExit(f"{path}:{n}: func NAME ARG... [| LOCAL...]")
@@ -441,7 +453,11 @@ def parse_items(path, lines, ops):
     if pending:
         raise SystemExit(f"{path}: label(s) {', '.join(pending)} at the end "
                          "label nothing")
-    return items, labels, funcs
+    if color is not None:
+        if color not in labels:
+            raise SystemExit(f"{path}: colorfunc {color}: no such label")
+        funcs.append(color)
+    return items, labels, funcs, color
 
 
 def insn_size(words, short=False):
@@ -452,7 +468,8 @@ def insn_size(words, short=False):
         return 2 if int(words[1], 0) < 256 else 5
     if op in ("jmp", "jz", "jnz"):
         return 2 if short else 4
-    if op == "call" or op in MEMBER_OPS or op in ("enter", "new"):
+    if op == "call" or op in MEMBER_OPS or \
+            op in ("enter", "new", "getel", "setel"):
         return 3
     if op in ("getf", "setf", "loadl", "storel"):
         return 2
@@ -474,9 +491,10 @@ def assemble_image(files, ops, fields, decls):
     chunks = []                 # [(path, [item index, ...])]
     funcs = []                  # [(name, first chunk)]
     progs = {}
+    colors = {}                 # program name -> its color function
     perfile = []
     for path, lines in files:
-        items, labels, fnames = parse_items(path, lines, ops)
+        items, labels, fnames, color = parse_items(path, lines, ops)
         if not items:
             continue
         starts = {0}
@@ -520,6 +538,8 @@ def assemble_image(files, ops, fields, decls):
             chunks.append((path, cur))
             file_chunks.append(len(chunks) - 1)
         progs[stem(path)] = fidx[0]
+        if color is not None:
+            colors[stem(path)] = fidx[labels[color]]
         perfile.append((path, items, labels, fidx, chunk_of, starts))
     # encode every chunk
     code = []
@@ -575,7 +595,7 @@ def assemble_image(files, ops, fields, decls):
     cstarts.append(len(code))
     if len(code) >= 1 << 16:
         raise SystemExit("bcpasm: image over 64 KB")
-    return code, cstarts, funcs, progs, listing
+    return code, cstarts, funcs, progs, listing, colors
 
 
 def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx):
@@ -604,6 +624,16 @@ def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx):
             raise SystemExit(f"{path}:{n}: {op} needs a field "
                              f"({', '.join(fields)})")
         return [ops[op], fields[w[1]]]
+    if op in ("getel", "setel"):
+        # getel W N / setel W N: N elements of W bits, W * N <= 32
+        try:
+            wb, ne = (int(x, 0) for x in w[1:])
+        except ValueError:
+            raise SystemExit(f"{path}:{n}: {op} W N (two numbers)")
+        if not (wb >= 1 and ne >= 1 and wb * ne <= 32):
+            raise SystemExit(f"{path}:{n}: {op} {wb} {ne}: W, N >= 1 and "
+                             "W * N <= 32")
+        return [ops[op], wb, ne]
     if op in ("loadl", "storel", "enter"):
         want = 3 if op == "enter" else 2
         try:
@@ -640,7 +670,7 @@ def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx):
 
 NO_FUNC = 0xffff
 BCP_MAGIC = b"BCP1"
-BCP_VERSION = 2            # BytePhys.h BCP_VERSION (verifyBCP checks it)
+BCP_VERSION = 3            # BytePhys.h BCP_VERSION (verifyBCP checks it)
 BCP_HEADER_BYTES = 64
 
 
@@ -660,10 +690,10 @@ def bcp_checksum(blob):
 
 
 def pack_bcp(code, cstarts, fchunks, refs, ats, first, tfunc, opcount,
-             syms=None):
+             syms=None, cfunc=None):
     """One BCP blob (BytePhys.h 'BCP'): header, then the code and the
     tables, each padded to 4 bytes.  syms: a symbol word per type
-    (default none)."""
+    (default none); cfunc: a color function per type (default none)."""
     import struct
     body = bytearray()
     offs = []
@@ -681,11 +711,13 @@ def pack_bcp(code, cstarts, fchunks, refs, ats, first, tfunc, opcount,
     table(struct.pack(f"<{len(tfunc)}H", *tfunc))
     syms = syms or [0] * len(tfunc)
     table(struct.pack(f"<{len(syms)}I", *syms))
+    cfunc = cfunc or [NO_FUNC] * len(tfunc)
+    table(struct.pack(f"<{len(cfunc)}H", *cfunc))
     size = BCP_HEADER_BYTES + len(body)
     hdr = BCP_MAGIC + struct.pack(
-        "<HHII6H7I2I", BCP_VERSION, opcount, size, 0,
+        "<HHII6H8I1I", BCP_VERSION, opcount, size, 0,
         len(cstarts) - 1, len(fchunks), len(refs), len(ats), first,
-        len(tfunc), *offs, 0, 0)
+        len(tfunc), *offs, 0)
     assert len(hdr) == BCP_HEADER_BYTES
     blob = bytearray(hdr + body)
     blob[12:16] = struct.pack("<I", bcp_checksum(blob))
@@ -709,8 +741,10 @@ def appendix(blob, decls, start=None):
     return ("\n".join(out) + "\n").encode("ascii")
 
 
-def render(progs, decls, header, phys, inner=None, image=None, start=None):
-    """progs: [(name, entry function)]; image: assemble_image's (code,
+def render(progs, decls, header, phys, inner=None, image=None, start=None,
+           colors=None):
+    """progs: [(name, entry function)]; colors: {program name: its color
+    function (getColor)}; image: assemble_image's (code,
     chunk starts, functions, listing) or None; header: the output file
     name; phys: the phys it comes from; inner: a namespace nested in
     BytePhys.  -> (header text, .phys file bytes or None: the blob, then
@@ -753,6 +787,9 @@ def render(progs, decls, header, phys, inner=None, image=None, start=None):
     count = max(types) - first + 1 if types else 0
     tfunc = [entry.get(types.get(t, "").lower(), NO_FUNC)
              for t in range(first, first + count)]
+    colors = {n.lower(): f for n, f in (colors or {}).items()}
+    cfunc = [colors.get(types.get(t, "").lower(), NO_FUNC)
+             for t in range(first, first + count)]
     out.append("")
     out.append(f"    static constexpr u16 BP_FIRST_TYPE = {first}u;")
     out.append(f"    static constexpr u16 BP_TYPE_COUNT = {count}u;")
@@ -775,7 +812,7 @@ def render(progs, decls, header, phys, inner=None, image=None, start=None):
         syms = [symbol_word(symbols[t]) if t in symbols else 0
                 for t in range(first, first + count)]
         blob = pack_bcp(code, cstarts, [ch for _, ch in funcs], refs, ats,
-                        first, tfunc, ops_count(), syms)
+                        first, tfunc, ops_count(), syms, cfunc)
         out.append("")
         out.append(f"    // one image: {len(code)} bytes of code, "
                    f"{len(cstarts) - 1} chunks, {len(funcs)} functions; "
@@ -785,7 +822,9 @@ def render(progs, decls, header, phys, inner=None, image=None, start=None):
         for k, t in enumerate(range(first, first + count)):
             if tfunc[k] != NO_FUNC:
                 out.append(f"    //   type {t} {types[t]}: function "
-                           f"{tfunc[k]}")
+                           f"{tfunc[k]}"
+                           + (f", getColor function {cfunc[k]}"
+                              if cfunc[k] != NO_FUNC else ""))
         out.append(f"    alignas(4) static constexpr u8 BP_BCP[{len(blob)}]"
                    " = {")
         for i in range(0, len(blob), 12):
@@ -830,14 +869,15 @@ def assemble_files(paths, header, phys, inner=None, listing=False,
     files = [(p, l) for p, l in rest.items() if l]
     image = None
     progs = []
+    colors = {}
     if files:
-        code, cstarts, funcs, entries, lst = assemble_image(files, ops,
-                                                            fields, decls)
+        code, cstarts, funcs, entries, lst, colors = assemble_image(
+            files, ops, fields, decls)
         image = (code, cstarts, funcs, lst)
         progs = list(entries.items())
     if listing:
         return image
-    return render(progs, decls, header, phys, inner, image, start)
+    return render(progs, decls, header, phys, inner, image, start, colors)
 
 
 def main(argv):

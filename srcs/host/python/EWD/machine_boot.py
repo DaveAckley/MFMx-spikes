@@ -400,6 +400,8 @@ class BootMixin:
         self.logkt("QB", f"ranges: {self.qb.getRanges()}")
         self.qb.init()
         self.qb.mDrawGrid = True             # the old app's default checkbox value
+        if hasattr(self.qb, "setColorSelector"):   # `colors N` before boot
+            self.qb.setColorSelector(getattr(self, "color_selector", 0))
         self.async_api = hasattr(self.qb, "phaserStatus")
         self.has_fire_phaser = hasattr(self.qb, "firePHASER")
         self.inited = True

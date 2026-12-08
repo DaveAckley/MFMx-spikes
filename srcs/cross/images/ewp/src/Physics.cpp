@@ -83,6 +83,7 @@ namespace MFM {
       case BytePhys::BF_TYPE: FAIL(BAD_CAST);
       case BytePhys::BF_FRAME: FAIL(OUT_OF_ROOM);
       case BytePhys::BF_LOCAL: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
+      case BytePhys::BF_INDEX: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
       default: FAIL(ILLEGAL_ARGUMENT);
       }
     }

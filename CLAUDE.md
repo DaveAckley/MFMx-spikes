@@ -285,6 +285,7 @@ step|repeat|holdat|waitpause` [CYCLE HOLDAT / WAITPAUSE]; `zoom
 auto|off|SCALE|region|specks|map`, `zoom shrink on` [ZOOM]; `grid
 on|off|edges`; `feed on`; `zhd [all|restart|break]`; `notch ...`;
 `status`; `clock [busy|idle]`; `hbmarks [on|off all|FILE...]`;
+`colors [N]` (getColor's selector; HostColors.h);
 `physics NAME|PATH|none` (a value
 only: never abbreviated), `elements [NAME]` (atom numbers, symbols,
 names; was `physics types`); `settings [FILE]` (every setting as the

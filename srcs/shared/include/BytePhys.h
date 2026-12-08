@@ -68,8 +68,22 @@
        starts (u16 x chunks+1), function chunks (u16 x functions),
        MemberRefs, MemberAts (4 bytes each), type -> entry function
        (u16 x types, NO_FUNC = none), type -> symbol (u32 x types,
-       below); 2 reserved words, 0.
+       below), type -> color function (u16 x types, below); 1 reserved
+       word, 0.
      then the code and the tables, each padded to 4 bytes.
+
+   COLORS (BCP_VERSION 3, 2026-12-08).  A type's color function is
+   ulam's getColor(selector), for the HOST, which draws atoms: run with
+   the selector preloaded as the one operand (run's nargs) and only the
+   atom itself as site 0, it ends in halt1 with the color (0xAARRGGBB)
+   on top of the operand stack (mDepth says how deep).  xulam makes it
+   a stub, `call m_getColor; halt1`, so behave() can call getColor too.
+   NO_FUNC: the type has none (the host's own colors then).
+
+   ARRAYS (2026-12-08).  GETEL/SETEL w n treat a u32 as n elements of w
+   bits, w * n <= 32, element 0 the MOST significant (so 0xAARRGGBB is
+   ulam's ARGB, A = element 0).  An index >= n faults BF_INDEX; SETEL
+   saturates the element to w bits, as SETM does a member.
 
    SYMBOLS (BCP_VERSION 2, 2026-12-06).  Each type's slot holds its atom
    symbol (xulam `element DReg [symbol=DR] {`): 1-3 ASCII chars, a
@@ -151,6 +165,8 @@ namespace MFM {
       OP_XJZ,                           //< imm16 chunk, imm8 offset: pop, if 0
       OP_XJNZ,                          //< imm16 chunk, imm8 offset: pop, if != 0
       OP_NEW,                           //< imm16 type: sn -> (atom sn = new atom)
+      OP_GETEL,                         //< imm8 w, imm8 n: arr i -> element i
+      OP_SETEL,                         //< imm8 w, imm8 n: arr i v -> arr'
       OP_COUNT
     };
 
@@ -178,6 +194,7 @@ namespace MFM {
       BF_TYPE,                          //< the site's type lacks that member
       BF_FRAME,                         //< ENTER: no room, or nargs > nlocals
       BF_LOCAL,                         //< LOADL/STOREL outside the frame
+      BF_INDEX,                         //< array index >= n (or a bad shape)
       BF_COUNT
     };
 
@@ -277,7 +294,7 @@ namespace MFM {
     /* The BCP blob format (see 'BCP' above). */
     enum : u32 {
       BCP_MAGIC = 0x31504342u,          //< 'B' 'C' 'P' '1', little-endian
-      BCP_VERSION = 2u,                 //< bump on any format change
+      BCP_VERSION = 3u,                 //< bump on any format change
       BCP_HEADER_BYTES = 64u,
       BCP_MAX_BYTES = 0x100000u,        //< 1 MB: more than any EWP L1 left
       NO_FUNC = 0xffffu,                //< a type with no entry function
@@ -305,8 +322,9 @@ namespace MFM {
       BCPH_OFF_ATS = 44u,
       BCPH_OFF_TYPE_FUNC = 48u,
       BCPH_OFF_SYMBOLS = 52u,           //< u32 x types (v2)
-      BCPH_RESERVED = 56u,              //< 2 words, must be 0
-      BCPH_RESERVED_WORDS = 2u,
+      BCPH_OFF_COLOR_FUNC = 56u,        //< u16 x types (v3)
+      BCPH_RESERVED = 60u,              //< 1 word, must be 0
+      BCPH_RESERVED_WORDS = 1u,
     };
     // what verifyBCP reports about the blob itself (its code's problems
     // are reported as the Fault they would cause)
@@ -350,6 +368,7 @@ namespace MFM {
       const U16A * mFuncChunk;          //< mFuncCount entries
       const U16A * mTypeFunc;           //< mTypeCount entries
       const u32 * mSymbols;             //< mTypeCount entries, 0 = none
+      const U16A * mColorFunc;          //< mTypeCount entries (getColor)
       Layout mLayout;                   //< for GETM/SETM
       u16 mChunkCount;
       u16 mFuncCount;
@@ -396,6 +415,7 @@ namespace MFM {
       Call mCalls[CALL_SIZE];
       u32 mLocals[LOCALS_SIZE];
       u32 mExecuted;                    //< instructions run, last event
+      u32 mDepth;                       //< operand stack depth at the halt
       /* The dispatch table, copied here from run()'s kOps (in L1 on the
          EWP) so each dispatch's table load comes from fast RAM along
          with the rest of the Machine.  mOpsFrom names the kOps the copy
@@ -426,9 +446,9 @@ namespace MFM {
 
       /* Run p from its image where it lies (InPlace). */
       template <class Env>
-      bool run(const Program & p, Env & env, u32 fuel) {
+      bool run(const Program & p, Env & env, u32 fuel, u32 nargs = 0u) {
         InPlace res;
-        return run(p, env, fuel, res);
+        return run(p, env, fuel, res, nargs);
       }
 
       /* Run program p of a VERIFIED image (opened by openBCP, which
@@ -443,11 +463,14 @@ namespace MFM {
          a return).  res.bind(image) once, then res.chunk(c) says where
          chunk c's bytes are; it is asked at entry and at every XJMP/XJZ/
          XJNZ taken, CALL and RET, never in between.  The image's tables
-         are read through locals, not the Image, after entry. */
+         are read through locals, not the Image, after entry.  nargs:
+         the caller has put that many operands in mStack[0..nargs) (a
+         host getColor call's selector; at most STACK_SIZE). */
       template <class Env, class Res>
       __attribute__((optimize("O2")))  // the EWP builds -Os, which would
       // merge every handler's dispatch into one shared indirect jump
-      bool run(const Program & p, Env & env, u32 fuel, Res & res) {
+      bool run(const Program & p, Env & env, u32 fuel, Res & res,
+               u32 nargs = 0u) {
         // computed-goto dispatch (GCC): each handler jumps straight to
         // the next one; kOps lists every Op in enum order
         static void * const kOps[] = {
@@ -456,7 +479,7 @@ namespace MFM {
           &&L_JZ, &&L_JNZ, &&L_CALL, &&L_RET, &&L_GETF, &&L_SETF,
           &&L_COPY, &&L_EMPTY, &&L_BETWEEN, &&L_ONEIN, &&L_GETM, &&L_SETM,
           &&L_ENTER, &&L_LOADL, &&L_STOREL, &&L_XJMP, &&L_XJZ, &&L_XJNZ,
-          &&L_NEW,
+          &&L_NEW, &&L_GETEL, &&L_SETEL,
         };
         static_assert(sizeof(kOps) / sizeof(kOps[0]) == OP_COUNT,
                       "kOps must list every Op, in order");
@@ -474,7 +497,7 @@ namespace MFM {
         const u8 * code = res.chunk(chunk);
         u32 * const stk = mStack;
         u32 pc = 0;
-        u32 sp = 0;                     // next free operand slot
+        u32 sp = nargs < STACK_SIZE ? nargs : (u32) STACK_SIZE;  // next free
         u32 cp = 0;                     // next free call slot
         u32 fb = 0;                     // current frame: mLocals[fb..ft)
         u32 ft = 0;
@@ -501,9 +524,11 @@ namespace MFM {
         return false;
       L_HALT0:
         mExecuted = used;
+        mDepth = sp;
         return false;
       L_HALT1:
         mExecuted = used;
+        mDepth = sp;
         return true;
       L_PUSH8:
         BP_ROOM(1);
@@ -673,6 +698,30 @@ namespace MFM {
         env.atom(sn) = P4Atom::makeAtom((u16) type);
         BP_NEXT;
       }
+      L_GETEL: {                        // w, n checked by verify
+        const u32 w = code[pc];
+        const u32 n = code[pc + 1];
+        pc += 2;
+        BP_NEED(2);
+        const u32 i = stk[--sp];
+        if (i >= n) env.fault(BF_INDEX);
+        stk[sp - 1] = (stk[sp - 1] >> ((n - 1u - i) * w)) & lenMask(w);
+        BP_NEXT;
+      }
+      L_SETEL: {
+        const u32 w = code[pc];
+        const u32 n = code[pc + 1];
+        pc += 2;
+        BP_NEED(3);
+        const u32 max = lenMask(w);
+        u32 v = stk[--sp];
+        const u32 i = stk[--sp];
+        if (i >= n) env.fault(BF_INDEX);
+        if (v > max) v = max;
+        const u32 sh = (n - 1u - i) * w;
+        stk[sp - 1] = (stk[sp - 1] & ~(max << sh)) | (v << sh);
+        BP_NEXT;
+      }
       L_BETWEEN: {
         BP_NEED(2);
         const u32 hi = stk[--sp];
@@ -765,7 +814,8 @@ namespace MFM {
            : op == OP_PUSH32 ? 4
            : op == OP_XJMP || op == OP_XJZ || op == OP_XJNZ ? 3
            : op == OP_CALL || op == OP_GETM || op == OP_SETM ||
-             op == OP_ENTER || op == OP_NEW ? 2
+             op == OP_ENTER || op == OP_NEW || op == OP_GETEL ||
+             op == OP_SETEL ? 2
            : op < OP_COUNT ? 0
            : -1;
     }
@@ -779,6 +829,12 @@ namespace MFM {
     inline u32 entryFor(const BCPView & img, u32 type) {
       const u32 i = type - img.mFirstType;      // wraps below the first
       return i < img.mTypeCount ? (u32) img.mTypeFunc[i] : (u32) NO_FUNC;
+    }
+
+    /* The color function (getColor) of element type `type`, or NO_FUNC. */
+    inline u32 colorFor(const BCPView & img, u32 type) {
+      const u32 i = type - img.mFirstType;      // wraps below the first
+      return i < img.mTypeCount ? (u32) img.mColorFunc[i] : (u32) NO_FUNC;
     }
 
     /* Can c be char k (0-based) of a symbol? */
@@ -867,7 +923,9 @@ namespace MFM {
        halt0/halt1/jmp/xjmp/ret, so control could run off it (BF_PC; a
        call needs a next instruction to return to), a bad or read-only
        field (BF_FIELD), a member id past the layout (BF_MEMBER), enter
-       with nargs > nlocals or more than all the local slots (BF_FRAME).
+       with nargs > nlocals or more than all the local slots (BF_FRAME),
+       getel/setel with w or n 0 or w * n over 32 (BF_INDEX); _TYPES
+       also covers the color functions.
        constexpr: bcpasm's headers static_assert it for every blob. */
     constexpr u32 verifyBCP(const u8 * b, u32 size) {
       if (size < BCP_HEADER_BYTES || size > BCP_MAX_BYTES || size % 4u)
@@ -893,13 +951,15 @@ namespace MFM {
       const u32 oats = bcpRd32(b, BCPH_OFF_ATS);
       const u32 otypes = bcpRd32(b, BCPH_OFF_TYPE_FUNC);
       const u32 osyms = bcpRd32(b, BCPH_OFF_SYMBOLS);
+      const u32 ocolors = bcpRd32(b, BCPH_OFF_COLOR_FUNC);
       if (chunks == 0u || funcs == 0u) return BF_PC;
       if (!bcpTableOk(ostarts, chunks + 1u, 2u, size) ||
           !bcpTableOk(ofuncs, funcs, 2u, size) ||
           !bcpTableOk(orefs, nrefs, 4u, size) ||
           !bcpTableOk(oats, nats, 4u, size) ||
           !bcpTableOk(otypes, ntypes, 2u, size) ||
-          !bcpTableOk(osyms, ntypes, 4u, size))
+          !bcpTableOk(osyms, ntypes, 4u, size) ||
+          !bcpTableOk(ocolors, ntypes, 2u, size))
         return BCP_BAD_TABLE;
       for (u32 t = 0; t < ntypes; ++t) {
         const u32 s = bcpRd32(b, osyms + 4u * t);
@@ -931,6 +991,8 @@ namespace MFM {
       for (u32 t = 0; t < ntypes; ++t) {
         const u32 f = bcpRd16(b, otypes + 2u * t);
         if (f != NO_FUNC && f >= funcs) return BCP_BAD_TYPES;
+        const u32 g = bcpRd16(b, ocolors + 2u * t);
+        if (g != NO_FUNC && g >= funcs) return BCP_BAD_TYPES;
       }
       for (u32 c = 0; c < chunks; ++c) {
         const u8 * code = x.chunk(c);
@@ -964,6 +1026,8 @@ namespace MFM {
           } else if (op == OP_NEW) {    // a real type, never INACCESSIBLE
             if ((i0 | (i1 << 8)) >= P4Atom::INACCESSIBLE_TYPE)
               return BF_TYPE;
+          } else if (op == OP_GETEL || op == OP_SETEL) {  // w bits x n
+            if (i0 == 0u || i1 == 0u || i0 * i1 > 32u) return BF_INDEX;
           }
           const bool ends = op == OP_HALT0 || op == OP_HALT1 ||
             op == OP_JMP || op == OP_XJMP || op == OP_RET;
@@ -983,6 +1047,7 @@ namespace MFM {
       v.mFuncChunk = (const U16A *) (b + bcpRd32(b, BCPH_OFF_FUNC_CHUNK));
       v.mTypeFunc = (const U16A *) (b + bcpRd32(b, BCPH_OFF_TYPE_FUNC));
       v.mSymbols = (const u32 *) (b + bcpRd32(b, BCPH_OFF_SYMBOLS));
+      v.mColorFunc = (const U16A *) (b + bcpRd32(b, BCPH_OFF_COLOR_FUNC));
       v.mLayout.mRefs = (const MemberRef *) (b + bcpRd32(b, BCPH_OFF_REFS));
       v.mLayout.mRefCount = (u16) bcpRd16(b, BCPH_REFS);
       v.mLayout.mAts = (const MemberAt *) (b + bcpRd32(b, BCPH_OFF_ATS));

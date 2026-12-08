@@ -4,6 +4,7 @@
 #include <fstream>
 #include "Fail.h"
 #include "BytePhys.h"
+#include "HostColors.h"
 #include <cstring>
 #include <iterator>
 
@@ -88,12 +89,16 @@ namespace MFM {
     }
     mPhysicsWords = words;
     mPhysicsPath = path;
+    // the host draws with its colors (getColor, appendix color=)
+    HostColors::get().load(words, std::string(bytes.begin() + size,
+                                              bytes.end()));
     return "";
   }
 
   void T6Image::attachNoPhysics() {
     mPhysicsWords.assign(4u, 0u);
     mPhysicsPath = "";
+    HostColors::get().clear();
   }
 
   std::string T6Image::describePhysics() const {

@@ -4,6 +4,9 @@
 #include "HostUtils.h"
 #include "ImageCode.h"
 #include "HostRandom.h"
+#include "HostColors.h"
+#include "ZHostDecompressor.h"
+#include "BGRImage.h"
 
 namespace MFM {
   BGRImageHD QuietBox::t6gridRenderBlock;
@@ -542,5 +545,33 @@ namespace MFM {
         mFullSimGrid[x][y] = a;
       }
     }
+  }
+
+  /* A new selector repaints the whole picture at once from the host's
+     copy of the grid, as the reports would draw it, so a still atom
+     changes color too. */
+  u32 QuietBox::setColorSelector(u32 sel) {
+    HostColors::get().setSelector(sel);
+    BGRImageHD & bgr = getT6GridImage();
+    u32 painted = 0u;
+    for (u32 x = 0; x < DG::DEMO_GLOBAL_GRID_WIDTH; ++x) {
+      for (u32 y = 0; y < DG::DEMO_GLOBAL_GRID_HEIGHT; ++y) {
+        U16C pix;
+        if (!DG::gridCoordToPixel(U16C(x, y), pix) ||
+            pix.x >= 1920u || pix.y >= 1080u)
+          continue;
+        bgr.setPixel(pix, ZHostDecompressor::atomColor(mFullSimGrid[x][y]));
+        ++painted;
+      }
+    }
+    return painted;
+  }
+
+  u32 QuietBox::getColorSelector() {
+    return HostColors::get().getSelector();
+  }
+
+  std::string QuietBox::describeColors() {
+    return HostColors::get().describe();
   }
 }

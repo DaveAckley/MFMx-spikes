@@ -140,13 +140,14 @@ byte offset from the blob's start):
 | bytes | field |
 |---|---|
 | 0 | magic 'BCP1' |
-| 4, 6 | u16 BCP_VERSION (2 since 2026-12-06; 1 had no symbols), u16 OP_COUNT |
+| 4, 6 | u16 BCP_VERSION (3 since 2026-12-08; 2 had no color functions, 1 no symbols), u16 OP_COUNT |
 | 8 | u32 total size, a multiple of 4 |
 | 12 | u32 checksum: FNV-1a over the blob, these 4 bytes read as 0 |
 | 16..27 | u16 counts: chunks, functions, member refs, member ats, first type, types |
 | 28..51 | u32 offsets: code, chunk starts (u16 x chunks+1), function chunks (u16 x functions), MemberRefs, MemberAts (4 bytes each), type -> entry function (u16 x types, 0xffff = none) |
 | 52 | u32 offset: type -> atom symbol (u32 x types, 0 = none) |
-| 56..63 | reserved, 0 |
+| 56 | u32 offset: type -> color function, getColor (u16 x types, 0xffff = none; v3) |
+| 60..63 | reserved, 0 |
 | 64.. | the code, then the tables |
 
 **Atom symbols** (BytePhys.h 'SYMBOLS', 2026-12-06).  A type's symbol
@@ -170,7 +171,20 @@ b[0..size), size from the header; stripping is truncating the file):
 The first line carries the blob's checksum, so a reader ignores an
 appendix from another blob.  Values are words or "quoted" strings (JSON
 escapes).  `elements [NAME|PATH]` (mfmxctl, EWD/bcpfile.py) prints
-it with the symbol table: number, symbol, name, color, doc.
+it with the symbol table: number, symbol, name, color, doc.  The host
+draws a type without getColor in its `color` (since 2026-12-08).
+
+**Colors** (BytePhys.h 'COLORS', v3, 2026-12-08).  A type's color
+function is xulam's `ARGB getColor(Unsigned selector)`, run by the HOST
+to draw each atom of that type (srcs/host/include/ByteColor.h
+runColor, HostColors.h): the selector preloaded as the one operand
+(run's nargs), site 0 a copy of the atom and no other site, no random
+draws; it ends in halt1 with 0xAARRGGBB on top of the stack (Machine
+mDepth).  xulam makes it a stub, `call m_getColor; halt1` (`colorfunc`
+in bcpasm), so behave() may call getColor too.  `colorFor(view, type)`.
+The host's order: getColor, else the appendix color, else its own
+colors.  mfmxctl `colors N` sets the selector and repaints the picture
+from the host's copy of the grid.  The EWP ignores the table.
 
 `verifyBCP(bytes, size)` checks the header (BCP_BAD_SIZE, _MAGIC,
 _VERSION, _CHECKSUM, _TABLE, _LAYOUT, _TYPES, _SYMBOL) and then the code exactly
@@ -224,6 +238,8 @@ the right.
 | 1d | xjz | u16 chunk, u8 offset | ( x -- ) | to another chunk if x == 0 |
 | 1e | xjnz | u16 chunk, u8 offset | ( x -- ) | to another chunk if x != 0 |
 | 1f | new | u16 type | ( sn -- ) | atom sn = a new atom of that type (verify refuses INACCESSIBLE); `new NAME` or `new N` |
+| 20 | getel | u8 w, u8 n | ( arr i -- e ) | element i of arr, n elements of w bits, element 0 the most significant; i >= n faults BF_INDEX; verify wants w, n >= 1, w * n <= 32 |
+| 21 | setel | u8 w, u8 n | ( arr i v -- arr' ) | arr with element i = v, saturated to w bits |
 
 Notes:
 - Every jump, call and return target is checked against the program
@@ -388,6 +404,7 @@ own FAIL line, so `.pw` names the fault.
 | 11 | BF_TYPE | getm/setm on a site whose type does not have that member |
 | 12 | BF_FRAME | enter: nargs > nlocals, or not enough free local slots |
 | 13 | BF_LOCAL | loadl/storel slot outside the current frame (or no frame) |
+| 14 | BF_INDEX | getel/setel index past the array (verify: a bad w or n) |
 
 Since 2026-11-27 (VERIFY ONCE, section 12) the verifier (verifyBCP
 since 2026-11-28) checks an image before it runs (at compile time for
@@ -668,7 +685,8 @@ attack the second.
   type, later.
 - **A verifier** at load time, for early error reports only (the run-time
   checks stay).
-- **Host-side bytecode** to pick display colors per type.
+- **Host-side bytecode** to pick display colors per type: DONE
+  2026-12-08 (getColor, section 3 'Colors').
 - **Stack sizes:** 16 operands, 8 calls and 32 locals are guesses; real
   programs (and a compiler) will tell.
 - **Versioning:** a program header with a version and the type it is
@@ -676,6 +694,18 @@ attack the second.
 
 
 ## 12. Change log
+
+- **Arrays, ARGB and getColor (2026-12-08, Liv's go-ahead):** opcodes
+  getel/setel (0x20, 0x21; OP_COUNT 34) and fault BF_INDEX; BCP_VERSION
+  3 (a type -> color function table at header word 56); Machine::run
+  takes preloaded operands (nargs) and leaves mDepth.  xulam: 1-D
+  arrays up to 32 bits, typedef, built-in ARGB, getColor with its
+  purity check (section 13); bcpasm: `colorfunc`.  Host: ByteColor.h
+  runs getColor, HostColors loads a phys's colors at attachPhysics, the
+  renderer draws by getColor, else the appendix color, else its own;
+  mfmxctl `colors N`.  Every .phys must be rebuilt (the version and
+  OP_COUNT changed).  Tests: bytephys_test testArrays and TArrays
+  (tests/arrays.xulam), xulam_test 89 checks.  Not yet on the QB.
 
 - **Gen trusts Check (2026-12-07, restructure step 3):** every error
   in an element's code is now Check's (the behave() and method-name
@@ -1103,17 +1133,45 @@ error: write `!random.oneIn(n)`), `++ -- += -=` change an Unsigned
 only (`b++;` on a Bool is an error, as a statement too), and a site
 number is an Unsigned.  Elsewhere a Bool still counts as 0 or 1 (`+`,
 `-`, `<` ..., conditions, assignment, arguments, returns), as before:
-ulam would want a cast, and xulam has none yet.
+ulam would want a cast, and xulam has none yet (Liv 2026-12-07: keep
+it loose for now).
+
+**Arrays (since 2026-12-08):** `Unsigned(8) c[4];`, `Bool f[8];` as
+members, locals, parameters, returns and typedefs: 1-D, Unsigned(n) or
+Bool elements, at most 32 bits in all, packed in one u32 (one member
+of that many bits; getel/setel, section 4), element 0 the most
+significant.  `a[i]` reads and `a[i] = v`, `a[i] += v` write (+= and
+-= want a plain index: a number or a name); an element store
+saturates.  A constant index past the end is an error, a run-time one
+faults (BF_INDEX).  A whole array copies, compares (== !=) and
+returns, and takes an Unsigned, so `ARGB c = 0xff336699;` (loose, as
+Bools are); never a Bool, never another array type, never arithmetic.
+
+**typedef** (since 2026-12-08), as in ulam: `typedef Unsigned(4)
+Nibbles[4];` at the top level or in an element; every typedef is
+global to the phys.  **ARGB** is built in, as ulam's UrSelf has it:
+`typedef Unsigned(8) ARGB[4];`, c[0] alpha, c[1] red, c[2] green, c[3]
+blue, so 0xAARRGGBB reads as one.
+
+**getColor** (since 2026-12-08): `ARGB getColor(Unsigned selector) {
+... }` in an element is how the host draws its atoms (section 3
+'Colors'; mfmxctl `colors N` picks the selector).  It sees only self,
+read-only: it and everything it calls may not use `ew[...]`, draw
+random numbers or change self's members (an error names what and
+where).  behave() may call it like any method.  No multiplication yet,
+so blends are by hand.
 
 **Not yet:** other atoms' members (`ew[i]` as an element, i.e. ulam's
 casts and references); quark methods; signed Int(n); multiplication,
-division, bit ops; arrays; making atoms of a declared type; inheritance,
-templates, virtual methods.
+division, bit ops; arrays over 32 bits, arrays of quarks, arrays in
+quarks' code; ulam's ColorUtils; making atoms of a declared type;
+inheritance, templates, virtual methods.
 
 **Testing:** FB1 and FB4 are checked against native (bytephys_test).
 Everything else is checked by a separate TEST-ONLY phys,
 `physics/phys/tests/*.xulam` (TMethods, TLoops, TLocals, TWindow,
-TIncDec,
+TIncDec, TArrays: arrays, typedef, ARGB and getColor, run by behave
+and by the host's runColor,
 TFallback: every way a stack counter falls back to a slot, and returns
 from inside stack-counter loops), compiled with its own type numbers
 and assembled into BytePhysTests.h (namespace

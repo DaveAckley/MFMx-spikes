@@ -78,6 +78,7 @@ def settings_lines(ctx):
         out.append(f"tick {t.name} {'on' if t.enabled else 'off'}")
         out.append(f"tick {t.name} period {t.period:g}")
 
+    out.append(f"colors {getattr(m, 'color_selector', 0)}")
     out.append("# after boot:")
     if m.inited and getattr(m, "qb", None) is not None:
         out.append(f"grid {'on' if m.qb.mDrawGrid else 'off'}")

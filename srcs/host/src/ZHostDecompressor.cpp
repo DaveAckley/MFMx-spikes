@@ -7,6 +7,7 @@
 #include "Blackhole.h"
 #include "ImageCode.h"
 #include "BytePhys.h"   // bytecode types are drawn darker
+#include "HostColors.h" // the phys's own colors (getColor, appendix)
 
 namespace MFM {
   u32 ZHostDecompressor::mMade = 0;
@@ -118,6 +119,14 @@ namespace MFM {
       for (u32 i = 0u; i < 3u; ++i)
         c.mRGB[i] = BytePhys::tintBytecode(c.mRGB[i]);
     return c;
+  }
+
+  RGBPix ZHostDecompressor::atomColor(const P4Atom & a) {
+    u32 argb = 0u;
+    if (a.getType() != P4Atom::EMPTY_TYPE &&
+        HostColors::get().colorOf(a, argb))
+      return RGBPix((u8) (argb >> 16), (u8) (argb >> 8), (u8) argb);
+    return renderPhysicsHACK(a);
   }
 
   static s32 ZHByteSource(bool canread, void * ctxt) { // >=0 byte, -1 eof, -2 blocked
@@ -269,7 +278,7 @@ namespace MFM {
                          gridc.x,gridc.y);
               });
             
-            RGBPix color = renderPhysicsHACK(ar.mAtom);
+            RGBPix color = atomColor(ar.mAtom);
             U16C pixc;
             bool fresh = true;  // not older than what the pixel already shows
             const bool onImage = DG::gridCoordToPixel(gridc,pixc); // N/W rings cropped, DG.h

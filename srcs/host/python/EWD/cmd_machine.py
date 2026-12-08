@@ -237,6 +237,29 @@ def c_grid(ctx, a):
     return f"mDrawGrid {m.qb.mDrawGrid}"
 
 
+def c_colors(ctx, a):
+    """colors [N]: getColor's selector (HostColors.h): show it and what
+    the phys colors; N sets it and repaints the picture now (before
+    boot: kept for the boot)."""
+    m = ctx.m
+    if a:
+        try:
+            m.color_selector = int(a[0], 0)
+        except ValueError:
+            return f"colors: {a[0]!r} is not a number"
+        if m.color_selector < 0 or m.color_selector >= 1 << 32:
+            m.color_selector = 0
+            return "colors: the selector is 0 .. 2^32-1"
+    sel = getattr(m, "color_selector", 0)
+    qb = getattr(m, "qb", None)
+    if not (m.inited and qb is not None and hasattr(qb, "describeColors")):
+        return f"colors: selector {sel} (applied at boot)"
+    note = ""
+    if a:
+        note = f"; repainted {qb.setColorSelector(sel)} pixels"
+    return qb.describeColors() + note
+
+
 def c_scan(ctx, a):
     m = ctx.m
     return f"slowscan -> {m.slowscan(int(a[0]) if a else 1)}"
@@ -451,6 +474,10 @@ def register(ctx):
                "grid [on|off]: QuietBox.mDrawGrid (crosses, labels); "
                "grid edges [on|off]: white single-pixel hub ownership "
                "edges over the picture (zig-zag under policy ewsnap/ewsnap10)")
+    sh.command("colors", partial(c_colors, ctx),
+               "colors [N]: show the phys's colors (getColor, appendix "
+               "color=) and getColor's selector; N sets the selector "
+               "(ulam's getColor(N)) and repaints the picture")
     sh.command("scan", partial(c_scan, ctx), "scan [N]: run slowscans now")
     sh.command("dumpl1", partial(c_dumpl1, ctx),
                "dumpl1 TAG[,TAG..] | TAGLO-TAGHI: whole L1 (1.5MB) of each Tensix tile to dumps/N/TAG.l1")
@@ -475,7 +502,7 @@ MAXARGS = {
     "seams": 0, "stop": 0, "close": 0, "status": 0, "where": 0, "frame": 0,
     "step": 1, "decay": 1, "autoseed": 1, "physics": 1, "elements": 1,
     "clock": 1, "events": 1, "elide": 1, "policy": 1, "quit": 1, "scan": 1,
-    "tlbi": 1,
+    "tlbi": 1, "colors": 1,
     "grid": 2,                          # grid edges on|off
     "seed": 4,                          # seed hub TAG COUNT TYPE
     "dumpl1": None,                     # any number of tags

@@ -44,6 +44,7 @@
 #include "ByteDReg.h"        // DReg + Res, physics/phys/dreg
 #include "NativeFB.h"
 #include "ByteCache.h"         // fast-RAM program cache (EWP)
+#include "ByteColor.h"         // getColor on the host
 
 using namespace MFM;
 
@@ -198,7 +199,8 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
                          const BytePhys::Layout * lay,
                          u16 firstType = 0u,
                          const std::vector<u16> & tfunc = {},
-                         const std::vector<u32> & syms = {}) {
+                         const std::vector<u32> & syms = {},
+                         const std::vector<u16> & cfunc = {}) {
   using namespace BytePhys;
   std::vector<u8> body;
   std::vector<u32> offs;
@@ -246,6 +248,10 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
     put16(s & 0xffffu);
     put16(s >> 16);
   }
+  offs.push_back(BCP_HEADER_BYTES + (u32) body.size());   // v3 colors
+  for (size_t t = 0; t < tfunc.size(); ++t)
+    put16(t < cfunc.size() ? cfunc[t] : (u16) NO_FUNC);
+  pad();
   const u32 size = BCP_HEADER_BYTES + (u32) body.size();
   std::vector<u8> b(BCP_HEADER_BYTES, 0u);
   auto w16 = [&](u32 i, u32 v) {
@@ -266,7 +272,7 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
   w16(BCPH_ATS, nats);
   w16(BCPH_FIRST_TYPE, firstType);
   w16(BCPH_TYPES, (u32) tfunc.size());
-  for (u32 k = 0; k < 7u; ++k) w32(BCPH_OFF_CODE + 4u * k, offs[k]);
+  for (u32 k = 0; k < 8u; ++k) w32(BCPH_OFF_CODE + 4u * k, offs[k]);
   b.insert(b.end(), body.begin(), body.end());
   w32(BCPH_CHECKSUM, bcpChecksum(b.data(), size));
   std::vector<u32> words(size / 4u);    // 4-aligned storage
@@ -645,8 +651,35 @@ void testCompiler() {
     check(getBits(a, 48u, 16u) == 107u,
           "fallback: return from stack-counter loops");
   }
+  {
+    // arrays, typedef, ARGB; getColor called by behave and by the host
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    const P4Atom a = runTest(testProg(BP_FUNC_TARRAYS), BP_TYPE_TARRAYS, e);
+    check(getBits(a, 0u, 16u) == 442u, "arrays: getel/setel on locals");
+    check(getBits(a, 16u, 24u) == 0x204060u, "arrays: hue");
+    check(getBits(a, 40u, 8u) == 0x91u, "arrays: Bool[8] member");
+    check(getBits(a, 48u, 16u) == 0x123fu,
+          "arrays: Unsigned(4)[4] member, saturating element");
+    check(e.mDraws.empty(), "arrays: no random draws");
+    Machine vm{};
+    u32 argb = 0u;
+    u32 why = 0u;
+    const bool r0 = runColor(vm, g_tests, a, 0u, argb, &why);
+    check(r0 && argb == 0xff204060u, "getColor(0): 0xff000000 + hue");
+    const bool r1 = runColor(vm, g_tests, a, 1u, argb, &why);
+    check(r1 && argb == 0xffffffffu, "getColor(1): gray, saturated");
+    const bool r5 = runColor(vm, g_tests, a, 5u, argb, &why);
+    check(r5 && argb == 0xff150505u, "getColor(5): colors(5)");
+    check(colorFor(g_tests, BP_TYPE_TLOOPS) == NO_FUNC &&
+          !runColor(vm, g_tests, e.mW[3], 0u, argb, &why) && why == 0u,
+          "no getColor: runColor says no, no fault");
+    P4Atom wrong = P4Atom::makeAtom(BP_TYPE_TARRAYS);
+    check(runColor(vm, g_tests, wrong, 0u, argb, &why) &&
+          argb == 0xff000000u, "getColor of a fresh atom");
+  }
   printf("compiler: test programs (methods, loops, locals, window, "
-         "incdec, fallback) give "
+         "incdec, fallback, arrays) give "
          "their expected results\n");
 }
 
@@ -905,7 +938,8 @@ void testBCP() {
   check(damaged(BCPH_VERSION, 1u, true) == BCP_BAD_VERSION, "bcp: version");
   check(damaged(BCPH_OPCOUNT, 1u, true) == BCP_BAD_VERSION,
         "bcp: opcode count");
-  check(damaged(BCPH_SIZE, 4u, true) == BCP_BAD_SIZE, "bcp: size field");
+  // (+64 KB: past the room whatever the blob's size)
+  check(damaged(BCPH_SIZE + 2u, 1u, true) == BCP_BAD_SIZE, "bcp: size field");
   check(damaged(BCP_HEADER_BYTES + 5u, 1u, false) == BCP_BAD_CHECKSUM,
         "bcp: a flipped code byte breaks the checksum");
   check(damaged(BCPH_OFF_FUNC_CHUNK, 0x02u, true) == BCP_BAD_TABLE,
@@ -1118,7 +1152,69 @@ void testDReg() {
          runs, (unsigned) news);
 }
 
+/* GETEL/SETEL (arrays, 2026-12-08) and a run with preloaded operands
+   whose result is left on the stack (the host's getColor call). */
+void testArrays() {
+  using namespace BytePhys;
+  const u8 P32 = OP_PUSH32;
+  const u8 P8 = OP_PUSH8;
+  // run code with nargs preloaded operands; -> the top at the halt, or
+  // 0xdead0000 | fault
+  auto top = [](const std::vector<u8> & code, std::vector<u32> args = {}) {
+    RawImage ri(code, nullptr);
+    if (ri.bad) return 0xdead0000u | ri.bad;
+    Machine vm{};
+    Env e(1u, 0);
+    for (size_t i = 0; i < args.size(); ++i) vm.mStack[i] = args[i];
+    try {
+      vm.run(ri.prog, e, 1000u, (u32) args.size());
+    } catch (const ::Fault & f) {       // (not BytePhys::Fault)
+      return 0xdead0000u | f.code;
+    }
+    return vm.mDepth ? vm.mStack[vm.mDepth - 1u] : 0xdeadbeefu;
+  };
+  // 0xAARRGGBB as 4 x 8 bits: element 0 is A (the most significant)
+  const std::vector<u8> argb = {P32, 0x44, 0x33, 0x22, 0x11};  // 0x11223344
+  for (u32 i = 0; i < 4u; ++i) {
+    std::vector<u8> c = argb;
+    c.insert(c.end(), {P8, (u8) i, OP_GETEL, 8, 4, OP_HALT1});
+    check(top(c) == 0x11u * (i + 1u), "getel 8 4: element i");
+  }
+  {
+    std::vector<u8> c = argb;
+    c.insert(c.end(), {P8, 2, P8, 0xab, OP_SETEL, 8, 4, OP_HALT1});
+    check(top(c) == 0x1122ab44u, "setel 8 4: element 2");
+    c = argb;
+    c.insert(c.end(), {P8, 0, P8, 0x7f, OP_SETEL, 4, 2, OP_HALT1});
+    check(top(c) == 0x112233f4u,
+          "setel 4 2: saturates to 4 bits, element 0 high");
+    c = argb;
+    c.insert(c.end(), {P8, 31, P8, 1, OP_SETEL, 1, 32, OP_HALT1});
+    check(top(c) == 0x11223345u, "setel 1 32: element 31 is bit 0");
+  }
+  {
+    std::vector<u8> c = argb;
+    c.insert(c.end(), {P8, 4, OP_GETEL, 8, 4, OP_HALT1});
+    check(top(c) == (0xdead0000u | BF_INDEX), "getel: index 4 of 4");
+    c = argb;
+    c.insert(c.end(), {P8, 3, P8, 0, OP_SETEL, 8, 3, OP_HALT1});
+    check(top(c) == (0xdead0000u | BF_INDEX), "setel: index 3 of 3");
+    check(top({P8, 0, P8, 0, OP_GETEL, 8, 5, OP_HALT1}) ==
+          (0xdead0000u | BF_INDEX), "verify: getel 8 x 5 is over 32 bits");
+    check(top({P8, 0, P8, 0, OP_GETEL, 0, 4, OP_HALT1}) ==
+          (0xdead0000u | BF_INDEX), "verify: getel 0-bit elements");
+    check(top({P8, 0, P8, 0, P8, 0, OP_SETEL, 8, 0, OP_HALT1}) ==
+          (0xdead0000u | BF_INDEX), "verify: setel no elements");
+    check(top({OP_GETEL, 8, 4, OP_HALT1}) ==
+          (0xdead0000u | BF_STACK_UNDER), "getel: stack under");
+  }
+  // preloaded operands: the selector arrives as the stack's only value
+  check(top({P8, 1, OP_ADD, OP_HALT1}, {41u}) == 42u, "nargs: preloaded");
+  check(top({OP_HALT1}, {7u, 8u}) == 8u, "nargs: depth at the halt");
+}
+
 int main() {
+  testArrays();
   testBCP();
   testSymbols();
   testEquivalence();
