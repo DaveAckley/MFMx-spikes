@@ -715,17 +715,30 @@ void testCompiler() {
     hc.setSelector(5u);
     const bool c3 = hc.colorOf(g, argb);
     check(c3 && argb == 0xff150505u, "HostColors: a new selector, a run");
+    // another hue in g's slot: it evicts g, then g evicts it (two
+    // collisions; the two runs above were cold)
+    P4Atom k = g;
+    for (u32 hue = 1u; hue < (1u << 24); ++hue) {
+      setBits(k, 16u, 24u, hue);
+      if (hue != 0x204060u &&
+          HostColors::slotOf(k) == HostColors::slotOf(g)) break;
+    }
+    check(HostColors::slotOf(k) == HostColors::slotOf(g) &&
+          hc.colorOf(k, argb) && hc.colorOf(g, argb) &&
+          argb == 0xff150505u, "HostColors: two atoms in one slot");
     hc.flushCounts();
     const HostColors::Stats s = hc.stats();
-    check(s.mCalls == 3u && s.mHits == 1u && s.mRuns == 2u,
-          "HostColors: 3 calls, 1 hit, 2 runs");
+    check(s.mCalls == 5u && s.mHits == 1u && s.mRuns == 4u &&
+          s.mCollisions == 2u,
+          "HostColors: 5 calls, 1 hit, 4 runs, 2 of them collisions");
     P4Atom l = P4Atom::makeAtom(BP_TYPE_TLOOPS);
     check(hc.colorOf(l, argb) && argb == 0xff123456u,
           "HostColors: the appendix color without getColor");
     P4Atom m = P4Atom::makeAtom(BP_TYPE_TMETHODS);
     check(!hc.colorOf(m, argb), "HostColors: no color at all");
-    check(hc.describe().find("cache hits 33.3%") != std::string::npos,
-          "HostColors: describe() shows the hit rate");
+    check(hc.describe().find("cache hits 20.0%, runs 4 (cold 2, "
+                             "collision 2)") != std::string::npos,
+          "HostColors: describe() shows the hit rate and the misses");
     hc.clear();
     check(!hc.colorOf(g, argb), "HostColors: cleared, nothing");
   }

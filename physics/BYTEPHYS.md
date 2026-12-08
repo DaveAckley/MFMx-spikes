@@ -187,8 +187,10 @@ colors.  mfmxctl `colors N` sets the selector and repaints the picture
 from the host's copy of the grid.  The EWP ignores the table.  Since
 getColor is pure (xulam sees to it), each decoder thread (one per hub)
 caches whole atom -> color, 64K entries, about 1.3 MB per thread
-(HostColors.h 'THE CACHE'); `colors` shows the calls, the hit rate
-and the interpreter's ns per run.
+(HostColors.h 'THE CACHE'); `colors` shows the calls, the hit rate,
+the runs (misses) split into cold (an empty or stale slot: a hub's
+first sight of an atom) and collision (the slot held another current
+atom, now evicted), and the interpreter's ns per run.
 
 `verifyBCP(bytes, size)` checks the header (BCP_BAD_SIZE, _MAGIC,
 _VERSION, _CHECKSUM, _TABLE, _LAYOUT, _TYPES, _SYMBOL) and then the code exactly
@@ -702,6 +704,10 @@ attack the second.
 
 
 ## 12. Change log
+
+- **`colors` splits getColor's misses (2026-12-08, Liv: is it grass
+  reaching new tiles?):** runs (cold N, collision M); a collision is a
+  miss whose slot held another current atom.
 
 - **--init leaves --first-type commented out (2026-12-08, Liv: why
   would a xulam programmer care?):** the host learns a phys's element

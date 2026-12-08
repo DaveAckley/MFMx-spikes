@@ -47,6 +47,7 @@ namespace MFM {
     u64 mHits = 0u;
     u64 mRuns = 0u;
     u64 mRunNs = 0u;
+    u64 mCollisions = 0u;
   };
   thread_local ColorCounts tCounts;
 
@@ -61,12 +62,17 @@ namespace MFM {
     return h ^ (h >> 16);
   }
 
+  u32 HostColors::slotOf(const P4Atom & a) {
+    return atomHash(a) & (CACHE_SIZE - 1u);
+  }
+
   void HostColors::flushCounts() {
     ColorCounts & c = tCounts;
     mCalls.fetch_add(c.mCalls, std::memory_order_relaxed);
     mHits.fetch_add(c.mHits, std::memory_order_relaxed);
     mRuns.fetch_add(c.mRuns, std::memory_order_relaxed);
     mRunNs.fetch_add(c.mRunNs, std::memory_order_relaxed);
+    mCollisions.fetch_add(c.mCollisions, std::memory_order_relaxed);
     c = ColorCounts{};
   }
 
@@ -76,10 +82,12 @@ namespace MFM {
     mHits.store(0u);
     mRuns.store(0u);
     mRunNs.store(0u);
+    mCollisions.store(0u);
   }
 
   HostColors::Stats HostColors::stats() const {
-    return Stats{mCalls.load(), mHits.load(), mRuns.load(), mRunNs.load()};
+    return Stats{mCalls.load(), mHits.load(), mRuns.load(), mRunNs.load(),
+                 mCollisions.load()};
   }
 
   /* `type N name=NAME color=0xRRGGBB ...` lines of a .phys appendix
@@ -133,12 +141,13 @@ namespace MFM {
       if (++c.mCalls >= FLUSH_EVERY) flushCounts();
       if (!cache) cache.reset(new ColorCache());   // zeroed: mGen 0
       const u32 gen = mGeneration.load(std::memory_order_relaxed);
-      ColorCache::Entry & e = cache->mE[atomHash(a) & (CACHE_SIZE - 1u)];
+      ColorCache::Entry & e = cache->mE[slotOf(a)];
       if (e.mGen == gen && memcmp(&e.mAtom, &a, sizeof(a)) == 0) {
         ++c.mHits;
         argb = e.mARGB;
         return true;
       }
+      if (e.mGen == gen) ++c.mCollisions;          // evicts a current atom
       u32 why = 0u;
       const auto t0 = std::chrono::steady_clock::now();
       const bool ran = BytePhys::runColor(vm, p->mView, a, mSelector.load(
@@ -187,12 +196,15 @@ namespace MFM {
         << "; getColor faults " << mFaults.load();
     const Stats s = stats();
     if (s.mCalls > 0u) {
-      char buf[200];
+      char buf[240];
       snprintf(buf, sizeof(buf), "; getColor calls %llu, cache hits "
-               "%.1f%%, runs %llu, %.0f ns per run, %.2f s in runs",
+               "%.1f%%, runs %llu (cold %llu, collision %llu), %.0f ns "
+               "per run, %.2f s in runs",
                (unsigned long long) s.mCalls,
                100.0 * (double) s.mHits / (double) s.mCalls,
                (unsigned long long) s.mRuns,
+               (unsigned long long) (s.mRuns - s.mCollisions),
+               (unsigned long long) s.mCollisions,
                s.mRuns ? (double) s.mRunNs / (double) s.mRuns : 0.0,
                (double) s.mRunNs * 1e-9);
       out << buf;
