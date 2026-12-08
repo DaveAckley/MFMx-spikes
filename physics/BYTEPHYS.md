@@ -703,6 +703,11 @@ attack the second.
 
 ## 12. Change log
 
+- **--init leaves --first-type commented out (2026-12-08, Liv: why
+  would a xulam programmer care?):** the host learns a phys's element
+  numbers from the phys, so a new phys's build.args has `# --first-type
+  7`; `xulam --init --first-type N` still writes it live.
+
 - **The host caches getColor (2026-12-08, Liv: 'RAM to burn', Grass's
   getColor growing):** per decoder thread, a direct-mapped cache of
   64K whole atoms -> colors (about 1.3 MB a thread, 140 threads), emptied

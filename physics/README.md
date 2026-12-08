@@ -82,7 +82,9 @@ file the last build read changes, via --depfile; `make clean`) and a
 in a directory that already has build.args, a Makefile, or any .xulam,
 .bcpasm or .phys file.  Then `physics PATH/blinky.phys` in mfmxctl
 before 'start': its build.args names MyElement the start element, so
-autoseed seeds it.
+autoseed seeds it.  Its --first-type line is commented out (the host
+learns a phys's element numbers from the phys itself; Liv 2026-12-08),
+unless `xulam --init --first-type N` asked for one.
 
 - **The start element** (`--start ELEMENT`, in build.args): what a run
   of the phys seeds, autoseed and a `seed` with no TYPE, when mfmxctl's

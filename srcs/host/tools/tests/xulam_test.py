@@ -227,6 +227,12 @@ def main():
                                              "MyElement.xulam",
                                              "build.args"],
               f"--init writes the four files: {text}")
+        # --first-type is commented out unless --init was given one
+        # (Liv 2026-12-08: a xulam programmer need not care)
+        args = read(os.path.join(blinky, "build.args"), "r")
+        check("\n# --first-type 7 " in args and
+              "\n--first-type" not in args,
+              f"--init comments out --first-type: {args}")
         make = ["make", "XULAM=" + " ".join(inst)]
         rc, text = inside(blinky, *make)
         check(rc == 0 and "phys blinky: blinky.phys" in text and
@@ -247,6 +253,15 @@ def main():
         check(rc == 0 and "left alone" in text and
               read(os.path.join(mine2, ".gitignore"), "r") == "mine\n",
               f"--init keeps a .gitignore: {text}")
+        pinned = os.path.join(tmp, "pinned")
+        os.makedirs(pinned)
+        rc, text = inside(pinned, *inst, "--init", "--first-type", "12")
+        args = read(os.path.join(pinned, "build.args"), "r")
+        check(rc == 0 and "\n--first-type 12\n" in args,
+              f"--init --first-type 12 writes it live: {text}{args}")
+        rc, text = inside(pinned, *make)
+        check(rc == 0 and types(os.path.join(pinned, "pinned.phys")) ==
+              [(12, "ME", "MyElement")], f"... and make uses it: {text}")
         rc, text = inside(mine2, *inst, "--init", "x.xulam")
         check(rc == 1 and "--init takes no SOURCE" in text,
               f"--init with a SOURCE: {text}")

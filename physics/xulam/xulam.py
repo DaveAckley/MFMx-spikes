@@ -2010,10 +2010,11 @@ def parser():
                    "(mfmxctl's autoseed and seed) when mfmxctl's decay is "
                    f"not set; an element name, into the {PHYS_EXT} file's "
                    "appendix")
-    p.add_argument("--first-type", type=int, default=FIRST_TYPE,
+    p.add_argument("--first-type", type=int, default=None,
                    metavar="N", help="the first element's type number "
                    f"(default {FIRST_TYPE}); elements are numbered in "
-                   "order of name")
+                   "order of name.  Rarely needed: the host learns each "
+                   "phys's numbers from the phys itself")
     p.add_argument("--header", metavar="FILE",
                    help="also write a C++ header, FILE in the output "
                    "directory")
@@ -2273,11 +2274,17 @@ INIT_GITIGNORE = "# built by make (xulam --init)\n*.phys\n*.d\n"
 
 
 def init_args(a):
+    # --first-type goes in commented out unless --init was given one:
+    # the host learns a phys's element numbers from the phys itself.
+    first = f"--first-type {a.first_type}"
+    if not a.first_type_given:
+        first = (f"# {first}   # only to pin element numbers; "
+                 f"{FIRST_TYPE} is the default")
     lines = ["# xulam's arguments for this phys (made by xulam --init):",
              "#   make   (or: xulam @build.args)",
              "# The phys is named after this directory, NAME.phys,"
              " unless --name says.",
-             f"--first-type {a.first_type}",
+             first,
              f"--start {a.start or 'MyElement'}"
              "    # what a run seeds (mfmxctl), unless its decay is set"]
     if a.name:
@@ -2341,6 +2348,9 @@ def main(argv=None):
     p = parser()
     a = p.parse_args(argv)
     a.argfiles = [w[1:] for w in argv if w.startswith("@")]
+    a.first_type_given = a.first_type is not None
+    if a.first_type is None:
+        a.first_type = FIRST_TYPE
     if not a.init and not a.sources:
         p.error("the following arguments are required: SOURCE "
                 "(or --init)")
