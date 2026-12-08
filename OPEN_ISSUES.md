@@ -318,12 +318,15 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   seq or a key mismatch as a miss; a writer CASes seq even->odd or
   skips the store.  getColor is pure, so losses only cost a rerun.
   Needs a threaded hammer test.  Liv 2026-12-08: wait for the numbers.
-  FIRST NUMBERS (2e133d8, short Grass run, Liv 2026-12-08): 34.7M
+  FIRST NUMBERS (2e133d8, run 20261208-122640, Liv 2026-12-08): 34.7M
   calls, 95.6% hits, 1.54M runs at 1717 ns = 2.64 s in all (uncached
-  ~60 s): cheap.  1.54M is over the cold ceiling (8192 ages x 140
-  hubs = 1.15M), so collisions?  `colors` now splits the runs into
-  cold and collision; if collisions dominate, 2-way set-associative
-  is the cheap fix.  Known gaps: no *= /=
+  ~60 s): cheap.  Grass held at most 22 of 140 hubs, so the cold
+  ceiling was ~22 x 8192 = 180K: most runs were NOT first sightings
+  (collisions, or atom bits beyond mAge vary).  `colors` now splits
+  the runs (c2d7690): collisions -> 2-way set-associative; cold far
+  over hubs x 8192 -> find the varying bits.  The run's feed was fine
+  (owed max 1.6, maxwrite 0.39 s), but 22 hubs is no test of the
+  133-hub strain.  Known gaps: no *= /=
   %=, no ColorUtils,
   the repaint paints from the host's last-known atoms (QuietBox
   mFullSimGrid), getColor faults are counted but not a TROUBLE record.
