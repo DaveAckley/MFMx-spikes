@@ -677,6 +677,13 @@ attack the second.
 
 ## 12. Change log
 
+- **xulam's type-check pass, roughed in (2026-12-07):** class Check
+  runs on each element after parsing and before Gen: it resolves every
+  name, stores each expression's type on its node (.typ) and reports
+  the type errors (section 13 "Type rules"; new: Bool == Unsigned,
+  ++/+= on a Bool, a Bool site number).  Gen still makes its own
+  checks with the same messages and does not read .typ yet (step 3).
+  Every in-tree phys compiles byte for byte as before.
 - **xulam's syntax tree has named nodes (2026-12-07, Liv's go-ahead):**
   the parser builds dataclasses (Block, If, Assign, Bin, Call, Dot,
   Index, ...; xulam.py "AST") instead of positional tuples, and the
@@ -1081,6 +1088,17 @@ an Unsigned(n) member or local clamps to n bits (members by setm,
 locals and arguments by compiled code), Bool stores are 0 or 1.
 `ew[dst] = src` evaluates src first (C++17 order), so draw order
 matches native C++.
+
+**Type rules (since 2026-12-07; xulam.py's Check pass, before any
+code):** every expression has a type: Unsigned(n), or Bool for
+comparisons, `!`, `&&`, `||`, `is`, `ew[i].isAccessible()`,
+`random.oneIn(n)`, `true` and `false`.  As in ulam, `==` and `!=`
+never compare a Bool with an Unsigned (`0 == random.oneIn(n)` is an
+error: write `!random.oneIn(n)`), `++ -- += -=` change an Unsigned
+only (`b++;` on a Bool is an error, as a statement too), and a site
+number is an Unsigned.  Elsewhere a Bool still counts as 0 or 1 (`+`,
+`-`, `<` ..., conditions, assignment, arguments, returns), as before:
+ulam would want a cast, and xulam has none yet.
 
 **Not yet:** other atoms' members (`ew[i]` as an element, i.e. ulam's
 casts and references); quark methods; signed Int(n); multiplication,

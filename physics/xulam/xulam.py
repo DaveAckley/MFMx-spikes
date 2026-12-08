@@ -264,6 +264,7 @@ class Assign(Node):             # target op value; op is = += -=
     op: str
     target: Node
     value: Node
+    shown: str = None           # "++" or "--" for x++; ++x; (op is += -=)
 
 
 @dataclass
@@ -277,6 +278,7 @@ class ExprStmt(Node):           # an expression as a statement (a call)
 @dataclass
 class Num(Node):                # a literal (true and false are 1 and 0)
     value: int
+    boolean: bool = False       # true or false: a Bool, not a number
 
 
 @dataclass
@@ -540,7 +542,7 @@ class Parser:
                 return Assign(line, op, e, self.expr())
         if isinstance(e, IncDec):   # x++; ++x; whose value goes unused
             return Assign(line, "+=" if e.op == "++" else "-=", e.target,
-                          Num(line, 1))
+                          Num(line, 1), e.op)
         return ExprStmt(line, e)
 
     # -- expressions, loosest first
@@ -608,9 +610,9 @@ class Parser:
             return Num(tok.line, v)
         if tok.kind == "name":
             if tok.text == "true":
-                return Num(tok.line, 1)
+                return Num(tok.line, 1, True)
             if tok.text == "false":
-                return Num(tok.line, 0)
+                return Num(tok.line, 0, True)
             return Name(tok.line, tok.text)
         if tok.text == "(":
             e = self.expr()
@@ -666,6 +668,341 @@ class Program:
     def members_of(self, typ):
         """Member list of a quark type."""
         return self.quarks[typ[1]][1].members
+
+
+# ------------------------------------------------------------ type check
+
+U32 = ("u", 32)
+BOOL = ("bool",)
+
+
+def is_bool(typ):
+    return typ == BOOL
+
+
+class Check:
+    """The type-check pass for one element (restructure step 2, roughed
+    in 2026-12-07): resolves every name, gives every expression its
+    type (stored on the node as .typ: ("u", BITS), ("bool",), or None
+    for a Void call) and reports the type errors, before Gen emits any
+    code.  Gen still makes its own checks (the same messages); they
+    move here for good in step 3, when Gen reads .typ.
+
+    New rules (as in ulam): == and != compare two of a kind, never a
+    Bool with an Unsigned (0 == random.oneIn(n) is an error); ++ -- +=
+    -= change an Unsigned, never a Bool; a site number is an Unsigned.
+    Bool and Unsigned still mix everywhere else (+ - and ordering take
+    a Bool as 0 or 1; conditions, && || !, assignment, arguments,
+    returns), as xulam always let them: ulam would want casts there,
+    and xulam has none yet."""
+
+    def __init__(self, prog, path, elem):
+        self.prog, self.path, self.elem = prog, path, elem
+        self.methods = {m.name: m for m in elem.methods}
+
+    def err(self, line, msg):
+        raise CompileError(f"{self.path}:{line}: {msg}")
+
+    def run(self):
+        order = ["behave"] + [n for n in self.methods if n != "behave"]
+        for name in order:
+            m = self.methods[name]
+            self.ret = m.ret
+            self.scopes = [{}]
+            self.loops = 0
+            for p in m.params:
+                self.declare(p.name, p.typ, m.line)
+            self.stmt(m.body)
+
+    # -- names
+
+    def declare(self, name, typ, line):
+        if name in self.scopes[-1]:
+            self.err(line, f"{name} declared twice")
+        if name in self.elem.consts or self.member(name) is not None:
+            self.err(line, f"local {name} hides a member or constant")
+        self.scopes[-1][name] = typ
+
+    def local(self, name):
+        for scope in reversed(self.scopes):
+            if name in scope:
+                return scope[name]
+        return None
+
+    def member(self, name):
+        for m in self.elem.members:
+            if m.name == name:
+                return m.typ
+        return None
+
+    def member_type(self, e, line):
+        """self's member a.b.c -> its scalar type (Gen.member_path's
+        rules and messages)."""
+        names = []
+        while isinstance(e, Dot):
+            names.append(e.name)
+            e = e.obj
+        if not isinstance(e, Name):
+            self.err(line, "not a member of self")
+        names.append(e.name)
+        names.reverse()
+        typ = self.member(names[0])
+        if typ is None:
+            self.err(line, f"{self.elem.name} has no member {names[0]}")
+        for n in names[1:]:
+            if typ[0] != "quark":
+                self.err(line, f"{n}: not inside a quark")
+            found = [m.typ for m in self.prog.members_of(typ) if m.name == n]
+            if not found:
+                self.err(line, f"quark {typ[1]} has no member {n}")
+            typ = found[0]
+        if typ[0] == "quark":
+            self.err(line, "a whole quark is not a value (name a member)")
+        return typ
+
+    def type_name(self, tname, line, what):
+        """As Gen.type_name: an element, Empty or Self -> its name."""
+        if tname == "Self":
+            return self.elem.name
+        if tname == "Empty" or tname in self.prog.elements:
+            return tname
+        if tname == "Inaccessible":
+            self.err(line, "Inaccessible is not a type: a site off the "
+                     "edge is !ew[i].isAccessible()")
+        if tname is None:
+            self.err(line, f"{what}: TYPE.{what}, TYPE an element, Self "
+                     "or Empty")
+        self.err(line, f"no element {tname}")
+
+    def window(self, e, line):
+        if not (isinstance(e, Name) and e.name == "ew"):
+            self.err(line, "only ew[...] can be indexed")
+
+    def site(self, e):
+        """A site number: an Unsigned."""
+        if is_bool(self.value(e)):
+            self.err(e.line, "a site number is an Unsigned, not a Bool")
+        if isinstance(e, Num) and e.value >= SITES:
+            self.err(e.line, f"site {e.value} is past 40")
+
+    # -- statements
+
+    def stmt(self, s):
+        getattr(self, "s_" + s.kind)(s)
+
+    def s_block(self, s):
+        self.scopes.append({})
+        for x in s.body:
+            self.stmt(x)
+        self.scopes.pop()
+
+    def s_local(self, s):
+        if s.init is not None:
+            self.value(s.init)
+        self.declare(s.name, s.typ, s.line)
+
+    def s_expr(self, s):
+        if not isinstance(s.expr, Call):
+            self.err(s.line, "an expression statement must be a call")
+        self.call(s.expr)
+
+    def s_assign(self, s):
+        line, op, lhs, rhs = s.line, s.op, s.target, s.value
+        if isinstance(lhs, Index):
+            self.site_assign(s)
+            return
+        if isinstance(lhs, Name) and self.local(lhs.name) is not None:
+            typ = self.local(lhs.name)
+        else:
+            typ = self.member_type(lhs, line)
+        shown = s.shown or op
+        if op != "=" and is_bool(typ):
+            self.err(line, f"{shown} needs an Unsigned")
+        vt = self.value(rhs)
+        if op != "=" and is_bool(vt):
+            self.err(line, f"{op} adds or subtracts an Unsigned, not a "
+                     "Bool")
+
+    def site_assign(self, s):
+        """ew[dst] = self / ew[src] / TYPE.instanceof."""
+        line, lhs, src = s.line, s.target, s.value
+        if s.op != "=":
+            self.err(line, "only = for a whole site")
+        self.window(lhs.base, line)
+        if isinstance(src, Dot) and src.name == "instanceof":
+            tname = src.obj.name if isinstance(src.obj, Name) else None
+            self.type_name(tname, line, "instanceof")
+            self.site(lhs.index)
+            return
+        if isinstance(src, Name) and (src.name in ("Empty", "Self") or
+                                      src.name in self.prog.elements):
+            self.err(line, f"a new atom is {src.name}.instanceof, as "
+                     f"in ulam (ew[i] = {src.name}.instanceof)")
+        if isinstance(src, Name) and src.name == "self":
+            pass
+        elif isinstance(src, Index):
+            self.window(src.base, line)
+            self.site(src.index)
+        else:
+            self.err(line, "a site takes self, ew[i], or "
+                     "TYPE.instanceof (a new atom; TYPE an element, "
+                     "Self or Empty)")
+        self.site(lhs.index)
+
+    def s_if(self, s):
+        self.value(s.cond)
+        self.stmt(s.then)
+        if s.other is not None:
+            self.stmt(s.other)
+
+    def s_while(self, s):
+        self.value(s.cond)
+        self.loops += 1
+        self.stmt(s.body)
+        self.loops -= 1
+
+    def s_for(self, s):
+        self.scopes.append({})
+        if s.init is not None:
+            self.stmt(s.init)
+        if s.cond is not None:
+            self.value(s.cond)
+        self.loops += 1
+        self.stmt(s.body)
+        self.loops -= 1
+        if s.step is not None:
+            self.stmt(s.step)
+        self.scopes.pop()
+
+    def s_break(self, s):
+        if not self.loops:
+            self.err(s.line, "break outside a loop")
+
+    def s_continue(self, s):
+        if not self.loops:
+            self.err(s.line, "continue outside a loop")
+
+    def s_return(self, s):
+        if self.ret == ("void",):
+            if s.value is not None:
+                self.err(s.line, "a Void method returns no value")
+            return
+        if s.value is None:
+            self.err(s.line, "return needs a value")
+        self.value(s.value)
+
+    # -- expressions
+
+    def value(self, e):
+        """e's type, which must be a value (not Void)."""
+        t = self.expr(e)
+        if t is None:
+            self.err(e.line, "a Void method has no value")
+        return t
+
+    def expr(self, e):
+        t = self.type_of(e)
+        e.typ = t
+        return t
+
+    def type_of(self, e):
+        line = e.line
+        if isinstance(e, Num):
+            return BOOL if e.boolean else U32
+        if isinstance(e, Name):
+            t = self.local(e.name)
+            if t is not None:
+                return t
+            if e.name in self.elem.consts:
+                return U32
+            return self.member_type(e, line)
+        if isinstance(e, Dot):
+            return self.member_type(e, line)
+        if isinstance(e, Call):
+            return self.call(e)
+        if isinstance(e, Bin):
+            return self.binary(e)
+        if isinstance(e, Not):
+            self.value(e.expr)
+            return BOOL
+        if isinstance(e, Is):
+            if not isinstance(e.site, Index):
+                self.err(line, "is: ew[i] is TYPE")
+            self.window(e.site.base, line)
+            self.type_name(e.tname, line, "is")
+            self.site(e.site.index)
+            return BOOL
+        if isinstance(e, IncDec):
+            return self.incdec(e)
+        if isinstance(e, Index):
+            self.err(line, "a whole site is not a value (use ew[i] is T)")
+        self.err(line, f"cannot compute {type(e).__name__.lower()}")
+
+    def binary(self, e):
+        op = e.op
+        a = self.value(e.left)
+        b = self.value(e.right)
+        if op in ("&&", "||"):
+            return BOOL
+        if op in ("==", "!="):
+            if is_bool(a) != is_bool(b):
+                self.err(e.line, f"{op} compares a Bool with an Unsigned "
+                         "(they do not mix, as in ulam)")
+            return BOOL
+        # + - < <= > >= still take a Bool as 0 or 1 (tests/locals.xulam,
+        # methods.xulam and loops.xulam count truths that way): ulam
+        # would want a cast, and xulam has none yet
+        return BOOL if op in COMPARISONS else U32
+
+    def incdec(self, e):
+        op, x = e.op, e.target
+        if isinstance(x, Name) and self.local(x.name) is not None:
+            typ = self.local(x.name)
+        elif not isinstance(x, (Name, Dot)):
+            self.err(e.line, f"{op} needs a local or a member of self")
+        else:
+            typ = self.member_type(x, e.line)
+        if typ[0] != "u":
+            self.err(e.line, f"{op} needs an Unsigned")
+        return typ
+
+    def call(self, e):
+        """A call's type: its method's return type, None for Void."""
+        line, fn, args = e.line, e.fn, e.args
+        if isinstance(fn, Dot) and isinstance(fn.obj, Name) and \
+                fn.obj.name == "random":
+            want = {"between": 2, "oneIn": 1}.get(fn.name)
+            if want is None:
+                self.err(line, f"random has no {fn.name} (between, oneIn)")
+            if len(args) != want:
+                self.err(line, f"random.{fn.name} takes {want} "
+                         "argument(s)")
+            for a in args:
+                if is_bool(self.value(a)):
+                    self.err(line, f"random.{fn.name} takes Unsigneds, "
+                             "not a Bool")
+            t = U32 if fn.name == "between" else BOOL
+            e.typ = t
+            return t
+        if isinstance(fn, Dot) and isinstance(fn.obj, Index):
+            if fn.name != "isAccessible" or args:
+                self.err(line, "a site's only method is ew[i].isAccessible()")
+            self.window(fn.obj.base, line)
+            self.site(fn.obj.index)
+            e.typ = BOOL
+            return BOOL
+        if not isinstance(fn, Name) or fn.name not in self.methods:
+            self.err(line, "unknown method")
+        m = self.methods[fn.name]
+        if fn.name == "behave":
+            self.err(line, "behave() cannot be called")
+        if len(args) != len(m.params):
+            self.err(line, f"{fn.name} takes {len(m.params)} argument(s)")
+        for a in args:
+            self.value(a)
+        t = None if m.ret == ("void",) else m.ret
+        e.typ = t
+        return t
 
 
 # --------------------------------------------------------------- codegen
@@ -1436,7 +1773,9 @@ def compile_all(paths, first_type=FIRST_TYPE):
         text += [member_line(m.name, m.typ) for m in d.members]
         out[name.lower() + ASM_EXT] = "\n".join(text) + "\n"
     for name, (path, d) in prog.elements.items():
-        body = Gen(prog, rel(path), d).compile()
+        gen = Gen(prog, rel(path), d)   # (checks behave and method names)
+        Check(prog, rel(path), d).run()
+        body = gen.compile()
         text = [GEN_MARK + f" from {rel(path)}: edit that, not this.", ""]
         out[name.lower() + ASM_EXT] = "\n".join(text + body) + "\n"
     return out

@@ -385,6 +385,31 @@ def main():
                             "Unsigned n = ew[1]++; } }\n")
         check(rc == 1 and "++ needs a local or a member of self" in text,
               f"ew[1]++ refused: {text}")
+
+        # the type-check pass (2026-12-07): == and != never mix Bool and
+        # Unsigned (Liv's Grass bug); ++ -- += -= never change a Bool,
+        # as a statement either; a site number is an Unsigned
+        rc, text = compile1("element A { Void behave() { Unsigned n = 0; "
+                            "if (0 == random.oneIn(++n)) return; } }\n")
+        check(rc == 1 and "== compares a Bool with an Unsigned" in text,
+              f"0 == random.oneIn(n) refused: {text}")
+        rc, text = compile1("element A { Bool b; Void behave() { "
+                            "if (b != 1) return; } }\n")
+        check(rc == 1 and "!= compares a Bool with an Unsigned" in text,
+              f"Bool != 1 refused: {text}")
+        rc, text = compile1("element A { Bool b; Void behave() { "
+                            "if (b == true && random.oneIn(2) != false) "
+                            "return; } }\n")
+        check(rc == 0, f"Bool == true allowed: {text}")
+        for stmt, op in (("b++;", "++"), ("--b;", "--"), ("b += 1;", "+=")):
+            rc, text = compile1("element A { Bool b; Void behave() { "
+                                f"{stmt} }} }}\n")
+            check(rc == 1 and f"{op} needs an Unsigned" in text,
+                  f"{stmt} refused: {text}")
+        rc, text = compile1("element A { Bool b; Void behave() { "
+                            "ew[b] = self; } }\n")
+        check(rc == 1 and "a site number is an Unsigned" in text,
+              f"ew[Bool] refused: {text}")
         os.makedirs(os.path.join(tmp, "empty"))
         rc, text = xulam(tmp, "-o", out, "empty")
         check(rc == 1 and "no .xulam or .bcpasm files" in text,

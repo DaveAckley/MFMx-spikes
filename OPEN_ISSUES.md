@@ -300,6 +300,15 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
+- XULAM RESTRUCTURE (Liv 2026-12-07: steps 1 and 2 done that day;
+  BYTEPHYS.md sec 12): step 3, Gen reads the checker's .typ and drops
+  its own duplicate checks (keep the golden-output comparison: every
+  in-tree phys byte for byte).  Liv to decide: casts (ulam wants
+  (Unsigned) b for Bool arithmetic, conditions on an Unsigned,
+  Unsigned into a Bool; the tests/ programs count truths with + today),
+  then the stricter rules.  After that: 32-bit 1-D arrays
+  (getel/setel), then getColor (both proposals in chat 2026-12-07).
+
 - ATOM SYMBOLS, NEXT USES (built 2026-12-06, BYTEPHYS.md sec 3 and
   13; first QB run with a v2 .bcp still to come): `seed ... DR` by
   symbol DONE 2026-12-07 (also `decay`, --decay, element names;
