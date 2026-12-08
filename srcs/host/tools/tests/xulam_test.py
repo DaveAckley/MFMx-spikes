@@ -452,6 +452,14 @@ def main():
         check(rc == 0 and "setel 1 3" in text and "getel" not in text.split(
             "m_getColor")[0] and "colorfunc c_getColor" in text,
               f"typedef, ARGB locals, a pure getColor: {text}")
+        rc, text = compile1("element A { Void behave() { } ARGB "
+                            "getColor(Unsigned s) { return "
+                            "super.getColor(s); } }\n")
+        check(rc == 0 and "push 4294967295  ; super.getColor: white" in text,
+              f"super.getColor with no color= is white: {text}")
+        refused("", "super.getColor(selector) is the only super call",
+                "super.behave()", extra="ARGB getColor(Unsigned s) { "
+                "super.behave(); return 0; }")
         rc, text = compile1("typedef Bool ARGB[2];\n"
                             "element A { Void behave() { } }\n")
         check(rc == 1 and "typedef ARGB: that name is taken" in text,

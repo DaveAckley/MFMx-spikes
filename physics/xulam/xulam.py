@@ -1168,6 +1168,19 @@ class Check:
         """A call's type: its method's return type, None for Void."""
         line, fn, args = e.line, e.fn, e.args
         if isinstance(fn, Dot) and isinstance(fn.obj, Name) and \
+                fn.obj.name == "super":
+            # super.getColor(s): UrSelf's, the declared color (white if
+            # none), as in ulam; xulam has no inheritance yet, so super
+            # is always UrSelf and this is the only super call
+            if fn.name != "getColor" or len(args) != 1:
+                self.err(line, "super.getColor(selector) is the only super "
+                         "call so far (UrSelf's: the declared color=)")
+            if is_bool(self.value(args[0])):
+                self.err(line, "super.getColor takes an Unsigned, not a "
+                         "Bool")
+            e.typ = ARGB
+            return ARGB
+        if isinstance(fn, Dot) and isinstance(fn.obj, Name) and \
                 fn.obj.name == "random":
             want = {"between": 2, "oneIn": 1}.get(fn.name)
             if want is None:
@@ -1807,6 +1820,15 @@ class Gen:
     def call(self, e):
         """Push a call's result; return its type (None for Void)."""
         fn, args = e.fn, e.args
+        if isinstance(fn, Dot) and isinstance(fn.obj, Name) and \
+                fn.obj.name == "super":     # super.getColor(s): a constant
+            self.value(args[0])
+            self.emit("drop              ; (the selector)")
+            rgb = int(self.meta["color"], 0) & 0xffffff \
+                if "color" in self.meta else 0xffffff
+            self.emit(f"push {0xff000000 | rgb}  ; super.getColor: "
+                      + ("color=" if "color" in self.meta else "white"))
+            return e.typ
         if isinstance(fn, Dot) and isinstance(fn.obj, Name) and \
                 fn.obj.name == "random":
             for a in args:

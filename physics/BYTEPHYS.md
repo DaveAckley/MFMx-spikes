@@ -695,6 +695,10 @@ attack the second.
 
 ## 12. Change log
 
+- **super.getColor(s) (2026-12-08, Liv):** UrSelf's getColor, the
+  declared color= (white without one), so a getColor can fall back to
+  it; the inheritance road will keep the meaning (section 13).
+
 - **Arrays, ARGB and getColor (2026-12-08, Liv's go-ahead):** opcodes
   getel/setel (0x20, 0x21; OP_COUNT 34) and fault BF_INDEX; BCP_VERSION
   3 (a type -> color function table at header word 56); Machine::run
@@ -1158,8 +1162,12 @@ blue, so 0xAARRGGBB reads as one.
 'Colors'; mfmxctl `colors N` picks the selector).  It sees only self,
 read-only: it and everything it calls may not use `ew[...]`, draw
 random numbers or change self's members (an error names what and
-where).  behave() may call it like any method.  No multiplication yet,
-so blends are by hand.
+where).  behave() may call it like any method.  `super.getColor(s)`
+is UrSelf's, as in ulam: the element's declared `color=` (alpha 0xff),
+white if it declares none; xulam has no inheritance yet, so super is
+always UrSelf and this is its only super call (a constant; the
+selector is still evaluated).  No multiplication yet, so blends are
+by hand.
 
 **Not yet:** other atoms' members (`ew[i]` as an element, i.e. ulam's
 casts and references); quark methods; signed Int(n); multiplication,

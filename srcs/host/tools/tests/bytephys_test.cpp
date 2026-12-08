@@ -671,6 +671,8 @@ void testCompiler() {
     check(r1 && argb == 0xffffffffu, "getColor(1): gray, saturated");
     const bool r5 = runColor(vm, g_tests, a, 5u, argb, &why);
     check(r5 && argb == 0xff150505u, "getColor(5): colors(5)");
+    const bool r3 = runColor(vm, g_tests, a, 3u, argb, &why);
+    check(r3 && argb == 0xff808080u, "getColor(3): super, the color=");
     check(colorFor(g_tests, BP_TYPE_TLOOPS) == NO_FUNC &&
           !runColor(vm, g_tests, e.mW[3], 0u, argb, &why) && why == 0u,
           "no getColor: runColor says no, no fault");
