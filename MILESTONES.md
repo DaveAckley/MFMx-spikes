@@ -15,6 +15,7 @@ Add a line when something important works for the first time
 
 ## 2026-12
 
+- 2026-12-08  First shared lock-free getColor table: cache misses < 0.001% over 1.3G calls (Grass, 20261208-171730)
 - 2026-12-08  First atoms colored by their own xulam getColor (Grass, 20261208-031527)
 - 2026-12-07  First xulam project built and run out-of-tree (test10, 20261207-002824)
 - 2026-12-06  First MFMx DReg run at 1.35 GHz achieves 1.54 AER_HD
