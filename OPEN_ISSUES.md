@@ -341,6 +341,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (cap it); one that stays small while the viewer still lags puts the
   delay in the far end or the player.  The fifo's own queue inside
   ffmpeg stays invisible, but it fills only once the socket's is full.
+  FIRST QB RUN 20261209-065120 (1000 Grass seeds, to 18.7% occupied):
+  the stream ran 6.0 -> 8.7 Mbit/s by sixths (window means), worst
+  second 16.7 Mbit/s (418 KB a frame); the RTMP send queue stayed
+  ~0 (largest 29 KB, ~0.0 s of stream): the upload kept up.  A
+  fuller grid will tell whether that lasts.  The feed's worse owed
+  this run is the census scan (CENSUS above), not the network.
 
 - CENSUS BUILT 2026-12-09 (Liv's MFMs-style spec): QuietBox census
   scans the host's grid copy once a second (a 1918 x 1080 scan took
@@ -356,6 +362,19 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   render_overlay.py, the real renderOverlay into a PNG): 6 lines and
   the full 44 both fit above LIVE.  Not yet run on the QB (the CENSUS
   records carry the scan's real cost: scan, scanmax).
+  FIRST QB RUN 20261209-065120 (1000 Grass seeds, 17 min): the census
+  works (0% -> 18.7% occupied, Empty and Gr only, final record
+  logged), but THE SCAN COSTS ~60 ms ON THE QB (40..76 ms a minute's
+  sample, worst 115 ms), 25x the dev box's 2.3 ms and the same with
+  an empty grid, so not data-dependent.  And pybind's `census` has no
+  gil_scoped_release (QuietBox.h; most bindings have one), so each
+  scan holds the GIL and stalls the feed's pacer thread once a
+  second.  The feed shows it: owed mean 0.75..1.54 per sixth (the
+  6.96 h run before the census: 0.24), real ~131 a window (was ~140),
+  dup ~19 (was ~10), maxgap mean ~0.55 s (was 0.47).  Fix: release the
+  GIL (the grid copy is written by C++ threads either way, so nothing
+  new races); then why 60 ms (QB build flags, or memory contention
+  with ffmpeg and the IO threads), or scan less often.
 
 - XULAM: ARRAYS, ARGB, getColor BUILT 2026-12-08 (BYTEPHYS.md sec 3
   'Colors', 13, 12; restructure steps 1-3 done 2026-12-07).  Awaiting
