@@ -311,6 +311,25 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   refuses the feed's '-vsync 2' with '-r' ('contradictory'; the output
   will not open), so an ffmpeg upgrade on the QB would stop the stream
   at its start; the QB's ffmpeg takes it today.
+  RUN 20261208-203204 (the Grass run Liv watched; 6.96 h, before the
+  kbps logging): THE HOST DID NOT FALL BEHIND.  FEEDSTAT by sixths of
+  the run (mean/max per 30 s window): real 139.8 / 140.7 / 140.3 /
+  140.3 / 141.1 (5 fps = 150), drop 9.2..10.2 a window, owed mean
+  0.24..0.25 (max 1.6), maxwrite mean 0.15..0.17 s (max 0.40), maxgap
+  max 0.70 s, no gap over 1 s; flat from an empty grid to 140/140
+  hubs of Grass.  Bolt consensus flat too (0.141 -> 0.150 s mean).
+  The last sixth's dup 43.7 is 34 all-dup windows after the shutdown
+  (the feed's idle frames while runsum ran, 17 min), not strain.  So
+  the late lag is past the host's pipe write: the ffmpeg tee runs the
+  RTMP leg through use_fifo=1 with drop_pkts_on_overflow, a queue
+  (the fifo muxer's default 60 packets, ~12 s at 5 fps) that lets the
+  network leg fall behind without any back-pressure the host could
+  see.  Most likely: a full-grid Grass frame encodes bigger
+  (ultrafast, no rate cap), the RTMP upload carries it slower than
+  real time, and the fifo (or the player's buffer) absorbs the
+  difference as delay.  The next run's kbps says how big the stream
+  got; the RTMP socket's send queue (ss -tn / /proc/net/tcp tx_queue)
+  would show the backlog itself, a possible FEEDSTAT field.
 
 - CENSUS BUILT 2026-12-09 (Liv's MFMs-style spec): QuietBox census
   scans the host's grid copy once a second (a 1918 x 1080 scan took
