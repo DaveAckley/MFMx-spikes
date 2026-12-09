@@ -347,6 +347,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   ~0 (largest 29 KB, ~0.0 s of stream): the upload kept up.  A
   fuller grid will tell whether that lasts.  The feed's worse owed
   this run is the census scan (CENSUS above), not the network.
+  RUN 20261209-075318 (2000 seeds, to 25.3%): 8.8..13.6 Mbit/s by
+  sixths, worst second 23.1 Mbit/s (576 KB a frame); the send queue
+  never left 0 KB.  The upload still keeps up.
 
 - CENSUS BUILT 2026-12-09 (Liv's MFMs-style spec): QuietBox census
   scans the host's grid copy once a second (a 1918 x 1080 scan took
@@ -383,6 +386,15 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   open: the 60 ms itself.  The scan still takes a core for it; the
   next QB run's FEEDSTAT owed should be back near the 0.24 of the run
   before the census.
+  RUN 20261209-075318 (023c941, GIL released; 2000 Grass seeds, 17
+  min, to 25.3% occupied): owed mean 0.58..0.84 by sixths (was
+  0.75..1.54 with the GIL held; 0.24 in the 6.96 h run before the
+  census), real ~133 a window (was ~131; ~140 before), maxgap mean
+  ~0.5 s.  Better, not back.  The scan still costs 56 ms (worst 101)
+  of a core a second, and this run was busier than the 6.96 h one
+  (twice the seeds, 9..14 Mbit/s vs a mostly sparse grid), so the
+  rest is not yet pinned on the census: a short run with `census off`
+  and the same seeds would be the control.
   HUB LINE BUILT 2026-12-09 (Liv: drop the overlay's '140/', put the
   hubs at the bottom of the stack, just above LIVE, not necessarily in
   the census's layout): 'hubs 37/140' = occupied / the layout's hubs
