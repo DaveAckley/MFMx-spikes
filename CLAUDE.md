@@ -206,7 +206,14 @@ Builds and tests:
 - QB builds from GitHub with ./build_all.sh (hub + EWP + host).  Shared
   header or hub/EWP change => build_all.sh.
 - T6/E1 images cross-build here: rsync the tree to a scratch dir and
-  `make` in its build_cross.  Host pybind glue does not compile here;
+  `make` in its build_cross (or, 2026-12-09, cmake -S TREE -B SCRATCH
+  -DPRIMARY_CMAKE_RUNNING=1 -DCMAKE_TOOLCHAIN_FILE=TREE/srcs/cross/
+  toolchain-cross.cmake; the toolchain is /opt/tenstorrent/sfpi; its
+  POST_BUILD appends to TREE/../CROSS_BUILD_HISTORICAL).  The HOST
+  MODULE BUILDS FOR REAL here too (2026-12-09: it links only pybind11's
+  headers): run_native_tests.sh's host_build (host_build_test.sh) with
+  MFMX_PYTHON a Python that has pybind11 (Claude: claude-venv) builds
+  MFMx and the arc tools and imports the module.  Quick checks:
   syntax-check host C++ with scripts/hostcheck/hostcheck.sh FILE...
   (or --all; --pybind DIR; --tree DIR checks another checkout; makes
   its own FileIDs.h, no cross build; independent of the current
@@ -227,7 +234,10 @@ Builds and tests:
   ERISC_NOTES 9.17-9.24.  In a run: busy at `start` by default; the
   shutdown always idles (machine_clock.py).
 - srcs/host/tools/tests/run_native_tests.sh  all native tests (ASAN=1, name
-  filter).  mock selftest: srcs/host/python/EWD/mock/selftest.py.
+  filter; MFMX_PYTHON for host_build, which says SKIP without
+  pybind11).  mock selftest: srcs/host/python/EWD/mock/selftest.py.
+  The feed's overlay into a PNG: scripts/overlay/render_overlay.py
+  (needs OpenCV, Pillow).
 - HUB GEOMETRY has ONE source, DemoGlobal.h (Python mirror
   HubGeometry.py); never write 137/108/... as literals;
   scripts/hubgeom/hubgeom_check.sh (build_all.sh runs it).  Guarded

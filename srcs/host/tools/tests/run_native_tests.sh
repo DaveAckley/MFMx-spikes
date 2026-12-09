@@ -13,7 +13,8 @@
 #
 # Needs g++ and gcc (no riscv toolchain).  Builds into a temp directory and
 # prints one PASS/FAIL line per test; exits nonzero if any test fails or
-# does not build.
+# does not build.  host_build also needs cmake and a Python with
+# pybind11 ($MFMX_PYTHON, else python3; without it, it says SKIP).
 #
 # The tests that include MFMx headers (MDist.h, DemoGlobal.h) build with
 # -I host/include for its FATAL.h and link host/src/FATAL.cpp (unoptimized
@@ -153,8 +154,13 @@ run liveaer_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$ROOT/scripts/aer/
 run records_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$ROOT/scripts/records/records_test.py" > "$1/records_test" && chmod +x "$1/records_test"' x "$OUT"
 run zoom_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/zoom_test.py" > "$1/zoom_test" && chmod +x "$1/zoom_test"' x "$OUT"
 run notch_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/notch_test.py" > "$1/notch_test" && chmod +x "$1/notch_test"' x "$OUT"
-# atom symbols and element metadata: xulam, bcpasm, bcpfile, the mock
+# the live census's logic (census.py): formats, sorts, max and the rest
 run census_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/census_test.py" > "$1/census_test" && chmod +x "$1/census_test"' x "$OUT"
+# the REAL host module (MFMx .so) and arc tools built with CMake, then
+# imported: QuietBox's C++ census of an unbooted grid (SKIP without
+# pybind11 in $MFMX_PYTHON or python3)
+run host_build sh -c 'printf "#!/bin/sh\nexec \"%s/host_build_test.sh\" \"%s/hostbuild\"\n" "$(pwd)" "$1" > "$1/host_build" && chmod +x "$1/host_build"' x "$OUT"
+# atom symbols and element metadata: xulam, bcpasm, bcpfile, the mock
 run symbols_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/symbols_test.py" > "$1/symbols_test" && chmod +x "$1/symbols_test"' x "$OUT"
 # the xulam driver as a command: sources, @FILE, outputs, depfile, errors
 run xulam_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/xulam_test.py" > "$1/xulam_test" && chmod +x "$1/xulam_test"' x "$OUT"
