@@ -144,6 +144,16 @@ the ranges (CACHE_RANGES, SITE_RANGES, HIDDEN_RANGE).
   lands on its own global site coords; its S and E ring overdraws the
   neighbor's pixels (which is why who/specks distinguish SELF and RING
   painters).
+- Three coordinate systems: GRID (hub origin (137i, 108j) +
+  coordinate in the hub, DG::hubGridOrigin; runs to 1945 x 1107), SITE
+  (DG::gridCoordToSite: grid - (OW, OH), 0..1917 x 0..1079, false for a
+  ring no hub owns), and PIXEL (the same numbers as SITE, in the 1920
+  x 1080 image).  Anything sized to the grid of sites must index by
+  SITE: the host's copy of the grid (QuietBox mFullSimGrid) was indexed
+  by GRID and sized like the image from the 2026-11-19 crop until
+  2026-12-09, silently dropping the E 26 columns and S 28 rows (81,056
+  sites, 3.9%).  hubparity_test checks every hub's SELF lands on its
+  own SITE, all 1918 x 1080 once.
 
 ## 4. Caching policies (who borrows what, per supercycle)
 

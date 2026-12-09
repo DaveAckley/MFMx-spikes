@@ -263,22 +263,26 @@ namespace MFM {
        selector), for the COLORS record mfmxctl writes at shutdown. */
     std::map<std::string,u64> colorStats() ;
 
-    // HOST-SIDE FULL GRID
-    P4Atom mFullSimGrid[DG::DEMO_GLOBAL_GRID_WIDTH][DG::DEMO_GLOBAL_GRID_HEIGHT];
+    /* HOST-SIDE FULL GRID: the host's copy of every site's atom, written
+       by the decoder threads as change reports arrive (the same fresh
+       reports that paint the picture), read by the `colors` repaint.
+       Indexed by SITE (DG::gridCoordToSite: 1918 x 1080, a site's pixel
+       numbers), not grid coordinate: until 2026-12-09 it was indexed by
+       grid coordinate and sized like the image, so it silently dropped
+       the E 26 columns and S 28 rows (the grid coordinates run 28 past
+       the sites since the 2026-11-19 ring crop). */
+    P4Atom mFullSimGrid[DG::ACTIVE_GRID_WIDTH][DG::ACTIVE_GRID_HEIGHT];
     void initSimGrid() ;
     P4Atom & getSimAtomOrDie(U16C gridc) {
-      MFM_API_ASSERT(gridc.x < DG::DEMO_GLOBAL_GRID_WIDTH &&
-                     gridc.y < DG::DEMO_GLOBAL_GRID_HEIGHT,
-                     ILLEGAL_ARGUMENT);
-      return mFullSimGrid[gridc.x][gridc.y];
+      U16C site;
+      MFM_API_ASSERT(DG::gridCoordToSite(gridc, site), ILLEGAL_ARGUMENT);
+      return mFullSimGrid[site.x][site.y];
     }
     bool setSimAtom(U16C gridc, const P4Atom newa) {
-      if (gridc.x < DG::DEMO_GLOBAL_GRID_WIDTH &&
-          gridc.y < DG::DEMO_GLOBAL_GRID_HEIGHT /* && newa!= olda? */) {
-        mFullSimGrid[gridc.x][gridc.y] = newa;
-        return true;
-      }
-      return false;
+      U16C site;
+      if (!DG::gridCoordToSite(gridc, site)) return false;  // a ring no hub owns
+      mFullSimGrid[site.x][site.y] = newa;
+      return true;
     }
 
     static void pybindings(py::module & m) {

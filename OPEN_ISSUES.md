@@ -300,6 +300,16 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
+- CENSUS (Liv 2026-12-08/09): % of sites occupied and counts (and %)
+  per element, grid-wide, ideally every 1 s (5 s at worst), shown live
+  stacked above (or right of) the logo block, plus a record and a
+  runsum section.  Plan: QuietBox scans its grid copy (mFullSimGrid;
+  a 1918 x 1080 scan measured 2.3 ms on the dev box), names from the
+  ELEMENT records, top K = 8.  STEP 1 DONE 2026-12-09: the copy was
+  missing the E 26 columns and S 28 rows (see docs/GEOMETRY.md sec 3);
+  it now holds every site once, so `colors N` repaints the whole
+  picture too.  Not yet run on the QB.
+
 - XULAM: ARRAYS, ARGB, getColor BUILT 2026-12-08 (BYTEPHYS.md sec 3
   'Colors', 13, 12; restructure steps 1-3 done 2026-12-07).  Awaiting
   the first QB run: a phys with getColor (e.g. Grass: `ARGB

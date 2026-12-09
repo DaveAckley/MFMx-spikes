@@ -218,6 +218,22 @@ namespace MFM::DG {
                (u16) (gridc.y - T6GRID_OVERLAP_HEIGHT));
     return true;
   }
+  /* Hub (i, j) of the box (i < 14 across, j < 10 down) has its T6Grid
+     origin, in grid coordinates, at (i * 137, j * 108): its SELF sites
+     are that + OVERLAP .. + OVERLAP + BASE (QuietBox::getT6GridInfoFor). */
+  static constexpr U16C hubGridOrigin(u32 i, u32 j) {
+    return U16C((u16) (i * T6GRID_BASE_WIDTH), (u16) (j * T6GRID_BASE_HEIGHT));
+  }
+  /* A grid coordinate -> its site in the ACTIVE grid (1918 x 1080, the
+     same numbers as its pixel); false for a coordinate no hub owns (the
+     cache rings past the box's edges, all four sides).  The host's copy
+     of the grid (QuietBox mFullSimGrid) is indexed by this, so it holds
+     every site once (2026-12-09: it was indexed by the grid coordinate
+     and sized like the image, which dropped the S and E strips). */
+  static bool gridCoordToSite(U16C gridc, U16C & site) {
+    return gridCoordToPixel(gridc, site) &&
+      site.x < ACTIVE_GRID_WIDTH && site.y < ACTIVE_GRID_HEIGHT;
+  }
   static constexpr U16C getGlobalGridOffset() { return U16C(T6GRID_OVERLAP_WIDTH,T6GRID_OVERLAP_HEIGHT); }
   static constexpr U16C getSingleT6GridBaseSize() { return U16C(T6GRID_BASE_WIDTH,T6GRID_BASE_HEIGHT); } //< EXCLUDING caches
   static constexpr U16C getSingleT6GridSize() { return U16C(T6GRID_WIDTH,T6GRID_HEIGHT); } //< including caches

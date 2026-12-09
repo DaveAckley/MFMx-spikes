@@ -12,6 +12,7 @@
 // a chip seam) may both be leader, for any leader code.
 #include "DemoGlobal.h"
 #include <cstdio>
+#include <vector>
 
 using namespace MFM;
 
@@ -124,6 +125,62 @@ int main() {
   CHECK(DG::getHubSuperCellCoord(1, -1, 0) == DG::getHubSuperCellCoord(0, HW - 1, 0));
   CHECK(DG::getHubSuperCellCoord(0, 0, HH) == DG::getHubSuperCellCoord(2, 0, 0));
   CHECK(DG::getHubSuperCellCoord(2, 0, -1) == DG::getHubSuperCellCoord(0, 0, HH - 1));
+
+  // The host's grid copy (QuietBox mFullSimGrid, 2026-12-09) is indexed
+  // by DG::gridCoordToSite: every SELF site of every hub of the box must
+  // land on its own site of the ACTIVE grid, and together cover it all.
+  // Rings outside every SELF map to no site at the box's edges.
+  {
+    const u32 W = DG::ACTIVE_GRID_WIDTH, H = DG::ACTIVE_GRID_HEIGHT;
+    const u32 HX = HW * DG::BLACKHOLE_CHIP_ARRAY_WIDTH;     // 14 hubs across
+    const u32 HY = HH * DG::BLACKHOLE_CHIP_ARRAY_HEIGHT;    // 10 down
+    const u32 OX = DG::T6GRID_OVERLAP_WIDTH, OY = DG::T6GRID_OVERLAP_HEIGHT;
+    const u32 BX = DG::T6GRID_BASE_WIDTH, BY = DG::T6GRID_BASE_HEIGHT;
+    std::vector<u8> hits(W * H, 0u);
+    u32 unmapped = 0u, past = 0u, oldLost = 0u;
+    for (u32 j = 0; j < HY; ++j) {
+      for (u32 i = 0; i < HX; ++i) {
+        const U16C o = DG::hubGridOrigin(i, j);
+        for (u32 y = OY; y < OY + BY; ++y) {
+          for (u32 x = OX; x < OX + BX; ++x) {
+            const U16C g((u16) (o.x + x), (u16) (o.y + y));
+            U16C s;
+            if (!DG::gridCoordToSite(g, s)) { ++unmapped; continue; }
+            if (s.x >= W || s.y >= H) { ++past; continue; }
+            ++hits[s.y * W + s.x];
+            // the old copy: indexed by grid coordinate, sized like the
+            // image (DEMO_GLOBAL_GRID), so it dropped these
+            if (g.x >= DG::DEMO_GLOBAL_GRID_WIDTH ||
+                g.y >= DG::DEMO_GLOBAL_GRID_HEIGHT) ++oldLost;
+          }
+        }
+      }
+    }
+    u32 once = 0u, twice = 0u;
+    for (u8 h : hits) { if (h == 1u) ++once; else if (h > 1u) ++twice; }
+    CHECK(unmapped == 0u);
+    CHECK(past == 0u);
+    CHECK(twice == 0u);
+    CHECK(once == W * H);                       // all 1918 x 1080
+    CHECK(oldLost == W * H - (DG::DEMO_GLOBAL_GRID_WIDTH - OX) *
+                             (DG::DEMO_GLOBAL_GRID_HEIGHT - OY));
+    CHECK(oldLost > 0u);                        // the bug this guards
+    // rings past the box: the NW corner's N and W, the SE corner's S and E
+    U16C s;
+    CHECK(!DG::gridCoordToSite(U16C(0, 0), s));
+    CHECK(!DG::gridCoordToSite(U16C((u16) (OX - 1), (u16) OY), s));
+    const U16C se = DG::hubGridOrigin(HX - 1, HY - 1);
+    CHECK(!DG::gridCoordToSite(U16C((u16) (se.x + OX + BX), (u16) (se.y + OY)), s));
+    CHECK(!DG::gridCoordToSite(U16C((u16) (se.x + OX), (u16) (se.y + OY + BY)), s));
+    // an inner hub's ring is its neighbor's SELF site
+    const U16C h00 = DG::hubGridOrigin(0, 0), h10 = DG::hubGridOrigin(1, 0);
+    U16C a, b;
+    CHECK(DG::gridCoordToSite(U16C((u16) (h00.x + OX + BX), (u16) (h00.y + OY)), a) &&
+          DG::gridCoordToSite(U16C((u16) (h10.x + OX), (u16) (h10.y + OY)), b) &&
+          a == b);
+    printf("grid copy: %u sites, each once; the old copy lost %u\n",
+           once, oldLost);
+  }
 
   printf("%s\n", fails ? "SOME CHECKS FAILED" : "all ok");
   return fails != 0;

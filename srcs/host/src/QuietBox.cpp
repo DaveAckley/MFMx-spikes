@@ -134,7 +134,8 @@ namespace MFM {
     const U16C gridoff = DG::getGlobalGridOffset(); //< b/c no cache at N and W
     const T6GridIndex t6grididx = T6GridIndex((to.x/* + t6siz.x - 1*/) / t6siz.x, (to.y/* + t6siz.y - 1*/) / t6siz.y);
     //    const DG::Coord t6origin = DG::Coord(t6grididx.x * t6siz.x - 4, t6grididx.y * t6siz.y - 4); // HACK4XXX
-    const DG::Coord t6origin = DG::Coord(t6grididx.x * t6siz.x - 0, t6grididx.y * t6siz.y - 0); 
+    const U16C hubo = DG::hubGridOrigin(t6grididx.x, t6grididx.y); // (DG.h, tested)
+    const DG::Coord t6origin = DG::Coord(hubo.x, hubo.y);
     auto item = mT6GridInfoByCoordMap.find(t6grididx);
     if (item != mT6GridInfoByCoordMap.end()) return item->second; // Hit!
 
@@ -540,8 +541,8 @@ namespace MFM {
   void QuietBox::initSimGrid() {
     Eprintf("QB::initSimGrid HARO\n");
     const P4Atom a = P4Atom::makeEmptyAtom(); 
-    for (u32 x = 0; x < DG::DEMO_GLOBAL_GRID_WIDTH; ++x) {
-      for (u32 y = 0; y < DG::DEMO_GLOBAL_GRID_HEIGHT; ++y) {
+    for (u32 x = 0; x < DG::ACTIVE_GRID_WIDTH; ++x) {
+      for (u32 y = 0; y < DG::ACTIVE_GRID_HEIGHT; ++y) {
         mFullSimGrid[x][y] = a;
       }
     }
@@ -554,13 +555,10 @@ namespace MFM {
     HostColors::get().setSelector(sel);
     BGRImageHD & bgr = getT6GridImage();
     u32 painted = 0u;
-    for (u32 x = 0; x < DG::DEMO_GLOBAL_GRID_WIDTH; ++x) {
-      for (u32 y = 0; y < DG::DEMO_GLOBAL_GRID_HEIGHT; ++y) {
-        U16C pix;
-        if (!DG::gridCoordToPixel(U16C(x, y), pix) ||
-            pix.x >= 1920u || pix.y >= 1080u)
-          continue;
-        bgr.setPixel(pix, ZHostDecompressor::atomColor(mFullSimGrid[x][y]));
+    for (u32 x = 0; x < DG::ACTIVE_GRID_WIDTH; ++x) {    // a site is its pixel
+      for (u32 y = 0; y < DG::ACTIVE_GRID_HEIGHT; ++y) {
+        bgr.setPixel(U16C(x, y),
+                     ZHostDecompressor::atomColor(mFullSimGrid[x][y]));
         ++painted;
       }
     }
