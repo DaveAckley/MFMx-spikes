@@ -245,6 +245,13 @@ class RTMPFeed:
         self.statDups = 0
         self.statMaxGap = 0.0          #< longest wait between real frames
         self.statMaxWrite = 0.0        #< slowest pipe write
+        # the encoded bitrate (2026-12-09): ffmpeg's -progress cannot size
+        # a tee output, so the local recording's growth measures it
+        self.localFile = None          #< this ffmpeg's local .flv
+        self.sizePrev = None           #< (bytes, monotonic) of the last sample
+        self.statBits = 0              #< bits the window's samples saw
+        self.statBitSecs = 0.0         #< over this many seconds
+        self.statMaxKbps = 0.0         #< the worst 1-second rate in it
         self.statNextReport = time.monotonic() + 30.0
         self.subproc_started = 0
         self.restartSubProc();
@@ -298,8 +305,34 @@ class RTMPFeed:
                          args=(self.subproc, self.subproc_started + 1),
                          daemon=True).start()
         self.subproc_started += 1
+        self.localFile = localFile      # its size measures the bitrate
+        self.sizePrev = None            # a new file: a new baseline
         self.ewd.logkt(self.key,f"SUBPROC #{self.subproc_started} IS {self.subproc}")
         self.ewd.logkt(self.key,f"CLAMS! @{localFile}")
+
+    def sampleSize(self, t):
+        """About once a second (writeFrame): the local recording's growth
+        since the last sample, as bits over seconds for the window's
+        average, and as a 1-second rate for its worst.  ffmpeg writes the
+        file in buffered chunks, so a single second can read a little
+        high or low; the window's average cannot."""
+        if self.localFile is None:
+            return
+        try:
+            size = os.path.getsize(self.localFile)
+        except OSError:
+            return                      # not there yet
+        prev = self.sizePrev
+        self.sizePrev = (size, t)
+        if prev is None or size < prev[0] or t <= prev[1]:
+            return
+        bits = (size - prev[0]) * 8
+        dt = t - prev[1]
+        self.statBits += bits
+        self.statBitSecs += dt
+        self.statMaxKbps = max(self.statMaxKbps, bits / dt / 1000.0)
+
+    SIZE_SAMPLE_SECS = 1.0  #< how often writeFrame samples the .flv size
 
     def drainStderr(self, proc, num):
         """Copy ffmpeg's stderr (password masked) into the FFMPEG log."""
@@ -355,17 +388,30 @@ class RTMPFeed:
                 self.statFrames += 1
             else:
                 self.statDups += 1
+            if (self.sizePrev is None
+                    or t1 - self.sizePrev[1] >= self.SIZE_SAMPLE_SECS):
+                self.sampleSize(t1)
             if t1 >= self.statNextReport:
                 self.statNextReport = t1 + 30.0
                 # one FEEDSTAT record per window (docs/MARKS.md; runsum's
-                # feed section); owed is in frames
+                # feed section); owed is in frames; kbps the encoded
+                # stream's average, kbpsmax its worst second (none until
+                # the local recording has grown)
+                kbps = kbpsmax = None
+                if self.statBitSecs > 0:
+                    kbps = f"{self.statBits / self.statBitSecs / 1000.0:.0f}"
+                    kbpsmax = f"{self.statMaxKbps:.0f}"
                 self.ewd.rec(
                     "FEEDSTAT", "FEEDSTAT", ("window", "30s"),
                     ("real", self.statFrames), ("dup", self.statDups),
                     ("maxgap", f"{self.statMaxGap:.2f}s"),
                     ("maxwrite", f"{self.statMaxWrite:.2f}s"),
                     ("drop", self.statDrops), ("resync", self.statResyncs),
-                    ("owed", f"{self.statMaxOwed:.1f}"))
+                    ("owed", f"{self.statMaxOwed:.1f}"),
+                    ("kbps", kbps), ("kbpsmax", kbpsmax))
+                self.statBits = 0
+                self.statBitSecs = 0.0
+                self.statMaxKbps = 0.0
                 self.statDrops = 0
                 self.statResyncs = 0
                 self.statMaxOwed = 0.0

@@ -179,9 +179,19 @@ def bolts_before_records(misc):
     return by, touts
 
 
+def sixths(vals, fmt, agg=max):
+    """vals split into 6 runs of windows in order, each summed up by agg
+    -> 'a b c d e f' (fewer parts for fewer than 6 values)."""
+    n = len(vals)
+    k = min(6, n)
+    parts = [vals[i * n // k:(i + 1) * n // k] for i in range(k)]
+    return " ".join(fmt.format(agg(p)) for p in parts if p)
+
+
 def feed(misc):
     r = section("feed (per 30 s window)")
     tot, real, dup, drop, owed, gap, wr = [], [], [], [], [], [], []
+    kbps, kbpsmax = [], []          # the encoded stream (since 2026-12-09)
     resync = 0
     bad = []
     lines = misc_lines(misc, "FEEDSTAT")
@@ -195,6 +205,9 @@ def feed(misc):
         drop.append(int(w.num("drop")))
         resync += int(w.num("resync"))
         owed.append(w.num("owed"))
+        if w.has("kbps"):
+            kbps.append(w.num("kbps"))
+            kbpsmax.append(w.num("kbpsmax"))
         if gap[-1] > 1.0:
             bad.append(len(tot))
     # COMPAT(keytext): runs before the FEEDSTAT records (2026-12-06):
@@ -229,6 +242,20 @@ def feed(misc):
     r.append(f"maxgap {max(gap):.2f} s, maxwrite {max(wr):.2f} s; "
              f"windows with a gap over 1 s: {len(bad)}"
              + (f" (first at #{bad[0]}, last at #{bad[-1]})" if bad else ""))
+    if kbps:
+        worst = max(range(len(kbpsmax)), key=lambda i: kbpsmax[i])
+        r.append(f"encoded stream (the local .flv's growth): mean "
+                 f"{sum(kbps) / len(kbps):.0f} kbit/s, windows "
+                 f"{min(kbps):.0f}..{max(kbps):.0f}; worst second "
+                 f"{kbpsmax[worst]:.0f} kbit/s (window #{worst + 1}; "
+                 f"{kbpsmax[worst] / 8 / 5:.0f} KB a frame at 5 fps)")
+    if len(tot) >= 6:
+        r.append("by sixths of the run (max per sixth):")
+        if owed:
+            r.append(f"  owed     {sixths(owed, '{:.1f}')}")
+        r.append(f"  maxwrite {sixths(wr, '{:.2f}')} s")
+        if len(kbps) >= 6:
+            r.append(f"  kbit/s   {sixths(kbps, '{:.0f}')} (window means)")
     return r
 
 

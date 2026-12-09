@@ -166,6 +166,10 @@ run host_build sh -c 'printf "#!/bin/sh\nexec \"%s/host_build_test.sh\" \"%s/hos
 # but a TEST build: nothing goes into ../CROSS_BUILD_HISTORICAL (SKIP
 # without the riscv toolchain)
 run cross_build sh -c 'printf "#!/bin/sh\nexec \"%s/cross_build_test.sh\" \"%s/crossbuild\"\n" "$(pwd)" "$1" > "$1/cross_build" && chmod +x "$1/cross_build"' x "$OUT"
+# the feed's encoded bitrate (FEEDSTAT kbps) with a real ffmpeg writing
+# only local files: flat frames, then noise (SKIP without OpenCV or
+# ffmpeg in $MFMX_PYTHON / python3)
+run feed_bitrate_test sh -c 'printf "#!/bin/sh\nexec \"\${MFMX_PYTHON:-python3}\" -I \"%s\"\n" "$(pwd)/feed_bitrate_test.py" > "$1/feed_bitrate_test" && chmod +x "$1/feed_bitrate_test"' x "$OUT"
 # atom symbols and element metadata: xulam, bcpasm, bcpfile, the mock
 run symbols_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/symbols_test.py" > "$1/symbols_test" && chmod +x "$1/symbols_test"' x "$OUT"
 # the xulam driver as a command: sources, @FILE, outputs, depfile, errors

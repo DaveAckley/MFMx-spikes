@@ -300,6 +300,18 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
+- STREAM BITRATE (Liv 2026-12-09: the viewer fell a few frames further
+  behind late in a big Grass run; 'a generous but real cap on frame
+  size could help').  STEP 1 BUILT 2026-12-09: FEEDSTAT kbps / kbpsmax
+  (the local .flv's growth; MARKS.md sec 5) and runsum's by-sixths
+  trend of owed, maxwrite and kbit/s, so one Grass run sizes the cap
+  (e.g. -maxrate/-bufsize, commented out in RTMPFeed13's ffmpeg
+  arguments).  Tested with a real ffmpeg on the dev box
+  (feed_bitrate_test: noise ~50 Mbit/s, flat ~0).  FOUND: ffmpeg 6.1+
+  refuses the feed's '-vsync 2' with '-r' ('contradictory'; the output
+  will not open), so an ffmpeg upgrade on the QB would stop the stream
+  at its start; the QB's ffmpeg takes it today.
+
 - CENSUS BUILT 2026-12-09 (Liv's MFMs-style spec): QuietBox census
   scans the host's grid copy once a second (a 1918 x 1080 scan took
   2.3 ms on the dev box), drawn stacked above the logo block in its
