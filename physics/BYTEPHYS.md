@@ -709,6 +709,20 @@ attack the second.
 
 ## 12. Change log
 
+- **xulam `*= /= %=` and ulam's ColorUtils (2026-12-08, Liv: do the
+  xulam work):** x op= v is x = x op v on locals, members, array
+  elements and for steps (a constant /= 0 or %= 0 is an error).
+  ColorUtils is built in and used as in ulam (`ColorUtils cu;` as a
+  member or local, no bits; cu.color(hex), cu.color(r, g, b),
+  between, modify, brighter, dimmer): xulam has no quark methods yet,
+  so each call compiles to a call of a method written in xulam
+  (xulam.py COLORUTILS_SRC), added to the element only if used.
+  Matches ColorUtils.ulam: between and modify truncate, brighter's
+  100/70 saturates at 255 (ulam's narrowing Unsigned casts do),
+  color(r, g, b) keeps the low 8 bits (ulam's Bits(8)).  Tests:
+  TCompound and TColorUtils (every method, by behave and runColor,
+  values worked by hand), xulam_test's refusals.
+
 - **runsum shows the host's getColor (2026-12-08, Liv):** the
   shutdown writes a COLORS record from QuietBox colorStats (calls,
   hits, runs: cold, collision, raced; faults, us per run, s in runs);
@@ -1161,8 +1175,9 @@ Bool parameters and return Void, Unsigned(n) or Bool; they compile to
 `func`-style frames (enter, loadl/storel) and `call`/`ret`.
 
 **Statements:** blocks; locals (`Unsigned x = e;`, `Unsigned(4) n;`,
-`Bool b;` -- zero if not initialized); `=`, `+=`, `-=` on locals and
-self's members; `ew[e] = self;`, `ew[e] = ew[f];`,
+`Bool b;` -- zero if not initialized); `=`, `+=`, `-=`, `*=`, `/=`,
+`%=` (the last three since 2026-12-08; x op= v is x = x op v) on
+locals and self's members; `ew[e] = self;`, `ew[e] = ew[f];`,
 `ew[e] = TYPE.instanceof;` (a new atom of that type, OP_NEW, or an
 erase for `Empty.instanceof`; as in ulam -- the bare `ew[e] = Empty;`
 and `ew[e] = ELEMENT;` are refused since 2026-12-07, the message
@@ -1214,8 +1229,8 @@ it loose for now).
 members, locals, parameters, returns and typedefs: 1-D, Unsigned(n) or
 Bool elements, at most 32 bits in all, packed in one u32 (one member
 of that many bits; getel/setel, section 4), element 0 the most
-significant.  `a[i]` reads and `a[i] = v`, `a[i] += v` write (+= and
--= want a plain index: a number or a name); an element store
+significant.  `a[i]` reads and `a[i] = v`, `a[i] += v` write (op=
+wants a plain index: a number or a name); an element store
 saturates.  A constant index past the end is an error, a run-time one
 faults (BF_INDEX).  A whole array copies, compares (== !=) and
 returns, and takes an Unsigned, so `ARGB c = 0xff336699;` (loose, as
@@ -1236,19 +1251,34 @@ where).  behave() may call it like any method.  `super.getColor(s)`
 is UrSelf's, as in ulam: the element's declared `color=` (alpha 0xff),
 white if it declares none; xulam has no inheritance yet, so super is
 always UrSelf and this is its only super call (a constant; the
-selector is still evaluated).  Blends: `(a[1] * 3 + b[1]) / 4`.
+selector is still evaluated).  Blends: `(a[1] * 3 + b[1]) / 4`, or
+ColorUtils' between.
+
+**ColorUtils** (since 2026-12-08): ulam's stdlib quark, built in and
+used as in ulam: `ColorUtils cu;` as a member or a local (no bits),
+then `cu.color(0xAARRGGBB)`, `cu.color(r, g, b)` (alpha 0xff, each the
+low 8 bits), `cu.between(a, b, pctOfA)` (pct clamped to 100, alpha
+a's), `cu.modify(c, pct)` (pct of the way to white), `cu.brighter(c)`
+(x 100/70, saturating; black becomes 0xff030303) and `cu.dimmer(c)`
+(x 70/100); brighter and dimmer set alpha 0xff.  Integer division
+truncates, as in ColorUtils.ulam.  xulam has no quark methods yet, so
+each call compiles to a call of a method written in xulam (xulam.py
+COLORUTILS_SRC), added to the element only if it uses it; their pure
+code is fine in getColor.  Method names starting `ColorUtils_` and
+names starting `_cu_` are xulam's.
 
 **Not yet:** other atoms' members (`ew[i]` as an element, i.e. ulam's
-casts and references); quark methods; signed Int(n); `*= /= %=`,
-bit ops; arrays over 32 bits, arrays of quarks, arrays in
-quarks' code; ulam's ColorUtils; making atoms of a declared type;
-inheritance, templates, virtual methods.
+casts and references); quark methods (but ColorUtils, built in);
+signed Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
+in quarks' code; making atoms of a declared type; inheritance,
+templates, virtual methods.
 
 **Testing:** FB1 and FB4 are checked against native (bytephys_test).
 Everything else is checked by a separate TEST-ONLY phys,
 `physics/phys/tests/*.xulam` (TMethods, TLoops, TLocals, TWindow,
 TIncDec, TArrays: arrays, typedef, ARGB and getColor, run by behave
-and by the host's runColor,
+and by the host's runColor, TCompound: `*= /= %=`, TColorUtils: every
+ColorUtils method, by behave and runColor,
 TFallback: every way a stack counter falls back to a slot, and returns
 from inside stack-counter loops), compiled with its own type numbers
 and assembled into BytePhysTests.h (namespace

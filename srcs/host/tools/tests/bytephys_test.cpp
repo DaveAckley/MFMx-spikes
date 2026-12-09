@@ -653,6 +653,49 @@ void testCompiler() {
     check(getBits(a, 48u, 16u) == 107u,
           "fallback: return from stack-counter loops");
   }
+  {
+    // *= /= %= on locals, members, array elements, a for step (2026-12-08)
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    const P4Atom a = runTest(testProg(BP_FUNC_TCOMPOUND), BP_TYPE_TCOMPOUND, e);
+    check(getBits(a, 0u, 16u) == 115u, "compound: *= /= %= on a local");
+    check(getBits(a, 16u, 16u) == 428u, "compound: *= /= %= on a member");
+    check(getBits(a, 32u, 8u) == 253u, "compound: on array elements");
+    check(getBits(a, 40u, 4u) == 15u, "compound: a narrow member clamps");
+    check(getBits(a, 44u, 16u) == 1093u, "compound: k *= 3 as a for step");
+    check(e.mDraws.empty(), "compound: no random draws");
+  }
+  {
+    // ulam's ColorUtils, built in (2026-12-08): a local in behave, a
+    // member in getColor; values worked by hand from ColorUtils.ulam
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    const P4Atom a =
+        runTest(testProg(BP_FUNC_TCOLORUTILS), BP_TYPE_TCOLORUTILS, e);
+    check(getBits(a, 0u, 32u) == 0xff070e15u,
+          "ColorUtils: dimmer(color(10, 20, 30)) in behave");
+    check(e.mDraws.empty(), "ColorUtils: no random draws");
+    static const u32 want[] = {0x80102030u, 0xff2c0102u, 0x403f00bfu,
+                               0xff336699u, 0xff99b2ccu, 0xff489104u,
+                               0xff030303u, 0xffffff04u, 0xffb24602u,
+                               0xff070e15u};
+    static const char * const what[] = {
+        "ColorUtils: color(hex)", "ColorUtils: color(r, g, b), low bits",
+        "ColorUtils: between, alpha the first's",
+        "ColorUtils: between clamps the percent", "ColorUtils: modify",
+        "ColorUtils: brighter", "ColorUtils: brighter(black)",
+        "ColorUtils: brighter saturates", "ColorUtils: dimmer",
+        "ColorUtils: behave's result through getColor"};
+    Machine vm{};
+    for (u32 s = 0u; s < 10u; ++s) {
+      u32 argb = 0u;
+      u32 why = 0u;
+      const bool ok = runColor(vm, g_tests, a, s, argb, &why);
+      if (!(ok && argb == want[s]))
+        printf("  getColor(%u) = 0x%08x, want 0x%08x\n", s, argb, want[s]);
+      check(ok && argb == want[s], what[s]);
+    }
+  }
   for (int mode = 1; mode <= 2; ++mode) {
     // random.oddsOf(a, b): create(b) < a, arguments left to right
     Env e(1u, mode);
@@ -746,7 +789,7 @@ void testCompiler() {
     check(!hc.colorOf(g, argb), "HostColors: cleared, nothing");
   }
   printf("compiler: test programs (methods, loops, locals, window, "
-         "incdec, fallback, arrays) give "
+         "incdec, compound, ColorUtils, fallback, arrays) give "
          "their expected results\n");
 }
 

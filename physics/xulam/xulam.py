@@ -40,7 +40,7 @@ color=0xRRGGBB and doc="TEXT" go to the .phys file's appendix, for host
 tools.  Any other key is an error.
 
 Statements: { ... }, local declarations (Unsigned x = 3; Unsigned(4) n;
-Bool b;), assignment (= += -=) on locals, self's members (a.age) and
+Bool b;), assignment (= += -= *= /= %=) on locals, self's members (a.age) and
 window sites (ew[e] = self / ew[e] / TYPE.instanceof, the last a new
 atom of that type, as in ulam; the bare ew[e] = TYPE went 2026-12-07),
 if / else, while, for, break, continue, return, method calls.
@@ -53,7 +53,9 @@ random.oneIn(n), random.oddsOf(a, b), ew[e] is TYPE,
 ew[e].isAccessible() (false for a site off the edge; as in ulam; `is
 Inaccessible` until 2026-12-07).  A TYPE is an element, the built-in
 Empty, or Self: the element being defined, as in ulam.  (Quarks have
-members only, no code, so Self has no use in one yet.)
+members only, no code, so Self has no use in one yet.)  ulam's
+ColorUtils is built in (`ColorUtils cu;` then cu.between(a, b, pct)
+...; see COLORUTILS below).
 
 Semantics follow the machine (BytePhys.h): values are u32; + and -
 saturate; storing into Unsigned(n) (member or local) clamps to n bits;
@@ -84,7 +86,7 @@ import shlex
 import sys
 import tempfile
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime, timezone
 from typing import ClassVar
 now = datetime.now(timezone.utc)
@@ -124,6 +126,9 @@ class CompileError(Exception):
 META_KINDS = {"symbol": "name", "color": "num", "doc": "str"}
 SYMBOL_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,2}$")   # BytePhys.h SYMBOLS
 
+# compound assignments: x op= v is x = x op v (*= /= %= since 2026-12-08)
+COMPOUND = ("+=", "-=", "*=", "/=", "%=")
+
 
 # ---------------------------------------------------------------- lexer
 
@@ -132,7 +137,7 @@ TOKEN = re.compile(r"""
   | (?P<str>"(?:[^"\\\n]|\\.)*")
   | (?P<num>0[xX][0-9a-fA-F]+|\d+)
   | (?P<name>[A-Za-z_]\w*)
-  | (?P<op>\+\+|--|\+=|-=|==|!=|<=|>=|&&|\|\||[-+*/%<>=!(){}\[\];,.])
+  | (?P<op>\+\+|--|\+=|-=|\*=|/=|%=|==|!=|<=|>=|&&|\|\||[-+*/%<>=!(){}\[\];,.])
 """, re.S | re.X)
 
 
@@ -275,12 +280,13 @@ class Local(Node):              # a local declaration
 
 
 @dataclass
-class Assign(Node):             # target op value; op is = += -=
+class Assign(Node):             # target op value; op is = or COMPOUND
     kind: ClassVar[str] = "assign"
     op: str
     target: Node
     value: Node
     shown: str = None           # "++" or "--" for x++; ++x; (op is += -=)
+                                # (x op= v is x = x op v, op ARITHMETIC's)
 
 
 @dataclass
@@ -593,7 +599,7 @@ class Parser:
             init = self.expr() if self.maybe("=") else None
             return Local(line, name, typ, init)
         e = self.expr()
-        for op in ("=", "+=", "-="):
+        for op in ("=",) + COMPOUND:
             if self.maybe(op):
                 return Assign(line, op, e, self.expr())
         if isinstance(e, IncDec):   # x++; ++x; whose value goes unused
@@ -677,6 +683,123 @@ class Parser:
         self.err("expected an expression", tok)
 
 
+# ----------------------------------------------------------- ColorUtils
+# ulam's ColorUtils quark (ULAM share/ulam/stdlib/ColorUtils.ulam), built
+# in since 2026-12-08 and used as in ulam: `ColorUtils cu;` (a member or
+# a local, no bits) and then cu.color(0xAARRGGBB), cu.color(r, g, b)
+# (alpha 0xff), cu.between(a, b, pctOfA) (alpha a's), cu.modify(c, pct)
+# (pct toward white), cu.brighter(c), cu.dimmer(c).  xulam has no quark
+# methods yet, so each call becomes a call of one of the methods below,
+# added to the element only if it uses them.  Their stores saturate, as
+# ulam's narrowing casts of an Unsigned do (brighter(0xff..) stays 0xff);
+# color(r, g, b) keeps each one's low 8 bits, as ulam's Bits(8) do.
+# Method names starting ColorUtils_ and names starting _cu_ are xulam's.
+
+COLORUTILS = {                  # (method, arguments) -> the xulam method
+    ("color", 1): "ColorUtils_color", ("color", 3): "ColorUtils_rgb",
+    ("between", 3): "ColorUtils_between", ("modify", 2): "ColorUtils_modify",
+    ("brighter", 1): "ColorUtils_brighter",
+    ("dimmer", 1): "ColorUtils_dimmer"}
+COLORUTILS_NEEDS = {"ColorUtils_modify": ["ColorUtils_between"],
+                    "ColorUtils_brighter": ["ColorUtils_brighten1"]}
+COLORUTILS_SRC = """
+element _ColorUtils {
+  ARGB ColorUtils_color(Unsigned _cu_hex) { return _cu_hex; }
+  ARGB ColorUtils_rgb(Unsigned _cu_r, Unsigned _cu_g, Unsigned _cu_b) {
+    ARGB _cu_c = 0xff000000;          // ulam's Byte (Bits(8)) params: the
+    _cu_c[1] = _cu_r % 256;           // low 8 bits, as ulam's & 0xff
+    _cu_c[2] = _cu_g % 256;
+    _cu_c[3] = _cu_b % 256;
+    return _cu_c;
+  }
+  ARGB ColorUtils_between(ARGB _cu_this, ARGB _cu_that, Unsigned _cu_pct) {
+    if (_cu_pct > 100) _cu_pct = 100;
+    Unsigned _cu_rest = 100 - _cu_pct;
+    _cu_this[1] = (_cu_this[1] * _cu_pct + _cu_that[1] * _cu_rest) / 100;
+    _cu_this[2] = (_cu_this[2] * _cu_pct + _cu_that[2] * _cu_rest) / 100;
+    _cu_this[3] = (_cu_this[3] * _cu_pct + _cu_that[3] * _cu_rest) / 100;
+    return _cu_this;
+  }
+  ARGB ColorUtils_modify(ARGB _cu_c, Unsigned _cu_pct) {
+    return ColorUtils_between(0xffffffff, _cu_c, _cu_pct);
+  }
+  ARGB ColorUtils_brighter(ARGB _cu_c) {
+    if (_cu_c[1] == 0 && _cu_c[2] == 0 && _cu_c[3] == 0) return 0xff030303;
+    _cu_c[0] = 0xff;
+    _cu_c[1] = ColorUtils_brighten1(_cu_c[1]);
+    _cu_c[2] = ColorUtils_brighten1(_cu_c[2]);
+    _cu_c[3] = ColorUtils_brighten1(_cu_c[3]);
+    return _cu_c;
+  }
+  Unsigned ColorUtils_brighten1(Unsigned _cu_v) {
+    if (_cu_v < 3) _cu_v = 3;
+    return _cu_v * 100 / 70;
+  }
+  ARGB ColorUtils_dimmer(ARGB _cu_c) {
+    _cu_c[0] = 0xff;
+    _cu_c[1] = _cu_c[1] * 70 / 100;
+    _cu_c[2] = _cu_c[2] * 70 / 100;
+    _cu_c[3] = _cu_c[3] * 70 / 100;
+    return _cu_c;
+  }
+}
+"""
+COLORUTILS_TYPE = ("quark", "ColorUtils")
+
+
+def expand_colorutils(path, elem):
+    """Turn elem's ColorUtils members and locals and their method calls
+    into calls of COLORUTILS_SRC's methods, and add the ones it uses."""
+    for m in elem.methods:
+        if m.name.startswith("ColorUtils_"):
+            raise CompileError(f"{path}:{m.line}: method names starting "
+                               "ColorUtils_ are xulam's (ColorUtils)")
+    names = {m.name for m in elem.members if m.typ == COLORUTILS_TYPE}
+    elem.members = [m for m in elem.members if m.typ != COLORUTILS_TYPE]
+    used = set()
+
+    def walk(node):
+        if isinstance(node, list):
+            for i, x in enumerate(node):
+                if isinstance(x, Local) and x.typ == COLORUTILS_TYPE:
+                    if x.init is not None:
+                        raise CompileError(f"{path}:{x.line}: a ColorUtils "
+                                           "takes no value")
+                    names.add(x.name)
+                    node[i] = Block(x.line, [])
+                else:
+                    walk(x)
+            return
+        if not isinstance(node, Node):
+            return
+        fn = getattr(node, "fn", None)
+        if isinstance(node, Call) and isinstance(fn, Dot) and \
+                isinstance(fn.obj, Name) and fn.obj.name in names:
+            target = COLORUTILS.get((fn.name, len(node.args)))
+            if target is None:
+                have = ", ".join(f"{k}/{n}" for k, n in COLORUTILS)
+                raise CompileError(f"{path}:{node.line}: ColorUtils has no "
+                                   f"{fn.name} of {len(node.args)} "
+                                   f"argument(s) (it has {have})")
+            node.fn = Name(fn.line, target)
+            used.add(target)
+        for f in fields(node):
+            walk(getattr(node, f.name))
+
+    for m in elem.methods:
+        walk(m.body)
+    todo = sorted(used)
+    while todo:
+        for need in COLORUTILS_NEEDS.get(todo.pop(), []):
+            if need not in used:
+                used.add(need)
+                todo.append(need)
+    if used:
+        (lib,) = Parser(lex(COLORUTILS_SRC, "<ColorUtils>"),
+                        "<ColorUtils>").unit()
+        elem.methods += [m for m in lib.methods if m.name in used]
+
+
 # ------------------------------------------------------------- checking
 
 class Program:
@@ -688,8 +811,8 @@ class Program:
         for path, decls in units:
             for d in decls:
                 if isinstance(d, Typedef):
-                    if d.name in self.typedefs or d.name in ("Self",
-                                                             "Empty"):
+                    if d.name in self.typedefs or d.name in (
+                            "Self", "Empty", "ColorUtils"):
                         raise CompileError(f"{path}:{d.line}: typedef "
                                            f"{d.name}: that name is taken")
                     self.typedefs[d.name] = d.typ
@@ -704,6 +827,10 @@ class Program:
                     raise CompileError(f"{path}:{d.line}: Self names the "
                                        "type being defined; choose another "
                                        "name")
+                if d.name == "ColorUtils":  # built in, as in ulam's stdlib
+                    raise CompileError(f"{path}:{d.line}: ColorUtils is "
+                                       "built in (ulam's quark); choose "
+                                       "another name")
                 if d.name in self.quarks or d.name in self.elements:
                     raise CompileError(f"{path}:{d.line}: {d.name} declared "
                                        f"twice")
@@ -720,6 +847,8 @@ class Program:
                                    f"{symbols[sym]}'s")
             if sym:
                 symbols[sym] = name
+        for name, (path, d) in self.elements.items():
+            expand_colorutils(path, d)      # (before members resolve)
         for name in self.typedefs:
             if name in self.quarks or name in self.elements:
                 where, d = (self.quarks.get(name) or self.elements[name])
@@ -985,8 +1114,9 @@ class Check:
             self.err(line, f"{shown} needs an Unsigned")
         vt = self.value(rhs)
         if op != "=" and is_bool(vt):
-            self.err(line, f"{op} adds or subtracts an Unsigned, not a "
-                     "Bool")
+            self.err(line, f"{op} takes an Unsigned, not a Bool")
+        if op in ("/=", "%=") and isinstance(rhs, Num) and rhs.value == 0:
+            self.err(line, f"{op} by 0")
         self.assignable(typ, vt, line, "=")
 
     def element(self, e, writing=False):
@@ -1461,7 +1591,7 @@ class Gen:
             else:
                 self.emit(f"loadl {slot}")
                 self.value(rhs)
-                self.emit("add" if op == "+=" else "sub")
+                self.emit(ARITHMETIC[op[:-1]])
             self.store_local(slot, typ)
             return
         path = self.member_path(lhs)
@@ -1472,7 +1602,7 @@ class Gen:
             self.emit("push 0")
             self.emit(f"getm {path}")
             self.value(rhs)
-            self.emit("add" if op == "+=" else "sub")
+            self.emit(ARITHMETIC[op[:-1]])
         if is_bool(lhs.typ):
             self.to_bool()
         self.emit(f"setm {path}")
@@ -1559,7 +1689,7 @@ class Gen:
             self.emit("swap")
             self.emit("drop")
         else:
-            self.emit("add" if op == "+=" else "sub")
+            self.emit(ARITHMETIC[op[:-1]])
         self.label(ltest)
         if cond is None:
             self.emit(f"jmp {ltop}")
@@ -1686,7 +1816,7 @@ class Gen:
         else:                           # the element's old value first
             self.value(lhs)
             self.value(s.value)
-            self.emit("add" if op == "+=" else "sub")
+            self.emit(ARITHMETIC[op[:-1]])
         self.emit(f"setel {self.shape(at)}")
         if loc is None:
             self.emit(f"setm {path}")

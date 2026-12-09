@@ -321,9 +321,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   once), collision 0, raced 0 (only 8192 writes, so races were
   unlikely), hit rate 99.9994%, 0.03 s in runs (was 43.7 s); feed
   owed max 1.3, maxwrite 0.33 s, events/300 s ~935M as before.
-  Host getColor cost is DONE.  Known gaps: no *= /=
-  %=, no ColorUtils,
-  the repaint paints from the host's last-known atoms (QuietBox
+  Host getColor cost is DONE.  *= /= %= and ulam's ColorUtils (built
+  in) added 2026-12-08, host-tested only.  Known gaps: the repaint paints from the host's last-known atoms (QuietBox
   mFullSimGrid), getColor faults are counted but not a TROUBLE record.
   Casts: Liv 2026-12-07 'keep it loose for now' (a Bool counts as 0 or
   1 outside == != and ++ +=; an Unsigned goes into an array).

@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// compound.xulam -- TEST ONLY: *= /= %= (since 2026-12-08; += -= are
+// older) on locals, members, array elements and a for loop's step.
+// x op= v is x = x op v: * saturates, / and % are unsigned, and the
+// store clamps to the target's bits.
+// Results: loc 0..15 = 115, mem 16..31 = 428, arr 32..39 = 253,
+// narrow 40..43 = 15, loop 44..59 = 1093.
+element TCompound {
+  Unsigned(16) loc;
+  Unsigned(16) mem;
+  Unsigned(8) arr;
+  Unsigned(4) narrow;
+  Unsigned(16) loop;
+
+  Void behave() {
+    Unsigned x = 7;
+    x *= 6;                     // 42
+    x /= 4;                     // 10
+    x %= 7;                     // 3
+    x *= 0xffffffff;            // saturates: 0xffffffff
+    x /= 0x10000000;            // 15
+    loc = x + 100;              // 115
+
+    mem = 9;
+    mem *= 5;                   // 45
+    mem %= 7;                   // 3
+    mem *= 1000;                // 3000
+    mem /= 7;                   // 428
+
+    ARGB c = 0x01020304;
+    c[1] *= 200;                // 400: the element saturates to 255
+    c[2] /= 2;                  // 1
+    Unsigned i = 3;
+    c[i] %= 3;                  // 4 % 3 = 1
+    arr = c[1] - c[2] - c[3];   // 253
+
+    narrow = 3;
+    narrow *= 9;                // 27: clamps to 15
+
+    Unsigned n = 0;
+    for (Unsigned k = 1; k < 1000; k *= 3)   // the counter on the stack
+      n += k;                   // 1+3+9+27+81+243+729 = 1093
+    loop = n;
+  }
+}

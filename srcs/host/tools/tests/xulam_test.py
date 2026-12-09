@@ -457,6 +457,41 @@ def main():
         refused("Unsigned(4) d[8]; c = d;", "Unsigned(4)[8] does not go into "
             "ARGB", "one array into another")
         refused("Unsigned i = 0; c[i++] += 1;", "plain index", "c[i++] += 1")
+        # *= /= %= (2026-12-08; tests/compound.xulam runs them)
+        refused("n /= 0;", "/= by 0", "a constant /= 0")
+        refused("n %= 0;", "%= by 0", "a constant %= 0")
+        refused("Bool b; b *= 2;", "*= needs an Unsigned", "Bool *= 2")
+        refused("n *= true;", "*= takes an Unsigned, not a Bool", "n *= true")
+        refused("c /= 2;", "/= on a whole array", "ARGB /= 2")
+        refused("Unsigned i = 0; c[i++] %= 2;", "plain index", "c[i++] %= 2")
+        rc, text = compile1("element A { Unsigned n; Void behave() { "
+                            "Unsigned x = 5; x *= 3; n /= x; n %= 4; } }\n")
+        check(rc == 0 and "mul" in text and "div" in text and "mod" in text,
+              f"*= /= %= compile to mul div mod: {text}")
+        # ulam's ColorUtils, built in (2026-12-08; tests/colorutils.xulam
+        # runs it): only the methods used (and what they call) come along
+        rc, text = compile1("element A { ColorUtils cu; Void behave() { } "
+                            "ARGB getColor(Unsigned s) { "
+                            "return cu.modify(cu.dimmer(0xff808080), s); } "
+                            "}\n")
+        check(rc == 0 and "m_ColorUtils_modify:" in text and
+              "m_ColorUtils_between:" in text and
+              "m_ColorUtils_dimmer:" in text and
+              "m_ColorUtils_brighter" not in text and
+              "unsigned cu" not in text and "colorfunc c_getColor" in text,
+              f"ColorUtils: used methods only, no bits: {text}")
+        refused("ColorUtils k; c = k.blend(c, c);", "ColorUtils has no blend "
+                "of 2 argument(s)", "an unknown ColorUtils method")
+        refused("ColorUtils k; c = k.color(1, 2);", "ColorUtils has no color "
+                "of 2 argument(s)", "color with two arguments")
+        refused("ColorUtils k = 3;", "a ColorUtils takes no value",
+                "a ColorUtils with a value")
+        refused("", "method names starting ColorUtils_ are xulam's",
+                "a ColorUtils_ method", extra="Void ColorUtils_x() { }")
+        rc, text = compile1("quark ColorUtils { Unsigned(3) a; }\n"
+                            "element A { Void behave() { } }\n")
+        check(rc == 1 and "ColorUtils is built in" in text,
+              f"quark ColorUtils refused: {text}")
         refused("", "getColor is ARGB getColor(Unsigned selector)",
             "getColor's signature", extra="Unsigned getColor(Unsigned s) "
             "{ return 0; }")

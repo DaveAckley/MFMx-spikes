@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// colorutils.xulam -- TEST ONLY: ulam's ColorUtils, built in (since
+// 2026-12-08): a member `ColorUtils cu;` in getColor, a local in behave.
+// behave: got = dimmer of color(10, 20, 30) = 0xff070e15.
+// getColor(s), worked by hand from ulam's ColorUtils.ulam:
+//   0 color(0x80102030)                  = 0x80102030
+//   1 color(300, 1, 2): low 8 bits        = 0xff2c0102
+//   2 between(0x40ff0000, 0x800000ff, 25) = 0x403f00bf (alpha the first's)
+//   3 between(base, black, 150): 100%     = 0xff336699 (base: color=)
+//   4 modify(base, 50): halfway to white  = 0xff99b2cc
+//   5 brighter(0x10336600)                = 0xff489104 (a 0 becomes 3: 4)
+//   6 brighter(black)                     = 0xff030303
+//   7 brighter(0xffc8ff01): saturates     = 0xffffff04
+//   8 dimmer(0x00ff6403)                  = 0xffb24602
+//   else got
+element TColorUtils [color=0x336699] {
+  ColorUtils cu;
+  Unsigned got;
+
+  Void behave() {
+    ColorUtils k;
+    ARGB c = k.color(10, 20, 30);       // 0xff0a141e
+    got = k.dimmer(c);                  // 7, 14, 21
+  }
+
+  ARGB getColor(Unsigned s) {
+    ARGB base = super.getColor(s);
+    if (s == 0) return cu.color(0x80102030);
+    if (s == 1) return cu.color(300, 1, 2);
+    if (s == 2) return cu.between(0x40ff0000, 0x800000ff, 25);
+    if (s == 3) return cu.between(base, 0xff000000, 150);
+    if (s == 4) return cu.modify(base, 50);
+    if (s == 5) return cu.brighter(0x10336600);
+    if (s == 6) return cu.brighter(0x7f000000);
+    if (s == 7) return cu.brighter(0xffc8ff01);
+    if (s == 8) return cu.dimmer(0x00ff6403);
+    return got;
+  }
+}
