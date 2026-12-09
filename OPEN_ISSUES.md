@@ -397,6 +397,20 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (twice the seeds, 9..14 Mbit/s vs a mostly sparse grid), so the
   rest is not yet pinned on the census: a short run with `census off`
   and the same seeds would be the control.
+  CONTROL RUN 20261209-092506 (2ab41e4, `census off`, the same 2000
+  seeds; one CENSUS record, the final, so off did stop the scan): real
+  frames 137.8 / 136.3 / 144.8 / 143.3 / 141.6 a window by sixths
+  (075318 with the census: 132.4 / 133.2 / 136.0 / 132.8 / 133.2), dup
+  ~6..15 (was ~14..18), owed mean 0.42..1.08 (0.58..0.84), maxgap
+  mean ~0.48 s.  So the census costs ~8 real frames a 30 s window, and
+  that is what a scan on the frame's own thread predicts: 56 ms a
+  second is 28% of one 200 ms frame slot, x 30 s = 8.4 frames.  The
+  GIL is no longer the cost; the shell thread's time is.  Owed barely
+  moved: it is not mainly the census.  (Not a perfect control: this
+  run's grid filled less, 19.7% vs 25.3%, and its stream was smaller,
+  6.6 vs 9.2 Mbit/s mean.)  FIX, needs Liv's go-ahead: scan on a
+  thread of its own (the binding now releases the GIL, so it would
+  run alongside the frame), the frame drawing the last counts.
   HUB LINE BUILT 2026-12-09 (Liv: drop the overlay's '140/', put the
   hubs at the bottom of the stack, just above LIVE, not necessarily in
   the census's layout): 'hubs 37/140' = occupied / the layout's hubs
