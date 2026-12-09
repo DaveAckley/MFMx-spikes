@@ -264,9 +264,12 @@ namespace MFM {
     std::map<std::string,u64> colorStats() ;
     /* The census (Liv 2026-12-09): one pass over the grid copy below, ->
        {type: sites of that type} for every type present, Empty (0)
-       included; the counts sum to the 1918 x 1080 sites.  A few ms; the
-       decoder threads keep writing meanwhile, so a site changing during
-       the pass counts as either its old or its new type. */
+       included; the counts sum to the 1918 x 1080 sites.  2.3 ms on the
+       dev box but ~60 ms on the QB (run 20261209-065120), so the binding
+       releases the GIL: holding it stalled the feed's pacer thread once
+       a second.  The decoder threads keep writing meanwhile, so a site
+       changing during the pass counts as either its old or its new
+       type. */
     std::map<u32,u64> census() ;
 
     /* HOST-SIDE FULL GRID: the host's copy of every site's atom, written
@@ -302,7 +305,8 @@ namespace MFM {
       qb.def("getColorSelector",&QuietBox::getColorSelector);
       qb.def("describeColors",&QuietBox::describeColors);
       qb.def("colorStats",&QuietBox::colorStats);
-      qb.def("census",&QuietBox::census);
+      qb.def("census",&QuietBox::census,
+             py::call_guard<py::gil_scoped_release>());
       qb.def("init",&QuietBox::init);
       qb.def("shutdown",&QuietBox::shutdown,py::call_guard<py::gil_scoped_release>());
       qb.def("suspendIHH",&QuietBox::suspendInterHubHacks);

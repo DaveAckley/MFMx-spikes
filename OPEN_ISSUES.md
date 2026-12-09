@@ -375,6 +375,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   GIL (the grid copy is written by C++ threads either way, so nothing
   new races); then why 60 ms (QB build flags, or memory contention
   with ffmpeg and the IO threads), or scan less often.
+  GIL FIXED 2026-12-09 (Liv: 'yes, fix it'): the binding has
+  call_guard<gil_scoped_release>.  host_module_check now scans back to
+  back in a worker thread while the main thread spins: with the fix
+  its longest stall was 0.11 ms against an 18 ms scan; with the old
+  binding put back, 21 ms against 10 ms, and the check failed.  Still
+  open: the 60 ms itself.  The scan still takes a core for it; the
+  next QB run's FEEDSTAT owed should be back near the 0.24 of the run
+  before the census.
 
 - XULAM: ARRAYS, ARGB, getColor BUILT 2026-12-08 (BYTEPHYS.md sec 3
   'Colors', 13, 12; restructure steps 1-3 done 2026-12-07).  Awaiting
