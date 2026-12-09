@@ -72,6 +72,8 @@ check('1 minute figure ~2000', abs(aer.avg_maer(60) - 2000) < 30,
 txt = aer.text()
 check('text has the figures (no occ part from a 3-field snapshot)',
       txt == '[2] AER: 2.00, 2.00, 2.00', txt)
+check('hub line without committed counts: ?, and the quiet hubs',
+      aer.hub_line(140) == 'hubs ?/140, 138 quiet', aer.hub_line(140))
 f = L.LiveAER.fmt_aer
 check('three significant digits',
       [f(x) for x in (123456, 12345, 1234, 123.4, None)]
@@ -88,6 +90,8 @@ check('hub restart: still ~2000', abs(aer.avg_maer(60) - 2000) < 100,
 state['hubs'] = []
 t[0] += 200
 check('silent hubs dropped', aer.hubs() == 0 and aer.text() == '', aer.text())
+check('no hub reporting: no hub line', aer.hub_line(140) == '',
+      aer.hub_line(140))
 
 # torn marks among many hubs: one low, one absurdly high; figure stays put
 state = {'seeded': True, 'hubs': []}
@@ -175,6 +179,16 @@ check('occupied: since cycle start ~1500', os_ and abs(os_ - 1500) < 30, os_)
 txt = aer.text('sAER_HD')
 check('occupied: text is the occupied figures, [hubs/occupied]',
       txt == '[40/30] sAER_HD: 1.50, 1.50, 1.50', txt)
+txt = aer.text('sAER_HD', counts=False)
+check('occupied: the overlay text leaves the bracket out',
+      txt == 'sAER_HD: 1.50, 1.50, 1.50', txt)
+check('hub line: occupied over the layout, the quiet ones said',
+      aer.hub_line(140) == 'hubs 30/140, 100 quiet', aer.hub_line(140))
+check('hub line: every hub reporting, nothing quiet',
+      aer.hub_line(40) == 'hubs 30/40', aer.hub_line(40))
+check('hub line: no layout total, the reporting hubs stand in',
+      aer.hub_line(0) == 'hubs 30/40' and aer.hub_line(None) == 'hubs 30/40',
+      (aer.hub_line(0), aer.hub_line(None)))
 
 # a big nuke (Liv 2026-12-06): 40 hubs at 1.5 AER, all committing; then 10
 # of them are emptied for a while (free empty draws at 60 AER, nothing

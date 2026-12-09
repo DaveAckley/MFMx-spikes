@@ -231,6 +231,8 @@ class RTMPFeed:
         self.lastSimNanos = 0          #< its sim time
         self.lastInfo = ""             #< its info line
         self.lastExtra = ""            #< its live-AER line (own line, may be empty)
+        self.lastCensus = ()           #< its census lines
+        self.lastHubs = ""             #< its hub line
         self.scyFn = None              #< callable -> supercycle number (or None) for the LIVE line
         self.dimPct = self.DIM_DEFAULT #< the logo block's backing (dimBehind); 0 = none
         self.lastRealMono = 0.0        #< monotonic time it arrived
@@ -521,7 +523,7 @@ class RTMPFeed:
                         sim = self.lastSimNanos + int(stale * 1e9)
                         self.renderOverlay(img, sim, self.lastInfo,
                                            stale, self.lastExtra,
-                                           self.lastCensus)
+                                           self.lastCensus, self.lastHubs)
                         data = np.ascontiguousarray(img).tobytes()
                         if self.lastRealMono == realMono:  # no new real one
                             self.lastBytes = data
@@ -695,20 +697,22 @@ class RTMPFeed:
             self.drawTextOnImage(bgrimage,t,(tx,y0+i*ch),font)
 
     def renderOverlay(self,bgrimage,simnanos,info,stale=None,extra="",
-                      census=()):
+                      census=(),hubs=""):
         """Burn the overlays (info, LIVE timer, UTC clock, logo) into
         bgrimage.  stale is None for a real frame, else the seconds since
         the last real one (a repeated frame): then a NO DATA line is
         added.  extra, if not empty, is a line of its own (the live AER)
         between the info line below and the LIVE line above.  census:
         the census's lines (census.py), stacked above the LIVE line, the
-        first at the top, in the same pink (Liv 2026-12-09)."""
+        first at the top, in the same pink (Liv 2026-12-09).  hubs, if
+        not empty, is the hub line ('hubs 37/140'), the column's bottom
+        line just above LIVE, under the census (Liv, same day)."""
         with self.overlayLock:
             self.renderOverlayLocked(bgrimage,simnanos,info,stale,extra,
-                                     census)
+                                     census,hubs)
 
     def renderOverlayLocked(self,bgrimage,simnanos,info,stale,extra="",
-                            census=()):
+                            census=(),hubs=""):
         now = datetime.datetime.now(datetime.timezone.utc)
         snowd = now.strftime("%Y-%m-%d")
         snowt = now.strftime("%H:%M:%SUTC")
@@ -769,12 +773,15 @@ class RTMPFeed:
             man = mantras[self.magicNum]
             lines.append((man, dickWidth, liveY, live))
 
-        # the census, bottom line just above LIVE; as many as fit (census
-        # max caps it at census.MAX_LINES, which fits at 1080 high)
+        # the column above LIVE: the hub line at its bottom, the census
+        # above it, as many lines as fit (census max caps the census at
+        # census.MAX_LINES; the hub line always shows, the census's top
+        # lines give way to it)
         column = []
-        if census:
+        tail = [hubs] if hubs else []
+        if census or tail:
             room = max(0, (liveY - 4) // lineh)
-            shown = list(census)[:room]
+            shown = list(census)[:max(0, room - len(tail))] + tail
             for i, line in enumerate(shown):
                 y = liveY - (len(shown) - i) * lineh
                 column.append((line, dickWidth, y, live))
@@ -806,15 +813,18 @@ class RTMPFeed:
         if stale is not None and stale >= 1.5:
             self.drawStaleBanner(bgrimage,stale)
 
-    def sendGraphicsFrame(self,bgrimage,simnanos,info,extra="",census=()): # fully rendered BGR image as numpy array
+    def sendGraphicsFrame(self,bgrimage,simnanos,info,extra="",census=(),
+                          hubs=""): # fully rendered BGR image as numpy array
         # keep the bare image so the pacer can redraw a NO DATA overlay
         self.lastBase = bgrimage.copy()
         self.lastSimNanos = simnanos
         self.lastInfo = info
         self.lastExtra = extra
         self.lastCensus = census
+        self.lastHubs = hubs
         self.lastRealMono = time.monotonic()
-        self.renderOverlay(bgrimage, simnanos, info, None, extra, census)
+        self.renderOverlay(bgrimage, simnanos, info, None, extra, census,
+                           hubs)
         self.framesSentThisSubproc += 1
         data = np.ascontiguousarray(bgrimage).tobytes()
         self.lastBytes = data

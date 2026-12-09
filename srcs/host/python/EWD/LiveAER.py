@@ -237,7 +237,7 @@ class LiveAER:
         figs.append(("start", self.start_maer(o)))
         return out + [(k, self.fmt_aer(v)) for k, v in figs]
 
-    def text(self, label="AER"):
+    def text(self, label="AER", counts=True):
         """The live AER line, '' until any hub has reported:
         '[140/37] sAER_HD: 1.52, 1.50, 1.49' = hubs reporting / occupied
         hubs, then the OCCUPIED figures averaged with each time constant
@@ -245,11 +245,31 @@ class LiveAER:
         averages).  label names the event counting method and grid
         (machine_util.aer_name: AER_HD, sAER_HD, ...).  Without committed
         counts (an older host): '[140] sAER_HD:' and the every-interval
-        figures."""
+        figures.  counts=False leaves the bracket out (the overlay, where
+        hub_line() says it instead; Liv 2026-12-09)."""
         n = self.hubs()
         if n == 0:
             return ""
         occ = self.occupied_hubs()
         if occ is None:
-            return "[%d] %s: %s" % (n, label, self._figs(False))
-        return "[%d/%d] %s: %s" % (n, occ, label, self._figs(True))
+            head = "[%d] " % n
+        else:
+            head = "[%d/%d] " % (n, occ)
+        return "%s%s: %s" % (head if counts else "", label,
+                             self._figs(occ is not None))
+
+    def hub_line(self, total):
+        """The overlay's hub line, just above LIVE (Liv 2026-12-09):
+        'hubs 37/140' = occupied hubs / the layout's hubs, then ', 2 quiet'
+        if fewer than total are reporting; 'hubs ?/140' without committed
+        counts; '' until any hub has reported.  total None or 0: the
+        reporting hubs stand in."""
+        n = self.hubs()
+        if n == 0:
+            return ""
+        total = total or n
+        occ = self.occupied_hubs()
+        s = "hubs %s/%d" % ("?" if occ is None else occ, total)
+        if n < total:
+            s += ", %d quiet" % (total - n)
+        return s

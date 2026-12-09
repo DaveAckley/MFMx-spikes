@@ -25,15 +25,35 @@ class FrameMixin:
         return aer_name(getattr(self, "events_running", self.events),
                         chips * per_chip)
 
+    def total_hubs(self):
+        """The layout's hubs: its chips times the hubs on a chip (35 each;
+        a four-chip QuietBox has 140)."""
+        from HubGeometry import ACTIVE_HUB_WIDTH, ACTIVE_HUB_HEIGHT
+        chips = len(getattr(self, "bhs", ()) or ())
+        return chips * ACTIVE_HUB_WIDTH * ACTIVE_HUB_HEIGHT
+
+    def _hub_line(self):
+        """The overlay's hub line ('hubs 37/140', LiveAER.hub_line; '' until
+        any hub has reported).  Never raises."""
+        if self.liveaer is None:
+            return ""
+        try:
+            return self.liveaer.hub_line(self.total_hubs())
+        except Exception as e:
+            self.say(f"hub line disabled: {type(e).__name__}: {e}")
+            self.liveaer = None
+            return ""
+
     def _live_line(self):
         """The live AER line for the overlay ('' until any hub has
-        reported; see LiveAER.py).  Never raises: the overlay must not cost
-        a frame."""
+        reported; see LiveAER.py), without the [hubs/occupied] bracket:
+        the hub line says that (Liv 2026-12-09).  Never raises: the
+        overlay must not cost a frame."""
         if self.liveaer is None:
             return ""
         try:
             self.liveaer.update()
-            text = self.liveaer.text(self.aer_label())
+            text = self.liveaer.text(self.aer_label(), counts=False)
             now = time.monotonic()
             if text and (self.live_logged is None
                          or now - self.live_logged >= self.live_log_secs):
@@ -118,10 +138,12 @@ class FrameMixin:
                 self.say(f"zoom disabled: {type(e).__name__}: {e}")
         self.feed.scyFn = getattr(self, "scy_fn", None)
         self.feed.dimPct = self.overlay_dim
+        live = self._live_line()            # updates liveaer first
         self.feed.sendGraphicsFrame(arr, ns,
                                     f"mfmxctl/{self.mfmxVersion}",
-                                    self._live_line(),
-                                    self._census_lines())
+                                    live,
+                                    self._census_lines(),
+                                    self._hub_line())
         self.frames_real += 1
         if self.zoom.mode != "off":
             self.zoom.note_cost("frame", tf)

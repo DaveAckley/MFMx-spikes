@@ -23,7 +23,8 @@ class NullFeed:
         self.frames = 0
         self.shape = None
 
-    def sendGraphicsFrame(self, frame, simnanos, info, extra="", census=()):
+    def sendGraphicsFrame(self, frame, simnanos, info, extra="", census=(),
+                          hubs=""):
         self.frames += 1
         self.shape = getattr(frame, "shape", None)
         self.last_info = info

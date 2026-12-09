@@ -383,6 +383,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   open: the 60 ms itself.  The scan still takes a core for it; the
   next QB run's FEEDSTAT owed should be back near the 0.24 of the run
   before the census.
+  HUB LINE BUILT 2026-12-09 (Liv: drop the overlay's '140/', put the
+  hubs at the bottom of the stack, just above LIVE, not necessarily in
+  the census's layout): 'hubs 37/140' = occupied / the layout's hubs
+  (its chips x 35), ', 2 quiet' added when hubs stop reporting; drawn
+  even with `census off`, and with `census max 44` the census's top
+  line gives way to it.  The overlay's AER line is 'sAER_HD: ...'
+  (10 cells shorter at [140/140]); status, the console and LIVEAER keep [140/37].
+  Seen on the dev box (render_overlay.py); not yet on the QB.
 
 - XULAM: ARRAYS, ARGB, getColor BUILT 2026-12-08 (BYTEPHYS.md sec 3
   'Colors', 13, 12; restructure steps 1-3 done 2026-12-07).  Awaiting

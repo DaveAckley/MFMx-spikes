@@ -5,7 +5,9 @@ dimBehind, 2026-12-09), with the feed's real renderOverlay on a flat
 gray frame: at dim 50 the backing is half as bright, in an L (a bar
 under the bottom lines, a column under the census); beside the census,
 above it and right of the bar nothing changes; dim 0 changes nothing
-anywhere; and drawing twice on fresh copies gives the same frame.
+anywhere; and drawing twice on fresh copies gives the same frame.  The hub line
+(2026-12-09) sits just above LIVE with the census a line higher, and
+shows alone, backed, when the census is off.
 No ffmpeg is started.  Needs numpy, OpenCV and Pillow (else SKIP).
 Run: python3 overlay_dim_test.py
 """
@@ -81,14 +83,14 @@ census = ["33% 690K Gr", "22% 460K Dir", "14% 306K DR", "13% 272K ___",
 GRAY = 200
 
 
-def render(dim):
+def render(dim, hubs="", cen=None):
     feed.dimPct = dim
     feed.magicNum = 99              # no mantra when LIVE is not drawn
     img = np.full((1080, 1920, 3), GRAY, np.uint8)
     # 5 s of sim time: 5000 % 13579 > 1234, so the LIVE line is drawn
     feed.renderOverlay(img, 5_000_000_000, "mfmxctl/9.9.9",
                        extra="LIVEAER [140/140] sAER_HD: 5.43, 6.18, 15.3",
-                       census=census)
+                       census=census if cen is None else cen, hubs=hubs)
     return img
 
 
@@ -123,6 +125,24 @@ for name, x, y, want in (
           f"dim 50, {name} ({x},{y}): {at(dimmed, x, y)}, want {want}")
     check(at(plain, x, y) == GRAY,
           f"dim 0, {name} ({x},{y}): {at(plain, x, y)}, want {GRAY}")
+
+# the hub line (Liv 2026-12-09): the column's bottom line, just above
+# LIVE, the census one line higher; alone when the census is off
+HUBS = "hubs 140/140"
+withHubs = render(50, HUBS)
+band = (slice(liveY - lineh, liveY), slice(6, 6 + len(HUBS) * w))
+check(not np.array_equal(withHubs[band], dimmed[band]),
+      "the hub line is drawn just above LIVE")
+y = colTop - lineh - 3
+check(at(withHubs, 40, y) == half and at(dimmed, 40, y) == GRAY,
+      f"the census moved up a line: ({40},{y}) {at(withHubs, 40, y)} "
+      f"with the hub line, {at(dimmed, 40, y)} without")
+alone = render(50, HUBS, cen=[])
+check(at(alone, 40, liveY - lineh - 3) == half
+      and at(alone, 40, liveY - lineh - m - 4) == GRAY,
+      "census off: the hub line alone, with its own backing")
+check(not np.array_equal(alone[band], render(50, "", cen=[])[band]),
+      "census off: the hub line still drawn")
 print(f"overlay_dim_test: {checks - bad}/{checks} checks passed "
       f"(an L at 50%: {half} on {GRAY})")
 sys.exit(1 if bad else 0)

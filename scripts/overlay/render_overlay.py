@@ -12,7 +12,8 @@ settings are read for real: a placeholder file is made; the feed's
 ffmpeg is never started (restartSubProc is a no-op), so nothing is sent
 anywhere.
 
-  python render_overlay.py OUT.png [--lines N] [--max N]
+  python render_overlay.py OUT.png [--lines N] [--max N] [--dim N]
+                           [--hubs TEXT]
 """
 import argparse
 import os
@@ -44,6 +45,9 @@ def main():
     ap.add_argument("--dim", type=int, default=None,
                     help="overlay dim %% behind the logo block (default: "
                          "the feed's, RTMPFeed.DIM_DEFAULT)")
+    ap.add_argument("--hubs", default="hubs 140/140",
+                    help="the hub line above LIVE (default 'hubs 140/140'; "
+                         "'' for none; e.g. 'hubs 37/140, 2 quiet')")
     a = ap.parse_args()
 
     conf = os.path.join(tempfile.mkdtemp(prefix="render-overlay-"),
@@ -111,9 +115,11 @@ def main():
     counts[0] = max(left, 1000)     # (a fake grid: may top 1918 x 1080)
     lines = c.lines(counts)
     # a LIVE line is drawn when the sim time mod 13.579 s > 1.234 s
+    # the AER line as the overlay has it since 2026-12-09: no [140/140],
+    # which the hub line says instead
     feed.renderOverlay(img, 5_000_000_000, "mfmxctl/9.9.9",
-                       extra="LIVEAER [140/140] sAER_HD: 5.43, 6.18, 15.3",
-                       census=lines)
+                       extra="sAER_HD: 5.43, 6.18, 15.3",
+                       census=lines, hubs=a.hubs)
     import cv2
     cv2.imwrite(a.out, img)
     print(f"wrote {a.out}: {len(lines)} census lines")

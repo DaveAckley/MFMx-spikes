@@ -240,9 +240,13 @@ Builds and tests:
   filter; MFMX_PYTHON for host_build, which says SKIP without
   pybind11).  mock selftest: srcs/host/python/EWD/mock/selftest.py.
   The feed's overlay into a PNG: scripts/overlay/render_overlay.py
-  (needs OpenCV, Pillow; --dim N).  The logo block's text sits on a
-  dimmed L (RTMPFeed13 dimBehind: a bar under the bottom lines, a
-  column under the census), `overlay dim N`, default 50 (2026-12-09).
+  (needs OpenCV, Pillow; --dim N, --hubs TEXT).  The logo block's text
+  sits on a dimmed L (RTMPFeed13 dimBehind: a bar under the bottom
+  lines, a column under the census), `overlay dim N`, default 50
+  (2026-12-09).  The column's bottom line, just above LIVE, is the hub
+  line 'hubs 37/140[, N quiet]' (LiveAER.hub_line: occupied / the
+  layout's hubs); the overlay's AER line drops the [140/37] bracket,
+  which status, the console and LIVEAER records keep.
 - HUB GEOMETRY has ONE source, DemoGlobal.h (Python mirror
   HubGeometry.py); never write 137/108/... as literals;
   scripts/hubgeom/hubgeom_check.sh (build_all.sh runs it).  Guarded
