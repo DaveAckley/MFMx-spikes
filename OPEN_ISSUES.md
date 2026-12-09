@@ -309,13 +309,15 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   Liv to reevaluate the path.  HOST COST: run 20261208-040641 (133
   hubs of Grass) showed feed 'owed max 20' and 0.50 s writes (were ~1
   and 0.34).  The per-thread getColor caches (c502c33) measured on a
-  seeded all-hubs Grass run (with the c2d7690 split, Liv 2026-12-08,
-  mid-run `colors`): 672M calls,
+  seeded Grass run 20261208-161922 (88a2cac: 1000 seeds, all 140 hubs
+  busy from 163 s, ~2x the events/s of 040641): feed FINE, owed max
+  1.0, maxwrite 0.32 s, so the per-thread cache already cured the
+  040641 strain (uncached getColor, ~60x the runs).  `colors`: 672M calls,
   95.8% hits, 28.3M runs = 43.7 s, of them cold 1.08M (~140 x 8192:
   only mAge varies) and collision 27.2M.  So ONE shared lock-free
   table now (SharedColorTable.h, BYTEPHYS.md sec 12): AWAITING ITS
   FIRST QB RUN; expect cold ~8K (each age once), collision ~0, a few
-  raced, and compare the feed with 20261208-040641.  Known gaps: no *= /=
+  raced, and a feed no worse than 20261208-161922's.  Known gaps: no *= /=
   %=, no ColorUtils,
   the repaint paints from the host's last-known atoms (QuietBox
   mFullSimGrid), getColor faults are counted but not a TROUBLE record.
