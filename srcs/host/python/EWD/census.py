@@ -196,3 +196,68 @@ def parse_types(text):
             t, n = item.split(":", 1)
             out[int(t)] = int(n)
     return out
+
+
+class Scanner:
+    """The census scan on a thread of its own (2026-12-09).  On the QB a
+    scan takes ~56 ms; on the frame's thread that cost ~8 of the 150
+    frames a 30 s window (run 20261209-092506, the `census off`
+    control).  QuietBox.census releases the GIL, so here it runs
+    alongside the frames; the frame thread take()s the newest result
+    and does everything else (the Census's counts, the CENSUS records).
+
+    scan() -> {type: sites}; enabled() -> whether to scan this time
+    round (`census on`).  An exception from scan() stops the thread and
+    waits in .error for the frame thread to report."""
+
+    def __init__(self, scan, enabled=lambda: True, every=EVERY_SECS):
+        import threading
+        self._scan = scan
+        self._enabled = enabled
+        self.every = every
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._fresh = None              # (counts, ms, monotonic) not yet taken
+        self.error = None
+        self.scans = 0
+        self._thread = threading.Thread(target=self._run, daemon=True,
+                                        name="census-scan")
+
+    def start(self):
+        self._thread.start()
+        return self
+
+    def running(self):
+        return self._thread.is_alive()
+
+    def stop(self, timeout=5.0):
+        """Stop and wait for a scan in progress (call before the
+        QuietBox shuts down).  -> True if the thread has ended."""
+        self._stop.set()
+        if self._thread.ident is not None:
+            self._thread.join(timeout)
+        return not self._thread.is_alive()
+
+    def take(self):
+        """The newest (counts, ms, monotonic) since the last take, or
+        None."""
+        with self._lock:
+            got, self._fresh = self._fresh, None
+        return got
+
+    def _run(self):
+        import time
+        while not self._stop.is_set():
+            if self._enabled():
+                try:
+                    t0 = time.perf_counter()
+                    raw = self._scan()
+                    ms = (time.perf_counter() - t0) * 1000.0
+                    counts = {int(t): int(n) for t, n in dict(raw).items()}
+                except Exception as e:
+                    self.error = e
+                    return
+                with self._lock:
+                    self._fresh = (counts, ms, time.monotonic())
+                self.scans += 1
+            self._stop.wait(self.every)

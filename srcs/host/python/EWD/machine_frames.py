@@ -81,30 +81,66 @@ class FrameMixin:
         if force or c.when is None or now - c.when >= census.EVERY_SECS:
             t0 = time.perf_counter()
             raw = qb.census()
-            c.scan_ms = (time.perf_counter() - t0) * 1000.0
-            c.scan_max_ms = max(c.scan_max_ms, c.scan_ms)
-            c.counts = {int(t): int(n) for t, n in dict(raw).items()}
-            c.when = now
-            if log and c.counts and (c.logged is None
-                                     or now - c.logged >= census.LOG_SECS):
-                c.logged = now
-                self.rec("CENSUS", "CENSUS",
-                         ("t", f"{self._run_secs():.0f}s"),
-                         *c.record_fields())
+            ms = (time.perf_counter() - t0) * 1000.0
+            self._census_take({int(t): int(n) for t, n in dict(raw).items()},
+                              ms, now, log)
         return c.counts
+
+    def _census_take(self, counts, ms, when, log=True):
+        """A scan's result into the Census, and a CENSUS record once a
+        census.LOG_SECS (if log).  The frame's thread only."""
+        import census
+        c = self.census
+        c.scan_ms = ms
+        c.scan_max_ms = max(c.scan_max_ms, ms)
+        c.counts = counts
+        c.when = when
+        if log and counts and (c.logged is None
+                               or when - c.logged >= census.LOG_SECS):
+            c.logged = when
+            self.rec("CENSUS", "CENSUS",
+                     ("t", f"{self._run_secs():.0f}s"),
+                     *c.record_fields())
+
+    def census_scanner_stop(self):
+        """Stop the scan thread and wait out a scan in progress: before
+        the QuietBox shuts down.  -> a word for the shutdown list."""
+        self.census_stopped = True      # no frame starts another
+        sc = getattr(self, "census_scanner", None)
+        if sc is None:
+            return "not running"
+        self.census_scanner = None
+        return (f"stopped after {sc.scans} scans" if sc.stop()
+                else "still scanning after 5 s")
 
     def _census_lines(self):
         """The census's lines for the overlay ([] when `census hide`, or
         before boot).  `census off` stops the scan itself, and so the
         CENSUS records; `census hide` only the drawing (Liv 2026-12-09).
-        Never raises: a failure turns the census off."""
-        if not self.census.on:
+        The scan runs on its own thread (census.Scanner, started here the
+        first time); this takes its newest result.  Never raises: a
+        failure turns the census off."""
+        import census
+        c = self.census
+        if not c.on:
             return []
         try:
-            self.census_scan()
-            return self.census.lines() if self.census.shown else []
+            sc = getattr(self, "census_scanner", None)
+            qb = self.qb
+            if sc is None and qb is not None and hasattr(qb, "census") \
+                    and not getattr(self, "census_stopped", False):
+                sc = self.census_scanner = census.Scanner(
+                    qb.census, enabled=lambda: self.census.on).start()
+            if sc is not None:
+                got = sc.take()
+                if got is not None:
+                    self._census_take(*got)
+                if sc.error is not None:
+                    self.census_scanner = None  # ended; `census on` starts anew
+                    raise sc.error
+            return c.lines() if c.shown else []
         except Exception as e:
-            self.census.on = False
+            c.on = False
             self.say(f"census disabled: {type(e).__name__}: {e}")
             return []
 

@@ -4,7 +4,9 @@
 census.py, Liv 2026-12-09): the 4-character counts and 3-character
 percents (truncated, never rounded), the symbols (Empty is '___'), the
 three sorts both ways, the max lines with the rest folded into the last,
-and the CENSUS record's fields.  No hardware.
+and the CENSUS record's fields; and the scan thread (census.Scanner):
+scans on its own, take() the newest, paused while off, stop() waits out
+a scan in progress, a failing scan ends it.  No hardware.
 Run: python3 census_test.py
 """
 import os
@@ -118,6 +120,73 @@ eq(census.parse_types(f["types"]), counts, "types field parses back")
 check("400 occupied (40.00%)" in c.report(counts) and
       "Grass (type 7)" in c.report(counts), "the command's report")
 check("no census yet" in census.Census().report(), "report before boot")
+
+# the scan thread (census.Scanner, 2026-12-09): a fake scan that counts
+# its calls and can be slow, paused or made to fail
+import threading  # noqa: E402
+import time  # noqa: E402
+
+calls = []
+state = {"on": True, "slow": 0.0, "fail": False}
+inscan = threading.Event()
+
+
+def fake_scan():
+    inscan.set()
+    if state["slow"]:
+        time.sleep(state["slow"])
+    if state["fail"]:
+        raise RuntimeError("grid gone")
+    calls.append(time.monotonic())
+    inscan.clear()
+    return {0: 900 - len(calls), 7: 100 + len(calls)}
+
+
+def wait_for(cond, secs=3.0):
+    end = time.monotonic() + secs
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+sc = census.Scanner(fake_scan, enabled=lambda: state["on"], every=0.05)
+check(sc.take() is None and not sc.running(), "nothing before start")
+sc.start()
+check(wait_for(lambda: len(calls) >= 3), "it scans on its own thread")
+got = sc.take()
+check(got is not None and got[0][0] + got[0][7] == 1000
+      and got[1] >= 0.0, f"take(): the counts and the ms ({got})")
+n = len(calls)
+check(got[0][7] >= 100 + n - 1, "take() gives the newest scan")
+state["on"] = False                     # `census off`: no scans
+time.sleep(0.1)
+sc.take()
+check(sc.take() is None, "a take empties it (no scan in between)")
+n = len(calls)
+time.sleep(0.25)
+check(len(calls) == n, f"enabled() False: no scans ({len(calls) - n})")
+state["on"] = True
+check(wait_for(lambda: len(calls) > n), "enabled again: scanning again")
+# stop() waits out a scan in progress (the QuietBox must not go mid-scan)
+state["slow"] = 0.4
+check(wait_for(inscan.is_set), "a slow scan under way")
+t0 = time.monotonic()
+ended = sc.stop()
+check(ended and not sc.running() and not inscan.is_set(),
+      "stop() returns after the scan in progress finished")
+check(time.monotonic() - t0 < 2.0, "and promptly")
+n = len(calls)
+time.sleep(0.2)
+check(len(calls) == n, "no scan after stop()")
+# a failing scan ends the thread, its error kept for the frame thread
+state.update(slow=0.0, fail=True)
+sc2 = census.Scanner(fake_scan, every=0.05).start()
+check(wait_for(lambda: not sc2.running()) and
+      isinstance(sc2.error, RuntimeError) and sc2.take() is None,
+      f"a scan that raises: thread ends, error kept ({sc2.error!r})")
+check(census.Scanner(fake_scan).stop(), "stop() before start() is fine")
 
 print(f"census_test: {checks - bad}/{checks} checks passed")
 sys.exit(1 if bad else 0)

@@ -1731,6 +1731,12 @@ def scenario_records():
           and fin[0].get("types") == "0:1500000,7:500000,8:71440"
           and fin[0].get("scanmax", "").endswith("ms"),
           "\n".join(c.text for c in ce))
+    sstop = re.search(r"census scan: stopped after (\d+) scans", out)
+    check("records: the census scanned on its own thread, stopped first "
+          "at shutdown (before the QuietBox goes)",
+          sstop is not None and int(sstop.group(1)) >= 1
+          and out.find("census scan: stopped") < out.find("quietbox shutdown"),
+          out[-1500:])
     check("records: the shutdown says the census (as sorted: type down)",
           "census:  3%  71K BF4  24% 500K BF1  72% 1.5M ___, logged" in out,
           out[-1500:])

@@ -408,9 +408,16 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   GIL is no longer the cost; the shell thread's time is.  Owed barely
   moved: it is not mainly the census.  (Not a perfect control: this
   run's grid filled less, 19.7% vs 25.3%, and its stream was smaller,
-  6.6 vs 9.2 Mbit/s mean.)  FIX, needs Liv's go-ahead: scan on a
-  thread of its own (the binding now releases the GIL, so it would
-  run alongside the frame), the frame drawing the last counts.
+  6.6 vs 9.2 Mbit/s mean.)
+  SCAN THREAD BUILT 2026-12-09 (Liv: 'yes, build it'): census.Scanner
+  scans on a thread of its own (started by the first frame with the
+  census on; paused while off), and the frame takes the newest result
+  and does the rest (counts, CENSUS records) on its own thread.
+  Shutdown stops it first, waiting out a scan in progress, before the
+  final census and the QuietBox's shutdown ('census scan: stopped
+  after N scans').  census_test covers the thread, selftest the order.
+  The next QB run with the census on should make ~141 real frames a
+  window, as the control did; not yet run.
   HUB LINE BUILT 2026-12-09 (Liv: drop the overlay's '140/', put the
   hubs at the bottom of the stack, just above LIVE, not necessarily in
   the census's layout): 'hubs 37/140' = occupied / the layout's hubs

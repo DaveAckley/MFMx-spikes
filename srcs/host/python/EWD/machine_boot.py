@@ -623,6 +623,12 @@ class BootMixin:
             except Exception as e:
                 out.append(f"{name}: FAILED {type(e).__name__}: {e}")
 
+        # first: no census scan may be running when the QuietBox goes
+        if getattr(self, "census_scanner", None) is not None:
+            step("census scan", self.census_scanner_stop)
+        else:
+            self.census_scanner_stop()       # (and none may start)
+
         if self.liveaer is not None:         # the last live AER, for the record
             def final():
                 text = self.liveaer.status_text(self.aer_label(),
