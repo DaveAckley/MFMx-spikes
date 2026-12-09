@@ -5,6 +5,8 @@
 #
 #     srcs/host/tools/tests/run_native_tests.sh            # all of them
 #     srcs/host/tools/tests/run_native_tests.sh ethlinks   # matching names
+#     srcs/host/tools/tests/run_native_tests.sh --python VENV/bin/python
+#                         # host_build etc. with that Python (MFMX_PYTHON)
 #     ASAN=1 srcs/host/tools/tests/run_native_tests.sh     # ASan/UBSan
 #
 # The tests live here (srcs/host/tools/tests); the hardware probes they
@@ -35,7 +37,15 @@ if [ "${ASAN:-0}" = 1 ]; then
   CXXFLAGS="-std=c++17 -g -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -fsanitize=address,undefined"
 fi
 CFLAGS="-O2 -Wall -pthread"
-WANT="$1"
+# --python PATH: the Python for host_build, feed_bitrate_test and
+# overlay_dim_test (pybind11, OpenCV, Pillow), as MFMX_PYTHON does; a
+# plain argument, so the whole command can be allowed as it is
+if [ "${1:-}" = "--python" ]; then
+  [ $# -ge 2 ] || { echo "usage: $0 [--python PATH] [NAME]" >&2; exit 2; }
+  export MFMX_PYTHON="$2"
+  shift 2
+fi
+WANT="${1:-}"
 
 OUT=$(mktemp -d /tmp/native-tests.XXXXXX)
 trap 'rm -rf "$OUT"' EXIT
