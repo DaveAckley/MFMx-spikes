@@ -306,27 +306,16 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   getColor(Unsigned s)`), `colors 1` mid-run should repaint at once;
   check no 'getColor faults' in `colors`.  FIRST RUN 2026-12-08: Grass
   greens by its own getColor on the QB (Liv).  * / % added the same day.
-  Liv to reevaluate the path.  Host cost: run 20261208-040641 (133
+  Liv to reevaluate the path.  HOST COST: run 20261208-040641 (133
   hubs of Grass) showed feed 'owed max 20' and 0.50 s writes (were ~1
-  and 0.34); the getColor cache (2026-12-08) and its `colors` counters
-  should say whether getColor was it: read `colors` late in a long run.
-  If the hit rate is low, key the cache on only the bits getColor reads
-  (xulam could put that mask in the appendix).  If getColor WAS it,
-  consider ONE shared cache for all decoder threads instead of 140
-  copies (~183 MB): a seqlock per entry (u32 seq + gen + 96-bit atom +
-  ARGB in four atomic u64s, 32 B); a reader takes odd seq, a changed
-  seq or a key mismatch as a miss; a writer CASes seq even->odd or
-  skips the store.  getColor is pure, so losses only cost a rerun.
-  Needs a threaded hammer test.  Liv 2026-12-08: wait for the numbers.
-  FIRST NUMBERS (2e133d8, run 20261208-122640, Liv 2026-12-08): 34.7M
-  calls, 95.6% hits, 1.54M runs at 1717 ns = 2.64 s in all (uncached
-  ~60 s): cheap.  Grass held at most 22 of 140 hubs, so the cold
-  ceiling was ~22 x 8192 = 180K: most runs were NOT first sightings
-  (collisions, or atom bits beyond mAge vary).  `colors` now splits
-  the runs (c2d7690): collisions -> 2-way set-associative; cold far
-  over hubs x 8192 -> find the varying bits.  The run's feed was fine
-  (owed max 1.6, maxwrite 0.39 s), but 22 hubs is no test of the
-  133-hub strain.  Known gaps: no *= /=
+  and 0.34).  The per-thread getColor caches (c502c33) measured on a
+  seeded all-hubs Grass run (with the c2d7690 split, Liv 2026-12-08,
+  mid-run `colors`): 672M calls,
+  95.8% hits, 28.3M runs = 43.7 s, of them cold 1.08M (~140 x 8192:
+  only mAge varies) and collision 27.2M.  So ONE shared lock-free
+  table now (SharedColorTable.h, BYTEPHYS.md sec 12): AWAITING ITS
+  FIRST QB RUN; expect cold ~8K (each age once), collision ~0, a few
+  raced, and compare the feed with 20261208-040641.  Known gaps: no *= /=
   %=, no ColorUtils,
   the repaint paints from the host's last-known atoms (QuietBox
   mFullSimGrid), getColor faults are counted but not a TROUBLE record.

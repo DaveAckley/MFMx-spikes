@@ -234,7 +234,7 @@ HOLD_AT_BIRTH, so it holds through init, and RUN_EVENTS; FILE is a
 name, a path ending or a file id; docs/MARKS.md);
 `colors [N]` shows how the phys colors its types (getColor, appendix
 color=; getColor calls, cache hit rate, interpreter runs split into
-cold misses and collisions, ns per run) and
+cold, collision and raced, ns per run) and
 sets getColor's selector, repainting the picture at once
 (before boot: kept for the boot; physics/BYTEPHYS.md section 3
 'Colors').  Script

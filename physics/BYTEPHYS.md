@@ -185,12 +185,14 @@ in bcpasm), so behave() may call getColor too.  `colorFor(view, type)`.
 The host's order: getColor, else the appendix color, else its own
 colors.  mfmxctl `colors N` sets the selector and repaints the picture
 from the host's copy of the grid.  The EWP ignores the table.  Since
-getColor is pure (xulam sees to it), each decoder thread (one per hub)
-caches whole atom -> color, 64K entries, about 1.3 MB per thread
-(HostColors.h 'THE CACHE'); `colors` shows the calls, the hit rate,
-the runs (misses) split into cold (an empty or stale slot: a hub's
-first sight of an atom) and collision (the slot held another current
-atom, now evicted), and the interpreter's ns per run.
+getColor is pure (xulam sees to it), whole atom -> color is cached in
+ONE lock-free table every decoder thread shares, 64K sets of 4 (8 MB;
+SharedColorTable.h, a sequence number per entry, chess-engine style;
+HostColors.h 'THE CACHE'), so an atom runs once for the whole grid.
+`colors` shows the calls, the hit rate, the runs (misses) split into
+cold (the grid's first sight of an atom), collision (its set was full
+of current atoms: one evicted) and raced (a writer was in the entry),
+and the interpreter's ns per run.
 
 `verifyBCP(bytes, size)` checks the header (BCP_BAD_SIZE, _MAGIC,
 _VERSION, _CHECKSUM, _TABLE, _LAYOUT, _TYPES, _SYMBOL) and then the code exactly
@@ -704,6 +706,22 @@ attack the second.
 
 
 ## 12. Change log
+
+- **ONE shared getColor table (2026-12-08, Liv: chess-engine style,
+  if the fragile part is isolated and tested):** on a seeded all-hubs
+  Grass run the per-thread caches made 28.3M runs, 27.2M collisions
+  (direct-mapped, about 12% of ages share a slot) and 1.08M cold (each
+  hub once per age).  Now SharedColorTable.h: 64K sets x 4 ways, 32-
+  byte entries of four atomics, a per-entry sequence number (odd while
+  written, reread after the payload), no locks, no fences; an atom
+  runs once for the grid.  `colors` adds 'raced'.  Tests:
+  colortable_test (single-threaded; 16 threads hammering 8 entries
+  with 24 atoms and generation bumps, every color a fixed function of
+  atom and generation: 0 wrong of 9.4M hits, 5.9M races caught; the
+  same hammer with the reader's recheck removed got 33 wrong, so it
+  can see a torn read) and colortable_tsan (ThreadSanitizer, under
+  setarch -R).  HostColors' singleton is never destroyed now, and
+  keeps every Phys it loaded (ASan's leak report on bytephys_test).
 
 - **`colors` splits getColor's misses (2026-12-08, Liv: is it grass
   reaching new tiles?):** runs (cold N, collision M); a collision is a

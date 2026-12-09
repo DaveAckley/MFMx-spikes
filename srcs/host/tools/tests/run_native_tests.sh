@@ -133,7 +133,14 @@ run physguard_test g++ $CXXFLAGS -I$SRCS/cross/include $INC physguard_test.cpp -
 # nuke: geometry over the real 140-hub layout, and the host side (blast rides one NEW_LEADER bolt as words 2..4)
 run nukeblast_test g++ $CXXFLAGS $INC nukeblast_test.cpp $SRCS/host/src/FATAL.cpp -o "$OUT/nukeblast_test"
 # bytecode physics spike: bytecode FB1/FB4 == native FB1/FB4 window by window, machine faults; BytePrograms.h current
-run bytephys_test g++ $CXXFLAGS $INC bytephys_test.cpp $SRCS/host/src/FATAL.cpp $SRCS/host/src/HostColors.cpp -o "$OUT/bytephys_test"
+run bytephys_test g++ $CXXFLAGS $INC bytephys_test.cpp $SRCS/host/src/FATAL.cpp $SRCS/host/src/HostColors.cpp -pthread -o "$OUT/bytephys_test"
+# the lock-free shared getColor table: single-threaded checks and a
+# 16-thread hammer, then again under ThreadSanitizer (fewer ops)
+run colortable_test g++ $CXXFLAGS $INC colortable_test.cpp -pthread -o "$OUT/colortable_test"
+# (setarch -R: TSan refuses the high ASLR entropy of Ubuntu 24.04's
+# kernel, 'unexpected memory mapping'; with ASLR off for this one
+# process it runs)
+run colortable_tsan sh -c 'g++ -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DHAMMER_OPS=200000u '"$INC"' colortable_test.cpp -pthread -o "$1/colortable_tsan_bin" && printf "#!/bin/sh\nexec setarch \"\$(uname -m)\" -R \"%s/colortable_tsan_bin\"\n" "$1" > "$1/colortable_tsan" && chmod +x "$1/colortable_tsan"' x "$OUT"
 # EW lattice + rect-snap hub geometry (branch diagonal-tiles): tiling, center walk, bands agree at both ends
 run ewlattice_test g++ $CXXFLAGS $INC ewlattice_test.cpp $SRCS/host/src/FATAL.cpp -o "$OUT/ewlattice_test"
 # caching policies: pair agreement, event reach, one borrower per site,

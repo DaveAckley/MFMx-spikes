@@ -45,7 +45,7 @@
 #include "NativeFB.h"
 #include "ByteCache.h"         // fast-RAM program cache (EWP)
 #include "ByteColor.h"         // getColor on the host
-#include "HostColors.h"        // ... with its per-thread cache
+#include "HostColors.h"        // ... with its shared table
 #include <string>
 
 using namespace MFM;
@@ -695,7 +695,7 @@ void testCompiler() {
           argb == 0xff000000u, "getColor of a fresh atom");
   }
   {
-    // the host's HostColors: getColor through each thread's cache, the
+    // the host's HostColors: getColor through the shared table, the
     // counters, a new selector, the appendix color for a type without
     // getColor (2026-12-08)
     HostColors & hc = HostColors::get();
@@ -715,29 +715,32 @@ void testCompiler() {
     hc.setSelector(5u);
     const bool c3 = hc.colorOf(g, argb);
     check(c3 && argb == 0xff150505u, "HostColors: a new selector, a run");
-    // another hue in g's slot: it evicts g, then g evicts it (two
-    // collisions; the two runs above were cold)
+    // four more hues in g's set (the shared table, 4 ways): three fill
+    // it, the fourth evicts one (a collision; the other runs were cold)
+    u32 filled = 0u;
+    bool colored = true;
     P4Atom k = g;
-    for (u32 hue = 1u; hue < (1u << 24); ++hue) {
+    for (u32 hue = 1u; hue < (1u << 24) && filled < 4u; ++hue) {
       setBits(k, 16u, 24u, hue);
       if (hue != 0x204060u &&
-          HostColors::slotOf(k) == HostColors::slotOf(g)) break;
+          HostColors::setOf(k) == HostColors::setOf(g)) {
+        colored = hc.colorOf(k, argb) && colored;
+        ++filled;
+      }
     }
-    check(HostColors::slotOf(k) == HostColors::slotOf(g) &&
-          hc.colorOf(k, argb) && hc.colorOf(g, argb) &&
-          argb == 0xff150505u, "HostColors: two atoms in one slot");
+    check(filled == 4u && colored, "HostColors: five atoms in one set");
     hc.flushCounts();
     const HostColors::Stats s = hc.stats();
-    check(s.mCalls == 5u && s.mHits == 1u && s.mRuns == 4u &&
-          s.mCollisions == 2u,
-          "HostColors: 5 calls, 1 hit, 4 runs, 2 of them collisions");
+    check(s.mCalls == 7u && s.mHits == 1u && s.mRuns == 6u &&
+          s.mCollisions == 1u && s.mRaced == 0u,
+          "HostColors: 7 calls, 1 hit, 6 runs, 1 of them a collision");
     P4Atom l = P4Atom::makeAtom(BP_TYPE_TLOOPS);
     check(hc.colorOf(l, argb) && argb == 0xff123456u,
           "HostColors: the appendix color without getColor");
     P4Atom m = P4Atom::makeAtom(BP_TYPE_TMETHODS);
     check(!hc.colorOf(m, argb), "HostColors: no color at all");
-    check(hc.describe().find("cache hits 20.0%, runs 4 (cold 2, "
-                             "collision 2)") != std::string::npos,
+    check(hc.describe().find("cache hits 14.3%, runs 6 (cold 5, "
+                             "collision 1, raced 0)") != std::string::npos,
           "HostColors: describe() shows the hit rate and the misses");
     hc.clear();
     check(!hc.colorOf(g, argb), "HostColors: cleared, nothing");
