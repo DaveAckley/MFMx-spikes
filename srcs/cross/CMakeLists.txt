@@ -100,6 +100,19 @@ add_dependencies(crosslib ${GENERATED_LDSCRIPT_TARGET_NAME})
 # and our hackogack size parser
 set(PERL_SIZER_PATH "${CMAKE_SOURCE_DIR}/srcs/cross/src/formatSize.pl")
 
+# Each image's size line is appended to the build history beside the
+# checkout (TREE/../CROSS_BUILD_HISTORICAL/cross-builds.dat) by genuine
+# builds (build_all.sh).  Test builds pass -DCROSS_BUILD_HISTORY=OFF
+# (run_native_tests.sh's cross_build, Liv 2026-12-09): the line is still
+# printed, but goes nowhere.
+option(CROSS_BUILD_HISTORY "Append image sizes to ../CROSS_BUILD_HISTORICAL" ON)
+if(CROSS_BUILD_HISTORY)
+  set(CROSS_BUILD_HISTORY_FILE
+      "${CMAKE_SOURCE_DIR}/../CROSS_BUILD_HISTORICAL/cross-builds.dat")
+else()
+  set(CROSS_BUILD_HISTORY_FILE /dev/null)
+endif()
+
 # The phys (bytecode physics: physics/README.md), before the images
 # that include their headers
 include(${CMAKE_SOURCE_DIR}/physics/physics.cmake)

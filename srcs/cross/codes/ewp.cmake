@@ -49,7 +49,7 @@ add_custom_command(
   TARGET ewp POST_BUILD # This command runs after ewp is built
   COMMAND ${CMAKE_SIZE} $<TARGET_FILE:ewp> | tail -1 | # Extract last line of T6 code size 
   ${PERL_SIZER_PATH} - $<TARGET_FILE:ewp> | # format with time info
-  tee -a ${CMAKE_SOURCE_DIR}/../CROSS_BUILD_HISTORICAL/cross-builds.dat # and preserve in amber
+  tee -a ${CROSS_BUILD_HISTORY_FILE} # and preserve in amber (srcs/cross/CMakeLists.txt)
   COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:ewp> ${EWP_BINFILE_PATH}
   COMMAND ${CMAKE_OBJDUMP} -C -D $<TARGET_FILE:ewp> > ${EWP_DISASM_PATH}  # Disassemble for debug
   COMMENT "Generating ${EWP_BINFILE_PATH} from ewp ($<TARGET_FILE:ewp>)"

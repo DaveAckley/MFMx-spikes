@@ -209,7 +209,10 @@ Builds and tests:
   `make` in its build_cross (or, 2026-12-09, cmake -S TREE -B SCRATCH
   -DPRIMARY_CMAKE_RUNNING=1 -DCMAKE_TOOLCHAIN_FILE=TREE/srcs/cross/
   toolchain-cross.cmake; the toolchain is /opt/tenstorrent/sfpi; its
-  POST_BUILD appends to TREE/../CROSS_BUILD_HISTORICAL).  The HOST
+  POST_BUILD appends image sizes to TREE/../CROSS_BUILD_HISTORICAL
+  unless -DCROSS_BUILD_HISTORY=OFF: only genuine builds go there, Liv
+  2026-12-09; run_native_tests.sh's cross_build is such a test build,
+  and checks the history did not change).  The HOST
   MODULE BUILDS FOR REAL here too (2026-12-09: it links only pybind11's
   headers): run_native_tests.sh's host_build (host_build_test.sh) with
   MFMX_PYTHON a Python that has pybind11 (Claude: claude-venv) builds

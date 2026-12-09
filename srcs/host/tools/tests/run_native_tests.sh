@@ -14,7 +14,9 @@
 # Needs g++ and gcc (no riscv toolchain).  Builds into a temp directory and
 # prints one PASS/FAIL line per test; exits nonzero if any test fails or
 # does not build.  host_build also needs cmake and a Python with
-# pybind11 ($MFMX_PYTHON, else python3; without it, it says SKIP).
+# pybind11 ($MFMX_PYTHON, else python3; without it, it says SKIP), and
+# cross_build the riscv toolchain (else SKIP; a test build, so nothing
+# goes into ../CROSS_BUILD_HISTORICAL).
 #
 # The tests that include MFMx headers (MDist.h, DemoGlobal.h) build with
 # -I host/include for its FATAL.h and link host/src/FATAL.cpp (unoptimized
@@ -160,6 +162,10 @@ run census_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/census_test.
 # imported: QuietBox's C++ census of an unbooted grid (SKIP without
 # pybind11 in $MFMX_PYTHON or python3)
 run host_build sh -c 'printf "#!/bin/sh\nexec \"%s/host_build_test.sh\" \"%s/hostbuild\"\n" "$(pwd)" "$1" > "$1/host_build" && chmod +x "$1/host_build"' x "$OUT"
+# the cross build (hub, EWP, E1 images, phys) as build_all.sh step 1,
+# but a TEST build: nothing goes into ../CROSS_BUILD_HISTORICAL (SKIP
+# without the riscv toolchain)
+run cross_build sh -c 'printf "#!/bin/sh\nexec \"%s/cross_build_test.sh\" \"%s/crossbuild\"\n" "$(pwd)" "$1" > "$1/cross_build" && chmod +x "$1/cross_build"' x "$OUT"
 # atom symbols and element metadata: xulam, bcpasm, bcpfile, the mock
 run symbols_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/symbols_test.py" > "$1/symbols_test" && chmod +x "$1/symbols_test"' x "$OUT"
 # the xulam driver as a command: sources, @FILE, outputs, depfile, errors

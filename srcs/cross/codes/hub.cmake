@@ -51,7 +51,7 @@ add_custom_command(
   TARGET hub POST_BUILD # This command runs after hub is built
   COMMAND ${CMAKE_SIZE} $<TARGET_FILE:hub> | tail -1 | # Extract last line of T6 code size 
   ${PERL_SIZER_PATH} - $<TARGET_FILE:hub> | # format with time info
-  tee -a ${CMAKE_SOURCE_DIR}/../CROSS_BUILD_HISTORICAL/cross-builds.dat # and preserve in amber
+  tee -a ${CROSS_BUILD_HISTORY_FILE} # and preserve in amber (srcs/cross/CMakeLists.txt)
   COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:hub> ${HUB_BINFILE_PATH}
   COMMAND ${CMAKE_OBJDUMP} -C -D $<TARGET_FILE:hub> > ${HUB_DISASM_PATH}  # Disassemble for debug
   COMMENT "Generating ${HUB_BINFILE_PATH} from hub ($<TARGET_FILE:hub>)"
