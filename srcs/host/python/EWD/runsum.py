@@ -764,6 +764,47 @@ def host_colors(misc):
     return r
 
 
+def host_census(misc):
+    """The census over the run: CENSUS records (one a minute, and the
+    final one at shutdown; census.py, since 2026-12-09), about 12 of
+    them, each as the overlay draws it (occupancy down, top 6)."""
+    import census
+    recs = list(Records.records(misc_lines(misc, "CENSUS"), "CENSUS"))
+    if not recs:
+        return []
+    c = census.Census()
+    types = []
+    for e in Records.records(misc_lines(misc, "ELEMENT"), "ELEMENT"):
+        try:
+            types.append((int(e.get("type")), e.get("sym", ""),
+                          e.get("name", "")))
+        except (KeyError, ValueError):
+            continue
+    c.set_types(types)
+    r = section("census (CENSUS records: % of sites, count, element)")
+    n = len(recs)
+    pick = recs if n <= 12 else [recs[i * (n - 1) // 11] for i in range(12)]
+    for rec in pick:
+        try:
+            counts = census.parse_types(rec.get("types", ""))
+        except ValueError:
+            counts = {}
+        sites = sum(counts.values())
+        if not sites:
+            r.append(rec.text)
+            continue
+        occ = sites - counts.get(0, 0)
+        tag = " FINAL" if rec.get("tag", "") == "final" else ""
+        r.append(f"{rec.get('t', '?')}{tag}: occupied "
+                 f"{100.0 * occ / sites:.1f}%;  "
+                 + ";  ".join(c.lines(counts, limit=6)))
+    last = recs[-1]
+    if last.has("scanmax"):
+        r.append(f"host scan (QuietBox census, once a second): last "
+                 f"{last.get('scan')}, worst {last.get('scanmax')}")
+    return r
+
+
 def cache_and_stack(s):
     """EWP chunk cache marks (ByteCache.h), hex, every 100,000 events
     per EWP: since 2026-11-28 `.bc:MISSES:SCANS:REFRESHES:BYTES.` (no
@@ -1030,6 +1071,7 @@ def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
                  aer(misc), cards(misc), misc_counts(misc), notches(misc),
                  hub_marks(tiles), host_aiclk(rundir),
                  physics_timing(tiles, misc), host_colors(misc),
+                 host_census(misc),
                  cache_and_stack(tiles),
                  bench_timing(tiles),
                  console(out, misc), tail(out)):

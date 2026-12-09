@@ -488,6 +488,9 @@ def main():
                 "a ColorUtils with a value")
         refused("", "method names starting ColorUtils_ are xulam's",
                 "a ColorUtils_ method", extra="Void ColorUtils_x() { }")
+        rc, text = compile1("element A [symbol=___] { Void behave() { } }\n")
+        check(rc == 1 and "symbol ___ is Empty's" in text,
+              f"symbol ___ refused: {text}")
         rc, text = compile1("quark ColorUtils { Unsigned(3) a; }\n"
                             "element A { Void behave() { } }\n")
         check(rc == 1 and "ColorUtils is built in" in text,

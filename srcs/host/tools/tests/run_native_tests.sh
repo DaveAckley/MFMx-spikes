@@ -154,6 +154,7 @@ run records_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$ROOT/scripts/reco
 run zoom_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/zoom_test.py" > "$1/zoom_test" && chmod +x "$1/zoom_test"' x "$OUT"
 run notch_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/notch_test.py" > "$1/notch_test" && chmod +x "$1/notch_test"' x "$OUT"
 # atom symbols and element metadata: xulam, bcpasm, bcpfile, the mock
+run census_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/census_test.py" > "$1/census_test" && chmod +x "$1/census_test"' x "$OUT"
 run symbols_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/symbols_test.py" > "$1/symbols_test" && chmod +x "$1/symbols_test"' x "$OUT"
 # the xulam driver as a command: sources, @FILE, outputs, depfile, errors
 run xulam_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/xulam_test.py" > "$1/xulam_test" && chmod +x "$1/xulam_test"' x "$OUT"

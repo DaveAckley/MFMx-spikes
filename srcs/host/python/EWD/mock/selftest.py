@@ -1585,6 +1585,7 @@ def scenario_records():
     their source line, and runsum reads them: BOLT (fire, done, lamers),
     CYCLE (begin, done, frozen), NUKE shoot, SEED, CLOCK, LIVEAER, in
     misc/*.mfmk files."""
+    import json
     import re
     import tarfile
     sys.path.insert(0, EWD)
@@ -1600,10 +1601,15 @@ def scenario_records():
             f'    {i}: "/srcs/host/python/EWD/{n}",\n'
             for n, i in ids.items())
             + "}\nIDS = {p: i for i, p in PATHS.items()}\n")
+    # the census (2026-12-09): fixed counts over the 1918 x 1080 sites
+    cen = {"0": 1500000, "7": 500000, "8": 71440}
     rc, out = run("boot\nclock busy\nstart\n" + CYC + "seed 2 7\nnuke 100 50 20\n"
                   "mock lamers 0 5 6 cmd RUN_EVENTS\n"
-                  "bolt timeout RUN_EVENTS 0.5\ncycle start\nwait 2.5\nquit\n",
-                  env_extra={"MFMX_FILEIDS": fids, "MFMX_MOCK_COLORS": "1"})
+                  "bolt timeout RUN_EVENTS 0.5\ncycle start\nwait 2.5\n"
+                  "census\ncensus so ty d\ncensus max 2\ncensus off\n"
+                  "census max 99\ncensus sort size\nquit\n",
+                  env_extra={"MFMX_FILEIDS": fids, "MFMX_MOCK_COLORS": "1",
+                             "MFMX_MOCK_CENSUS": json.dumps(cen)})
     m = re.search(r"run summary: (\S+/runsum\.txt)", out)
     check("records: run ends with a summary", m is not None, out[-800:])
     if not m:
@@ -1678,6 +1684,30 @@ def scenario_records():
           and "1000 calls, 95.0% cache hits, faults 0" in text
           and "runs 50 (cold 38, collision 10, raced 2), 1.500us per run"
           in text, text[text.find("== host getColor"):][:400])
+    check("records: the census command (report, sort, max, off, refusals)",
+          "2071440 sites, 571440 occupied (27.59%)" in out
+          and "BFB1 (type 7)" in out and "Empty (type 0)" in out
+          and "sorted by type down, at most 12 lines" in out
+          and "sorted by type down, at most 2 lines" in out
+          and "census off, sorted by type down" in out
+          and "census max: 1 .. 44 lines" in out
+          and "census sort" in out and "size" in out, out[-2500:])
+    ce = recs("CENSUS", "CENSUS")
+    fin = [c for c in ce if c.get("tag", "") == "final"]
+    check("records: CENSUS final at shutdown, every type's count",
+          len(fin) == 1 and fin[0].num("sites") == 2071440
+          and fin[0].num("occupied") == 571440
+          and fin[0].get("types") == "0:1500000,7:500000,8:71440"
+          and fin[0].get("scanmax", "").endswith("ms"),
+          "\n".join(c.text for c in ce))
+    check("records: the shutdown says the census (as sorted: type down)",
+          "census:  3%  71K BF4  24% 500K BF1  72% 1.5M ___, logged" in out,
+          out[-1500:])
+    check("records: runsum shows the census section",
+          "== census (CENSUS records" in text
+          and "FINAL: occupied 27.6%;  72% 1.5M ___;  24% 500K BF1;   3%  "
+          "71K BF4" in text and "host scan (QuietBox census, once a "
+          "second): last" in text, text[text.find("== census"):][:600])
     la = recs("LIVEAER", "LIVEAER")
     check("records: LIVEAER final",
           any(a.get("tag", "") == "final" and a.has("hubs") for a in la),
@@ -1686,7 +1716,7 @@ def scenario_records():
     # never machine.py, where Machine.rec lives
     want = {"BOLT": {2}, "CYCLE": {3}, "NUKE": {3}, "SEED": {4},
             "CLOCK": {5}, "LIVEAER": {6, 7}, "TROUBLE": {1, 2, 3},
-            "COLORS": {6}}
+            "COLORS": {6}, "CENSUS": {6, 7}}
     got = {kind: {r.fid for r in recs(kind, kind)} for kind in want}
     check("records: each names its producer's file, not Machine.rec",
           all(got[k] and got[k] <= want[k] for k in want), str(got))

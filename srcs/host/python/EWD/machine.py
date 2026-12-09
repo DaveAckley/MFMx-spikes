@@ -95,6 +95,8 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         self.edges = EdgeOverlay()      # `grid edges on`: hub boundaries
         from notchwatch import NotchWatch
         self.notch = NotchWatch()       # `notch on`: corner notch detector
+        from census import Census
+        self.census = Census()          # `census`: the live census (census.py)
         self.notch_hold_fn = None       # callback: pause the cycle (mfmxctl)
         self.frames_real = self.frames_idle = 0
         self.t0_ns = time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
@@ -124,7 +126,7 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
     # Every other key stays .txt.  (docs/MARKS.md sec 4)
     MARK_KEYS = frozenset(("SENSORS", "CLOCK", "BOLT", "CYCLE", "NUKE",
                            "SEED", "LIVEAER", "FEEDSTAT", "NOTCH",
-                           "TROUBLE", "ELEMENT", "COLORS"))
+                           "TROUBLE", "ELEMENT", "COLORS", "CENSUS"))
 
     # what= of a TROUBLE record (`open` is the run's first, not trouble)
     TROUBLE_WHATS = frozenset(("open", "timeout", "frozen", "desync",

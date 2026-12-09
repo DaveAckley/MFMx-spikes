@@ -587,4 +587,18 @@ namespace MFM {
       {"faults", hc.faults()},
     };
   }
+
+  std::map<u32,u64> QuietBox::census() {
+    u64 counts[P4Atom::INACCESSIBLE_TYPE + 1u] = { };
+    for (u32 x = 0; x < DG::ACTIVE_GRID_WIDTH; ++x) {
+      for (u32 y = 0; y < DG::ACTIVE_GRID_HEIGHT; ++y) {
+        ++counts[mFullSimGrid[x][y].getType()];   // 9 bits: 0..511
+      }
+    }
+    std::map<u32,u64> ret;
+    for (u32 t = 0; t <= P4Atom::INACCESSIBLE_TYPE; ++t) {
+      if (counts[t]) ret[t] = counts[t];
+    }
+    return ret;
+  }
 }

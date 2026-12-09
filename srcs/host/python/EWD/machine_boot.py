@@ -226,6 +226,8 @@ class BootMixin:
         except (OSError, ValueError) as e:
             self.say(f"physics: no ELEMENT records ({e})")
             return
+        self.census.set_types((t["type"], t["symbol"], t["name"])
+                              for t in p["types"])
         for t in p["types"]:
             self.rec("ELEMENT", "ELEMENT", ("type", t["type"]),
                      ("sym", t["symbol"] or None), ("name", t["name"] or None),
@@ -626,6 +628,17 @@ class BootMixin:
 
         if self.qb is not None and hasattr(self.qb, "colorStats"):
             step("getColor", self.colors_record)
+
+        if self.qb is not None and hasattr(self.qb, "census"):
+            def census_final():         # the grid as the run left it
+                c = self.census
+                if not self.census_scan(force=True, log=False):
+                    return "no census"
+                self.rec("CENSUS", "CENSUS",
+                         ("t", f"{self._run_secs():.0f}s"), ("tag", "final"),
+                         *c.record_fields())
+                return "  ".join(c.lines(limit=4)) + ", logged"
+            step("census", census_final)
 
         if self.configured and self.inited:
             if any(p >= self.M.Step.HAS_T6_EVENT_WINDOWS for _c, p in self.steps()):

@@ -195,6 +195,13 @@ records and still reads the old `KEY:text` lines of runs made before
               shutdown: HostColors' getColor counters, QuietBox
               colorStats; none if no atom had a getColor; runsum's
               'host getColor', since 2026-12-08)
+    CENSUS    t [tag=final] sites occupied types [scan(ms) scanmax(ms)]
+              (census.py: the sites of each type over the host's grid
+              copy, QuietBox census; types is TYPE:COUNT,... with Empty
+              as 0; scan the last scan's cost, scanmax the worst; one a
+              minute and
+              a final one at shutdown; runsum's 'census', since
+              2026-12-09)
     TROUBLE   t what [fields] note   (Machine.trouble; runsum's trouble
               list, since 2026-12-07).  what= and its fields:
               open (the run's first record: this run writes TROUBLE,

@@ -23,11 +23,12 @@ class NullFeed:
         self.frames = 0
         self.shape = None
 
-    def sendGraphicsFrame(self, frame, simnanos, info, extra=""):
+    def sendGraphicsFrame(self, frame, simnanos, info, extra="", census=()):
         self.frames += 1
         self.shape = getattr(frame, "shape", None)
         self.last_info = info
         self.last_extra = extra
+        self.last_census = list(census)
 
     def idle_image(self):
         class _Idle:

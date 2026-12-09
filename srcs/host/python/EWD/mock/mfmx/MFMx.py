@@ -731,6 +731,15 @@ class _QBCore:
                       collisions=10, raced=2)
         return st
 
+    def census(self):
+        """{type: sites} over the 1918 x 1080 sites (QuietBox::census).
+        The mock grid holds no atoms: all Empty, unless MFMX_MOCK_CENSUS
+        (JSON {type: count}, selftest) gives the counts."""
+        spec = os.environ.get("MFMX_MOCK_CENSUS")
+        if spec:
+            return {int(t): int(n) for t, n in json.loads(spec).items()}
+        return {0: 1918 * 1080}
+
     def init(self):
         if self._inited:
             raise RuntimeError("QB::IHHThread already running")

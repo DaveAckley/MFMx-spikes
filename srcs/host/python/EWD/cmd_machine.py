@@ -260,6 +260,42 @@ def c_colors(ctx, a):
     return qb.describeColors() + note
 
 
+def c_census(ctx, a):
+    """census: the whole census now, exact (census.py); census on|off:
+    draw it above the logo block or not (it is counted, and CENSUS
+    records written, either way); census sort occupancy|name|type
+    [down|up]; census max N: at most N lines, the last one the rest."""
+    import census
+    m = ctx.m
+    c = m.census
+    if a:
+        sub = kw(a[0], ("on", "off", "sort", "max"), "census option")
+        try:
+            if sub in ("on", "off"):
+                if len(a) > 1:
+                    return "usage: census on|off"
+                c.on = sub == "on"
+            elif sub == "sort":
+                if len(a) < 2:
+                    return "usage: census sort occupancy|name|type [down|up]"
+                key = kw(a[1], census.SORTS, "census sort")
+                order = (kw(a[2], census.ORDERS, "census sort order")
+                         if len(a) > 2 else None)
+                c.set_sort(key, order)
+            else:
+                if len(a) != 2:
+                    return f"usage: census max N (1 .. {census.MAX_LINES})"
+                c.set_max(a[1])
+        except ValueError as e:
+            return str(e)
+        return c.settings()
+    try:
+        m.census_scan(force=True, log=False)
+    except Exception as e:
+        return f"census: {type(e).__name__}: {e}"
+    return c.report()
+
+
 def c_scan(ctx, a):
     m = ctx.m
     return f"slowscan -> {m.slowscan(int(a[0]) if a else 1)}"
@@ -478,6 +514,13 @@ def register(ctx):
                "colors [N]: show the phys's colors (getColor, appendix "
                "color=) and getColor's selector; N sets the selector "
                "(ulam's getColor(N)) and repaints the picture")
+    sh.command("census", partial(c_census, ctx),
+               "census: every element's share of the grid's sites now "
+               "(Empty too); census on|off: draw it above the logo block; "
+               "census sort occupancy|name|type [down|up] (default "
+               "occupancy down); census max N: at most N lines, the last "
+               "one the rest.  Counted once a second, a CENSUS record "
+               "once a minute")
     sh.command("scan", partial(c_scan, ctx), "scan [N]: run slowscans now")
     sh.command("dumpl1", partial(c_dumpl1, ctx),
                "dumpl1 TAG[,TAG..] | TAGLO-TAGHI: whole L1 (1.5MB) of each Tensix tile to dumps/N/TAG.l1")
@@ -504,6 +547,7 @@ MAXARGS = {
     "clock": 1, "events": 1, "elide": 1, "policy": 1, "quit": 1, "scan": 1,
     "tlbi": 1, "colors": 1,
     "grid": 2,                          # grid edges on|off
+    "census": 3,                        # census sort KEY ORDER
     "seed": 4,                          # seed hub TAG COUNT TYPE
     "dumpl1": None,                     # any number of tags
 }

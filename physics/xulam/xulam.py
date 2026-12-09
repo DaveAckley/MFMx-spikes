@@ -125,6 +125,7 @@ class CompileError(Exception):
 # element metadata, [key=value, ...]: key -> the token kind of its value
 META_KINDS = {"symbol": "name", "color": "num", "doc": "str"}
 SYMBOL_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,2}$")   # BytePhys.h SYMBOLS
+EMPTY_SYMBOL = "___"            # Empty's, in the host's census (census.py)
 
 # compound assignments: x op= v is x = x op v (*= /= %= since 2026-12-08)
 COMPOUND = ("+=", "-=", "*=", "/=", "%=")
@@ -489,6 +490,9 @@ class Parser:
             if key == "symbol" and not SYMBOL_RE.match(vtok.text):
                 self.err("a symbol is 1-3 chars: a letter or _, then "
                          "letters, digits or _", vtok)
+            if key == "symbol" and vtok.text == EMPTY_SYMBOL:
+                self.err(f"symbol {EMPTY_SYMBOL} is Empty's (the host's "
+                         "census shows it so)", vtok)
             meta[key] = vtok.text
             if not self.maybe(","):
                 break

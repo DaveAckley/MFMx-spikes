@@ -47,6 +47,43 @@ class FrameMixin:
             self.say(f"live AER disabled: {e}")
             return ""
 
+    def census_scan(self, force=False, log=True):
+        """Count the grid's sites by type (QuietBox.census) once a
+        census.EVERY_SECS, or now if force; a CENSUS record once a
+        census.LOG_SECS (if log).  -> the counts, or None (no QuietBox).
+        Raises nothing the frame would lose: the caller catches."""
+        import census
+        c = self.census
+        qb = self.qb
+        if qb is None or not hasattr(qb, "census"):
+            return None
+        now = time.monotonic()
+        if force or c.when is None or now - c.when >= census.EVERY_SECS:
+            t0 = time.perf_counter()
+            raw = qb.census()
+            c.scan_ms = (time.perf_counter() - t0) * 1000.0
+            c.scan_max_ms = max(c.scan_max_ms, c.scan_ms)
+            c.counts = {int(t): int(n) for t, n in dict(raw).items()}
+            c.when = now
+            if log and c.counts and (c.logged is None
+                                     or now - c.logged >= census.LOG_SECS):
+                c.logged = now
+                self.rec("CENSUS", "CENSUS",
+                         ("t", f"{self._run_secs():.0f}s"),
+                         *c.record_fields())
+        return c.counts
+
+    def _census_lines(self):
+        """The census's lines for the overlay ([] when `census off` or
+        before boot).  Never raises: a failure turns the census off."""
+        try:
+            self.census_scan()
+            return self.census.lines() if self.census.on else []
+        except Exception as e:
+            self.census.on = False
+            self.say(f"census disabled: {type(e).__name__}: {e}")
+            return []
+
     def frame(self):
         if self.feed is None:
             return "no feed"
@@ -82,7 +119,8 @@ class FrameMixin:
         self.feed.scyFn = getattr(self, "scy_fn", None)
         self.feed.sendGraphicsFrame(arr, ns,
                                     f"mfmxctl/{self.mfmxVersion}",
-                                    self._live_line())
+                                    self._live_line(),
+                                    self._census_lines())
         self.frames_real += 1
         if self.zoom.mode != "off":
             self.zoom.note_cost("frame", tf)

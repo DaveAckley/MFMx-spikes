@@ -170,7 +170,7 @@ Reference docs:
   records (marks with a key=value body, for host output that programs
   read; Records.py, Machine.rec; since 2026-12-06 every misc/ log a
   program reads: SENSORS CLOCK BOLT CYCLE NUKE SEED LIVEAER FEEDSTAT
-  NOTCH TROUBLE ELEMENT COLORS, keys in MARKS.md sec 5; new trouble goes through
+  NOTCH TROUBLE ELEMENT COLORS CENSUS, keys in MARKS.md sec 5; new trouble goes through
   Machine.trouble, which runsum lists).  Every run
   keeps the build's file ids in build/FileIDs.py (sent in the tgz).
 - CLAUDE_ARCHIVE.md  the old long CLAUDE.md sections 3 and 4.
@@ -185,7 +185,8 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   all.mfmk); it lands in /data/claude/CLAUDES_PLACE/.
   runsum.txt sections: bolts, torn bolts (T6 BOLTR_TORN marks), feed,
   AER, cards (clock, temp, power, VCORE every 5 min), nukes/seeds, hub marks (.cp .ct .ck, with the hubs' AI clock), physics
-  timing, host getColor (COLORS record), code cache and stack,
+  timing, host getColor (COLORS record), census (CENSUS records),
+  code cache and stack,
   microbenchmark, corner notches, lamers
   (on a bolt timeout), trouble records and console crash lines,
   runsum's own start time and
