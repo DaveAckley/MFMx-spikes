@@ -456,6 +456,12 @@ def scenario_ethseams_four():
               for a, b, xs in ((0, 1, (6, 7, 10, 11)), (2, 3, (6, 7, 10, 11)),
                                (0, 2, (3, 4, 12, 13)), (1, 3, (3, 4, 12, 13))) for x in xs), out[-1200:])
     check("four: stop tears down", "eth-seams down" in out and "bh3 eth13: no link" in out, out[-600:])
+    # four chips' results go one per line under the step's name, bh0 not
+    # run onto it (Liv 2026-12-09)
+    check("four: shutdown steps list each chip on its own line",
+          "close chips:\n  bh0 -> HAS_CHIP_NUM\n  bh1 -> HAS_CHIP_NUM\n"
+          "  bh2 -> HAS_CHIP_NUM\n  bh3 -> HAS_CHIP_NUM" in out,
+          out[-900:])
 
 
 def scenario_ethseams_counters():

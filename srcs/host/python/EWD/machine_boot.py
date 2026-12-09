@@ -611,7 +611,15 @@ class BootMixin:
         def step(name, fn):
             try:
                 r = fn()
-                out.append(f"{name}: {r if r else 'ok'}")
+                text = str(r) if r else "ok"
+                if "\n" in text:
+                    # one line per chip under the step's name, not the
+                    # first chip run onto it (Liv 2026-12-09)
+                    lines = [ln for ln in text.split("\n") if ln.strip()]
+                    out.append(f"{name}:\n" + "\n".join(
+                        f"  {ln.strip()}" for ln in lines))
+                else:
+                    out.append(f"{name}: {text}")
             except Exception as e:
                 out.append(f"{name}: FAILED {type(e).__name__}: {e}")
 
