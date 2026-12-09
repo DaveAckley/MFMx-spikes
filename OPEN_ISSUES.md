@@ -350,6 +350,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   RUN 20261209-075318 (2000 seeds, to 25.3%): 8.8..13.6 Mbit/s by
   sixths, worst second 23.1 Mbit/s (576 KB a frame); the send queue
   never left 0 KB.  The upload still keeps up.
+  RUN 20261209-103505: the first send backlog seen, 308 KB (~0.3 s of
+  stream) in window #5, during the seeding burst when the stream ran
+  11.2 Mbit/s; 0 again from the second sixth on.  A real but small
+  sign of the upload's edge.
 
 - CENSUS BUILT 2026-12-09 (Liv's MFMs-style spec): QuietBox census
   scans the host's grid copy once a second (a 1918 x 1080 scan took
@@ -418,6 +422,15 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   after N scans').  census_test covers the thread, selftest the order.
   The next QB run with the census on should make ~141 real frames a
   window, as the control did; not yet run.
+  RUN 20261209-103505 (76e94a6, census on, scan thread; the same 2000
+  seeds, to 23.1%): real 137.2 / 138.5 / 141.2 / 138.2 / 140.2 a window
+  by sixths (mean ~139; census on the frame thread ~133.5, census off
+  ~140.8), dup ~9..13, owed mean 0.53..0.85 (max 1.2, the lowest of
+  the three runs), maxgap mean ~0.5 s.  So the thread took back ~5.5
+  of the ~7 frames; the last ~2 are within run-to-run noise or the
+  scan still competing for the host (56 ms of a core, worst 135 ms).
+  Good enough for now.  Owed stays ~0.6 in all three seeded runs, so
+  it belongs to the busy seeded grid, not the census.
   HUB LINE BUILT 2026-12-09 (Liv: drop the overlay's '140/', put the
   hubs at the bottom of the stack, just above LIVE, not necessarily in
   the census's layout): 'hubs 37/140' = occupied / the layout's hubs
