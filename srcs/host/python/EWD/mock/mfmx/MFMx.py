@@ -720,6 +720,17 @@ class _QBCore:
         return (f"colors: selector {self._selector}; no phys loaded (the "
                 "renderer's own colors)")
 
+    def colorStats(self):
+        """No getColor runs in the mock: all zeros, unless
+        MFMX_MOCK_COLORS=1 (selftest) asks for fixed figures."""
+        st = {"selector": self._selector, "calls": 0, "hits": 0,
+              "runs": 0, "run_ns": 0, "collisions": 0, "raced": 0,
+              "faults": 0}
+        if os.environ.get("MFMX_MOCK_COLORS") == "1":
+            st.update(calls=1000, hits=950, runs=50, run_ns=75000,
+                      collisions=10, raced=2)
+        return st
+
     def init(self):
         if self._inited:
             raise RuntimeError("QB::IHHThread already running")

@@ -192,7 +192,9 @@ HostColors.h 'THE CACHE'), so an atom runs once for the whole grid.
 `colors` shows the calls, the hit rate, the runs (misses) split into
 cold (the grid's first sight of an atom), collision (its set was full
 of current atoms: one evicted) and raced (a writer was in the entry),
-and the interpreter's ns per run.
+and the interpreter's ns per run.  The shutdown writes the same
+figures as a COLORS record (docs/MARKS.md sec 5), which runsum shows
+as 'host getColor'.
 
 `verifyBCP(bytes, size)` checks the header (BCP_BAD_SIZE, _MAGIC,
 _VERSION, _CHECKSUM, _TABLE, _LAYOUT, _TYPES, _SYMBOL) and then the code exactly
@@ -706,6 +708,12 @@ attack the second.
 
 
 ## 12. Change log
+
+- **runsum shows the host's getColor (2026-12-08, Liv):** the
+  shutdown writes a COLORS record from QuietBox colorStats (calls,
+  hits, runs: cold, collision, raced; faults, us per run, s in runs);
+  runsum's 'host getColor' section.  Selftest: the mock's fixed
+  figures (MFMX_MOCK_COLORS=1) through the record and runsum.
 
 - **ONE shared getColor table (2026-12-08, Liv: chess-engine style,
   if the fragile part is isolated and tested):** on a seeded all-hubs

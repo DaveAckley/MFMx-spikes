@@ -11,6 +11,8 @@
 #include "BGRImage.h"
 #include "NgbCacheMgr.h"
 #include <atomic>
+#include <map>
+#include <string>
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -257,6 +259,9 @@ namespace MFM {
     u32 setColorSelector(u32 sel) ;
     u32 getColorSelector() ;
     std::string describeColors() ;
+    /* getColor's counters as numbers (HostColors::Stats, the faults, the
+       selector), for the COLORS record mfmxctl writes at shutdown. */
+    std::map<std::string,u64> colorStats() ;
 
     // HOST-SIDE FULL GRID
     P4Atom mFullSimGrid[DG::DEMO_GLOBAL_GRID_WIDTH][DG::DEMO_GLOBAL_GRID_HEIGHT];
@@ -286,6 +291,7 @@ namespace MFM {
              py::call_guard<py::gil_scoped_release>());
       qb.def("getColorSelector",&QuietBox::getColorSelector);
       qb.def("describeColors",&QuietBox::describeColors);
+      qb.def("colorStats",&QuietBox::colorStats);
       qb.def("init",&QuietBox::init);
       qb.def("shutdown",&QuietBox::shutdown,py::call_guard<py::gil_scoped_release>());
       qb.def("suspendIHH",&QuietBox::suspendInterHubHacks);

@@ -190,6 +190,11 @@ records and still reads the old `KEY:text` lines of runs made before
     ELEMENT   type [sym] [name] [start=yes] phys   (machine_boot, at
               `start`: one per type of the phys the EWPs run; runsum
               names `.pt` types from them, since 2026-12-07)
+    COLORS    t selector calls hits runs cold collision raced faults
+              [perrun(us)] inruns(s)   (Machine.colors_record at
+              shutdown: HostColors' getColor counters, QuietBox
+              colorStats; none if no atom had a getColor; runsum's
+              'host getColor', since 2026-12-08)
     TROUBLE   t what [fields] note   (Machine.trouble; runsum's trouble
               list, since 2026-12-07).  what= and its fields:
               open (the run's first record: this run writes TROUBLE,

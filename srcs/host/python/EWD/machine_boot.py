@@ -5,6 +5,7 @@ import os
 import subprocess
 import time
 
+import Records
 from machine_util import CACHE_POLICIES, DEFAULT_E1IMAGE, parse_ethseams
 
 COMPILED_IN_PHYS = "bfb"       # the phys built into the EWP (BytePrograms.h)
@@ -576,6 +577,31 @@ class BootMixin:
         return "\n".join(out)
 
     # ---- shutdown --------------------------------------------------------------------
+    def colors_record(self):
+        """getColor's counters (HostColors, as `colors` shows them) as a
+        COLORS record, for runsum (Liv 2026-12-08).  Nothing if no atom
+        had a getColor."""
+        st = self.qb.colorStats()
+        calls = st.get("calls", 0)
+        if not calls:
+            return "no getColor calls"
+        runs = st.get("runs", 0)
+        coll = st.get("collisions", 0)
+        raced = st.get("raced", 0)
+        cold = max(runs - coll - raced, 0)
+        ns = st.get("run_ns", 0)
+        per = Records.num(ns / runs / 1000.0, "us", 3) if runs else None
+        self.rec("COLORS", "COLORS",
+                 ("t", f"{self._run_secs():.0f}s"),
+                 ("selector", st.get("selector", 0)),
+                 ("calls", calls), ("hits", st.get("hits", 0)),
+                 ("runs", runs), ("cold", cold), ("collision", coll),
+                 ("raced", raced), ("faults", st.get("faults", 0)),
+                 ("perrun", per), ("inruns", Records.num(ns / 1e9, "s", 2)))
+        return (f"{calls} calls, {100.0 * st.get('hits', 0) / calls:.1f}% "
+                f"hits, {runs} runs (cold {cold}, collision {coll}, raced "
+                f"{raced}), logged")
+
     def shutdown(self, close=False):
         """Best-effort orderly teardown; every step is attempted."""
         out = []
@@ -597,6 +623,9 @@ class BootMixin:
                          *self.liveaer.fields(self.aer_label()))
                 return text
             step("live AER final", final)
+
+        if self.qb is not None and hasattr(self.qb, "colorStats"):
+            step("getColor", self.colors_record)
 
         if self.configured and self.inited:
             if any(p >= self.M.Step.HAS_T6_EVENT_WINDOWS for _c, p in self.steps()):

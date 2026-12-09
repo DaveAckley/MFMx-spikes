@@ -741,6 +741,29 @@ def physics_timing(s, misc):
     return r
 
 
+def host_colors(misc):
+    """The host's getColor at the end of the run: the COLORS record the
+    shutdown writes (Machine.colors_record, since 2026-12-08)."""
+    recs = list(Records.records(misc_lines(misc, "COLORS"), "COLORS"))
+    if not recs:
+        return []
+    c = recs[-1]
+    r = section("host getColor (COLORS record at shutdown)")
+    try:
+        calls = int(c.get("calls"))
+        hits = int(c.get("hits"))
+    except (KeyError, ValueError):
+        return r + [c.text]
+    pct = 100.0 * hits / calls if calls else 0.0
+    r.append(f"selector {c.get('selector', '?')}: {calls} calls, "
+             f"{pct:.1f}% cache hits, faults {c.get('faults', '?')}")
+    r.append(f"runs {c.get('runs', '?')} (cold {c.get('cold', '?')}, "
+             f"collision {c.get('collision', '?')}, raced "
+             f"{c.get('raced', '?')}), {c.get('perrun', '?')} per run, "
+             f"{c.get('inruns', '?')} in runs")
+    return r
+
+
 def cache_and_stack(s):
     """EWP chunk cache marks (ByteCache.h), hex, every 100,000 events
     per EWP: since 2026-11-28 `.bc:MISSES:SCANS:REFRESHES:BYTES.` (no
@@ -1006,7 +1029,8 @@ def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
                  lamer_failures(rundir, misc), feed(misc),
                  aer(misc), cards(misc), misc_counts(misc), notches(misc),
                  hub_marks(tiles), host_aiclk(rundir),
-                 physics_timing(tiles, misc), cache_and_stack(tiles),
+                 physics_timing(tiles, misc), host_colors(misc),
+                 cache_and_stack(tiles),
                  bench_timing(tiles),
                  console(out, misc), tail(out)):
         lines.extend(part)

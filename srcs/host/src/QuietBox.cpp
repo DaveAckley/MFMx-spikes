@@ -574,4 +574,19 @@ namespace MFM {
   std::string QuietBox::describeColors() {
     return HostColors::get().describe();
   }
+
+  std::map<std::string,u64> QuietBox::colorStats() {
+    const HostColors & hc = HostColors::get();
+    const HostColors::Stats s = hc.stats();
+    return {
+      {"selector", hc.getSelector()},
+      {"calls", s.mCalls},
+      {"hits", s.mHits},
+      {"runs", s.mRuns},
+      {"run_ns", s.mRunNs},
+      {"collisions", s.mCollisions},
+      {"raced", s.mRaced},
+      {"faults", hc.faults()},
+    };
+  }
 }

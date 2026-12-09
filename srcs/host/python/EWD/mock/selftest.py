@@ -1603,7 +1603,7 @@ def scenario_records():
     rc, out = run("boot\nclock busy\nstart\n" + CYC + "seed 2 7\nnuke 100 50 20\n"
                   "mock lamers 0 5 6 cmd RUN_EVENTS\n"
                   "bolt timeout RUN_EVENTS 0.5\ncycle start\nwait 2.5\nquit\n",
-                  env_extra={"MFMX_FILEIDS": fids})
+                  env_extra={"MFMX_FILEIDS": fids, "MFMX_MOCK_COLORS": "1"})
     m = re.search(r"run summary: (\S+/runsum\.txt)", out)
     check("records: run ends with a summary", m is not None, out[-800:])
     if not m:
@@ -1666,6 +1666,18 @@ def scenario_records():
                      and c.num("mhz", "MHz") > 0 for c in ck
                      if c.get("action") == "busy"),
           "\n".join(c.text for c in ck))
+    co = recs("COLORS", "COLORS")
+    check("records: COLORS at shutdown (the mock's fixed getColor figures)",
+          len(co) == 1 and co[0].num("calls") == 1000
+          and co[0].num("cold") == 38 and co[0].num("collision") == 10
+          and co[0].num("raced") == 2 and co[0].get("perrun") == "1.500us"
+          and co[0].num("t", "s") >= 0,
+          "\n".join(c.text for c in co))
+    check("records: runsum shows the host getColor section",
+          "== host getColor (COLORS record at shutdown)" in text
+          and "1000 calls, 95.0% cache hits, faults 0" in text
+          and "runs 50 (cold 38, collision 10, raced 2), 1.500us per run"
+          in text, text[text.find("== host getColor"):][:400])
     la = recs("LIVEAER", "LIVEAER")
     check("records: LIVEAER final",
           any(a.get("tag", "") == "final" and a.has("hubs") for a in la),
@@ -1673,7 +1685,8 @@ def scenario_records():
     # each names the file that decided to log (Machine.rec passes up=1),
     # never machine.py, where Machine.rec lives
     want = {"BOLT": {2}, "CYCLE": {3}, "NUKE": {3}, "SEED": {4},
-            "CLOCK": {5}, "LIVEAER": {6, 7}, "TROUBLE": {1, 2, 3}}
+            "CLOCK": {5}, "LIVEAER": {6, 7}, "TROUBLE": {1, 2, 3},
+            "COLORS": {6}}
     got = {kind: {r.fid for r in recs(kind, kind)} for kind in want}
     check("records: each names its producer's file, not Machine.rec",
           all(got[k] and got[k] <= want[k] for k in want), str(got))
