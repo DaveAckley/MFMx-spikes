@@ -61,6 +61,14 @@ Other terms:
 - PERMANENT EDGE: a hub side with no neighbor hub at all (array edge);
   its ring is INACCESSIBLE.
 
+FIGURE: docs/figures/bh_t6_roles.svg, one chip in NoC0 with every T6's
+role (HUB/EWP) and TLBI, the 2x2 cells, and the seam ETH tiles; made by
+scripts/figures/bh_t6_roles.py from HubGeometry.py, the UxC.h mapping,
+the C2X2_EWP_HUB cell and EthSeam.h's link lists (2026-12-09).  Note
+the cells over CT6 columns 6-7: NoC0 x = 7 and 10, split by the
+ARC/SEC/CPU column (x = 8) and DRAM (x = 9), so those HUBs (x = 10)
+reach one EWP column across them.
+
 Coordinate systems (most are U8C/U16C = unsigned 8/16-bit (x,y)):
 
 | name          | range         | what                                       |
