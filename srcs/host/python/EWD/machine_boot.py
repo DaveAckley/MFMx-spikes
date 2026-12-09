@@ -617,7 +617,8 @@ class BootMixin:
 
         if self.liveaer is not None:         # the last live AER, for the record
             def final():
-                text = self.liveaer.text(self.aer_label())
+                text = self.liveaer.status_text(self.aer_label(),
+                                                self.total_hubs())
                 if not text:
                     return "no hub had reported"
                 self.rec("LIVEAER", "LIVEAER",

@@ -90,7 +90,8 @@ check('hub restart: still ~2000', abs(aer.avg_maer(60) - 2000) < 100,
 state['hubs'] = []
 t[0] += 200
 check('silent hubs dropped', aer.hubs() == 0 and aer.text() == '', aer.text())
-check('no hub reporting: no hub line', aer.hub_line(140) == '',
+check('no hub reporting: no hub line, no status text',
+      aer.hub_line(140) == '' and aer.status_text('AER', 140) == '',
       aer.hub_line(140))
 
 # torn marks among many hubs: one low, one absurdly high; figure stays put
@@ -184,6 +185,9 @@ check('occupied: the overlay text leaves the bracket out',
       txt == 'sAER_HD: 1.50, 1.50, 1.50', txt)
 check('hub line: occupied over the layout, the quiet ones said',
       aer.hub_line(140) == 'hubs 30/140, 100 quiet', aer.hub_line(140))
+txt = aer.status_text('sAER_HD', 40)
+check('status: the hub line, then the AER line without its bracket',
+      txt == 'hubs 30/40  sAER_HD: 1.50, 1.50, 1.50', txt)
 check('hub line: every hub reporting, nothing quiet',
       aer.hub_line(40) == 'hubs 30/40', aer.hub_line(40))
 check('hub line: no layout total, the reporting hubs stand in',

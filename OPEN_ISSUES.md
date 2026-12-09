@@ -389,7 +389,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (its chips x 35), ', 2 quiet' added when hubs stop reporting; drawn
   even with `census off`, and with `census max 44` the census's top
   line gives way to it.  The overlay's AER line is 'sAER_HD: ...'
-  (10 cells shorter at [140/140]); status, the console and LIVEAER keep [140/37].
+  (10 cells shorter at [140/140]).  Status, the console's 'live AER
+  final' and /state then switched to match (Liv, same day): 'hubs
+  37/140  sAER_HD: ...'; runsum's AER section still prints the LIVEAER
+  records as [reporting/occupied] (the records carry no layout total).
   Seen on the dev box (render_overlay.py); not yet on the QB.
 
 - XULAM: ARRAYS, ARGB, getColor BUILT 2026-12-08 (BYTEPHYS.md sec 3

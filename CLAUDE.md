@@ -245,8 +245,11 @@ Builds and tests:
   lines, a column under the census), `overlay dim N`, default 50
   (2026-12-09).  The column's bottom line, just above LIVE, is the hub
   line 'hubs 37/140[, N quiet]' (LiveAER.hub_line: occupied / the
-  layout's hubs); the overlay's AER line drops the [140/37] bracket,
-  which status, the console and LIVEAER records keep.
+  layout's hubs); the overlay's AER line drops the [140/37] bracket.
+  Status, the console's 'live AER final' and /state match it
+  (LiveAER.status_text: 'hubs 37/140  sAER_HD: ...'); only the LIVEAER
+  records (hubs=, occupied=) and runsum's AER section, which prints
+  them, still say [reporting/occupied].
 - HUB GEOMETRY has ONE source, DemoGlobal.h (Python mirror
   HubGeometry.py); never write 137/108/... as literals;
   scripts/hubgeom/hubgeom_check.sh (build_all.sh runs it).  Guarded

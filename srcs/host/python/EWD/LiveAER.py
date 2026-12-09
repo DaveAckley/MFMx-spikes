@@ -258,6 +258,14 @@ class LiveAER:
         return "%s%s: %s" % (head if counts else "", label,
                              self._figs(occ is not None))
 
+    def status_text(self, label, total):
+        """Status, the console and /state (Liv 2026-12-09: match the
+        overlay): 'hubs 37/140  sAER_HD: 1.52, 1.50, 1.49', the hub line
+        and the AER line without its bracket; '' until any hub has
+        reported."""
+        hubs = self.hub_line(total)
+        return f"{hubs}  {self.text(label, counts=False)}" if hubs else ""
+
     def hub_line(self, total):
         """The overlay's hub line, just above LIVE (Liv 2026-12-09):
         'hubs 37/140' = occupied hubs / the layout's hubs, then ', 2 quiet'
