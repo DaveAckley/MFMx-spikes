@@ -363,6 +363,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   host's own feed did not notice (owed did not track them).  Not yet a
   reason to cap the bitrate; watch whether the bursts grow as the
   stream does.
+  RUN 20261209-150216 (bfb BFB1, ~68% occupied, 1 h): a bigger stream,
+  21 Mbit/s mean (26.5 in the first sixth, worst second 30.7), yet a
+  smaller backlog: largest 1180 KB (~0.4 s), window means 0..42 KB.  So
+  the bursts follow the network's moods more than the bitrate.
 
 - CENSUS BUILT 2026-12-09 (Liv's MFMs-style spec): QuietBox census
   scans the host's grid copy once a second (a 1918 x 1080 scan took
@@ -485,6 +489,15 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   mFullSimGrid), getColor faults are counted but not a TROUBLE record.
   Casts: Liv 2026-12-07 'keep it loose for now' (a Bool counts as 0 or
   1 outside == != and ++ +=; an Unsigned goes into an array).
+  RUN 20261209-150216 (1dac5ac, the built-in bfb, `decay BFB1`, 2000
+  seeds, 1 h, ~68% occupied): 'getColor: no getColor calls' and so no
+  COLORS record, as designed: the built-in bfb (LOADED 0) has no
+  getColor, so the host paints BF1 from the element's fixed color and
+  the cache sits idle.  It says nothing about the cache; a busy grid of
+  a getColor element (Grass, 20261209-114634: 2.58G calls, 100% hits,
+  runs 8192 = cold only, collision 0, raced 0) is what tests it.  The
+  feed was fine with a 21 Mbit/s stream: real ~140 a window, owed mean
+  0.5..0.8.
 
 - ATOM SYMBOLS, NEXT USES (built 2026-12-06, BYTEPHYS.md sec 3 and
   13; first QB run with a v2 .bcp still to come): `seed ... DR` by
