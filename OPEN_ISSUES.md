@@ -315,9 +315,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   040641 strain (uncached getColor, ~60x the runs).  `colors`: 672M calls,
   95.8% hits, 28.3M runs = 43.7 s, of them cold 1.08M (~140 x 8192:
   only mAge varies) and collision 27.2M.  So ONE shared lock-free
-  table now (SharedColorTable.h, BYTEPHYS.md sec 12): AWAITING ITS
-  FIRST QB RUN; expect cold ~8K (each age once), collision ~0, a few
-  raced, and a feed no worse than 20261208-161922's.  Known gaps: no *= /=
+  table now (SharedColorTable.h, BYTEPHYS.md sec 12).  PROVEN on its
+  first QB run 20261208-171730 (8e5773d, same 1000-seed Grass,
+  0.57 h): 1.376G calls, runs 8192 = cold 8192 (each mAge exactly
+  once), collision 0, raced 0 (only 8192 writes, so races were
+  unlikely), hit rate 99.9994%, 0.03 s in runs (was 43.7 s); feed
+  owed max 1.3, maxwrite 0.33 s, events/300 s ~935M as before.
+  Host getColor cost is DONE.  Known gaps: no *= /=
   %=, no ColorUtils,
   the repaint paints from the host's last-known atoms (QuietBox
   mFullSimGrid), getColor faults are counted but not a TROUBLE record.
