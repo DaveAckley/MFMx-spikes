@@ -310,8 +310,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   'census'.  Census.py has the logic (census_test), selftest covers
   the command, records and runsum.  The grid copy was first fixed: it
   was missing the E 26 columns and S 28 rows (docs/GEOMETRY.md sec 3).
-  NOT YET SEEN: the overlay (no OpenCV on the dev box) and the scan's
-  real cost on the QB host; neither run on the QB.
+  The overlay SEEN 2026-12-09 on the dev box (scripts/overlay/
+  render_overlay.py, the real renderOverlay into a PNG): 6 lines and
+  the full 44 both fit above LIVE.  Not yet run on the QB (the CENSUS
+  records carry the scan's real cost: scan, scanmax).
 
 - XULAM: ARRAYS, ARGB, getColor BUILT 2026-12-08 (BYTEPHYS.md sec 3
   'Colors', 13, 12; restructure steps 1-3 done 2026-12-07).  Awaiting
