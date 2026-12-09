@@ -492,8 +492,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   RUN 20261209-150216 (1dac5ac, the built-in bfb, `decay BFB1`, 2000
   seeds, 1 h, ~68% occupied): 'getColor: no getColor calls' and so no
   COLORS record, as designed: the built-in bfb (LOADED 0) has no
-  getColor, so the host paints BF1 from the element's fixed color and
-  the cache sits idle.  It says nothing about the cache; a busy grid of
+  getColor, so the host paints BF1 with its own built-in color code
+  (ZHostDecompressor.cpp renderPhysicsHACK, types 4/5/7/8: a color from
+  the atom's hidden counter, mStg[1]; very colorful on screen, Liv), and
+  the cache sits idle.  Liv means to rewrite that as a getColor method
+  of BFB1; that run will be the cache's test with many colors per
+  element (Grass's varies only with mAge).  It says nothing about the
+  cache; a busy grid of
   a getColor element (Grass, 20261209-114634: 2.58G calls, 100% hits,
   runs 8192 = cold only, collision 0, raced 0) is what tests it.  The
   feed was fine with a 21 Mbit/s stream: real ~140 a window, owed mean
