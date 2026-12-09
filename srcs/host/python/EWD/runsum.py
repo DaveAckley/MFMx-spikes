@@ -192,6 +192,8 @@ def feed(misc):
     r = section("feed (per 30 s window)")
     tot, real, dup, drop, owed, gap, wr = [], [], [], [], [], [], []
     kbps, kbpsmax = [], []          # the encoded stream (since 2026-12-09)
+    sendq, sendqmax = [], []        # the RTMP leg's backlog (same day)
+    nosock = 0                      # kbps windows without an RTMP socket
     resync = 0
     bad = []
     lines = misc_lines(misc, "FEEDSTAT")
@@ -208,6 +210,12 @@ def feed(misc):
         if w.has("kbps"):
             kbps.append(w.num("kbps"))
             kbpsmax.append(w.num("kbpsmax"))
+        if w.has("sendq"):
+            sendq.append((len(tot), w.num("sendq", "B"),
+                          w.num("sendqmax", "B"),
+                          w.num("kbps") if w.has("kbps") else None))
+        elif w.has("kbps"):
+            nosock += 1
         if gap[-1] > 1.0:
             bad.append(len(tot))
     # COMPAT(keytext): runs before the FEEDSTAT records (2026-12-06):
@@ -249,6 +257,18 @@ def feed(misc):
                  f"{min(kbps):.0f}..{max(kbps):.0f}; worst second "
                  f"{kbpsmax[worst]:.0f} kbit/s (window #{worst + 1}; "
                  f"{kbpsmax[worst] / 8 / 5:.0f} KB a frame at 5 fps)")
+    if sendq:
+        means = [s[1] for s in sendq]
+        num, _, big, rate = max(sendq, key=lambda s: s[2])
+        secs = (f", ~{big * 8 / 1000 / rate:.1f} s of stream at that "
+                f"window's rate" if rate else "")
+        r.append(f"RTMP send queue (ffmpeg's socket): mean "
+                 f"{sum(means) / len(means) / 1000:.0f} KB, windows "
+                 f"{min(means) / 1000:.0f}..{max(means) / 1000:.0f} KB; "
+                 f"largest {big / 1000:.0f} KB (window #{num}{secs})")
+    if nosock:
+        r.append(f"windows with no RTMP socket (the leg down or "
+                 f"reconnecting): {nosock}")
     if len(tot) >= 6:
         r.append("by sixths of the run (max per sixth):")
         if owed:
@@ -256,6 +276,10 @@ def feed(misc):
         r.append(f"  maxwrite {sixths(wr, '{:.2f}')} s")
         if len(kbps) >= 6:
             r.append(f"  kbit/s   {sixths(kbps, '{:.0f}')} (window means)")
+        if len(sendq) >= 6:
+            r.append(f"  sendq    "
+                     f"{sixths([s[1] / 1000 for s in sendq], '{:.0f}')} KB "
+                     f"(window means)")
     return r
 
 

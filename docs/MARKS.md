@@ -183,12 +183,17 @@ records and still reads the old `KEY:text` lines of runs made before
               start   (figures as on the live line; `--` = no data
               yet; one avg_<tau>s per LiveAER.TAUS entry)
     FEEDSTAT  window real dup maxgap(s) maxwrite(s) drop resync owed
-              [kbps kbpsmax]   (owed in frames; kbps the encoded
-              stream's mean over the window and kbpsmax its worst
-              second, kbit/s, from the local .flv recording's growth
-              sampled about once a second: ffmpeg's -progress cannot
-              size a tee output; since 2026-12-09.  runsum's feed
-              section adds them and a by-sixths trend)
+              [kbps kbpsmax] [sendq(B) sendqmax(B)]   (owed in
+              frames; kbps the encoded stream's mean over the window
+              and kbpsmax its worst second, kbit/s, from the local .flv
+              recording's growth sampled about once a second: ffmpeg's
+              -progress cannot size a tee output; since 2026-12-09.
+              sendq the mean and sendqmax the largest send queue of
+              ffmpeg's established TCP sockets (the RTMP leg), bytes
+              sent but not yet acknowledged, sampled with the size
+              (tcpq.py); absent when no socket was seen: the backlog
+              the tee's fifo hides from the pipe writes; same day.
+              runsum's feed section adds them and a by-sixths trend)
     NOTCHPOINTS corner edge center   (points per kind, at `notch on`)
     NOTCH     t [scy] kind x y quad side before fill outside px py
               [owner]   (fractions 0..1)

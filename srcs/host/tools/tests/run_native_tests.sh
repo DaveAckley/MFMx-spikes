@@ -37,8 +37,8 @@ if [ "${ASAN:-0}" = 1 ]; then
   CXXFLAGS="-std=c++17 -g -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -fsanitize=address,undefined"
 fi
 CFLAGS="-O2 -Wall -pthread"
-# --python PATH: the Python for host_build, feed_bitrate_test and
-# overlay_dim_test (pybind11, OpenCV, Pillow), as MFMX_PYTHON does; a
+# --python PATH: the Python for host_build, feed_bitrate_test,
+# feed_sendq_test and overlay_dim_test (pybind11, OpenCV, Pillow), as MFMX_PYTHON does; a
 # plain argument, so the whole command can be allowed as it is
 if [ "${1:-}" = "--python" ]; then
   [ $# -ge 2 ] || { echo "usage: $0 [--python PATH] [NAME]" >&2; exit 2; }
@@ -180,6 +180,10 @@ run cross_build sh -c 'printf "#!/bin/sh\nexec \"%s/cross_build_test.sh\" \"%s/c
 # only local files: flat frames, then noise (SKIP without OpenCV or
 # ffmpeg in $MFMX_PYTHON / python3)
 run feed_bitrate_test sh -c 'printf "#!/bin/sh\nexec \"\${MFMX_PYTHON:-python3}\" -I \"%s\"\n" "$(pwd)/feed_bitrate_test.py" > "$1/feed_bitrate_test" && chmod +x "$1/feed_bitrate_test"' x "$OUT"
+# the RTMP leg's backlog (FEEDSTAT sendq): tcpq on a loopback socket
+# that is never read, the feed's record and runsum (no ffmpeg; SKIP
+# without /proc or OpenCV in $MFMX_PYTHON / python3)
+run feed_sendq_test sh -c 'printf "#!/bin/sh\nexec \"\${MFMX_PYTHON:-python3}\" -I \"%s\"\n" "$(pwd)/feed_sendq_test.py" > "$1/feed_sendq_test" && chmod +x "$1/feed_sendq_test"' x "$OUT"
 # the logo block's dimmed backing, an L, with the real renderOverlay
 # (SKIP without OpenCV in $MFMX_PYTHON / python3)
 run overlay_dim_test sh -c 'printf "#!/bin/sh\nexec \"\${MFMX_PYTHON:-python3}\" -I \"%s\"\n" "$(pwd)/overlay_dim_test.py" > "$1/overlay_dim_test" && chmod +x "$1/overlay_dim_test"' x "$OUT"

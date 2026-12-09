@@ -10,6 +10,7 @@ import datetime
 import subprocess
 import numpy as np
 import cv2
+import tcpq
 
 import socket
 import errno
@@ -253,6 +254,11 @@ class RTMPFeed:
         self.statBits = 0              #< bits the window's samples saw
         self.statBitSecs = 0.0         #< over this many seconds
         self.statMaxKbps = 0.0         #< the worst 1-second rate in it
+        # the RTMP leg's backlog (2026-12-09): ffmpeg's TCP send queue,
+        # sampled with the size (tcpq.py says why it is worth seeing)
+        self.statSendq = 0             #< bytes summed over the samples
+        self.statSendqN = 0            #< samples that found a socket
+        self.statMaxSendq = 0          #< the largest one
         self.statNextReport = time.monotonic() + 30.0
         self.subproc_started = 0
         self.restartSubProc();
@@ -335,6 +341,19 @@ class RTMPFeed:
 
     SIZE_SAMPLE_SECS = 1.0  #< how often writeFrame samples the .flv size
 
+    def sampleSendq(self):
+        """With sampleSize: the send queue of ffmpeg's established TCP
+        sockets (the RTMP leg; the local .flv is a file).  No socket (the
+        leg failed, onfail=ignore, or is reconnecting) is no sample, so a
+        window with none writes no sendq."""
+        proc = getattr(self, "subproc", None)
+        got = tcpq.tcp_sendq(proc.pid) if proc is not None else None
+        if not got or got[0] == 0:
+            return
+        self.statSendq += got[1]
+        self.statSendqN += 1
+        self.statMaxSendq = max(self.statMaxSendq, got[1])
+
     def drainStderr(self, proc, num):
         """Copy ffmpeg's stderr (password masked) into the FFMPEG log."""
         buf = b""
@@ -392,16 +411,21 @@ class RTMPFeed:
             if (self.sizePrev is None
                     or t1 - self.sizePrev[1] >= self.SIZE_SAMPLE_SECS):
                 self.sampleSize(t1)
+                self.sampleSendq()
             if t1 >= self.statNextReport:
                 self.statNextReport = t1 + 30.0
                 # one FEEDSTAT record per window (docs/MARKS.md; runsum's
                 # feed section); owed is in frames; kbps the encoded
                 # stream's average, kbpsmax its worst second (none until
-                # the local recording has grown)
-                kbps = kbpsmax = None
+                # the local recording has grown); sendq the RTMP socket's
+                # mean send queue, sendqmax its largest (none without one)
+                kbps = kbpsmax = sendq = sendqmax = None
                 if self.statBitSecs > 0:
                     kbps = f"{self.statBits / self.statBitSecs / 1000.0:.0f}"
                     kbpsmax = f"{self.statMaxKbps:.0f}"
+                if self.statSendqN > 0:
+                    sendq = f"{self.statSendq // self.statSendqN}B"
+                    sendqmax = f"{self.statMaxSendq}B"
                 self.ewd.rec(
                     "FEEDSTAT", "FEEDSTAT", ("window", "30s"),
                     ("real", self.statFrames), ("dup", self.statDups),
@@ -409,7 +433,11 @@ class RTMPFeed:
                     ("maxwrite", f"{self.statMaxWrite:.2f}s"),
                     ("drop", self.statDrops), ("resync", self.statResyncs),
                     ("owed", f"{self.statMaxOwed:.1f}"),
-                    ("kbps", kbps), ("kbpsmax", kbpsmax))
+                    ("kbps", kbps), ("kbpsmax", kbpsmax),
+                    ("sendq", sendq), ("sendqmax", sendqmax))
+                self.statSendq = 0
+                self.statSendqN = 0
+                self.statMaxSendq = 0
                 self.statBits = 0
                 self.statBitSecs = 0.0
                 self.statMaxKbps = 0.0

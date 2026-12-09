@@ -134,6 +134,8 @@ check(fl and no and min(no[1:] or no) > 10 * max(fl[1:] or fl),
       "noise windows' kbps far above the flat ones'")
 check(all(float(r["kbpsmax"]) >= float(r["kbps"]) for r in recs
           if "kbps" in r), "the worst second is at least the mean")
+check(not any("sendq" in r for r in recs),
+      "both outputs are files: no RTMP socket, so no sendq")
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"feed_bitrate_test: {checks - bad}/{checks} checks passed "
       f"(flat ~{max(fl or [0]):.0f}, noise ~{min(no or [0]):.0f} kbit/s)")

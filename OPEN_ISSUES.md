@@ -330,6 +330,17 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   difference as delay.  The next run's kbps says how big the stream
   got; the RTMP socket's send queue (ss -tn / /proc/net/tcp tx_queue)
   would show the backlog itself, a possible FEEDSTAT field.
+  STEP 2 BUILT 2026-12-09 (Liv: 'yes, add it'): FEEDSTAT sendq /
+  sendqmax, the send queue of ffmpeg's established TCP sockets (the
+  RTMP leg) in bytes, read from /proc about once a second (tcpq.py);
+  runsum's feed section gives the mean, the largest in seconds of
+  stream at that window's kbps, windows with no RTMP socket, and a
+  sendq by-sixths line.  Tested on a loopback socket that is never
+  read (feed_sendq_test).  Reading it: a queue that climbs with the
+  run while kbps rises means the upload is too slow for the stream
+  (cap it); one that stays small while the viewer still lags puts the
+  delay in the far end or the player.  The fifo's own queue inside
+  ffmpeg stays invisible, but it fills only once the socket's is full.
 
 - CENSUS BUILT 2026-12-09 (Liv's MFMs-style spec): QuietBox census
   scans the host's grid copy once a second (a 1918 x 1080 scan took
