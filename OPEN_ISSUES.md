@@ -354,6 +354,15 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   stream) in window #5, during the seeding burst when the stream ran
   11.2 Mbit/s; 0 again from the second sixth on.  A real but small
   sign of the upload's edge.
+  RUN 20261209-114634 (the same seeds, 1 h, to 34.1%): the stream grew
+  10.5 -> 14.0 Mbit/s by sixths (worst second 27.3 Mbit/s), and the
+  send queue showed SHORT BURSTS: six windows of 0.4..2.8 MB (largest
+  2818 KB, window #106, ~1.7 s of stream), each back to 0 by the next
+  window; 0 in most windows.  So the upload stalls for a second or two
+  now and then and catches up; far from the tee's ~12 s fifo, and the
+  host's own feed did not notice (owed did not track them).  Not yet a
+  reason to cap the bitrate; watch whether the bursts grow as the
+  stream does.
 
 - CENSUS BUILT 2026-12-09 (Liv's MFMs-style spec): QuietBox census
   scans the host's grid copy once a second (a 1918 x 1080 scan took
@@ -431,6 +440,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   scan still competing for the host (56 ms of a core, worst 135 ms).
   Good enough for now.  Owed stays ~0.6 in all three seeded runs, so
   it belongs to the busy seeded grid, not the census.
+  RUN 20261209-114634 (76e94a6, census on, the same 2000 seeds, 1 h,
+  to 34.1%): real 139.6 / 141.2 / 141.2 / 141.7 / 140.9 a window by
+  sixths (the sixth sixth holds the shutdown's idle windows), the
+  census-off control's level; dup ~9..11, owed mean 0.52..0.82 (max
+  3.2), maxgap mean ~0.48 s, 0 bolts over 0.3 s in 1084.  The scan:
+  last 29.6 ms, worst 140 ms, 3427 scans.  The census on its thread
+  now costs the feed nothing measurable.
   HUB LINE BUILT 2026-12-09 (Liv: drop the overlay's '140/', put the
   hubs at the bottom of the stack, just above LIVE, not necessarily in
   the census's layout): 'hubs 37/140' = occupied / the layout's hubs
