@@ -68,6 +68,7 @@ def settings_lines(ctx):
     out.append(f"notch hold {'on' if m.notch.hold else 'off'}")
     cen = m.census
     out.append(f"census {'on' if cen.on else 'off'}")
+    out.append(f"census {'show' if cen.shown else 'hide'}")
     out.append(f"census sort {cen.sort} {cen.order}")
     out.append(f"census max {cen.max}")
     out.append(f"overlay dim {m.overlay_dim}")

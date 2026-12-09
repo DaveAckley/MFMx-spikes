@@ -94,11 +94,15 @@ class FrameMixin:
         return c.counts
 
     def _census_lines(self):
-        """The census's lines for the overlay ([] when `census off` or
-        before boot).  Never raises: a failure turns the census off."""
+        """The census's lines for the overlay ([] when `census hide`, or
+        before boot).  `census off` stops the scan itself, and so the
+        CENSUS records; `census hide` only the drawing (Liv 2026-12-09).
+        Never raises: a failure turns the census off."""
+        if not self.census.on:
+            return []
         try:
             self.census_scan()
-            return self.census.lines() if self.census.on else []
+            return self.census.lines() if self.census.shown else []
         except Exception as e:
             self.census.on = False
             self.say(f"census disabled: {type(e).__name__}: {e}")

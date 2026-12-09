@@ -1620,6 +1620,7 @@ def scenario_records():
                   "mock lamers 0 5 6 cmd RUN_EVENTS\n"
                   "bolt timeout RUN_EVENTS 0.5\ncycle start\nwait 2.5\n"
                   "census\ncensus so ty d\ncensus max 2\ncensus off\n"
+                  "census on\ncensus h\ncensus s\ncensus sh x\n"
                   "census max 99\ncensus sort size\n"
                   "overlay\noverlay d 70\noverlay dim 101\noverlay dim x\n"
                   "settings\nquit\n",
@@ -1704,9 +1705,16 @@ def scenario_records():
           and "BFB1 (type 7)" in out and "Empty (type 0)" in out
           and "sorted by type down, at most 12 lines" in out
           and "sorted by type down, at most 2 lines" in out
-          and "census off, sorted by type down" in out
+          and "census off (no scan, no records), shown, sorted by type "
+          "down" in out
+          and "census on, hidden, sorted by type down" in out
           and "census max: 1 .. 44 lines" in out
           and "census sort" in out and "size" in out, out[-2500:])
+    check("records: census show|hide (h = hide; s is show or sort; "
+          "show takes nothing)",
+          "usage: census show" in out
+          and "ambiguous census option 's': show, sort" in out
+          and "\ncensus on\ncensus hide\n" in out, out[-3000:])
     check("records: overlay dim (default 50, set, refusals, settings)",
           "overlay dim 50\n" in out
           and "overlay dim 70 (the picture behind the logo block's text "

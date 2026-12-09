@@ -262,19 +262,24 @@ def c_colors(ctx, a):
 
 def c_census(ctx, a):
     """census: the whole census now, exact (census.py); census on|off:
-    draw it above the logo block or not (it is counted, and CENSUS
-    records written, either way); census sort occupancy|name|type
+    scan once a second and write CENSUS records, or not at all (Liv
+    2026-12-09); census show|hide: draw it above the logo block or not,
+    scanned and logged either way; census sort occupancy|name|type
     [down|up]; census max N: at most N lines, the last one the rest."""
     import census
     m = ctx.m
     c = m.census
     if a:
-        sub = kw(a[0], ("on", "off", "sort", "max"), "census option")
+        sub = kw(a[0], ("on", "off", "show", "hide", "sort", "max"),
+                 "census option")
         try:
-            if sub in ("on", "off"):
+            if sub in ("on", "off", "show", "hide"):
                 if len(a) > 1:
-                    return "usage: census on|off"
-                c.on = sub == "on"
+                    return f"usage: census {sub}"
+                if sub in ("on", "off"):
+                    c.on = sub == "on"
+                else:
+                    c.shown = sub == "show"
             elif sub == "sort":
                 if len(a) < 2:
                     return "usage: census sort occupancy|name|type [down|up]"
@@ -536,11 +541,12 @@ def register(ctx):
                "(ulam's getColor(N)) and repaints the picture")
     sh.command("census", partial(c_census, ctx),
                "census: every element's share of the grid's sites now "
-               "(Empty too); census on|off: draw it above the logo block; "
-               "census sort occupancy|name|type [down|up] (default "
-               "occupancy down); census max N: at most N lines, the last "
-               "one the rest.  Counted once a second, a CENSUS record "
-               "once a minute")
+               "(Empty too); census on|off: count once a second and log "
+               "a CENSUS record once a minute, or neither; census "
+               "show|hide: draw it above the logo block or not (counted "
+               "and logged either way); census sort occupancy|name|type "
+               "[down|up] (default occupancy down); census max N: at most "
+               "N lines, the last one the rest")
     sh.command("overlay", partial(c_overlay, ctx),
                "overlay dim [N]: darken the picture N% behind the logo "
                "block's text (an L: a bar under the bottom lines, a "

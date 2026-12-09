@@ -62,7 +62,11 @@ class Census:
     the lines they make."""
 
     def __init__(self):
-        self.on = True                  # drawn on the picture
+        # Liv 2026-12-09: on/off is the scan itself (and its CENSUS
+        # records); show/hide only whether it is drawn, so a clean screen
+        # can still log
+        self.on = True                  # scanned once a second, logged
+        self.shown = True               # drawn on the picture (when on)
         self.sort = "occupancy"
         self.order = "down"
         self.max = DEFAULT_MAX
@@ -108,7 +112,8 @@ class Census:
         self.max = n
 
     def settings(self):
-        return (f"census {'on' if self.on else 'off'}, sorted by "
+        return (f"census {'on' if self.on else 'off (no scan, no records)'}"
+                f", {'shown' if self.shown else 'hidden'}, sorted by "
                 f"{self.sort} {self.order}, at most {self.max} lines "
                 f"(of {MAX_LINES}), every {EVERY_SECS:g} s")
 

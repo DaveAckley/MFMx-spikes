@@ -355,7 +355,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   scans the host's grid copy once a second (a 1918 x 1080 scan took
   2.3 ms on the dev box), drawn stacked above the logo block in its
   pink, '999 CCCC EEE' per element, Empty as ___ (xulam reserves the
-  symbol); `census` command: on|off, sort occupancy|name|type
+  symbol); `census` command: on|off (the scan and its records; until
+  2026-12-09 off only hid it), show|hide (only the drawing, for a clean
+  screen that still logs; Liv), sort occupancy|name|type
   [down|up] (default occupancy down), max N (1..44, the last line the
   rest '+N'); CENSUS records (a minute, and final) and runsum's
   'census'.  Census.py has the logic (census_test), selftest covers
