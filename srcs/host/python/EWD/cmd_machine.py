@@ -296,6 +296,26 @@ def c_census(ctx, a):
     return c.report()
 
 
+def c_overlay(ctx, a):
+    """overlay dim [N]: how much the picture is darkened behind the logo
+    block's text, an L sized to the lines drawn (RTMPFeed13 dimBehind):
+    N percent, 0 = not at all, 100 = black."""
+    m = ctx.m
+    if not a:
+        return f"overlay dim {m.overlay_dim}"
+    kw(a[0], ("dim",), "overlay option")
+    if len(a) > 1:
+        try:
+            n = int(a[1])
+        except ValueError:
+            return f"overlay dim: {a[1]!r} is not a number (0 .. 100)"
+        if not 0 <= n <= 100:
+            return "overlay dim: 0 .. 100 (percent; 0 = no backing)"
+        m.overlay_dim = n
+    return (f"overlay dim {m.overlay_dim} (the picture behind the logo "
+            f"block's text at {100 - m.overlay_dim}% brightness)")
+
+
 def c_scan(ctx, a):
     m = ctx.m
     return f"slowscan -> {m.slowscan(int(a[0]) if a else 1)}"
@@ -521,6 +541,10 @@ def register(ctx):
                "occupancy down); census max N: at most N lines, the last "
                "one the rest.  Counted once a second, a CENSUS record "
                "once a minute")
+    sh.command("overlay", partial(c_overlay, ctx),
+               "overlay dim [N]: darken the picture N% behind the logo "
+               "block's text (an L: a bar under the bottom lines, a "
+               "column under the census), 0 = none; default 50")
     sh.command("scan", partial(c_scan, ctx), "scan [N]: run slowscans now")
     sh.command("dumpl1", partial(c_dumpl1, ctx),
                "dumpl1 TAG[,TAG..] | TAGLO-TAGHI: whole L1 (1.5MB) of each Tensix tile to dumps/N/TAG.l1")
@@ -548,6 +572,7 @@ MAXARGS = {
     "tlbi": 1, "colors": 1,
     "grid": 2,                          # grid edges on|off
     "census": 3,                        # census sort KEY ORDER
+    "overlay": 2,                       # overlay dim N
     "seed": 4,                          # seed hub TAG COUNT TYPE
     "dumpl1": None,                     # any number of tags
 }

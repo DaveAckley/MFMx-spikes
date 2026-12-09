@@ -231,6 +231,7 @@ class RTMPFeed:
         self.lastInfo = ""             #< its info line
         self.lastExtra = ""            #< its live-AER line (own line, may be empty)
         self.scyFn = None              #< callable -> supercycle number (or None) for the LIVE line
+        self.dimPct = self.DIM_DEFAULT #< the logo block's backing (dimBehind); 0 = none
         self.lastRealMono = 0.0        #< monotonic time it arrived
         self.overlayLock = threading.Lock()
         self.lastWriteT = 0.0          #< monotonic time of last write
@@ -502,6 +503,38 @@ class RTMPFeed:
                 self.ewd.logkt("FEEDSTAT", f"pacer: {e}")
                 time.sleep(1.0)
 
+    DIM_DEFAULT = 50    #< % the logo block's backing darkens the picture
+    DIM_MARGIN = 6      #< px of backing around the text (glyph halos are 2)
+
+    def dimBehind(self, img, base, liveY, column):
+        """Darken the picture behind the logo block by dimPct %, in an L
+        (Liv 2026-12-09): a bar under the bottom lines (info, AER, LIVE,
+        logo, date and clock) as wide as the widest of them, and above it
+        a column as wide as the census lines, so nothing is darkened
+        beside the census.  Each line is (text, x, y, font); the fonts
+        are fixed-width, so a line is len(text) cells.  img is the frame
+        being sent (a copy of the host's picture: asNP), so this never
+        builds up from frame to frame.  ~0.3 ms."""
+        m = self.DIM_MARGIN
+        k = (100 - self.dimPct) / 100.0
+
+        def right(lines):
+            return max(x + len(t) * f.renderBox[1] for t, x, y, f in lines)
+
+        # the bar: the bottom lines and the logo, from its top line down
+        top = min(y for t, x, y, f in base)
+        bx1 = max(right(base), 4 + self.slw) + m
+        by0 = max(0, top - m)
+        rects = [(0, by0, bx1, self.height)]
+        if column:
+            cy0 = max(0, min(y for t, x, y, f in column) - m)
+            rects.append((0, cy0, right(column) + m, by0))
+        for x0, y0, x1, y1 in rects:
+            x1 = min(x1, img.shape[1])
+            if x1 > x0 and y1 > y0:
+                r = img[y0:y1, x0:x1]
+                cv2.convertScaleAbs(r, dst=r, alpha=k)
+
     def drawTextOnImage(self,img,atext,xy,cachedfont):
         bfbox = cachedfont.renderBox
         cols = 0
@@ -678,14 +711,15 @@ class RTMPFeed:
         
         richardBaseheight = 94
         dickWidth = 6
-        self.drawTextOnImage(bgrimage,info,
-                             (dickWidth,self.height-richardBaseheight),
-                             self.fontCache.getCachedFont(self.fontCodeLive))
+        live = self.fontCache.getCachedFont(self.fontCodeLive)
         lineh = self.fontCodeLiveSize+4  # was +2: bracket tops of [140] were clipped
+        # every line first, as (text, x, y, font), so the dimmed L behind
+        # them (dimBehind, 2026-12-09) is sized to what is drawn; then
+        # they are drawn in the old order
+        lines = [(info, dickWidth, self.height-richardBaseheight, live)]
         liveY = self.height-richardBaseheight-lineh
         if extra:
-            self.drawTextOnImage(bgrimage,extra,(dickWidth,liveY),
-                                 self.fontCache.getCachedFont(self.fontCodeLive))
+            lines.append((extra, dickWidth, liveY, live))
             liveY -= lineh
 
         if simmsec%13579 > 1234:
@@ -698,40 +732,42 @@ class RTMPFeed:
                         scy = f"  scy {n}"
                 except Exception:
                     pass            # the overlay must never cost the stream
-            self.drawTextOnImage(bgrimage,f"LIVE {el}{scy}",
-                                 (dickWidth,liveY),
-                                 self.fontCache.getCachedFont(self.fontCodeLive))
+            lines.append((f"LIVE {el}{scy}", dickWidth, liveY, live))
         elif self.magicNum < 4:
             mantras = ("living == trying",
                        "same picture",
                        "trying == living",
                        "means to try")
             man = mantras[self.magicNum]
-            self.drawTextOnImage(bgrimage,man,
-                                 (dickWidth,liveY),
-                                 self.fontCache.getCachedFont(self.fontCodeLive))
+            lines.append((man, dickWidth, liveY, live))
 
         # the census, bottom line just above LIVE; as many as fit (census
         # max caps it at census.MAX_LINES, which fits at 1080 high)
+        column = []
         if census:
             room = max(0, (liveY - 4) // lineh)
             shown = list(census)[:room]
             for i, line in enumerate(shown):
                 y = liveY - (len(shown) - i) * lineh
-                self.drawTextOnImage(bgrimage,line,(dickWidth,y),
-                                     self.fontCache.getCachedFont(self.fontCodeLive))
+                column.append((line, dickWidth, y, live))
 
+        xup = 5
+        clock = [(snowd, self.slw+8,
+                  int(self.height-1.5*self.fontCodeTimeSize-self.fontCodeDateSize-2*xup),
+                  self.fontCache.getCachedFont(self.fontCodeDate)),
+                 (snowt, self.slw+12,
+                  int(self.height-1.5*self.fontCodeTimeSize-xup),
+                  self.fontCache.getCachedFont(self.fontCodeTime))]
+
+        if self.dimPct > 0:
+            self.dimBehind(bgrimage, lines + clock, liveY, column)
+        for text, x, y, font in lines + column:
+            self.drawTextOnImage(bgrimage, text, (x, y), font)
 
         overlay_transparent(bgrimage, self.smlogo, 4, self.height-self.slh-8)
 
-        xup = 5
-        self.drawTextOnImage(bgrimage, snowd,
-                             (self.slw+8,int(self.height-1.5*self.fontCodeTimeSize-self.fontCodeDateSize-2*xup)),
-                             self.fontCache.getCachedFont(self.fontCodeDate))
-        self.drawTextOnImage(bgrimage, snowt,
-                             #(1920//2,1080//2),
-                             (self.slw+12,int(self.height-1.5*self.fontCodeTimeSize-xup)),
-                             self.fontCache.getCachedFont(self.fontCodeTime))
+        for text, x, y, font in clock:
+            self.drawTextOnImage(bgrimage, text, (x, y), font)
 
         if False:
             self.drawTextOnImage(bgrimage, " living==trying ",

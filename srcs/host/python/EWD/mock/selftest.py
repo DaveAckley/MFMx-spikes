@@ -1607,7 +1607,9 @@ def scenario_records():
                   "mock lamers 0 5 6 cmd RUN_EVENTS\n"
                   "bolt timeout RUN_EVENTS 0.5\ncycle start\nwait 2.5\n"
                   "census\ncensus so ty d\ncensus max 2\ncensus off\n"
-                  "census max 99\ncensus sort size\nquit\n",
+                  "census max 99\ncensus sort size\n"
+                  "overlay\noverlay d 70\noverlay dim 101\noverlay dim x\n"
+                  "settings\nquit\n",
                   env_extra={"MFMX_FILEIDS": fids, "MFMX_MOCK_COLORS": "1",
                              "MFMX_MOCK_CENSUS": json.dumps(cen)})
     m = re.search(r"run summary: (\S+/runsum\.txt)", out)
@@ -1692,6 +1694,14 @@ def scenario_records():
           and "census off, sorted by type down" in out
           and "census max: 1 .. 44 lines" in out
           and "census sort" in out and "size" in out, out[-2500:])
+    check("records: overlay dim (default 50, set, refusals, settings)",
+          "overlay dim 50\n" in out
+          and "overlay dim 70 (the picture behind the logo block's text "
+          "at 30% brightness)" in out
+          and "overlay dim: 0 .. 100" in out
+          and "overlay dim: 'x' is not a number" in out
+          and "\noverlay dim 70\n" in out and "\ncensus max 2\n" in out,
+          out[-3000:])
     ce = recs("CENSUS", "CENSUS")
     fin = [c for c in ce if c.get("tag", "") == "final"]
     check("records: CENSUS final at shutdown, every type's count",

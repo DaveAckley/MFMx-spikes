@@ -41,6 +41,9 @@ def main():
                     help="elements in the fake census (default 6)")
     ap.add_argument("--max", type=int, default=None,
                     help="census max (default: census.DEFAULT_MAX)")
+    ap.add_argument("--dim", type=int, default=None,
+                    help="overlay dim %% behind the logo block (default: "
+                         "the feed's, RTMPFeed.DIM_DEFAULT)")
     a = ap.parse_args()
 
     conf = os.path.join(tempfile.mkdtemp(prefix="render-overlay-"),
@@ -82,8 +85,15 @@ def main():
 
     feed = StillFeed(FakeEWD())
     feed.scyFn = lambda: 591
+    if a.dim is not None:
+        feed.dimPct = a.dim
     img = np.full((1080, 1920, 3), 20, np.uint8)
-    img[500:1080, 0:700] = (40, 160, 60)          # grass behind the text
+    # speckled 'grass' (greens and yellows by age) behind the text
+    rng = np.random.default_rng(7)
+    g = rng.integers(0, 4, (580, 1000))
+    shades = np.array([(30, 140, 40), (40, 200, 90), (60, 220, 200),
+                       (20, 90, 30)], np.uint8)          # BGR
+    img[500:1080, 0:1000] = shades[g]
 
     c = census.Census()
     c.set_types([(7, "Gr", "Grass"), (8, None, "Dirt"), (9, "DR", "DReg"),

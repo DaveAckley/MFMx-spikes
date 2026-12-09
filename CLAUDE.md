@@ -240,7 +240,9 @@ Builds and tests:
   filter; MFMX_PYTHON for host_build, which says SKIP without
   pybind11).  mock selftest: srcs/host/python/EWD/mock/selftest.py.
   The feed's overlay into a PNG: scripts/overlay/render_overlay.py
-  (needs OpenCV, Pillow).
+  (needs OpenCV, Pillow; --dim N).  The logo block's text sits on a
+  dimmed L (RTMPFeed13 dimBehind: a bar under the bottom lines, a
+  column under the census), `overlay dim N`, default 50 (2026-12-09).
 - HUB GEOMETRY has ONE source, DemoGlobal.h (Python mirror
   HubGeometry.py); never write 137/108/... as literals;
   scripts/hubgeom/hubgeom_check.sh (build_all.sh runs it).  Guarded

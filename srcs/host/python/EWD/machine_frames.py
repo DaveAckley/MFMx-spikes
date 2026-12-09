@@ -117,6 +117,7 @@ class FrameMixin:
                 self.zoom.set_mode("off")
                 self.say(f"zoom disabled: {type(e).__name__}: {e}")
         self.feed.scyFn = getattr(self, "scy_fn", None)
+        self.feed.dimPct = self.overlay_dim
         self.feed.sendGraphicsFrame(arr, ns,
                                     f"mfmxctl/{self.mfmxVersion}",
                                     self._live_line(),
@@ -176,6 +177,7 @@ class FrameMixin:
         feed's own overlays (UTC clock, LIVE timer) tick on it, so a stream that
         shows this means ffmpeg + server are fine and only the sim is missing."""
         ns = time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW) - self.t0_ns
+        self.feed.dimPct = self.overlay_dim
         self.feed.sendGraphicsFrame(self.feed.idle_image(), ns,
                                     f"mfmxctl/{self.mfmxVersion}  NO SIM FRAMES (not booted)")
         self.frames_idle += 1

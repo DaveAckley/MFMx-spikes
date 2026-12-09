@@ -170,6 +170,9 @@ run cross_build sh -c 'printf "#!/bin/sh\nexec \"%s/cross_build_test.sh\" \"%s/c
 # only local files: flat frames, then noise (SKIP without OpenCV or
 # ffmpeg in $MFMX_PYTHON / python3)
 run feed_bitrate_test sh -c 'printf "#!/bin/sh\nexec \"\${MFMX_PYTHON:-python3}\" -I \"%s\"\n" "$(pwd)/feed_bitrate_test.py" > "$1/feed_bitrate_test" && chmod +x "$1/feed_bitrate_test"' x "$OUT"
+# the logo block's dimmed backing, an L, with the real renderOverlay
+# (SKIP without OpenCV in $MFMX_PYTHON / python3)
+run overlay_dim_test sh -c 'printf "#!/bin/sh\nexec \"\${MFMX_PYTHON:-python3}\" -I \"%s\"\n" "$(pwd)/overlay_dim_test.py" > "$1/overlay_dim_test" && chmod +x "$1/overlay_dim_test"' x "$OUT"
 # atom symbols and element metadata: xulam, bcpasm, bcpfile, the mock
 run symbols_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/symbols_test.py" > "$1/symbols_test" && chmod +x "$1/symbols_test"' x "$OUT"
 # the xulam driver as a command: sources, @FILE, outputs, depfile, errors

@@ -70,6 +70,7 @@ def settings_lines(ctx):
     out.append(f"census {'on' if cen.on else 'off'}")
     out.append(f"census sort {cen.sort} {cen.order}")
     out.append(f"census max {cen.max}")
+    out.append(f"overlay dim {m.overlay_dim}")
     zr = getattr(m.M, "zhdRestartEnabled", None)
     if zr is not None:
         out.append(f"zhd restart {'on' if zr() else 'off'}")
