@@ -8,6 +8,18 @@ element BFB1 [symbol=BF1] {
   constant Unsigned cOLD = 21;          // old enough to drink
   Aging a;
 
+  ARGB getColor(Unsigned s) {
+    ColorUtils cu;
+    return cu.color(shade(a.age / 2), shade(a.age / 32), shade(a.age / 512));
+  }
+
+  Unsigned shade(Unsigned v) {            // renderPhysicsHACK's 50 + 3*(n-8)^2
+    Unsigned n = v % 16;
+    Unsigned d = 0;
+    if (n < 8) d = 8 - n; else d = n - 8;
+    return 50 + 3 * d * d;
+  }
+
   Void behave() {
     a.age++;
     if (a.fuse > 0) {
