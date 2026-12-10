@@ -524,9 +524,22 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   neighbors every event, so the grid holds a few nearby ages at a time
   and they climb only ~4000 in the hour (8.28G events / 2.07M sites).
   BF4 ran 851M events a 300 s window vs 717M in 20261209-205004 at the
-  same 9447 cycles/event (sAER_HD 1.32 vs 1.10): cause unknown, and the
-  nukes make it no fair comparison.  Bolts 0 timeouts, one consensus
+  same 9447 cycles/event (sAER_HD 1.32 vs 1.10): the age++ placement,
+  as 20261210-011751 showed (below), not the nukes.  Bolts 0 timeouts, one consensus
   over 0.3 s; feed real ~133 a window, owed max 3.0.
+  RUN 20261210-011751 (age++ back before the copies, Liv, not yet
+  pushed: 1fe0dfd dirty, .bv SUM d8a343d7; `decay BF4`, no nukes, 1
+  h): BF4 back to 717M events a window and sAER_HD 1.10 flat, as
+  20261209-205004, at 9442 cycles/event.  So the +19% of
+  20261209-235110 went with age++ AFTER the copies, not the nukes.
+  Untested guess: copies at the parent's old age often rewrite a
+  neighbor with the bytes it already holds, so fewer sites change
+  and less goes out in cache exchange and reports.  getColor 2.59G
+  calls, 180367 runs (cold 164615, collision 15752): low again, so the
+  few runs come from an all-BF4 grid either way (40 copies an event
+  keep the ages few), not from where age++ sits.  Census 'all 2.0M
+  BF4' (e28bb10's form).  0 bolt timeouts; feed real ~134 a window,
+  owed max 2.3, 27.6 Mbit/s.
   RUN 20261209-172149 (Liv's BFB1 getColor, `physics bfb`, .bv
   LOADED 1 SUM 786f76e7; 1 h, ~68% occupied): the cache's first real
   load.  1.89G calls, 99.7% hits; runs 6.19M = cold 262159 (the table's
