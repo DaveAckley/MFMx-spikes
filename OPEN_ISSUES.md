@@ -496,13 +496,25 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   getColor, so the host paints BF1 with its own built-in color code
   (ZHostDecompressor.cpp renderPhysicsHACK, types 4/5/7/8: a color from
   the atom's hidden counter, mStg[1]; very colorful on screen, Liv), and
-  the cache sits idle.  Liv means to rewrite that as a getColor method
+  the cache sits idle, so the run says nothing about it; a busy grid of
+  a getColor element (Grass, 20261209-114634: 2.58G calls, 100% hits,
+  runs 8192 = cold only, collision 0, raced 0) is what tests it.  The
+  feed was fine with a 21 Mbit/s stream: real ~140 a window, owed mean
+  0.5..0.8.  Liv means to rewrite that as a getColor method
   of BFB1; that run will be the cache's test with many colors per
   element (Grass's varies only with mAge).  DEFAULT PHYS 2026-12-09
   (Liv): bfbdreg renamed `default` and loaded unless a run chooses
   another, so a plain `decay BFB1` run now draws with that getColor
   (runsum's .bv should say LOADED 1); `physics none` keeps the old
-  compiled-in bfb and its built-in colors.  Not yet run on the QB.
+  compiled-in bfb and its built-in colors.  First on the QB in
+  20261209-205004 (b317bf2 dirty, no -c physics, 1 h): default.phys
+  loaded (632 bytes, SUM 1a9b37c1, .bv LOADED 1 on all 420 EWPs); no
+  autoseed, as meant; a bare `seed` was refused with the 'give one'
+  hint, then one BFB4 at (536,1040) filled the grid by ~650 s (census
+  '100 2.0M BF4': built before 'all').  BF4 has no getColor, so no
+  getColor calls (renderPhysicsHACK drew it).  sAER_HD 1.10, 9442
+  cycles/event, 0 bolt timeouts, consensus 0.15 s, real ~134 a window,
+  owed max 2.4, 22 Mbit/s.
   RUN 20261209-172149 (Liv's BFB1 getColor, `physics bfb`, .bv
   LOADED 1 SUM 786f76e7; 1 h, ~68% occupied): the cache's first real
   load.  1.89G calls, 99.7% hits; runs 6.19M = cold 262159 (the table's
@@ -519,12 +531,7 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   2.6), as 20261209-150216 with the built-in colors; 23 Mbit/s mean,
   send queue largest 570 KB.  Fine as it is; if a phys ever makes the
   runs cost, a bigger table or a key of only what getColor reads
-  (xulam knows which members) are the levers.  It says nothing about the
-  cache; a busy grid of
-  a getColor element (Grass, 20261209-114634: 2.58G calls, 100% hits,
-  runs 8192 = cold only, collision 0, raced 0) is what tests it.  The
-  feed was fine with a 21 Mbit/s stream: real ~140 a window, owed mean
-  0.5..0.8.
+  (xulam knows which members) are the levers.
 
 - ATOM SYMBOLS, NEXT USES (built 2026-12-06, BYTEPHYS.md sec 3 and
   13; first QB run with a v2 .bcp still to come): `seed ... DR` by
