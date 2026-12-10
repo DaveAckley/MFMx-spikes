@@ -747,6 +747,14 @@ attack the second.
 
 ## 12. Change log
 
+- **xulam references, slice 1 (2026-12-10, Liv):** `TYPE & NAME =
+  MEMBER;` names a member of self (a quark, an Unsigned(n), a Bool, an
+  array; through another reference too) and compiles exactly as the
+  member written out: no opcode, no cost (xulam_test compares the
+  code).  `self.MEMBER` now means MEMBER everywhere, as in ulam.
+  Runtime references (ew[i], the checked cast) and reference
+  parameters are slices 2 and 3 (section 11).  Tests: TRefs,
+  xulam_test's refusals.  Section 13 'References'.
 - **xulam @annotations (2026-12-10, Liv):** `@name` is a token, with
   an optional `(VALUE, ...)`, before any declaration; element metadata
   is now `@symbol(DR) @color(N) @doc("T") element DReg {`, and the
@@ -1248,6 +1256,19 @@ and `ew[e] = ELEMENT;` are refused since 2026-12-07, the message
 giving the new form); if/else, while, for, break, continue, return;
 calls; and any `++`/`--` below, whose value then goes unused.
 
+**References** (slice 1, 2026-12-10; section 11 has the whole design):
+`Aging & rage = self.a;` then `rage.fuse++;`.  A reference is a local
+naming a member of self, `TYPE & NAME = MEMBER;` (MEMBER, MEMBER.inner,
+self.MEMBER, or another reference), and xulam resolves it: every use
+in its scope compiles as the member written out, so it costs nothing.
+As in ulam it must be initialized, its TYPE is exactly the member's
+(typedefs resolved), it is never rebound (`NAME = v` writes the
+member), and a local of the same name in an inner block hides it.
+Not yet: a reference to ew[i] or to a local (slice 2: the checked
+cast `(TYPE &) ew[i]`), in a for's init, as a member, parameter or
+return type (slice 3), or to an array element.  `self.MEMBER` is
+MEMBER everywhere, as in ulam (self.method() too).
+
 **Expressions:** unsigned literals (decimal, 0x), true/false,
 constants, locals, self's members (`a.age`), `+ -` (saturating), `*`
 (saturating), `/ %` (unsigned; by 0 faults, a constant 0 is an
@@ -1332,7 +1353,8 @@ code is fine in getColor.  Method names starting `ColorUtils_` and
 names starting `_cu_` are xulam's.
 
 **Not yet:** other atoms' members (`ew[i]` as an element, i.e. ulam's
-casts and references); quark methods (but ColorUtils, built in);
+casts and runtime references: slice 2); quark methods (but ColorUtils,
+built in);
 signed Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
 in quarks' code; making atoms of a declared type; inheritance,
 templates, virtual methods.
@@ -1343,6 +1365,7 @@ Everything else is checked by a separate TEST-ONLY phys,
 TIncDec, TArrays: arrays, typedef, ARGB and getColor, run by behave
 and by the host's runColor, TCompound: `*= /= %=`, TColorUtils: every
 ColorUtils method, by behave and runColor,
+TRefs: references into self, slice 1,
 TFallback: every way a stack counter falls back to a slot, and returns
 from inside stack-counter loops), compiled with its own type numbers
 and assembled into BytePhysTests.h (namespace

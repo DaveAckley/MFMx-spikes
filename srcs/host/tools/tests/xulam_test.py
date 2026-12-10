@@ -572,6 +572,57 @@ def main():
                             "element A { Void behave() { } }\n")
         check(rc == 1 and "typedef ARGB: that name is taken" in text,
               f"ARGB is built in: {text}")
+
+        # references, slice 1 (2026-12-10; tests/refs.xulam runs them):
+        # an alias into self compiles exactly as the member written out
+        def code(text):             # (the GENERATED line has the time)
+            return [x for x in text.splitlines() if "GENERATED" not in x]
+        quark = "quark Q { Unsigned(4) a; Unsigned(4) b; }\n"
+        rc, text = compile1(quark + "element A { Q q; Unsigned n; Void "
+                            "behave() { Q & r = self.q; Unsigned(4) & b = "
+                            "r.b; r.a = 3; b++; n += r.a + b; } }\n")
+        rc2, text2 = compile1(quark + "element A { Q q; Unsigned n; Void "
+                              "behave() { q.a = 3; q.b++; n += q.a + q.b; "
+                              "} }\n")
+        check(rc == 0 and rc2 == 0 and code(text) == code(text2),
+              f"a reference costs nothing: {text} {text2}")
+        rc, text = compile1("element A { Unsigned n; Void behave() { "
+                            "self.n = self.n + 1; } }\n")
+        check(rc == 0 and "setm A.n" in text, f"self.MEMBER is MEMBER: {text}")
+        for body, want, what in (
+                ("Unsigned & r;", "reference r needs = MEMBER", "no target"),
+                ("Unsigned & r = 3;", "a reference names a member of self",
+                 "a number"),
+                ("Unsigned x = 1; Unsigned & r = x;",
+                 "a reference to a local (x) comes later", "a local"),
+                ("Unsigned & r = ew[1];", "a reference to ew[...] comes "
+                 "later", "ew[1]"),
+                ("Bool & r = n;", "r is Bool &, but what it names is "
+                 "Unsigned", "the wrong type"),
+                ("Unsigned & r = n; Unsigned & r = n;", "r declared twice",
+                 "twice"),
+                ("Unsigned & r = n; Unsigned r = 1;", "r declared twice",
+                 "a local beside it"),
+                ("Unsigned & c = n;", "reference c hides a member",
+                 "hiding a member"),
+                ("Unsigned & self = n;", "self is taken", "named self"),
+                ("Unsigned & r[2] = n;", "a reference is not an array",
+                 "an array of references"),
+                ("for (Unsigned & r = n; r < 3; r++) { }",
+                 "a reference in a for's init", "in a for's init")):
+            refused(body, want, f"reference: {what}")
+        refused("", "a parameter cannot be a reference (yet)",
+                "reference: a parameter", extra="Void f(Unsigned & x) { }")
+        refused("", "a member or return type cannot be a reference (yet)",
+                "reference: a member", members="Unsigned & m;")
+        refused("", "getColor sees only self, read-only: it changes self's "
+                "members", "reference: getColor writes through one",
+                extra="ARGB getColor(Unsigned s) { Unsigned & r = n; "
+                "r = 1; return c; }")
+        rc, text = compile1(quark + "element A { Q q; Unsigned n; Void "
+                            "behave() { Q & r = q; n = r; } }\n")
+        check(rc == 1 and "a whole quark is not a value" in text,
+              f"reference: a whole quark as a value: {text}")
         os.makedirs(os.path.join(tmp, "empty"))
         rc, text = xulam(tmp, "-o", out, "empty")
         check(rc == 1 and "no .xulam or .bcpasm files" in text,

@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// refs.xulam -- TEST ONLY: references, slice 1 (2026-12-10): TYPE & NAME
+// = MEMBER; names a member of self and compiles as if the member were
+// written out.  A quark reference, a reference through a reference, to
+// an Unsigned(n), a Bool and an ARGB; writes, ++ -- += through them
+// (saturating as the member does); a local shadowing one; one in a
+// method; self.MEMBER.  Results: nest.p.lo bits 0..7, nest.p.hi 8..15,
+// nest.n 16..19, r0 20..35, flag 36, c 37..68.
+quark TRPair {
+  Unsigned(8) lo;
+  Unsigned(8) hi;
+}
+
+quark TRNest {
+  TRPair p;
+  Unsigned(4) n;
+}
+
+element TRefs {
+  TRNest nest;
+  Unsigned(16) r0;
+  Bool flag;
+  ARGB c;
+
+  Void behave() {
+    TRNest & rn = self.nest;
+    TRPair & rp = rn.p;                 // through a reference
+    rp.lo = 200;
+    rp.lo += 100;                       // saturates: 255
+    rp.hi++;                            // 1
+    Unsigned(8) & hi = rp.hi;
+    hi += 4;                            // 5
+    rn.n = 3;
+    Unsigned(4) & n = nest.n;
+    n--;                                // 2
+
+    Unsigned(16) & total = r0;
+    total = 10;
+    {
+      Unsigned total = 1;               // a local hides the reference
+      total += 1;
+      r0 += total;                      // 12
+    }
+    total++;                            // 13: the reference again
+    Bool & f = flag;
+    f = total == 13;                    // true
+    ARGB & cc = c;
+    cc[1] = 0x12;
+    c[2] = cc[1] + 1;                   // 0x13
+    total += lowOf();                   // + 255 = 268
+  }
+
+  Unsigned lowOf() {
+    TRPair & q = self.nest.p;
+    return q.lo;
+  }
+}

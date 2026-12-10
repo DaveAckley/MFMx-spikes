@@ -644,6 +644,19 @@ void testCompiler() {
     check(e.mW[6].isEmpty(), "incdec: ew[6] = Empty.instanceof");
   }
   {
+    // references, slice 1 (2026-12-10): aliases into self
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    const P4Atom a = runTest(testProg(BP_FUNC_TREFS), BP_TYPE_TREFS, e);
+    check(getBits(a, 0u, 8u) == 255u, "refs: += through a quark ref saturates");
+    check(getBits(a, 8u, 8u) == 5u, "refs: ++ and += through refs");
+    check(getBits(a, 16u, 4u) == 2u, "refs: -- through an Unsigned(4) ref");
+    check(getBits(a, 20u, 16u) == 268u,
+          "refs: a local hides a ref; a ref in a method");
+    check(getBits(a, 36u, 1u) == 1u, "refs: a Bool ref");
+    check(getBits(a, 37u, 32u) == 0x00121300u, "refs: an ARGB ref");
+  }
+  {
     Env e(1u, 0);
     fillWindow(e, 1u);
     const P4Atom a = runTest(testProg(BP_FUNC_TFALLBACK), BP_TYPE_TFALLBACK, e);
@@ -789,7 +802,7 @@ void testCompiler() {
     check(!hc.colorOf(g, argb), "HostColors: cleared, nothing");
   }
   printf("compiler: test programs (methods, loops, locals, window, "
-         "incdec, compound, ColorUtils, fallback, arrays) give "
+         "incdec, refs, compound, ColorUtils, fallback, arrays) give "
          "their expected results\n");
 }
 

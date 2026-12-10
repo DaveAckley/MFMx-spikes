@@ -147,7 +147,7 @@ TOKEN = re.compile(r"""
   | (?P<num>0[xX][0-9a-fA-F]+|\d+)
   | (?P<name>[A-Za-z_]\w*)
   | (?P<annot>@[A-Za-z_]\w*)
-  | (?P<op>\+\+|--|\+=|-=|\*=|/=|%=|==|!=|<=|>=|&&|\|\||[-+*/%<>=!(){}\[\];,.])
+  | (?P<op>\+\+|--|\+=|-=|\*=|/=|%=|==|!=|<=|>=|&&|\|\||[-+*/%<>=!(){}\[\];,.&])
 """, re.S | re.X)
 
 
@@ -287,6 +287,8 @@ class Local(Node):              # a local declaration
     name: str
     typ: tuple
     init: object                # an expression, or None
+    ref: bool = False           # TYPE & NAME = MEMBER; (Check.refs
+                                # replaces it before anything compiles)
 
 
 @dataclass
@@ -476,6 +478,7 @@ class Parser:
         while not self.maybe("}"):
             self.no_annotations(self.annotations(), "a quark member")
             typ = self.type_()
+            self.no_ref("a member")
             mname = self.take(kind="name").text
             typ = self.array_suffix(typ)
             self.take(";")
@@ -517,6 +520,7 @@ class Parser:
                 continue
             tline = self.peek().line
             typ = self.type_(void_ok=True)
+            self.no_ref("a member or return type")
             mname = self.take(kind="name").text
             if self.at("("):
                 methods.append(self.method(typ, mname, tline))
@@ -593,6 +597,13 @@ class Parser:
             return ("void",)
         return ("quark", tok.text)
 
+    def no_ref(self, what):
+        """References are locals only so far (OPEN_ISSUES 'XULAM
+        REFERENCES': parameters are slice 3)."""
+        if self.at("&"):
+            self.err(f"{what} cannot be a reference (yet): a reference is "
+                     "a local, TYPE & NAME = MEMBER;")
+
     def method(self, ret, name, line):
         self.take("(")
         params = []
@@ -600,6 +611,7 @@ class Parser:
             while True:
                 ptok = self.peek()
                 typ = self.type_()
+                self.no_ref("a parameter")
                 pname = self.take(kind="name").text
                 typ = self.array_suffix(typ)
                 if typ[0] == "quark":   # (a typedef name: Program decides)
@@ -622,9 +634,13 @@ class Parser:
     def is_local_decl(self):
         tok = self.peek()
         if tok.text in ("Unsigned", "Bool"):
-            return self.peek(1).kind == "name" or self.peek(1).text == "("
+            return self.peek(1).kind == "name" or \
+                self.peek(1).text in ("(", "&")
         # TYPE NAME: a typedef'd type (ARGB c;); no expression starts
-        # with two names
+        # with two names.  TYPE & NAME: a reference (no bitwise & yet;
+        # a statement never starts with a & b anyway)
+        if tok.kind == "name" and self.peek(1).text == "&":
+            return self.peek(2).kind == "name"
         return tok.kind == "name" and self.peek(1).kind == "name"
 
     def stmt(self):
@@ -674,6 +690,15 @@ class Parser:
         line = self.peek().line
         if self.is_local_decl():
             typ = self.type_()
+            if self.maybe("&"):         # a reference, as in ulam
+                name = self.take(kind="name").text
+                if self.at("["):
+                    self.err("a reference is not an array (a typedef "
+                             "names an array type)")
+                if not self.maybe("="):
+                    self.err(f"reference {name} needs = MEMBER: what it "
+                             "refers to, fixed for good")
+                return Local(line, name, typ, self.expr(), True)
             name = self.take(kind="name").text
             typ = self.array_suffix(typ)
             init = self.expr() if self.maybe("=") else None
@@ -1038,6 +1063,8 @@ class Check:
             self.ret = m.ret
             self.scopes = [{}]
             self.loops = 0
+            self.refs = [{p.name: None for p in m.params}]
+            m.body = self.ref_stmt(m.body)      # (before anything reads it)
             for p in m.params:
                 self.declare(p.name, p.typ, m.line)
             self.stmt(m.body)
@@ -1073,6 +1100,134 @@ class Check:
             self.err(line, f"{what}: {show(src)} does not go into "
                      f"{show(dst)}")
 
+    # -- references, slice 1 (2026-12-10; OPEN_ISSUES 'XULAM
+    # REFERENCES'): TYPE & NAME = MEMBER; names a member of self, so the
+    # compiler resolves it: every use of NAME in its scope becomes the
+    # member's path, as if written out, and the declaration goes.  No
+    # opcode, no cost.  As in ulam a reference is initialized and never
+    # rebound (there is no syntax for it: NAME = v writes the member).
+    # self.a.b is a.b, here and everywhere (as in ulam).  Runtime
+    # references (ew[i], the checked cast) are slice 2, parameters
+    # slice 3.
+
+    REF_TAKEN = ("self", "super", "ew", "random", "true", "false")
+
+    def ref_find(self, name):
+        """(declared?, target): target None for a local or parameter."""
+        for scope in reversed(self.refs):
+            if name in scope:
+                return True, scope[name]
+        return False, None
+
+    def ref_stmt(self, s):
+        """s with every reference resolved; a reference's declaration
+        becomes an empty block."""
+        if s is None or isinstance(s, (Break, Continue)):
+            return s
+        if isinstance(s, Block):
+            self.refs.append({})
+            s.body = [self.ref_stmt(x) for x in s.body]
+            self.refs.pop()
+        elif isinstance(s, Local):
+            if s.init is not None:
+                s.init = self.ref_expr(s.init)
+            if s.ref:
+                self.ref_declare(s)
+                return Block(s.line, [])
+            if self.refs[-1].get(s.name) is not None:
+                self.err(s.line, f"{s.name} declared twice")
+            self.refs[-1][s.name] = None
+        elif isinstance(s, For):
+            self.refs.append({})
+            if isinstance(s.init, Local) and s.init.ref:
+                self.err(s.line, "a reference in a for's init: declare it "
+                         "before the loop")
+            s.init = self.ref_stmt(s.init)
+            if s.cond is not None:
+                s.cond = self.ref_expr(s.cond)
+            s.body = self.ref_stmt(s.body)
+            s.step = self.ref_stmt(s.step)
+            self.refs.pop()
+        elif isinstance(s, If):
+            s.cond = self.ref_expr(s.cond)
+            s.then = self.ref_stmt(s.then)
+            s.other = self.ref_stmt(s.other)
+        elif isinstance(s, While):
+            s.cond = self.ref_expr(s.cond)
+            s.body = self.ref_stmt(s.body)
+        elif isinstance(s, Return):
+            if s.value is not None:
+                s.value = self.ref_expr(s.value)
+        elif isinstance(s, Assign):
+            s.target = self.ref_expr(s.target)
+            s.value = self.ref_expr(s.value)
+        elif isinstance(s, ExprStmt):
+            s.expr = self.ref_expr(s.expr)
+        return s
+
+    def ref_expr(self, e):
+        """e with every reference replaced by its target."""
+        if isinstance(e, Name):
+            _, target = self.ref_find(e.name)
+            return e if target is None else self.ref_copy(target, e.line)
+        if isinstance(e, Dot):
+            e.obj = self.ref_expr(e.obj)
+            if isinstance(e.obj, Name) and e.obj.name == "self":
+                return Name(e.line, e.name)         # self.a is a
+        elif isinstance(e, Call):
+            if isinstance(e.fn, Dot):               # (a method's name is
+                e.fn = self.ref_expr(e.fn)          # never a reference)
+            e.args = [self.ref_expr(a) for a in e.args]
+        elif isinstance(e, Bin):
+            e.left = self.ref_expr(e.left)
+            e.right = self.ref_expr(e.right)
+        elif isinstance(e, Not):
+            e.expr = self.ref_expr(e.expr)
+        elif isinstance(e, IncDec):
+            e.target = self.ref_expr(e.target)
+        elif isinstance(e, Index):
+            e.base = self.ref_expr(e.base)
+            e.index = self.ref_expr(e.index)
+        elif isinstance(e, Is):
+            e.site = self.ref_expr(e.site)
+        return e
+
+    def ref_copy(self, e, line):
+        """A fresh copy of a member path, at the use's line."""
+        if isinstance(e, Dot):
+            return Dot(line, self.ref_copy(e.obj, line), e.name)
+        return Name(line, e.name)
+
+    def ref_declare(self, s):
+        name, line, target = s.name, s.line, s.init
+        if name in self.REF_TAKEN:
+            self.err(line, f"{name} is taken; choose another name")
+        if name in self.refs[-1]:
+            self.err(line, f"{name} declared twice")
+        if name in self.elem.consts or self.member(name) is not None:
+            self.err(line, f"reference {name} hides a member or constant")
+        root = target
+        while isinstance(root, Dot):
+            root = root.obj
+        if isinstance(root, Index) and isinstance(root.base, Name) and \
+                root.base.name == "ew":
+            self.err(line, "a reference to ew[...] comes later (the "
+                     "checked cast, (TYPE &) ew[i]); so far a reference "
+                     "names a member of self")
+        if not isinstance(root, Name):
+            self.err(line, "a reference names a member of self (MEMBER, "
+                     "MEMBER.inner or self.MEMBER), so far")
+        if self.ref_find(root.name)[0]:
+            self.err(line, f"a reference to a local ({root.name}) comes "
+                     "later; so far a reference names a member of self")
+        typ = self.member_type(target, line, whole_ok=True)
+        want = self.prog.resolve(s.typ)
+        self.prog.check_type(want, self.path, line)
+        if want != typ:
+            self.err(line, f"{name} is {show(want)} &, but what it names "
+                     f"is {show(typ)}")
+        self.refs[-1][name] = target
+
     # -- names
 
     def declare(self, name, typ, line):
@@ -1094,9 +1249,10 @@ class Check:
                 return m.typ
         return None
 
-    def member_type(self, e, line):
+    def member_type(self, e, line, whole_ok=False):
         """self's member a.b.c -> its scalar type (Gen.member_path's
-        rules and messages)."""
+        rules and messages); whole_ok: a quark too (a reference's
+        target)."""
         names = []
         while isinstance(e, Dot):
             names.append(e.name)
@@ -1115,7 +1271,7 @@ class Check:
             if not found:
                 self.err(line, f"quark {typ[1]} has no member {n}")
             typ = found[0]
-        if typ[0] == "quark":
+        if typ[0] == "quark" and not whole_ok:
             self.err(line, "a whole quark is not a value (name a member)")
         return typ
 

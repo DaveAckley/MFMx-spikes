@@ -36,6 +36,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   1. Refs into self, resolved by the compiler (aliases), no new
      opcodes: syntax and ulam's rules (initialized, never rebound,
      never returned pointing at a local); a TRefs test element.
+     BUILT 2026-12-10 (BYTEPHYS.md sec 13 'References'): the same
+     code as the member written out (xulam_test compares it); also
+     `self.MEMBER` everywhere.  Host-tested only; nothing changes on
+     the QB until a phys uses one.
   2. Runtime refs: bind/getr/setr/addr, the checked cast, ref locals:
      other atoms' members.  Then self accesses switch from getm/setm
      to refs, and the bench measures getr/setr/addr against getm1.
