@@ -502,7 +502,20 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (Liv): bfbdreg renamed `default` and loaded unless a run chooses
   another, so a plain `decay BFB1` run now draws with that getColor
   (runsum's .bv should say LOADED 1); `physics none` keeps the old
-  compiled-in bfb and its built-in colors.  Not yet run on the QB.  It says nothing about the
+  compiled-in bfb and its built-in colors.  Not yet run on the QB.
+  RUN 20261209-172149 (Liv's BFB1 getColor, `physics bfb`, .bv
+  LOADED 1 SUM 786f76e7; 1 h, ~68% occupied): the cache's first real
+  load.  1.89G calls, 99.7% hits; runs 6.19M = cold 262159 (the table's
+  whole 65536 x 4 = 262144 entries, filled) + collision 5.93M + raced 7;
+  2.39 us a run, 14.8 s in runs in the hour (~0.4% of a core; Grass:
+  8192 runs, 0.01 s).  The key is the whole atom and BFB1's age
+  changes at every event, so nearly every event is a new key: the
+  table works as a frame-to-frame cache, and full it evicts.  The feed
+  never felt it: real ~140 a window by sixths, owed mean 0.5..0.9 (max
+  2.6), as 20261209-150216 with the built-in colors; 23 Mbit/s mean,
+  send queue largest 570 KB.  Fine as it is; if a phys ever makes the
+  runs cost, a bigger table or a key of only what getColor reads
+  (xulam knows which members) are the levers.  It says nothing about the
   cache; a busy grid of
   a getColor element (Grass, 20261209-114634: 2.58G calls, 100% hits,
   runs 8192 = cold only, collision 0, raced 0) is what tests it.  The
