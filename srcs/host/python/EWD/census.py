@@ -6,7 +6,7 @@ stacked above the logo block, in the logo block's pink.
 
 One line per element, '999 CCCC EEE':
   999   the % of all sites, truncated: ' 9%' (0..9%), '99%' (10..99%),
-        '100' only when every site is that element
+        'all' only when every site is that element (Liv: not '100')
   CCCC  the count in 4 characters, truncated, never rounded: '999 ' up
         to 999, then '1.2K' .. '9.9K', ' 10K' .. '999K', and so on through
         M G T P E (a u64 tops out at ' 18E')
@@ -49,11 +49,11 @@ def fmt_count(v):
 
 def fmt_pct(count, sites):
     """count's share of sites in 3 characters, truncated: ' 9%', '99%',
-    '100' (only when count is every site)."""
+    'all' (only when count is every site)."""
     if sites <= 0:
         return " 0%"
     if count >= sites:
-        return "100"
+        return "all"
     return f"{count * 100 // sites:2d}%"
 
 

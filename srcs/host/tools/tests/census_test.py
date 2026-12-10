@@ -45,7 +45,7 @@ for v, want in ((0, "  0 "), (7, "  7 "), (999, "999 "), (1000, "1.0K"),
 
 # percents: 3 characters, truncated; 100 only when it is every site
 for c, s, want in ((0, 100, " 0%"), (9, 100, " 9%"), (99, 1000, " 9%"),
-                   (10, 100, "10%"), (999, 1000, "99%"), (1, 1, "100"),
+                   (10, 100, "10%"), (999, 1000, "99%"), (1, 1, "all"),
                    (2071439, 2071440, "99%"), (5, 0, " 0%")):
     eq(census.fmt_pct(c, s), want, f"pct {c}/{s}")
 
@@ -92,7 +92,7 @@ eq(c.lines(counts), ["60% 600  ___", "30% 300  Gr", "10% 100  +3"],
 c.set_max(5)
 eq(len(c.lines(counts)), 5, "max 5: all five fit, no rest line")
 c.set_max(1)
-eq(c.lines(counts), ["100 1.0K +5"], "max 1: everything is the rest")
+eq(c.lines(counts), ["all 1.0K +5"], "max 1: everything is the rest")
 for n in (0, census.MAX_LINES + 1):
     try:
         c.set_max(n)
@@ -110,7 +110,7 @@ for args in (("size",), ("type", "sideways")):
 c.set_max(census.DEFAULT_MAX)
 big = {0: 760000, 7: 2071440 - 760000}
 eq(c.lines(big), ["63% 1.3M Gr", "36% 760K ___"], "the whole grid")
-eq(c.lines({7: 2071440}), ["100 2.0M Gr"], "every site one element")
+eq(c.lines({7: 2071440}), ["all 2.0M Gr"], "every site one element")
 
 # the record and back
 f = dict(c.record_fields(counts))
