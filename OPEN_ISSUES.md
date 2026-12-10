@@ -509,8 +509,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   whole 65536 x 4 = 262144 entries, filled) + collision 5.93M + raced 7;
   2.39 us a run, 14.8 s in runs in the hour (~0.4% of a core; Grass:
   8192 runs, 0.01 s).  The key is the whole atom and BFB1's age
-  changes at every event, so nearly every event is a new key: the
-  table works as a frame-to-frame cache, and full it evicts.  The feed
+  changes at every event, so nearly every event is a new key, and the
+  full table evicts.  It still hits 99.7% for two reasons: an atom
+  that has not changed since the last frame, and (Liv) many atoms of
+  about the same age: BFB1 copies itself (ew[...] = self), so a
+  clone is the very same 12 bytes as its parent until one of them
+  moves on, and one run colors them all.  The feed
   never felt it: real ~140 a window by sixths, owed mean 0.5..0.9 (max
   2.6), as 20261209-150216 with the built-in colors; 23 Mbit/s mean,
   send queue largest 570 KB.  Fine as it is; if a phys ever makes the
