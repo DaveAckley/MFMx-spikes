@@ -243,13 +243,39 @@ flag (CacheLoader walks, center tables, bigger T6Grid); step 4, QB.
 Earlier plan: liv picks candidates; then a hub-side
 sibling of T6Grid (packed rows, orthogonal coords) behind a compile flag.
 
-### Host-side atom type census (Liv, 2026-11-26, not started)
+### Host-side atom type census (Liv, 2026-11-26; BUILT 2026-12-09)
 
-- Host census (Liv): the host counts atom types in what it displays
-  (the 1920x1080 site image it already has) and logs the census
-  somewhere, e.g. per minute in misc/ and in runsum.txt; would answer
-  'did 5 eradicate 8' directly.  Maybe expand the 'logo block' (the
-  stream overlay text) to show some of it.
+- Built 2026-12-09 (census.py, `census` command, CENSUS records,
+  runsum's 'census'; OPEN_ISSUES.md "CENSUS BUILT").  Its next step
+  below.
+
+### Element-chosen census stats, a getStats-like hook (Liv, 2026-12-10, IDEA)
+
+- Liv, after 20261209-235110: "some kind of hook like getColor -
+  getStats or something - that would allow elements to specify some
+  kind of type-specific data gathering they'd like the host to do
+  during census"; no design yet, nor a conviction it is a good move.
+  What prompted it: BFB4 with age++ after its 40 copies grows the
+  population's age far slower (40 age+0 per age+1), and nothing in a
+  run says what the ages were.
+- Sketch (Claude), simplest first:
+  * DECLARATIVE: a mark on a data member, e.g.
+    `Unsigned(32) age [census=mean,max];`.  xulam knows every member's
+    bits, so the phys carries a small table (type, bit offset, width,
+    what to keep) and the census's once-a-second scan (already 21..150
+    ms over the grid) adds them up with no bytecode run.  CENSUS
+    records grow keys like BF4.age.mean= BF4.age.max=; runsum and
+    maybe the overlay show them.  Covers 'how is this field
+    distributed', most of what we would ask.
+  * A METHOD, only if a derived figure is needed: e.g. `Unsigned
+    getStat(Unsigned s)`, summed per type.  A bytecode run per atom
+    (~2.4 us uncached, seconds per scan over 2M sites) needs a cache
+    keyed by the whole atom like getColor's SharedColorTable, which
+    should hit for the same reasons (unchanged atoms, clones).
+- Costs nothing to a phys that asks for nothing.  Touches: xulam
+  (member attribute, phys table), the .phys format (BYTEPHYS.md),
+  HostColors' loader or a sibling, census.py, the CENSUS record keys
+  (MARKS.md sec 5), runsum.
 
 ### Design idea: raise the AI clock (2026-11-22, steps 1 and 2 DONE: arcpeek and arcmsg RUN)
 
