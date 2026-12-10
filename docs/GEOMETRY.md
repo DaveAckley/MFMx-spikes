@@ -61,13 +61,16 @@ Other terms:
 - PERMANENT EDGE: a hub side with no neighbor hub at all (array edge);
   its ring is INACCESSIBLE.
 
-FIGURE: docs/figures/bh_t6_roles.svg, one chip in NoC0 with every T6's
-role (HUB/EWP) and TLBI, the 2x2 cells, and the seam ETH tiles; made by
-scripts/figures/bh_t6_roles.py from HubGeometry.py, the UxC.h mapping,
-the C2X2_EWP_HUB cell and EthSeam.h's link lists (2026-12-09).  Note
-the cells over CT6 columns 6-7: NoC0 x = 7 and 10, split by the
-ARC/SEC/CPU column (x = 8) and DRAM (x = 9), so those HUBs (x = 10)
-reach one EWP column across them.
+FIGURE: docs/figures/bh_t6_roles.svg (and bh_t6_roles_dark.svg, black
+and gold for slides), one chip in NoC0 with every T6's role (HUB/EWP)
+and TLBI, and the 2x2 cells labeled by cell x,y; made by
+scripts/figures/bh_t6_roles.py from HubGeometry.py, the UxC.h mapping
+and the C2X2_EWP_HUB cell (2026-12-09; restyled with Liv 2026-12-10:
+borderless tiles, a hue per level, the LCF logo, a made-at stamp; ETH
+plain, as one chip has no seams).  Note the cells over CT6 columns
+6-7 (cell x = 3): NoC0 x = 7 and 10, split by the ARC/SEC/CPU column
+(x = 8) and DRAM (x = 9), so those HUBs (x = 10) reach one EWP column
+across them; the figure fills such a cell right across.
 
 Coordinate systems (most are U8C/U16C = unsigned 8/16-bit (x,y)):
 
