@@ -532,9 +532,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   h): BF4 back to 717M events a window and sAER_HD 1.10 flat, as
   20261209-205004, at 9442 cycles/event.  So the +19% of
   20261209-235110 went with age++ AFTER the copies, not the nukes.
-  Untested guess: copies at the parent's old age often rewrite a
-  neighbor with the bytes it already holds, so fewer sites change
-  and less goes out in cache exchange and reports.  getColor 2.59G
+  Why ages barely climb with age++ after (Liv): an age-10 event makes
+  40 age 10s and one age 11, and the next event in that window is
+  almost surely one of the age 10s, which overwrites the lone 11 with
+  another 10; an increment seldom sticks.  That also fits an untested
+  guess for the speed: most copies then rewrite a neighbor with the
+  bytes it already holds, so fewer sites change and less goes out in
+  cache exchange and reports.  getColor 2.59G
   calls, 180367 runs (cold 164615, collision 15752): low again, so the
   few runs come from an all-BF4 grid either way (40 copies an event
   keep the ages few), not from where age++ sits.  Census 'all 2.0M
