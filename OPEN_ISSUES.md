@@ -540,8 +540,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   bytes it already holds, so fewer sites change and fewer atom
   reports go to the host.  Not the interhub exchange: it sends every
   site every time (Liv), so the saving, if this is it, is the hubs'
-  time sending reports and the NoC traffic they make, which the
-  exchange's sends no longer contend with (Liv).  getColor 2.59G
+  time sending reports and the NoC traffic they make, which
+  everything else on the NoCs (cache exchange, EWP windows, bolts and
+  replies) no longer contends with (Liv).  getColor 2.59G
   calls, 180367 runs (cold 164615, collision 15752): low again, so the
   few runs come from an all-BF4 grid either way (40 copies an event
   keep the ages few), not from where age++ sits.  Census 'all 2.0M
