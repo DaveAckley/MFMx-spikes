@@ -812,6 +812,15 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
 
 ## 12. Change log
 
+- **The mix phys (2026-12-10, Liv: the references milestone should be
+  about refs):** physics/phys/mix, Mixer (type 11, Mx) and quark Hue,
+  the first phys built on references: it grows by copying itself into
+  an empty neighbor and changing the copy's hue through `(Mixer &)
+  ew[n]`, and blends hues with a Mixer neighbor through
+  `hue.blend(other.hue)` (a quark method whose reference parameter
+  writes the neighbor); getColor is Hue's argb() (ColorUtils).  540
+  bytes.  `physics mix`.  Tests: bytephys_test testMix (both branches,
+  getColor, 3000 random events without a fault).
 - **xulam references, slice 3 (2026-12-10, Liv):** reference
   parameters (`Aging & a`, `Unsigned(4) & n`, `ARGB & c`, `Self &
   s`) and quark methods, whose self is a reference (the hidden first

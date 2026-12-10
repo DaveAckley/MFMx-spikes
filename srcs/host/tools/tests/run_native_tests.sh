@@ -90,7 +90,8 @@ build_phys() {      # NAME [EXTRA SOURCE...]
    python3 -I "$XULAM" @build.args "$@" -o "$PHYS_OUT/include" \
      --phys-dir "$PHYS_OUT/bin" -S "$PHYS_OUT/gen/$n")
 }
-if { build_phys bfb && build_phys dreg && build_phys tests &&
+if { build_phys bfb && build_phys dreg && build_phys mix &&
+     build_phys tests &&
      python3 -I "$ROOT/physics/bcpasm/benchgen.py" "$PHYS_OUT/gen/benchsrc" &&
      build_phys bench "$PHYS_OUT/gen/benchsrc" &&
      build_phys default; } > "$OUT/physics.log" 2>&1

@@ -1,0 +1,11 @@
+# mix: Mixer (type 11) and its quark Hue, a phys made of references
+# (casts into neighbors, quark methods, a reference parameter; Liv
+# 2026-12-10: the references milestone).  Load with `physics mix`;
+# only bytephys_test includes the header.
+# xulam arguments, read from this directory (physics/README.md).
+--name mix
+--first-type 11
+--start Mixer   # what a run seeds unless decay says
+--header ByteMix.h
+--namespace Mix
+.

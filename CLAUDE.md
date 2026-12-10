@@ -258,7 +258,8 @@ Builds and tests:
 Physics on the EWP (physics/BYTEPHYS.md, physics/README.md):
 - A phys = one complete compiled physics, physics/phys/NAME/ (bfb:
   types 7, 8 = FB1, FB4, native twins 4, 5 in NativeFB.h, compiled into
-  the EWP; dreg: 9, 10 = DReg, Res; tests; bench).  .xulam -> xulam ->
+  the EWP; dreg: 9, 10 = DReg, Res; mix: 11 = Mixer, built on xulam
+  references; tests; bench).  .xulam -> xulam ->
   .bcpasm -> bcpasm -> NAME.phys (a BCP blob) + a C++ header (bfb:
   BytePrograms.h, BP_BCP); .ulam, .bp and .bcp until 2026-12-07.
   physics/xulam/xulam.py does it, a compiler taking sources on the

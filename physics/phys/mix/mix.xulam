@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// mix.xulam -- Mixer: a small phys made of references (xulam references,
+// 2026-12-10; Liv: the milestone should be about refs).  A Mixer carries
+// a Hue.  Each event it looks at one near neighbor:
+//   - empty: now and then it copies itself there, then reaches into the
+//     copy through a checked cast and changes the copy's hue a little
+//     (nudge) or, rarely, entirely (randomize);
+//   - a Mixer: it casts it and blends hues with it, both becoming the
+//     mean (a quark method with a reference parameter, writing into the
+//     neighbor).
+// So colored blobs grow, meet and blur into each other, and new colors
+// keep appearing.  getColor is the quark's argb() (ColorUtils).
+quark Hue {
+  Unsigned(8) r;
+  Unsigned(8) g;
+  Unsigned(8) b;
+
+  // self and o both become the mean of the two
+  Void blend(Hue & o) {
+    Unsigned m = (r + o.r) / 2;
+    r = m;
+    o.r = m;
+    m = (g + o.g) / 2;
+    g = m;
+    o.g = m;
+    m = (b + o.b) / 2;
+    b = m;
+    o.b = m;
+  }
+
+  // a small random step in each channel (-4..+4, clamped to 0..255)
+  Void nudge() {
+    r = step(r);
+    g = step(g);
+    b = step(b);
+  }
+
+  Unsigned step(Unsigned v) {
+    Unsigned d = random.between(0, 8);
+    if (v + d < 4) return 0;
+    return v + d - 4;                   // (stored into 8 bits: clamps)
+  }
+
+  Void randomize() {
+    r = random.between(0, 255);
+    g = random.between(0, 255);
+    b = random.between(0, 255);
+  }
+
+  ARGB argb() {
+    ColorUtils cu;
+    return cu.color(r, g, b);
+  }
+}
+
+@symbol(Mx) @color(0x8080ff)
+@doc("Mixer: grows, and blends hues with its neighbors through references")
+element Mixer {
+  Hue hue;
+
+  Void behave() {
+    Unsigned n = random.between(1, 8);
+    if (ew[n] is Empty) {
+      if (random.oneIn(4)) {
+        ew[n] = self;
+        Mixer & kid = (Mixer &) ew[n];  // the copy, through a cast
+        if (random.oneIn(30))
+          kid.hue.randomize();
+        else
+          kid.hue.nudge();
+      }
+      return;
+    }
+    if (ew[n] is Mixer) {
+      Mixer & other = (Mixer &) ew[n];
+      hue.blend(other.hue);             // writes both atoms
+    }
+    if (random.oneIn(50))
+      hue.nudge();
+  }
+
+  ARGB getColor(Unsigned selector) {
+    return hue.argb();
+  }
+}

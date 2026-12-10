@@ -42,6 +42,7 @@
 #include "BytePhysTests.h"   // test-only physics, physics/phys/tests
 #include "ByteBench.h"       // microbenchmark, physics/bcpasm/benchgen.py
 #include "ByteDReg.h"        // DReg + Res, physics/phys/dreg
+#include "ByteMix.h"         // Mixer, physics/phys/mix (references)
 #include "NativeFB.h"
 #include "ByteCache.h"         // fast-RAM program cache (EWP)
 #include "ByteColor.h"         // getColor on the host
@@ -74,6 +75,9 @@ const BytePhys::BCPView g_bench =
 const BytePhys::BCPView g_dreg =
   openOrDie(BytePhys::DReg::BP_BCP, sizeof(BytePhys::DReg::BP_BCP),
             "DReg::BP_BCP");
+const BytePhys::BCPView g_mix =
+  openOrDie(BytePhys::Mix::BP_BCP, sizeof(BytePhys::Mix::BP_BCP),
+            "Mix::BP_BCP");
 const BytePhys::Program PROG_BFB1 = {&g_phys, BytePhys::BP_FUNC_BFB1};
 const BytePhys::Program PROG_BFB4 = {&g_phys, BytePhys::BP_FUNC_BFB4};
 BytePhys::Program testProg(u16 f) { return {&g_tests, f}; }
@@ -1553,7 +1557,95 @@ void testArrays() {
   check(top({OP_HALT1}, {7u, 8u}) == 8u, "nargs: depth at the halt");
 }
 
+/* The mix phys (Mixer, physics/phys/mix): one event each way, with
+   draws always the lowest (mode 1: between gives lo, oneIn true), so
+   n = 1.  Hue r, g, b are bits 0..7, 8..15, 16..23. */
+P4Atom mixer(u32 r, u32 g, u32 b) {
+  P4Atom a = P4Atom::makeAtom(BytePhys::Mix::BP_TYPE_MIXER);
+  a.mStg[0] = r | g << 8 | b << 16;
+  return a;
+}
+
+void testMix() {
+  using namespace BytePhys;
+  const Program p = {&g_mix, Mix::BP_FUNC_MIXER};
+  {
+    // a Mixer at ew[1]: both become the mean (150, 50, 50); then the
+    // 1-in-50 nudge (always, here) steps self by between(0, 8) - 4 = -4
+    Env e(1u, 1);
+    fillWindow(e, 1u);
+    e.mW[0] = mixer(100u, 0u, 50u);
+    e.mW[1] = mixer(200u, 100u, 50u);
+    Machine vm{};
+    try {
+      check(vm.run(p, e, 10'000u), "mix: blend commits");
+    } catch (const ::Fault & f) {
+      check(false, "mix: blend faulted");
+    }
+    check(e.mW[1].mStg[0] == (150u | 50u << 8 | 50u << 16),
+          "mix: blend writes the neighbor through a reference");
+    check(e.mW[0].mStg[0] == (146u | 46u << 8 | 46u << 16),
+          "mix: blend and nudge write self");
+  }
+  {
+    // ew[1] empty: the copy goes there, then randomize (between gives
+    // 0) reaches into it through the cast; self stays as it was
+    Env e(1u, 1);
+    fillWindow(e, 1u);
+    e.mW[0] = mixer(100u, 0u, 50u);
+    e.mW[1] = P4Atom::makeEmptyAtom();
+    Machine vm{};
+    try {
+      check(vm.run(p, e, 10'000u), "mix: growth commits");
+    } catch (const ::Fault & f) {
+      check(false, "mix: growth faulted");
+    }
+    check(e.mW[1].getType() == Mix::BP_TYPE_MIXER &&
+          e.mW[1].mStg[0] == 0u, "mix: the copy's hue, set through a cast");
+    check(e.mW[0].mStg[0] == (100u | 0u << 8 | 50u << 16),
+          "mix: growth leaves self's hue alone");
+  }
+  {
+    Machine vm{};
+    u32 argb = 0u;
+    u32 why = 0u;
+    check(runColor(vm, g_mix, mixer(1u, 2u, 3u), 0u, argb, &why) &&
+          argb == 0xff010203u, "mix: getColor through Hue.argb()");
+  }
+  // random events in random windows (Mixers, empties and type 4s):
+  // never a fault, every event commits, only Mixers' and empties'
+  // sites change
+  u32 faults = 0u;
+  u32 grew = 0u;
+  for (u32 seed = 1u; seed <= 3000u; ++seed) {
+    Env e(seed * 7919u, 0);
+    fillWindow(e, seed);
+    for (u32 i = 1u; i < SITES; i += 3u)
+      e.mW[i] = mixer(seed & 255u, i * 7u, (seed * i) & 255u);
+    e.mW[0] = mixer(seed & 255u, 0u, 255u);
+    const Env before = e;
+    Machine vm{};
+    try {
+      check(vm.run(p, e, 10'000u), "mix: a random event commits");
+    } catch (const ::Fault & f) {
+      ++faults;
+      continue;
+    }
+    for (u32 i = 0u; i < SITES; ++i) {
+      const u32 t = before.mW[i].getType();
+      if (memcmp(&e.mW[i], &before.mW[i], sizeof(P4Atom)) == 0) continue;
+      check(t == Mix::BP_TYPE_MIXER || t == 0u,
+            "mix: only Mixers and empty sites change");
+      if (t == 0u) ++grew;
+    }
+  }
+  check(faults == 0u, "mix: no faults in random events");
+  check(grew > 0u, "mix: random events grow into empty sites");
+  printf("mix: Mixer blends and grows through references\n");
+}
+
 int main() {
+  testMix();
   testArrays();
   testBCP();
   testSymbols();

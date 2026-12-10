@@ -1,30 +1,26 @@
-# EXPERIMENT: xulam references slice 2: microbenchmark getr/setr/addr vs getm 10 min, then FB1 (4 vs 7) 7 min, FB4 (5 vs 8) 8 min, at 1350, shortcut (sAER_HD), ~28 min
-# References, slice 2 (2026-12-10): compiled code now reaches self's
-# members by `push TYPE; getr/setr PATH` instead of `push 0; getm/setm`
-# (no Layout scan), and x++, x--, x += k (k up to 127) are one `addr`.
-# Two questions:
-# 1. The microbenchmark (runsum 'bytecode microbenchmark'): five new
-#    programs after onein: getr1, getr2, setr1, addr1 (all on self, as
-#    xulam emits them) and bind.  Compare getr1 with getm1 (57.1 L /
-#    47.0 F cycles per insn in 20261127-141156), getr2 with getm2
-#    (58.1 / 48.1), setr1 with setm1 (69.4 / 57.5).  Expect getr/setr
-#    near getf/setf (33 / 41 L); bind about getm's cost; addr1 one
-#    dispatch doing what took six.  If getr1 is not clearly below getm1,
-#    the type check or the 64-bit straddle path is the suspect.
-# 2. Real physics ('physics timing'): bfb's BFB1/BFB4 are recompiled
-#    with getr/setr/addr; compare the bytecode cycles/event and insns
-#    per event with recent bfb runs (FB4's a.age++ was six instructions
-#    and is two now, push + addr: insns/event drops by 4; most of FB4 is
-#    its 40 copies, so expect a small gain there and more in FB1).
-# Bench phase: 20 Bench atoms (type 31), decay 31; each erases itself
-# after 4 rounds of all 31 programs.  Then FB1 seeds, a whole-grid nuke,
-# then FB4 seeds.  Expect no `.pf` (a BF_REF or BF_TYPE `.pw` line would
-# be a compiler bug).
+# EXPERIMENT: physics mix (Mixer, made of references) from 20 seeds at 1350, a big nuke at 15 min, policy ewsnap10, shortcut (sAER_HD), ~32 min
+# The first phys built on xulam references (2026-12-10, slices 1-3; Liv:
+# the references milestone should be about refs): physics/phys/mix.  A
+# Mixer (type 11, symbol Mx) carries a quark Hue (r, g, b).  Each event
+# it looks at one of ew[1..8]: an empty one it sometimes copies itself
+# into, then reaches into the copy through a checked cast `(Mixer &)
+# ew[n]` and nudges or (1 in 30) randomizes its hue; a Mixer it casts
+# and blends with (`hue.blend(other.hue)`, a quark method with a
+# reference parameter, writing both atoms).  getColor is Hue's argb().
+# So: colored blobs that grow, meet and blur into each other, with new
+# colors appearing as they grow.
+# Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1 with
+# mix's checksum; `seeded 20/20 type 11`; the grid filling with color
+# in a few minutes; runsum 'physics timing' with type 11 (Mx Mixer);
+# NO `.pf` / `.pw` (a BF_TYPE or BF_REF there is a compiler or VM bug:
+# send the tgz with the run directory's tiles/ then); census 'Mx'
+# growing to all.  Watch also the host getColor line: hues vary far
+# more than BF1/BF4 ages did, so expect many more getColor runs
+# (cache misses) than in the bfb runs.
+# After the nuke at 15 min, survivors regrow into the hole.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh first (BytePhys.h changed: hub, EWP and host).
-# Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1 for
-# bfb.
+# Needs build_all.sh (the cross build makes mix.phys).
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy ewsnap10
@@ -32,9 +28,9 @@ events shortcut
 elide on
 grid off
 autoseed off
-decay 31
+decay 11
 dwell 2 4
-physics bfb
+physics mix
 clock busy
 start
 feed on
@@ -44,31 +40,16 @@ zhd
 cycle repeat on
 cycle start
 wait 30
-echo BENCH: 20 Bench atoms, type 31
-seed 10 31
-wait 20
-seed 10 31
-wait 360
+echo 20 Mixers (type 11) at random sites
+seed 20 11
+echo block 1 of 2 (15 min)
+wait 900
 status
-wait 180
 zhd
-echo FB1: native type 4 vs bytecode type 7
-seed 3 4
-seed 3 7
-wait 20
-seed 3 4
-seed 3 7
-wait 400
-zhd
-echo FB4: clear the grid, then native type 5 vs bytecode type 8
-nuke 959 540 1150
-wait 60
-seed 3 5
-seed 3 8
-wait 20
-seed 3 5
-seed 3 8
-wait 420
+echo a big nuke: survivors should regrow into the hole
+nuke 959 540 400
+echo block 2 of 2 (15 min)
+wait 900
 zhd
 status
 quit close

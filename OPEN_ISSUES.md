@@ -61,9 +61,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
      self, overloads by argument count, quark code once in its own
      .bcpasm (bcpasm `call FILE.LABEL`), ColorUtils a built-in quark.
      Host-tested (TQuarks; xulam_test 165).  No new opcode.
-  LEFT: refs on the QB in a phys that uses them (casts, quark methods:
-  only TCasts/TQuarks, test-only, do so far).  Liv 2026-12-10: the
-  milestone waits for that ("make it about refs").  Not yet: `as`,
+  LEFT: refs on the QB in a phys that uses them.  Liv 2026-12-10: the
+  milestone waits for that ("make it about refs").  BUILT 2026-12-10:
+  physics/phys/mix, Mixer (type 11) with quark Hue: casts into
+  neighbors, quark methods, a reference parameter writing both atoms;
+  host-tested (bytephys_test testMix).  WAITING ON THE QB:
+  experiment.cmd of 2026-12-10 (physics mix, 20 seeds, a nuke at 15
+  min); then suggest the milestone line.  Not yet: `as`,
   refs to locals, ref members and return types, other elements'
   methods.
   Absorbs 'getm/setm with member pos/len resolved at compile time'

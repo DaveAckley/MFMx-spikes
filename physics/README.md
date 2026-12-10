@@ -44,6 +44,9 @@ srcs/.
       phys/NAME/       build.args + sources, one directory per phys:
         bfb/           BFB1, BFB4 (types 7, 8); compiled into the EWP
         dreg/          DReg, Res (types 9, 10)
+        mix/           Mixer (type 11) and quark Hue: blobs of color
+                       that grow and blend, built on references
+                       (casts into neighbors, quark methods; 2026-12-10)
         default/       bfb and dreg in one (types 7..10), sources shared;
                        what a run loads unless it chooses another (was
                        bfbdreg until 2026-12-09)

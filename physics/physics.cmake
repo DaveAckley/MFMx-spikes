@@ -77,6 +77,7 @@ endfunction()
 
 physics_phys(bfb)
 physics_phys(dreg)
+physics_phys(mix)        # Mixer: references (casts, quark methods)
 physics_phys(tests)
 physics_phys(bench ${PHYSICS_OUT}/gen/benchsrc)
 physics_phys(default)    # what a run loads unless it chooses another
