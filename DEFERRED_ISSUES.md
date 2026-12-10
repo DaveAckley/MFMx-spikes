@@ -249,6 +249,33 @@ sibling of T6Grid (packed rows, orthogonal coords) behind a compile flag.
   runsum's 'census'; OPEN_ISSUES.md "CENSUS BUILT").  Its next step
   below.
 
+### getColor cache key masked to the bits getColor can read (Liv, 2026-12-10, IDEA)
+
+- Liv: complex atoms are packed with moving parts, but only some of
+  their bits affect the color; analyze getColor for a mask of the bits
+  that MIGHT matter and mask every atom of that type before the cache
+  lookup.  Today the SharedColorTable key is the whole 12-byte atom,
+  so any change anywhere is a miss (20261209-172149: BFB1 6.19M runs,
+  ~0.4% of a core, because age and fuse both churn).
+- Why it is tractable: getColor sees only the atom itself (no event
+  window), so its answer depends only on some of the atom's bits and
+  the selector.  xulam knows every member's bit offset and width and
+  the whole call graph (no quark methods, no inheritance: the
+  element's own methods and ColorUtils only).
+- Sketch (Claude): xulam collects every member read reachable from
+  getColor and emits a per-type mask (type bits always in); anything
+  it cannot see through (self used whole, a quark passed wholesale)
+  means all bits, so it is safe by construction.  The .phys carries
+  the masks (BYTEPHYS.md format change); HostColors loads them and
+  SharedColorTable keys on atom & mask[type].  Tests: xulam_test for
+  the masks, colortable_test for atoms differing only in masked-off
+  bits sharing an entry.  E.g. BFB1's getColor reads only a.age, so
+  fuse drops out of its key.
+- Finer, later: bit-level value analysis (age / 2 never needs age's
+  low bit); member granularity likely gets most of the win.
+- When: once a phys with complex atoms makes getColor show in a run's
+  COLORS record; so far it costs under ~0.4% of a core.
+
 ### Element-chosen census stats, a getStats-like hook (Liv, 2026-12-10, IDEA)
 
 - Liv, after 20261209-235110: "some kind of hook like getColor -
