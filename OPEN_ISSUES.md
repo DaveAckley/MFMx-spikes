@@ -33,7 +33,7 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
     could later mean 'self, no ref on the stack', only if the
     microbenchmark says the push matters.
   * Checked cast first, `(BFB4 &) ew[sn]` faults BF_TYPE (Liv: with
-    `is` it can implement `as`); `as` later, `Self &` later.
+    `is` it can implement `as`); `as` later.
   Slices, each useful alone:
   1. Refs into self, resolved by the compiler (aliases), no new
      opcodes: syntax and ulam's rules (initialized, never rebound,
@@ -55,7 +55,17 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
      (BYTEPHYS.md sec 10 'References timed').  Casts have run only on
      the host: no in-tree phys uses one yet.
   3. Ref parameters, so quark methods (self is a ref); ColorUtils
-     becomes a real quark.
+     becomes a real quark.  BUILT 2026-12-10 (BYTEPHYS.md sec 13
+     'Reference parameters and quark methods'): `TYPE & p` params
+     (quark, element/Self, Unsigned(n), Bool, ARGB), q.m() with q its
+     self, overloads by argument count, quark code once in its own
+     .bcpasm (bcpasm `call FILE.LABEL`), ColorUtils a built-in quark.
+     Host-tested (TQuarks; xulam_test 165).  No new opcode.
+  LEFT: refs on the QB in a phys that uses them (casts, quark methods:
+  only TCasts/TQuarks, test-only, do so far).  Liv 2026-12-10: the
+  milestone waits for that ("make it about refs").  Not yet: `as`,
+  refs to locals, ref members and return types, other elements'
+  methods.
   Absorbs 'getm/setm with member pos/len resolved at compile time'
   (Next work); feeds the getColor key mask and census stats
   (DEFERRED_ISSUES: both want member offsets the compiler knows).
@@ -664,7 +674,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 - Loadable physics: choosing among several physics at start (Liv
   wants the option kept; one loads today, CLOSED_ISSUES 2026-11-28).
 - Cross-element calls in xulam (the whole-physics image is built,
-  1b19246; the compiler side is not).
+  1b19246; bcpasm calls across files since references' slice 3,
+  2026-12-10, which xulam uses for quark methods; calling another
+  element's methods through a reference is not built).
 - getm/setm with member pos/len resolved at compile time (~120 / ~160
   cycles net): done by XULAM REFERENCES slice 2 (getr/setr carry pos
   and len in the instruction; Current work), cost awaiting the QB.

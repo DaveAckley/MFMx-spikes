@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// quarks.xulam -- TEST ONLY: references, slice 3 (2026-12-10): quark
+// methods (self is a reference: the hidden first argument), a quark
+// constant, methods overloaded by argument count, a quark calling its
+// own and its members' methods, and reference parameters: Unsigned(8),
+// Bool, ARGB, a quark, Self, into self and into another atom (ew[1],
+// a TQuarks too).  Results, self: p.a.n bits 0..7 = 6, p.a.hits 8..15
+// = 2, p.b.n 16..23 = 9, p.b.hits 24..31 = 3, total 32..39 = 138, flag
+// 40 = 1, c 41..72 = 0xff112233.  ew[1]: p.a.n 6, p.a.hits 2, p.b.n 3,
+// p.b.hits 1, total 138.
+quark TQCount {
+  constant Unsigned cSTEP = 3;
+  Unsigned(8) n;
+  Unsigned(8) hits;
+
+  Void bump() { n += cSTEP; hit(); }    // its own method: same self
+  Void hit() { hits++; }
+  Unsigned get() { return n; }
+  Unsigned get(Unsigned k) { return n * k; }
+  Void addTo(Unsigned(8) & x) { x += n; }   // a reference parameter too
+}
+
+quark TQPair {
+  TQCount a;
+  TQCount b;
+
+  Void both() { a.bump(); b.bump(); b.bump(); }   // its members' methods
+}
+
+element TQuarks {
+  TQPair p;
+  Unsigned(8) total;
+  Bool flag;
+  ARGB c;
+
+  Void behave() {
+    p.both();                           // a.n 3 a.hits 1, b.n 6 b.hits 2
+    total = p.a.get() + p.b.get(10);    // 3 + 60 = 63
+    p.b.addTo(total);                   // + 6 = 69
+    setFlag(flag);
+    paint(c);
+    twice(total);                       // 138
+    TQuarks & o = (TQuarks &) ew[1];
+    o.p.a.bump();                       // another atom's quark
+    bumpAll(o.p);                       // a quark parameter, there
+    bumpAll(p);                         // and here: a 6 2, b 9 3
+    copyN(self, o);                     // Self & parameters
+  }
+
+  Void setFlag(Bool & f) { f = true; }
+  Void paint(ARGB & k) {
+    k = 0xff000000;
+    k[1] = 0x11;
+    k[2] = 0x22;
+    k[3] = 0x33;
+  }
+  Void twice(Unsigned(8) & x) { x = x * 2; }
+  Void bumpAll(TQPair & q) { q.a.bump(); q.b.bump(); }
+  Void copyN(Self & from, Self & to) { to.total = from.total; }
+}

@@ -72,6 +72,10 @@ sits in it).  Each distinct path gets a member id; the ids and where each
 element type keeps them go into one Layout shared by all programs.  A
 .bcpasm file with only declarations makes no program.
 
+`call FILE.LABEL` calls a label of another file of the set (FILE its
+name without .bcpasm): that label starts a function there.  A file
+named after a quark (lower case) holds its methods and is no program.
+
 References (BytePhys.h 'REFS'): `bind PATH` and `cast PATH` (bind that
 faults BF_TYPE instead of making an invalid ref) take a member path or
 a bare ELEMENT or QUARK (the whole of it); `getr PATH`, `setr PATH` and
@@ -555,19 +559,41 @@ def assemble_image(files, ops, fields, decls):
     progs = {}
     colors = {}                 # program name -> its color function
     perfile = []
+    # `call FILE.LABEL` reaches a label of another file (FILE its stem):
+    # that label starts a function there.  Pass 1 parses every file and
+    # finds those targets; a quark's file (stem = a quark's name in
+    # lower case) holds its methods and is no program.
+    parsed = []
     for path, lines in files:
-        items, labels, fnames, color = parse_items(path, lines, ops)
+        parsed.append((path, parse_items(path, lines, ops)))
+    by_stem = {stem(path): p[1] for path, p in parsed if p[0]}
+    extern = {}                 # stem -> labels called from other files
+    for path, (items, labels, _, _) in parsed:
+        for n, _, w, _ in items:
+            if w[0] != "call" or len(w) != 2:
+                continue
+            if "." in w[1]:
+                s, lab = w[1].split(".", 1)
+                if s not in by_stem or lab not in by_stem[s]:
+                    raise SystemExit(f"{path}:{n}: call {w[1]}: no label "
+                                     f"{lab} in {s}{SRC_EXT}")
+                extern.setdefault(s, set()).add(lab)
+            elif w[1] not in labels:
+                raise SystemExit(f"{path}:{n}: call needs a known label "
+                                 f"({' '.join(w)})")
+    quark_stems = {q.lower() for q in decls.quarks}
+    global_fidx = {}            # (stem, label) -> function number
+    for path, (items, labels, fnames, color) in parsed:
         if not items:
             continue
         starts = {0}
         for _, _, w, _ in items:
-            if w[0] == "call":
-                if len(w) != 2 or w[1] not in labels:
-                    raise SystemExit(f"{path}: call needs a known label "
-                                     f"({' '.join(w)})")
+            if w[0] == "call" and "." not in w[1]:
                 starts.add(labels[w[1]])
         for f in fnames:
             starts.add(labels[f])
+        for lab in extern.get(stem(path), ()):
+            starts.add(labels[lab])
         starts = sorted(starts)
         fidx = {}               # item index -> function number
         chunk_of = {}           # item index -> chunk number
@@ -599,7 +625,11 @@ def assemble_image(files, ops, fields, decls):
                 chunk_of[x] = len(chunks)
             chunks.append((path, cur))
             file_chunks.append(len(chunks) - 1)
-        progs[stem(path)] = fidx[0]
+        for lab, i in labels.items():
+            if i in fidx:
+                global_fidx[(stem(path), lab)] = fidx[i]
+        if stem(path) not in quark_stems:
+            progs[stem(path)] = fidx[0]
         if color is not None:
             colors[stem(path)] = fidx[labels[color]]
         perfile.append((path, items, labels, fidx, chunk_of, starts))
@@ -643,7 +673,7 @@ def assemble_image(files, ops, fields, decls):
             for x in chunks[c][1]:
                 n, src, w, labs = items[x]
                 b = encode(path, n, w, ops, fields, decls, labels,
-                           chunk_of, off, c, fidx)
+                           chunk_of, off, c, fidx, global_fidx)
                 listing.append(f"{off[x]:4d}: "
                                f"{' '.join(f'{v:02x}' for v in b):<16} {src}")
                 code += b
@@ -660,7 +690,8 @@ def assemble_image(files, ops, fields, decls):
     return code, cstarts, funcs, progs, listing, colors
 
 
-def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx):
+def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx,
+           global_fidx=None):
     op = w[0]
     if op == "push":
         v = int(w[1], 0)
@@ -679,7 +710,10 @@ def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx):
         # the target starts its chunk or sits inside it: its offset there
         return [ops["x" + op], tc & 0xff, tc >> 8, off[t]]
     if op == "call":
-        f = fidx[labels[w[1]]]
+        if "." in w[1]:                 # call FILE.LABEL
+            f = global_fidx[tuple(w[1].split(".", 1))]
+        else:
+            f = fidx[labels[w[1]]]
         return [ops["call"], f & 0xff, f >> 8]
     if op in ("getf", "setf"):
         if len(w) != 2 or w[1] not in fields:

@@ -498,6 +498,9 @@ Syntax:
 - `getf setf` take a raw field name: type, data0, stg0, stg1.
 - `getm setm` take a member path: `ELEMENT.member[.member...]` or
   `QUARK.member[...]`.
+- `call` takes a label of this file, or FILE.LABEL of another file of
+  the set (a quark's methods, from xulam); that label then starts a
+  function there.  A file named after a quark is no program.
 - `bind cast` take a member path or a bare ELEMENT or QUARK; `getr
   setr` a path (bits from its root's first bit) or OFF W; `addr` a path
   and D, or OFF W D (section 5.4).
@@ -760,12 +763,12 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
   swap two sites, apply a symmetry (rotate or flip site numbers).
 - **References** (Liv 2026-12-10, the current work; OPEN_ISSUES 'XULAM
   REFERENCES' has the slices).  ulam's `Aging & rage = self.a;`, and
-  through refs other atoms' members.  Slices 1 (aliases into self) and
-  2 (bind/getr/setr/addr, the checked cast, runtime ref locals) are
-  BUILT: the machine in section 5.4, the language in section 13.  The
-  design as it stands:
+  through refs other atoms' members.  Slices 1 (aliases into self), 2
+  (bind/getr/setr/addr, the checked cast, runtime ref locals) and 3
+  (ref parameters, quark methods) are BUILT: the machine in section
+  5.4, the language in section 13.  The design as it stands:
   - A ref is ONE u32, so it lives on the operand stack, in locals and
-    (slice 3) in arguments like any value.  Its layout is in section
+    in arguments like any value.  Its layout is in section
     5.4.  It was first sketched with the first bit lowest (so a sub-ref
     is `push OFF; add`); the type went lowest instead so self's ref is
     a push8.  Sites 41..63 are still free in the site field, for local
@@ -809,6 +812,20 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
 
 ## 12. Change log
 
+- **xulam references, slice 3 (2026-12-10, Liv):** reference
+  parameters (`Aging & a`, `Unsigned(4) & n`, `ARGB & c`, `Self &
+  s`) and quark methods, whose self is a reference (the hidden first
+  argument, slot 0): `q.m(args)` on a quark member of self or of a
+  reference, or a reference, into self or another atom.  Methods may
+  share a name with different numbers of parameters (labels m_NAME_N).
+  A quark's methods compile once, into its own .bcpasm, and only those
+  something reaches; bcpasm calls across files (`call FILE.LABEL`),
+  and a quark's file is no program.  ColorUtils is now a real built-in
+  quark of no bits (replacing the rewrite into element copies).  No
+  new opcode; the blob format is unchanged.  getColor's purity check
+  follows calls into quark methods; writes through a reference count
+  as changing self's members.  Tests: TQuarks; xulam_test (165).
+  Section 13 'Reference parameters and quark methods'.
 - **xulam references, slice 2 (2026-12-10, Liv):** four opcodes,
   bind (25, `cast` its checked form), getr, setr and addr (26..28),
   and a fault, BF_REF (16) (sections 4, 5.4, 6).  xulam reaches every
@@ -1324,8 +1341,9 @@ default case).  Some tests and command files still seed by number
 slots go to whatever types run.)
 
 **Methods:** `Void behave()` is the event (entry, offset 0); returning
-from it commits the window (halt1).  Other methods take Unsigned(n) /
-Bool parameters and return Void, Unsigned(n) or Bool; they compile to
+from it commits the window (halt1).  Other methods take Unsigned(n),
+Bool, array and reference parameters (slice 3, below) and return
+Void, Unsigned(n), Bool or an array; they compile to
 `func`-style frames (enter, loadl/storel) and `call`/`ret`.
 
 **Statements:** blocks; locals (`Unsigned x = e;`, `Unsigned(4) n;`,
@@ -1377,8 +1395,59 @@ ew[1];`), a runtime reference to an Unsigned or Bool (`Unsigned & x =
 ((A &) ew[1]).n;`: name it through a reference to the element), a
 whole one as a value or assigned (`a = ...`; a reference is never
 rebound), a reference to a local or in a for's init, references as
-members, parameters or return types (slice 3), `as` and `Self &`.
-getColor may not cast (it sees only self).
+members or return types, `as`.  getColor may not cast (it sees only
+self).
+
+**Reference parameters and quark methods** (slice 3, 2026-12-10):
+
+```
+quark TQCount {
+  constant Unsigned cSTEP = 3;
+  Unsigned(8) n;
+  Void bump() { n += cSTEP; hit(); }  // self is a reference
+  Unsigned get() { return n; }
+  Unsigned get(Unsigned k) { return n * k; }   // overloaded by count
+  Void addTo(Unsigned(8) & x) { x += n; }
+}
+element TQuarks {
+  TQPair p;  Unsigned(8) total;
+  Void behave() {
+    p.a.bump();                       // a quark member's method
+    p.b.addTo(total);                 // a reference argument
+    TQuarks & o = (TQuarks &) ew[1];
+    o.p.a.bump();                     // another atom's quark
+    copyN(self, o);
+  }
+  Void copyN(Self & from, Self & to) { to.total = from.total; }
+}
+```
+
+A parameter `TYPE & NAME` takes a reference: TYPE an element (Self),
+a quark, Unsigned(n), Bool or an array (ARGB).  The argument is what
+it refers to, of exactly that type: `self`, a member of self or of a
+reference, a reference, or `(TYPE &) ew[i]` (plus `.member...`); a
+reference to a local is not yet possible.  The callee gets the ref in
+a local slot: a quark or element one as for a runtime reference,
+`Unsigned(4) & x` as the bits it names (`loadl x; getr 0 4`), so `x
+= v`, `x++`, `x[1] = v` write the caller's member.  A self member's
+ref is a constant (type | first bit << 16, one push).
+
+A quark may have methods (and constants).  Their self is a
+reference: the hidden first argument, local slot 0, so a member `n`
+inside one is `loadl 0; getr TQCount.n`.  `q.m(args)` calls quark q's
+method with q as its self, q a quark member of self or of a
+reference, or a reference; inside a quark, `m(args)` (or
+`self.m(args)`) is one of its own, on the same self.  A quark's
+methods compile once, into its own .bcpasm (`tqcount.bcpasm`, no
+program), and are called across files (bcpasm `call tqcount.m_bump`);
+only the methods some element reaches are emitted.  Methods (of
+elements too) may share a name if they take different numbers of
+arguments, as in ulam; their labels are then m_NAME_N.  In a quark,
+Self is the quark (`(Self &) ew[i]` casts to it); `is Self` and
+`Self.instanceof` want an element.  getColor's purity rules follow
+its calls into quark methods, and a write through a reference counts
+as changing self's members.  Calling another element's methods comes
+later.
 
 **Expressions:** unsigned literals (decimal, 0x), true/false,
 constants, locals, self's members (`a.age`), `+ -` (saturating), `*`
@@ -1399,8 +1468,7 @@ Inaccessible a pseudo-type; it is now an ordinary name).
 **Types in code:** a TYPE (`is`, `.instanceof`) is an element, `Empty`
 (the built-in type 0), or `Self`, the element being defined (as in
 ulam; since 2026-12-07).  No element or quark may be called Empty or
-Self.  Quarks have members only, no code, so Self has no use in one
-yet.
+Self.  In a quark's methods Self is the quark (slice 3, below).
 
 **Semantics:** every value is a u32 on the operand stack.  Storing into
 an Unsigned(n) member or local clamps to n bits (members by setr and
@@ -1457,15 +1525,17 @@ low 8 bits), `cu.between(a, b, pctOfA)` (pct clamped to 100, alpha
 a's), `cu.modify(c, pct)` (pct of the way to white), `cu.brighter(c)`
 (x 100/70, saturating; black becomes 0xff030303) and `cu.dimmer(c)`
 (x 70/100); brighter and dimmer set alpha 0xff.  Integer division
-truncates, as in ColorUtils.ulam.  xulam has no quark methods yet, so
-each call compiles to a call of a method written in xulam (xulam.py
-COLORUTILS_SRC), added to the element only if it uses it; their pure
-code is fine in getColor.  Method names starting `ColorUtils_` and
-names starting `_cu_` are xulam's.
+truncates, as in ColorUtils.ulam.  Since references' slice 3
+(2026-12-10) it is a real quark of no bits, written in xulam (xulam.py
+COLORUTILS_SRC) and compiled like any other into colorutils.bcpasm,
+with only the methods a phys calls; a local `ColorUtils cu;` is a
+reference nothing reads.  (Until then each call was rewritten into a
+copy in the element, and names starting `ColorUtils_` and `_cu_` were
+xulam's; now ColorUtils is the only reserved name.)  Its pure code is
+fine in getColor.
 
-**Not yet:** `as`; quark methods (references' slice 3; but
-ColorUtils, built in);
-signed Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
+**Not yet:** `as`; calling another element's methods; references to
+locals, as members or as return types; signed Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
 in quarks' code; making atoms of a declared type; inheritance,
 templates, virtual methods.
 
@@ -1476,7 +1546,9 @@ TIncDec, TArrays: arrays, typedef, ARGB and getColor, run by behave
 and by the host's runColor, TCompound: `*= /= %=`, TColorUtils: every
 ColorUtils method, by behave and runColor,
 TRefs: references into self, slice 1, TCasts and TCastFail: runtime
-references and the checked cast, slice 2,
+references and the checked cast, slice 2, TQuarks: quark methods,
+overloads and reference parameters, into self and another atom,
+slice 3,
 TFallback: every way a stack counter falls back to a slot, and returns
 from inside stack-counter loops), compiled with its own type numbers
 and assembled into BytePhysTests.h (namespace

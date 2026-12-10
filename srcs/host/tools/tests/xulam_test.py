@@ -480,25 +480,27 @@ def main():
         check(rc == 0 and "mul" in text and "div" in text and "mod" in text,
               f"*= /= %= compile to mul div mod: {text}")
         # ulam's ColorUtils, built in (2026-12-08; tests/colorutils.xulam
-        # runs it): only the methods used (and what they call) come along
+        # runs it); a real quark since references' slice 3: its own
+        # .bcpasm holds only the methods used (and what they call)
         rc, text = compile1("element A { ColorUtils cu; Void behave() { } "
                             "ARGB getColor(Unsigned s) { "
                             "return cu.modify(cu.dimmer(0xff808080), s); } "
                             "}\n")
-        check(rc == 0 and "m_ColorUtils_modify:" in text and
-              "m_ColorUtils_between:" in text and
-              "m_ColorUtils_dimmer:" in text and
-              "m_ColorUtils_brighter" not in text and
-              "unsigned cu" not in text and "colorfunc c_getColor" in text,
+        check(rc == 0 and "==== colorutils.bcpasm" in text and
+              "m_modify:" in text and "m_between:" in text and
+              "m_dimmer:" in text and "m_brighter" not in text and
+              "call colorutils.m_dimmer" in text and
+              "  ColorUtils cu" in text and "colorfunc c_getColor" in text,
               f"ColorUtils: used methods only, no bits: {text}")
-        refused("ColorUtils k; c = k.blend(c, c);", "ColorUtils has no blend "
-                "of 2 argument(s)", "an unknown ColorUtils method")
-        refused("ColorUtils k; c = k.color(1, 2);", "ColorUtils has no color "
-                "of 2 argument(s)", "color with two arguments")
+        rc, text = compile1("element A { Void behave() { } }\n")
+        check(rc == 0 and "colorutils" not in text,
+              f"ColorUtils: no file when unused: {text}")
+        refused("ColorUtils k; c = k.blend(c, c);", "ColorUtils has no "
+                "method blend", "an unknown ColorUtils method")
+        refused("ColorUtils k; c = k.color(1, 2);", "color takes 1 or 3 "
+                "argument(s)", "color with two arguments")
         refused("ColorUtils k = 3;", "a ColorUtils takes no value",
                 "a ColorUtils with a value")
-        refused("", "method names starting ColorUtils_ are xulam's",
-                "a ColorUtils_ method", extra="Void ColorUtils_x() { }")
         rc, text = compile1("@symbol(___) element A { Void behave() { } }\n")
         check(rc == 1 and "symbol ___ is Empty's" in text,
               f"symbol ___ refused: {text}")
@@ -509,7 +511,7 @@ def main():
                 ("@census quark Q { Unsigned(3) a; }\n"
                  "element A { Void behave() { } }\n", "a quark"),
                 ("quark Q { @census(max) Unsigned(3) a; }\n"
-                 "element A { Void behave() { } }\n", "a quark member"),
+                 "element A { Void behave() { } }\n", "a member or method"),
                 ("element A { @census(mean, max) Unsigned(3) a;\n"
                  "  Void behave() { } }\n", "a member or method"),
                 ("element A { @inline Void behave() { } }\n",
@@ -611,8 +613,53 @@ def main():
                 ("for (Unsigned & r = n; r < 3; r++) { }",
                  "a reference in a for's init", "in a for's init")):
             refused(body, want, f"reference: {what}")
-        refused("", "a parameter cannot be a reference (yet)",
-                "reference: a parameter", extra="Void f(Unsigned & x) { }")
+        # slice 3 (2026-12-10; tests/quarks.xulam runs them): reference
+        # parameters, quark methods (self a reference), overloads
+        rc, text = compile1("element A { Unsigned(4) n; Void behave() { "
+                            "f(n); } Void f(Unsigned(4) & x) { x++; x = "
+                            "x + 2; } }\n")
+        check(rc == 0 and "push 7  ; self.n" in text and
+              "addr 0 4" in text and "getr 0 4" in text and
+              "setr 0 4" in text, f"refs: an Unsigned(4) & parameter: {text}")
+        rc, text = compile1("quark Q { Unsigned(4) a; Unsigned(4) b;\n"
+                            "  Void bump() { b++; twice(); }\n"
+                            "  Void twice() { a = b * 2; }\n"
+                            "  Unsigned get() { return a; }\n"
+                            "  Unsigned get(Unsigned k) { return a + k; }\n"
+                            "  Void unused() { }\n}\n"
+                            "element A { Unsigned n; Q q; Void behave() { "
+                            "q.bump(); n = q.get() + q.get(1); "
+                            "A & o = (A &) ew[1]; o.q.bump(); } }\n")
+        check(rc == 0 and "==== q.bcpasm" in text and
+              "m_get_0:" in text and "m_get_1:" in text and
+              "m_unused" not in text and "addr Q.b 1" in text and
+              "call m_twice" in text and "enter 1 1         ; self" in text
+              and "push 2097159  ; self.q" in text and
+              "call q.m_bump" in text and "call q.m_get_1" in text,
+              f"refs: quark methods, overloads, unused ones dropped: {text}")
+        for body, want, what, extra in (
+                ("f(3);", "x is a reference: pass a member",
+                 "a number for a ref", "Void f(Unsigned & x) { }"),
+                ("Unsigned y = 1; f(y);", "a reference to a local (y) "
+                 "comes later", "a local for a ref",
+                 "Void f(Unsigned & x) { }"),
+                ("f(c);", "x is Unsigned &, but the argument is ARGB",
+                 "the wrong type", "Void f(Unsigned & x) { }"),
+                ("n.go();", "only quarks have methods", "a method of n", ""),
+                ("A & a = (A &) ew[1]; a.behave();", "calling another "
+                 "element's methods comes later", "an element's method",
+                 "")):
+            refused(body, want, f"refs: {what}", extra=extra)
+        refused("", "getColor sees only self, read-only: it changes self's "
+                "members (in f, line 1)", "refs: getColor through a ref "
+                "parameter", extra="ARGB getColor(Unsigned s) { f(n); "
+                "return c; } Void f(Unsigned & x) { x = 1; }")
+        rc, text = compile1("quark Q { Unsigned(4) a; Void set() { a = 1; } }"
+                            "\nelement A { Q q; ARGB c; Void behave() { } "
+                            "ARGB getColor(Unsigned s) { q.set(); return c; "
+                            "} }\n")
+        check(rc == 1 and "it changes self's members (in Q.set" in text,
+              f"refs: getColor calling a quark method that writes: {text}")
         refused("", "a member or return type cannot be a reference (yet)",
                 "reference: a member", members="Unsigned & m;")
         refused("", "getColor sees only self, read-only: it changes self's "

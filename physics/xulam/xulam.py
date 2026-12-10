@@ -22,6 +22,7 @@ The language (milestone 1):
   quark Aging {                        // a bundle of members
     Unsigned(32) fuse;
     Unsigned(32) age;
+    Void older() { age++; }            // methods: self is a reference
   }
   @symbol(BF1)                         // annotations (optional)
   element BFB1 {                       // an atom type
@@ -58,10 +59,16 @@ calls (arguments evaluated left to right), random.between(lo, hi),
 random.oneIn(n), random.oddsOf(a, b), ew[e] is TYPE,
 ew[e].isAccessible() (false for a site off the edge; as in ulam; `is
 Inaccessible` until 2026-12-07).  A TYPE is an element, the built-in
-Empty, or Self: the element being defined, as in ulam.  (Quarks have
-members only, no code, so Self has no use in one yet.)  ulam's
-ColorUtils is built in (`ColorUtils cu;` then cu.between(a, b, pct)
-...; see COLORUTILS below).
+Empty, or Self: the element being defined, as in ulam.
+
+References (2026-12-10; BYTEPHYS.md sec 13): TYPE & r = MEMBER; (an
+alias, no code), TYPE & r = (TYPE &) ew[i]; (the checked cast: another
+atom), reference parameters (Void f(Aging & a), Unsigned(4) & n), and
+quark methods, called as q.older() on a quark member or reference, with
+q as their self.  Methods may share a name with different numbers of
+parameters, as in ulam.  ulam's ColorUtils is a built-in quark of no
+bits (`ColorUtils cu;` then cu.between(a, b, pct) ...; COLORUTILS_SRC
+below).
 
 Semantics follow the machine (BytePhys.h): values are u32; + and -
 saturate; storing into Unsigned(n) (member or local) clamps to n bits;
@@ -215,6 +222,10 @@ class Method(Node):
 class Quark(Node):
     name: str
     members: list               # of Member
+    methods: list = None        # of Method (self is a reference)
+    consts: dict = None         # constant name -> value
+    num = None                  # (no type number: not an atom type)
+    meta = {}
 
 
 @dataclass
@@ -479,31 +490,12 @@ class Parser:
     def quark(self):
         line = self.take("quark").line
         name = self.take(kind="name").text
-        self.take("{")
-        members = []
-        while not self.maybe("}"):
-            self.no_annotations(self.annotations(), "a quark member")
-            typ = self.type_()
-            self.no_ref("a member")
-            mname = self.take(kind="name").text
-            typ = self.array_suffix(typ)
-            self.take(";")
-            members.append(Member(line, mname, typ))
-        return Quark(line, name, members)
+        members, methods, consts = self.body()
+        return Quark(line, name, members, methods, consts)
 
-    def element(self, annots=()):
-        line = self.take("element").line
-        name = self.take(kind="name").text
-        if self.at("="):
-            self.err("the compiler assigns type numbers (like culam): "
-                     "drop the '= N'")
-        num = None                      # assigned by Program
-        meta = self.element_meta(annots)
-        if self.at("["):                # COMPAT(xulam-bracket-meta)
-            if annots:
-                self.err("element metadata both as @annotations and "
-                         "[..]: use only the @ form")
-            meta = self.meta_block()
+    def body(self):
+        """{ constants, typedefs, members, methods } of an element or a
+        quark -> (members, methods, consts)."""
         self.take("{")
         members, methods, consts = [], [], {}
         while not self.maybe("}"):
@@ -536,6 +528,22 @@ class Parser:
                 typ = self.array_suffix(typ)
                 self.take(";")
                 members.append(Member(tline, mname, typ))
+        return members, methods, consts
+
+    def element(self, annots=()):
+        line = self.take("element").line
+        name = self.take(kind="name").text
+        if self.at("="):
+            self.err("the compiler assigns type numbers (like culam): "
+                     "drop the '= N'")
+        num = None                      # assigned by Program
+        meta = self.element_meta(annots)
+        if self.at("["):                # COMPAT(xulam-bracket-meta)
+            if annots:
+                self.err("element metadata both as @annotations and "
+                         "[..]: use only the @ form")
+            meta = self.meta_block()
+        members, methods, consts = self.body()
         return Element(line, name, num, members, methods, consts, meta)
 
     def element_meta(self, annots):
@@ -604,11 +612,11 @@ class Parser:
         return ("quark", tok.text)
 
     def no_ref(self, what):
-        """References are locals only so far (OPEN_ISSUES 'XULAM
-        REFERENCES': parameters are slice 3)."""
+        """References are locals and parameters (OPEN_ISSUES 'XULAM
+        REFERENCES')."""
         if self.at("&"):
             self.err(f"{what} cannot be a reference (yet): a reference is "
-                     "a local, TYPE & NAME = MEMBER;")
+                     "a local, TYPE & NAME = MEMBER;, or a parameter")
 
     def method(self, ret, name, line):
         self.take("(")
@@ -617,7 +625,15 @@ class Parser:
             while True:
                 ptok = self.peek()
                 typ = self.type_()
-                self.no_ref("a parameter")
+                if self.maybe("&"):     # a reference parameter (slice 3)
+                    pname = self.take(kind="name").text
+                    if self.at("["):
+                        self.err("a reference is not an array (a typedef "
+                                 "names an array type)")
+                    params.append(Param(line, pname, ("ref", typ)))
+                    if not self.maybe(","):
+                        break
+                    continue
                 pname = self.take(kind="name").text
                 typ = self.array_suffix(typ)
                 if typ[0] == "quark":   # (a typedef name: Program decides)
@@ -805,116 +821,57 @@ class Parser:
 # in since 2026-12-08 and used as in ulam: `ColorUtils cu;` (a member or
 # a local, no bits) and then cu.color(0xAARRGGBB), cu.color(r, g, b)
 # (alpha 0xff), cu.between(a, b, pctOfA) (alpha a's), cu.modify(c, pct)
-# (pct toward white), cu.brighter(c), cu.dimmer(c).  xulam has no quark
-# methods yet, so each call becomes a call of one of the methods below,
-# added to the element only if it uses them.  Their stores saturate, as
-# ulam's narrowing casts of an Unsigned do (brighter(0xff..) stays 0xff);
-# color(r, g, b) keeps each one's low 8 bits, as ulam's Bits(8) do.
-# Method names starting ColorUtils_ and names starting _cu_ are xulam's.
+# (pct toward white), cu.brighter(c), cu.dimmer(c).  Since references'
+# slice 3 (2026-12-10) it is a real quark, written below in xulam and
+# compiled like any other (only the methods a phys calls are emitted);
+# until then each call was rewritten into a copy in the element.  Its
+# stores saturate, as ulam's narrowing casts of an Unsigned do
+# (brighter(0xff..) stays 0xff); color(r, g, b) keeps each one's low 8
+# bits, as ulam's Bits(8) do.
 
-COLORUTILS = {                  # (method, arguments) -> the xulam method
-    ("color", 1): "ColorUtils_color", ("color", 3): "ColorUtils_rgb",
-    ("between", 3): "ColorUtils_between", ("modify", 2): "ColorUtils_modify",
-    ("brighter", 1): "ColorUtils_brighter",
-    ("dimmer", 1): "ColorUtils_dimmer"}
-COLORUTILS_NEEDS = {"ColorUtils_modify": ["ColorUtils_between"],
-                    "ColorUtils_brighter": ["ColorUtils_brighten1"]}
 COLORUTILS_SRC = """
-element _ColorUtils {
-  ARGB ColorUtils_color(Unsigned _cu_hex) { return _cu_hex; }
-  ARGB ColorUtils_rgb(Unsigned _cu_r, Unsigned _cu_g, Unsigned _cu_b) {
-    ARGB _cu_c = 0xff000000;          // ulam's Byte (Bits(8)) params: the
-    _cu_c[1] = _cu_r % 256;           // low 8 bits, as ulam's & 0xff
-    _cu_c[2] = _cu_g % 256;
-    _cu_c[3] = _cu_b % 256;
-    return _cu_c;
+quark ColorUtils {
+  ARGB color(Unsigned hex) { return hex; }
+  ARGB color(Unsigned r, Unsigned g, Unsigned b) {
+    ARGB c = 0xff000000;              // ulam's Byte (Bits(8)) params: the
+    c[1] = r % 256;                   // low 8 bits, as ulam's & 0xff
+    c[2] = g % 256;
+    c[3] = b % 256;
+    return c;
   }
-  ARGB ColorUtils_between(ARGB _cu_this, ARGB _cu_that, Unsigned _cu_pct) {
-    if (_cu_pct > 100) _cu_pct = 100;
-    Unsigned _cu_rest = 100 - _cu_pct;
-    _cu_this[1] = (_cu_this[1] * _cu_pct + _cu_that[1] * _cu_rest) / 100;
-    _cu_this[2] = (_cu_this[2] * _cu_pct + _cu_that[2] * _cu_rest) / 100;
-    _cu_this[3] = (_cu_this[3] * _cu_pct + _cu_that[3] * _cu_rest) / 100;
-    return _cu_this;
+  ARGB between(ARGB a, ARGB b, Unsigned pct) {
+    if (pct > 100) pct = 100;
+    Unsigned rest = 100 - pct;
+    a[1] = (a[1] * pct + b[1] * rest) / 100;
+    a[2] = (a[2] * pct + b[2] * rest) / 100;
+    a[3] = (a[3] * pct + b[3] * rest) / 100;
+    return a;
   }
-  ARGB ColorUtils_modify(ARGB _cu_c, Unsigned _cu_pct) {
-    return ColorUtils_between(0xffffffff, _cu_c, _cu_pct);
+  ARGB modify(ARGB c, Unsigned pct) {
+    return between(0xffffffff, c, pct);
   }
-  ARGB ColorUtils_brighter(ARGB _cu_c) {
-    if (_cu_c[1] == 0 && _cu_c[2] == 0 && _cu_c[3] == 0) return 0xff030303;
-    _cu_c[0] = 0xff;
-    _cu_c[1] = ColorUtils_brighten1(_cu_c[1]);
-    _cu_c[2] = ColorUtils_brighten1(_cu_c[2]);
-    _cu_c[3] = ColorUtils_brighten1(_cu_c[3]);
-    return _cu_c;
+  ARGB brighter(ARGB c) {
+    if (c[1] == 0 && c[2] == 0 && c[3] == 0) return 0xff030303;
+    c[0] = 0xff;
+    c[1] = brighten1(c[1]);
+    c[2] = brighten1(c[2]);
+    c[3] = brighten1(c[3]);
+    return c;
   }
-  Unsigned ColorUtils_brighten1(Unsigned _cu_v) {
-    if (_cu_v < 3) _cu_v = 3;
-    return _cu_v * 100 / 70;
+  Unsigned brighten1(Unsigned v) {
+    if (v < 3) v = 3;
+    return v * 100 / 70;
   }
-  ARGB ColorUtils_dimmer(ARGB _cu_c) {
-    _cu_c[0] = 0xff;
-    _cu_c[1] = _cu_c[1] * 70 / 100;
-    _cu_c[2] = _cu_c[2] * 70 / 100;
-    _cu_c[3] = _cu_c[3] * 70 / 100;
-    return _cu_c;
+  ARGB dimmer(ARGB c) {
+    c[0] = 0xff;
+    c[1] = c[1] * 70 / 100;
+    c[2] = c[2] * 70 / 100;
+    c[3] = c[3] * 70 / 100;
+    return c;
   }
 }
 """
-COLORUTILS_TYPE = ("quark", "ColorUtils")
-
-
-def expand_colorutils(path, elem):
-    """Turn elem's ColorUtils members and locals and their method calls
-    into calls of COLORUTILS_SRC's methods, and add the ones it uses."""
-    for m in elem.methods:
-        if m.name.startswith("ColorUtils_"):
-            raise CompileError(f"{path}:{m.line}: method names starting "
-                               "ColorUtils_ are xulam's (ColorUtils)")
-    names = {m.name for m in elem.members if m.typ == COLORUTILS_TYPE}
-    elem.members = [m for m in elem.members if m.typ != COLORUTILS_TYPE]
-    used = set()
-
-    def walk(node):
-        if isinstance(node, list):
-            for i, x in enumerate(node):
-                if isinstance(x, Local) and x.typ == COLORUTILS_TYPE:
-                    if x.init is not None:
-                        raise CompileError(f"{path}:{x.line}: a ColorUtils "
-                                           "takes no value")
-                    names.add(x.name)
-                    node[i] = Block(x.line, [])
-                else:
-                    walk(x)
-            return
-        if not isinstance(node, Node):
-            return
-        fn = getattr(node, "fn", None)
-        if isinstance(node, Call) and isinstance(fn, Dot) and \
-                isinstance(fn.obj, Name) and fn.obj.name in names:
-            target = COLORUTILS.get((fn.name, len(node.args)))
-            if target is None:
-                have = ", ".join(f"{k}/{n}" for k, n in COLORUTILS)
-                raise CompileError(f"{path}:{node.line}: ColorUtils has no "
-                                   f"{fn.name} of {len(node.args)} "
-                                   f"argument(s) (it has {have})")
-            node.fn = Name(fn.line, target)
-            used.add(target)
-        for f in fields(node):
-            walk(getattr(node, f.name))
-
-    for m in elem.methods:
-        walk(m.body)
-    todo = sorted(used)
-    while todo:
-        for need in COLORUTILS_NEEDS.get(todo.pop(), []):
-            if need not in used:
-                used.add(need)
-                todo.append(need)
-    if used:
-        (lib,) = Parser(lex(COLORUTILS_SRC, "<ColorUtils>"),
-                        "<ColorUtils>").unit()
-        elem.methods += [m for m in lib.methods if m.name in used]
+COLORUTILS_PATH = "<built-in ColorUtils>"
 
 
 # ------------------------------------------------------------- checking
@@ -952,6 +909,10 @@ class Program:
                     raise CompileError(f"{path}:{d.line}: {d.name} declared "
                                        f"twice")
                 table[d.name] = (path, d)
+        # ulam's ColorUtils, built in: a quark of no bits (COLORUTILS_SRC)
+        (cu,) = Parser(lex(COLORUTILS_SRC, COLORUTILS_PATH),
+                       COLORUTILS_PATH).unit()
+        self.quarks[cu.name] = (COLORUTILS_PATH, cu)
         for i, name in enumerate(sorted(self.elements)):
             self.elements[name][1].num = first_type + i
         if first_type + len(self.elements) >= INACCESSIBLE_TYPE:
@@ -964,8 +925,6 @@ class Program:
                                    f"{symbols[sym]}'s")
             if sym:
                 symbols[sym] = name
-        for name, (path, d) in self.elements.items():
-            expand_colorutils(path, d)      # (before members resolve)
         for name in self.typedefs:
             if name in self.quarks or name in self.elements:
                 where, d = (self.quarks.get(name) or self.elements[name])
@@ -976,21 +935,62 @@ class Program:
                 for m in d.members:
                     m.typ = self.resolve(m.typ)
                     self.check_type(m.typ, path, m.line)
-        for name, (path, d) in self.elements.items():
-            for m in d.methods:
+        for name, (path, d) in list(self.elements.items()) + \
+                list(self.quarks.items()):
+            for m in d.methods or ():
                 for p in m.params:
-                    if p.typ[0] == "quark":
+                    if p.typ[0] == "ref":
+                        # TYPE & NAME: an element (Self: the one being
+                        # defined), a quark, or what a value can be
+                        t = self.resolve(p.typ[1])
+                        if t == ("quark", "Self"):
+                            t = ("quark", name)
+                        if t[0] == "quark" and t[1] not in self.quarks \
+                                and t[1] not in self.elements:
+                            raise CompileError(
+                                f"{path}:{m.line}: {p.name}: no element "
+                                f"or quark {t[1]}")
+                        p.typ = ("ref", t)
+                    elif p.typ[0] == "quark":
                         p.typ = self.resolve(p.typ[:2])
                         if p.typ[0] == "quark":
                             raise CompileError(
-                                f"{path}:{m.line}: parameters are "
-                                f"Unsigned(n), Bool or arrays (at "
-                                f"{p.name!r})")
+                                f"{path}:{m.line}: a {p.typ[1]} parameter "
+                                f"is a reference: {p.typ[1]} & "
+                                f"{p.name} (at {p.name!r})")
                 m.ret = self.resolve(m.ret)
                 if m.ret[0] == "quark":
                     raise CompileError(f"{path}:{m.line}: {m.name} returns "
                                        f"a {m.ret[1]}: methods return Void, "
                                        "Unsigned(n), Bool or an array")
+        # methods by (name, parameter count): as in ulam, one name may
+        # take different numbers of arguments (ColorUtils' color)
+        self.mtables = {}
+        for name, (path, d) in list(self.elements.items()) + \
+                list(self.quarks.items()):
+            t = {}
+            for m in d.methods or ():
+                k = (m.name, len(m.params))
+                if k in t:
+                    raise CompileError(f"{path}:{m.line}: two methods "
+                                       f"{m.name} of {k[1]} parameter(s) "
+                                       f"in {name}")
+                t[k] = m
+            self.mtables[name] = t
+        # getColor's purity (Check.pure), across elements and quarks:
+        # method key -> (line, what it does) / {callee key: line}
+        self.impure, self.calls = {}, {}
+
+    def label(self, owner, m):
+        """The bcpasm label of owner's method m: m_NAME, or m_NAME_N when
+        owner has NAME with another number of parameters."""
+        same = sum(1 for k in self.mtables[owner] if k[0] == m.name)
+        return f"m_{m.name}" if same == 1 else f"m_{m.name}_{len(m.params)}"
+
+    @staticmethod
+    def mkey(owner, m):
+        """A method's key in impure and calls: OWNER.NAME/N."""
+        return f"{owner}.{m.name}/{len(m.params)}"
 
     def resolve(self, typ):
         """A typedef name's type; any other type as it is."""
@@ -1067,60 +1067,77 @@ class Check:
 
     def __init__(self, prog, path, elem):
         self.prog, self.path, self.elem = prog, path, elem
-        self.methods = {m.name: m for m in elem.methods}
-        # (these were Gen's until step 3)
-        if len(self.methods) != len(elem.methods):
-            self.err(elem.line, f"two methods with one name in {elem.name}")
-        if "behave" not in self.methods:
+        # a quark's methods (slice 3): self is a reference, the hidden
+        # first argument; no behave, no getColor of the host's
+        self.quark = isinstance(elem, Quark)
+        self.methods = prog.mtables[elem.name]      # (name, nparams) ->
+        if self.quark:
+            return
+        b = self.methods.get(("behave", 0))
+        if b is None:
+            other = [m for k, m in self.methods.items() if k[0] == "behave"]
+            if other:
+                self.err(other[0].line, "behave() must be Void behave()")
             self.err(elem.line, f"{elem.name} has no behave()")
-        b = self.methods["behave"]
-        if b.ret != ("void",) or b.params:
+        if b.ret != ("void",):
             self.err(b.line, "behave() must be Void behave()")
-        g = self.methods.get("getColor")
-        if g is not None and (g.ret != ARGB or len(g.params) != 1 or
-                              g.params[0].typ[0] != "u"):
-            self.err(g.line, "getColor is ARGB getColor(Unsigned selector), "
-                     "as in ulam")
+        for (name, _), g in self.methods.items():
+            if name == "getColor" and (g.ret != ARGB or len(g.params) != 1
+                                       or g.params[0].typ[0] != "u"):
+                self.err(g.line, "getColor is ARGB getColor(Unsigned "
+                         "selector), as in ulam")
 
     def err(self, line, msg):
         raise CompileError(f"{self.path}:{line}: {msg}")
 
+    def key(self, m):
+        return self.prog.mkey(self.elem.name, m)
+
     def run(self):
-        order = ["behave"] + [n for n in self.methods if n != "behave"]
-        self.impure = {}                # method -> (line, what it does)
-        self.calls = {}                 # method -> {callee: line}
-        for name in order:
-            m = self.methods[name]
-            self.cur = name
-            self.calls[name] = {}
+        ms = list(self.methods.values())
+        if not self.quark:
+            ms.sort(key=lambda m: m.name != "behave")   # behave first
+        for m in ms:
+            self.cur = self.key(m)
+            self.prog.calls[self.cur] = {}
             self.ret = m.ret
             self.scopes = [{}]
             self.loops = 0
-            self.refs = [{p.name: None for p in m.params}]
+            # a reference parameter is a runtime reference (its type,
+            # as ref_declare records one)
+            self.refs = [{p.name: p.typ if p.typ[0] == "ref" else None
+                          for p in m.params}]
             m.body = self.ref_stmt(m.body)      # (before anything reads it)
             for p in m.params:
                 self.declare(p.name, p.typ, m.line)
             self.stmt(m.body)
-        if "getColor" in self.methods:
-            self.pure("getColor", self.methods["getColor"].line, set())
+        g = self.methods.get(("getColor", 1))
+        if g is not None and not self.quark:
+            self.pure(self.key(g), g.line, set())
 
-    def pure(self, name, line, seen):
+    def pure(self, key, line, seen):
         """getColor runs on the host with only self, read-only (BytePhys.h
-        'COLORS'): it and every method it calls may not touch ew[...],
-        draw random numbers or change self's members."""
-        seen.add(name)
-        if name in self.impure:
-            at, what = self.impure[name]
-            via = "" if name == "getColor" else f" (in {name}, line {at})"
-            self.err(line if name != "getColor" else at,
+        'COLORS'): it and every method it calls (quarks' too) may not
+        touch ew[...], draw random numbers or change self's members (a
+        write through a reference counts: it may be one of self's)."""
+        seen.add(key)
+        top = key.split(".", 1)[1].startswith("getColor/") and \
+            key.startswith(self.elem.name + ".")
+        if key in self.prog.impure:
+            at, what = self.prog.impure[key]
+            name = key.split("/")[0]
+            if name.startswith(self.elem.name + "."):
+                name = name[len(self.elem.name) + 1:]
+            via = "" if top else f" (in {name}, line {at})"
+            self.err(at if top else line,
                      f"getColor sees only self, read-only: it {what}{via}")
-        for callee in self.calls[name]:
+        for callee in self.prog.calls.get(key, {}):
             if callee not in seen:
                 self.pure(callee, line, seen)
 
     def does(self, line, what):
         """Note an impure act of the current method (the first one)."""
-        self.impure.setdefault(self.cur, (line, what))
+        self.prog.impure.setdefault(self.cur, (line, what))
 
     def assignable(self, dst, src, line, what):
         """Arrays never mix with Bools or with other arrays; an Unsigned
@@ -1140,8 +1157,8 @@ class Check:
     # opcode, no cost.  As in ulam a reference is initialized and never
     # rebound (there is no syntax for it: NAME = v writes the member).
     # self.a.b is a.b, here and everywhere (as in ulam).  Runtime
-    # references (ew[i], the checked cast) are slice 2, parameters
-    # slice 3.
+    # references (ew[i], the checked cast, slice 2) and reference
+    # parameters (slice 3) stay names: the ref is in a local slot.
 
     REF_TAKEN = ("self", "super", "ew", "random", "true", "false")
 
@@ -1278,7 +1295,7 @@ class Check:
                 self.err(line, f"a reference into another atom names an "
                          f"element or a quark, so far: {show(want)} & "
                          f"NAME = (TYPE &) ew[i]; then NAME.member")
-            s.typ = ("ref", typ[1])
+            s.typ = ("ref", typ)
             self.refs[-1][name] = s.typ
             return True
         self.refs[-1][name] = target
@@ -1309,11 +1326,27 @@ class Check:
         """The element or quark a runtime reference named name refers
         to, or None if name is no such reference (in Check's scopes, or
         while the reference pass runs, its refs)."""
+        t = self.ref_target(name)
+        return t[1] if t is not None and t[0] == "quark" else None
+
+    def ref_target(self, name):
+        """The type a runtime reference (local or parameter) named name
+        refers to: ("quark", ELEMENT or QUARK), or a value's type; None
+        if name is no such reference."""
         t = self.local(name)
-        if t is not None:
-            return t[1] if t[0] == "ref" else None
-        declared, target = self.ref_find(name)
-        return target[1] if isinstance(target, tuple) else None
+        if t is None:
+            declared, t = self.ref_find(name)
+        if isinstance(t, tuple) and t[0] == "ref":
+            return t[1]
+        return None
+
+    def ref_scalar(self, name):
+        """The type an Unsigned/Bool/array reference local or parameter
+        named name refers to (slice 3), else None."""
+        t = self.local(name)
+        if t is not None and t[0] == "ref" and t[1][0] != "quark":
+            return t[1]
+        return None
 
     def cast_type(self, e, line):
         """(TYPE &) ew[i] -> TYPE's name (an element or quark; Self is
@@ -1347,8 +1380,8 @@ class Check:
             typ = ("quark", self.cast_type(e, line))
         elif not isinstance(e, Name):
             self.err(line, "not a member of self")
-        elif self.ref_root(e.name) is not None:
-            typ = ("quark", self.ref_root(e.name))
+        elif self.ref_target(e.name) is not None:
+            typ = self.ref_target(e.name)
         else:
             typ = self.member(e.name)
             if typ is None:
@@ -1367,6 +1400,9 @@ class Check:
 
     def type_name(self, tname, line, what):
         """As Gen.type_name: an element, Empty or Self -> its name."""
+        if tname == "Self" and self.quark:
+            self.err(line, f"{what}: Self in a quark is the quark; this "
+                     "takes an element")
         if tname == "Self":
             return self.elem.name
         if tname == "Empty" or tname in self.prog.elements:
@@ -1412,9 +1448,20 @@ class Check:
             self.declare(s.name, s.typ, s.line)
             return
         s.typ = self.prog.resolve(s.typ)    # (Gen reads it too)
+        if s.typ[0] == "quark" and s.typ[1] in self.prog.quarks and \
+                self.prog.bits(s.typ) == 0:
+            if s.init is not None:
+                self.err(s.line, f"a {s.typ[1]} takes no value (it has no "
+                         "bits)")
+            # a quark of no bits (ColorUtils cu;): only its methods mean
+            # anything, so it is a reference nothing reads (Gen: 0)
+            s.typ = ("ref", s.typ)
+            self.declare(s.name, s.typ, s.line)
+            return
         if s.typ[0] == "quark":
-            self.err(s.line, f"a local is Unsigned(n), Bool or an array "
-                     f"(not {s.typ[1]})")
+            self.err(s.line, f"a local is Unsigned(n), Bool, an array or a "
+                     f"quark of no bits (not {s.typ[1]}; a reference to "
+                     f"one is {s.typ[1]} & NAME = ...)")
         if s.init is not None:
             self.assignable(s.typ, self.value(s.init), s.line, s.name)
         self.declare(s.name, s.typ, s.line)
@@ -1437,10 +1484,13 @@ class Check:
                          "index (a number or a name)")
         elif isinstance(lhs, Name) and self.local(lhs.name) is not None:
             typ = self.local(lhs.name)
-            if typ[0] == "ref":
+            if typ[0] == "ref" and typ[1][0] == "quark":
                 self.err(line, f"{lhs.name} is a reference to a whole "
-                         f"{typ[1]}: assign its members (a reference is "
+                         f"{typ[1][1]}: assign its members (a reference is "
                          "never rebound, as in ulam)")
+            if typ[0] == "ref":             # writes what it refers to
+                typ = typ[1]
+                self.does(line, "changes self's members")
         else:
             typ = self.member_type(lhs, line)
             self.does(line, "changes self's members")
@@ -1463,6 +1513,10 @@ class Check:
         base = e.base
         if isinstance(base, Name) and self.local(base.name) is not None:
             at = self.local(base.name)
+            if at[0] == "ref" and at[1][0] != "quark":
+                at = at[1]                  # an array through a reference
+                if writing:
+                    self.does(e.line, "changes self's members")
         elif isinstance(base, (Name, Dot)):
             at = self.member_type(base, e.line)
             if writing:
@@ -1570,8 +1624,10 @@ class Check:
         if isinstance(e, Name):
             t = self.local(e.name)
             if t is not None and t[0] == "ref":
-                self.err(line, f"{e.name} is a whole {t[1]}, not a value "
-                         "(name a member)")
+                if t[1][0] == "quark":
+                    self.err(line, f"{e.name} is a whole {t[1][1]}, not a "
+                             "value (name a member)")
+                return t[1]                 # through a reference
             if t is not None:
                 return t
             if e.name in self.elem.consts:
@@ -1633,6 +1689,9 @@ class Check:
         op, x = e.op, e.target
         if isinstance(x, Name) and self.local(x.name) is not None:
             typ = self.local(x.name)
+            if typ[0] == "ref" and typ[1][0] != "quark":
+                typ = typ[1]                # through a reference
+                self.does(e.line, "changes self's members")
         elif not isinstance(x, (Name, Dot)):
             self.err(e.line, f"{op} needs a local or a member of self")
         else:
@@ -1682,19 +1741,68 @@ class Check:
             self.site(fn.obj.index)
             e.typ = BOOL
             return BOOL
-        if not isinstance(fn, Name) or fn.name not in self.methods:
+        if isinstance(fn, Dot):
+            # OBJ.m(args): a quark's method, OBJ a quark member of self,
+            # of a reference, or a reference (slice 3); OBJ is its self
+            otyp = self.member_type(fn.obj, line, whole_ok=True)
+            if otyp[0] != "quark":
+                self.err(line, f"{fn.name}: only quarks have methods (not "
+                         f"{show(otyp)})")
+            if otyp[1] in self.prog.elements:
+                self.err(line, f"{fn.name}: calling another element's "
+                         "methods comes later (a quark's work)")
+            owner = otyp[1]
+        elif isinstance(fn, Name):
+            owner = self.elem.name
+        else:
             self.err(line, "unknown method")
-        m = self.methods[fn.name]
-        if fn.name == "behave":
+        table = self.prog.mtables[owner]
+        m = table.get((fn.name, len(args)))
+        if m is None:
+            have = sorted(k[1] for k in table if k[0] == fn.name)
+            if have:
+                self.err(line, f"{fn.name} takes "
+                         f"{' or '.join(map(str, have))} argument(s)")
+            self.err(line, "unknown method" if owner == self.elem.name
+                     else f"{owner} has no method {fn.name}")
+        if fn.name == "behave" and not self.quark and owner == self.elem.name:
             self.err(line, "behave() cannot be called")
-        if len(args) != len(m.params):
-            self.err(line, f"{fn.name} takes {len(m.params)} argument(s)")
         for a, p in zip(args, m.params):
-            self.assignable(p.typ, self.value(a), line, p.name)
-        self.calls[self.cur].setdefault(fn.name, line)
+            if p.typ[0] == "ref":
+                self.ref_arg(a, p, line)
+            else:
+                self.assignable(p.typ, self.value(a), line, p.name)
+        self.prog.calls[self.cur].setdefault(self.prog.mkey(owner, m), line)
+        e.owner, e.method = owner, m        # (Gen)
         t = None if m.ret == ("void",) else m.ret
         e.typ = t
         return t
+
+    def ref_arg(self, a, p, line):
+        """An argument for reference parameter p: what it refers to, of
+        p's type exactly: self, a member (of self or of a reference), a
+        reference, or (TYPE &) ew[i] (plus members)."""
+        want = p.typ[1]
+        if isinstance(a, Name) and a.name == "self":
+            got = ("quark", self.elem.name)
+        elif isinstance(a, Name) and self.local(a.name) is not None and \
+                self.local(a.name)[0] != "ref":
+            self.err(line, f"{p.name} is a reference: a reference to a "
+                     f"local ({a.name}) comes later")
+        elif not isinstance(a, (Name, Dot, Cast)):
+            self.err(line, f"{p.name} is a reference: pass a member, a "
+                     "reference, self or (TYPE &) ew[i]")
+        else:
+            got = self.member_type(a, line, whole_ok=True, casting=True)
+            root = a
+            while isinstance(root, Dot):
+                root = root.obj
+            if isinstance(root, Cast):      # (member_type skipped it)
+                self.window(root.expr.base, line)
+                self.site(root.expr.index)
+        if got != want:
+            self.err(line, f"{p.name} is {show(want)} &, but the argument "
+                     f"is {show(got)}")
 
 
 # --------------------------------------------------------------- codegen
@@ -1755,9 +1863,12 @@ class Gen:
     def __init__(self, prog, path, elem):
         self.prog, self.path = prog, path
         self.line, self.name, self.num = elem.line, elem.name, elem.num
-        self.members, self.consts = elem.members, elem.consts
+        self.members, self.consts = elem.members, elem.consts or {}
         self.meta = elem.meta
-        self.methods = {m.name: m for m in elem.methods}
+        # a quark (slice 3): its methods take self, a reference, as a
+        # hidden first argument (local slot 0)
+        self.quark = isinstance(elem, Quark)
+        self.methods = prog.mtables[elem.name]
         self.out = []
         self.nlabel = 0
         self.depth = 0
@@ -1765,14 +1876,11 @@ class Gen:
     def err(self, line, msg):
         raise CompileError(f"{self.path}:{line}: {msg}")
 
-    def emit(self, s):
+    def emit(self, s, effect=None):
+        """One instruction; effect: its operand stack effect, if not
+        EFFECT's (a call's)."""
         self.out.append(f"        {s}")
-        op = s.split()[0]
-        if op == "call":
-            m = self.methods[s.split()[1][2:]]
-            self.depth += -len(m.params) + (0 if m.ret == ("void",) else 1)
-        else:
-            self.depth += EFFECT[op]
+        self.depth += EFFECT[s.split()[0]] if effect is None else effect
 
     def snapshot(self):
         return (len(self.out), self.nlabel, dict(self.locals),
@@ -1793,20 +1901,30 @@ class Gen:
 
     # -- methods
 
-    def compile(self):
+    def compile(self, used=None):
+        """The .bcpasm lines.  used: for a quark, the keys (Program.mkey)
+        of the methods anything calls; only those are emitted."""
+        if self.quark:
+            lines = [f"quark {self.name}"]
+            lines += [member_line(m.name, m.typ) for m in self.members]
+            for m in self.methods.values():
+                if self.prog.mkey(self.name, m) in used:
+                    self.method(m)
+            return lines + [""] + self.out
         lines = [f"element {self.name} {self.num}"]
         lines += [f"meta {k} {v}" for k, v in self.meta.items()]
         lines += [member_line(m.name, m.typ) for m in self.members]
-        order = ["behave"] + [n for n in self.methods if n != "behave"]
-        for name in order:
-            self.method(self.methods[name])
-        if "getColor" in self.methods:
+        ms = sorted(self.methods.values(), key=lambda m: m.name != "behave")
+        for m in ms:
+            self.method(m)
+        if ("getColor", 1) in self.methods:
             # the host's entry (BytePhys.h 'COLORS'): the selector comes
             # preloaded; the color is left on the stack at the halt
             self.out += ["; getColor for the host: selector -- color",
                          "colorfunc c_getColor",
                          "c_getColor:",
-                         "        call m_getColor",
+                         "        call " + self.prog.label(
+                             self.name, self.methods[("getColor", 1)]),
                          "        halt1"]
         return lines + [""] + self.out
 
@@ -1814,19 +1932,22 @@ class Gen:
         line, name, ret, params, body = m.line, m.name, m.ret, m.params, \
             m.body
         self.ret = ret
-        self.is_behave = name == "behave"
+        self.is_behave = name == "behave" and not self.quark
         self.locals = {}            # name -> (slot, type); flat per method
         self.scopes = [set()]
         self.loops = []
         self.stackvars = {}         # for counter name -> its stack index
         self.counters = []          # stack indexes of live for counters
         self.depth = 0              # operand stack depth after enter
+        if self.quark:              # the hidden self, slot 0
+            self.declare("self", ("ref", ("quark", self.name)), line)
         for p in params:
             self.declare(p.name, p.typ, line)
+        nargs = len(params) + (1 if self.quark else 0)
         self.out.append(f"; {'Void' if ret == ('void',) else 'value'} "
                         f"{name}() -- {self.path}:{line}")
         enter_at = len(self.out)
-        self.label(f"m_{name}")
+        self.label(self.prog.label(self.name, m))
         self.out.append(None)       # the enter, once the locals are known
         self.stmt(body)
         if self.is_behave:
@@ -1842,7 +1963,7 @@ class Gen:
         if n:
             names = [k.lstrip("~").split("#")[0] for k, _ in
                      sorted(self.locals.items(), key=lambda kv: kv[1][0])]
-            self.out[enter_at + 1] = (f"        enter {len(params)} {n}"
+            self.out[enter_at + 1] = (f"        enter {nargs} {n}"
                                       f"         ; {', '.join(names)}")
         else:
             del self.out[enter_at + 1]
@@ -1862,6 +1983,12 @@ class Gen:
             if key.split("#")[0] == name:
                 return self.locals[key]
         return None
+
+    def value_local(self, name):
+        """find_local, but None for a reference (what it names is read
+        and written through getr/setr, not loadl/storel)."""
+        loc = self.find_local(name)
+        return None if loc is None or loc[1][0] == "ref" else loc
 
     def member(self, name):
         for m in self.members:
@@ -1946,8 +2073,8 @@ class Gen:
             return
         if isinstance(lhs, Name) and lhs.name in self.stackvars:
             raise NeedSlot(lhs.name)    # the body changes the counter
-        if isinstance(lhs, Name) and self.find_local(lhs.name) is not None:
-            slot, typ = self.find_local(lhs.name)
+        if isinstance(lhs, Name) and self.value_local(lhs.name) is not None:
+            slot, typ = self.value_local(lhs.name)
             if op == "=":
                 self.value(rhs)
             else:
@@ -2177,7 +2304,7 @@ class Gen:
         """a[i] op= v: ( -- ), a an array local or member of self."""
         lhs, op = s.target, s.op
         base, at = lhs.base, lhs.base.typ
-        loc = self.find_local(base.name) if isinstance(base, Name) else None
+        loc = self.value_local(base.name) if isinstance(base, Name) else None
         if loc is None:
             push, path = self.ref_path(base)
             push()
@@ -2210,12 +2337,58 @@ class Gen:
         names.reverse()
         loc = self.find_local(e.name)
         if loc is not None and loc[1][0] == "ref":
-            slot, (_, root) = loc
-            return (lambda: self.emit(f"loadl {slot}           ; "
-                                      f"{e.name}"),
-                    f"{root}.{'.'.join(names)}")
-        return (lambda: self.emit(f"push {self.num}           ; self"),
+            slot, (_, target) = loc
+            push = lambda: self.emit(f"loadl {slot}           ; {e.name}")
+            if target[0] != "quark":    # Unsigned & x: the bits it names
+                return push, f"0 {type_bits(target)}   ; {e.name}"
+            return push, f"{target[1]}.{'.'.join(names)}"
+        return (self.push_self,
                 f"{self.name}.{'.'.join([e.name] + names)}")
+
+    def push_self(self):
+        """Self's ref: an element's is the constant, its type number; a
+        quark method's is its hidden first argument."""
+        if self.quark:
+            self.emit(f"loadl {self.find_local('self')[0]}           ; self")
+        else:
+            self.emit(f"push {self.num}           ; self")
+
+    def ref_value(self, e):
+        """Push the ref a reference argument passes: self, a member of
+        self or of a reference (its first bit), a reference, or (TYPE &)
+        ew[i] and members (Check made sure).  Self's members are a
+        constant in an element: type | first bit << 16."""
+        names = []
+        while isinstance(e, Dot):
+            names.append(e.name)
+            e = e.obj
+        names.reverse()
+        if isinstance(e, Name) and e.name == "self":
+            root = self.name
+            self.push_self()
+        elif isinstance(e, Cast):
+            root = e.rname
+            self.value(e.expr.index)
+            self.emit(f"cast {root}       ; ({e.tname} &) ew[...]")
+        elif self.find_local(e.name) is not None:
+            slot, (_, target) = self.find_local(e.name)
+            self.emit(f"loadl {slot}           ; {e.name}")
+            if target[0] != "quark":
+                return
+            root = target[1]
+        else:                           # a member of self
+            root, names = self.name, [e.name] + names
+            if not self.quark:
+                off = self.prog.offset(root, names)
+                self.emit(f"push {self.num | off << 16}  ; "
+                          f"self.{'.'.join(names)}")
+                return
+            self.push_self()
+        off = self.prog.offset(root, names)
+        if off:
+            self.emit(f"push {off << 16}  ; .{'.'.join(names)}: from "
+                      f"bit {off}")
+            self.emit("add")
 
     # -- expressions
 
@@ -2233,7 +2406,7 @@ class Gen:
                 raise NeedSlot(e.name)  # too deep for dup/over
         elif isinstance(e, Name):
             name = e.name
-            loc = self.find_local(name)
+            loc = self.value_local(name)
             if loc is not None:
                 self.emit(f"loadl {loc[0]}")
             elif name in self.consts:
@@ -2284,8 +2457,8 @@ class Gen:
         if isinstance(x, Name) and x.name in self.stackvars:
             raise NeedSlot(x.name)      # the body changes the counter
         step = "add" if op == "++" else "sub"
-        if isinstance(x, Name) and self.find_local(x.name) is not None:
-            slot = self.find_local(x.name)[0]
+        if isinstance(x, Name) and self.value_local(x.name) is not None:
+            slot = self.value_local(x.name)[0]
             self.emit(f"loadl {slot}")
             if when == "post":
                 self.emit("dup               ; the old value")
@@ -2367,7 +2540,7 @@ class Gen:
                 self.value(a)
             self.emit("between" if fn.name == "between" else "onein")
             return e.typ
-        if isinstance(fn, Dot):
+        if isinstance(fn, Dot) and isinstance(fn.obj, Index):
             # ew[i].isAccessible(), as in ulam (Liv 2026-12-07): false for
             # a site off the edge of the universe (INACCESSIBLE_TYPE)
             self.value(fn.obj.index)
@@ -2377,11 +2550,25 @@ class Gen:
             self.emit("push 0")
             self.emit("eq")
             return e.typ
-        m = self.methods[fn.name]
+        owner, m = e.owner, e.method        # (Check)
+        hidden = 0
+        if owner in self.prog.quarks:       # a quark's: self goes first
+            hidden = 1
+            if isinstance(fn, Dot):
+                self.ref_value(fn.obj)
+            else:
+                self.push_self()            # (in a quark: one of its own)
         for a, p in zip(args, m.params):
-            self.value(a)
-            self.fit(p.typ)
-        self.emit(f"call m_{fn.name}")
+            if p.typ[0] == "ref":
+                self.ref_value(a)
+            else:
+                self.value(a)
+                self.fit(p.typ)
+        lab = self.prog.label(owner, m)
+        if owner != self.name:              # another file's (bcpasm)
+            lab = f"{owner.lower()}.{lab}"
+        self.emit(f"call {lab}", -(hidden + len(m.params)) +
+                  (0 if m.ret == ("void",) else 1))
         return e.typ
 
     def cond_false(self, e, lf):
@@ -2470,15 +2657,34 @@ def compile_all(paths, first_type=FIRST_TYPE):
     prog = Program(units, first_type)
     out = {}
     def rel(p):             # tree-relative inside MFMx, else as given
+        if p.startswith("<"):           # built in (ColorUtils)
+            return p
         r = os.path.relpath(os.path.abspath(p), ROOT)
         return p if r.startswith("..") else r
-    for name, (path, d) in prog.quarks.items():
-        text = [GEN_MARK + f" from {rel(path)}: edit that, not this.",
-                "", f"quark {name}"]
-        text += [member_line(m.name, m.typ) for m in d.members]
-        out[name.lower() + ASM_EXT] = "\n".join(text) + "\n"
-    for name, (path, d) in prog.elements.items():
+    # quarks first: getColor's purity check (Check.pure) follows calls
+    # into their methods
+    for name, (path, d) in list(prog.quarks.items()) + \
+            list(prog.elements.items()):
         Check(prog, rel(path), d).run()
+    # a quark's methods are emitted once, in its own .bcpasm, if anything
+    # an element runs reaches them
+    used, todo = set(), [k for k in prog.calls
+                         if k.split(".")[0] in prog.elements]
+    while todo:
+        k = todo.pop()
+        if k not in used:
+            used.add(k)
+            todo += list(prog.calls.get(k, {}))
+    for name, (path, d) in prog.quarks.items():
+        body = Gen(prog, rel(path), d).compile(used)
+        held = any(m.typ == ("quark", name) for _, x in
+                   list(prog.elements.values()) + list(prog.quarks.values())
+                   for m in x.members)
+        if path == COLORUTILS_PATH and len(body) == 2 and not held:
+            continue                    # built in and unused: no file
+        text = [GEN_MARK + f" from {rel(path)}: edit that, not this.", ""]
+        out[name.lower() + ASM_EXT] = "\n".join(text + body) + "\n"
+    for name, (path, d) in prog.elements.items():
         body = Gen(prog, rel(path), d).compile()
         text = [GEN_MARK + f" from {rel(path)}: edit that, not this.", ""]
         out[name.lower() + ASM_EXT] = "\n".join(text + body) + "\n"

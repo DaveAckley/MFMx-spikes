@@ -803,6 +803,26 @@ void testCompiler() {
     check(getBits(a, 0u, 8u) == 100u, "casts: (Self &) ew[0]");
     check(getBits(a, 8u, 8u) == 9u, "casts: read through an alias");
   }
+  {
+    // references, slice 3 (2026-12-10): quark methods, ref parameters
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    e.mW[1] = P4Atom::makeAtom(BP_TYPE_TQUARKS);
+    const P4Atom a = runTest(testProg(BP_FUNC_TQUARKS), BP_TYPE_TQUARKS, e);
+    check(getBits(a, 0u, 8u) == 6u && getBits(a, 8u, 8u) == 2u,
+          "quarks: methods on a member quark, a constant, its own calls");
+    check(getBits(a, 16u, 8u) == 9u && getBits(a, 24u, 8u) == 3u,
+          "quarks: a quark calling its members' methods; a quark param");
+    check(getBits(a, 32u, 8u) == 138u,
+          "quarks: overloads; Unsigned(8) & params in a quark and not");
+    check(getBits(a, 40u, 1u) == 1u, "quarks: a Bool & parameter");
+    check(getBits(a, 41u, 32u) == 0xff112233u, "quarks: an ARGB & parameter");
+    const P4Atom & o = e.mW[1];
+    check(getBits(o, 0u, 8u) == 6u && getBits(o, 8u, 8u) == 2u &&
+          getBits(o, 16u, 8u) == 3u && getBits(o, 24u, 8u) == 1u,
+          "quarks: methods and a quark param on another atom");
+    check(getBits(o, 32u, 8u) == 138u, "quarks: Self & parameters");
+  }
   for (int has = 0; has < 2; ++has) {
     // the checked cast faults on the wrong type; so does an access
     // after the atom changed type (getm's promise, kept per access)
