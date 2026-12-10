@@ -548,6 +548,17 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   keep the ages few), not from where age++ sits.  Census 'all 2.0M
   BF4' (e28bb10's form).  0 bolt timeouts; feed real ~134 a window,
   owed max 2.3, 27.6 Mbit/s.
+  RUN 20261210-024308 (a3f46be clean, the default phys with Liv's age
+  undo, .bv SUM d8a343d7; `decay BF1`, no nukes, 1 h): BFB1's getColor
+  under the default phys, as 20261209-172149 had it under `physics
+  bfb`, and the same load: 1.89G calls, 99.7% hits, 5.80M runs (cold
+  262169, the table full; collision 5.54M; raced 5), 14.85 s in runs.
+  BF1 ~64-70% occupied, 936M events a 300 s window at 1811
+  cycles/event, sAER_HD 2.25.  0 bolt timeouts.  Feed real ~132 a
+  window, but ONE hiccup near 930-960 s: maxwrite 0.56 s, owed 11.1
+  then 15.0 (~3 s of frames), made up with dups (26 in a window) and
+  gone the window after; send queue 0, so not the network; the console
+  says nothing.  Seen once; watch for it.
   RUN 20261209-172149 (Liv's BFB1 getColor, `physics bfb`, .bv
   LOADED 1 SUM 786f76e7; 1 h, ~68% occupied): the cache's first real
   load.  1.89G calls, 99.7% hits; runs 6.19M = cold 262159 (the table's
