@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // loops.xulam -- TEST ONLY: while, for, break, continue, nested loops,
 // && || ! in conditions, comparisons as values.  Results: r0..r4.
-element TLoops [symbol=_l9] {
+@symbol(_l9)
+element TLoops {
   Unsigned(16) r0;
   Unsigned(16) r1;
   Unsigned(16) r2;

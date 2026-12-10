@@ -10,7 +10,8 @@
 // getColor(N >= 2) else behave's own colors(N) = 0xff, N+16, N, N.
 typedef Unsigned(4) Nibbles[4];
 
-element TArrays [color=0x808080] {
+@color(0x808080)
+element TArrays {
   Unsigned(16) sum;
   Unsigned(24) hue;
   Bool flags[8];

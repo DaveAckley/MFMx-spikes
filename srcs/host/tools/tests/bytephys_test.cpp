@@ -1022,8 +1022,11 @@ void testBCP() {
                         g_phys.mTypeFunc + g_phys.mTypeCount);
     std::vector<u32> sy(g_phys.mSymbols,
                         g_phys.mSymbols + g_phys.mTypeCount);
+    // bfb's types have getColor since 2026-12-09 (Liv): repack it too
+    std::vector<u16> cf(g_phys.mColorFunc,
+                        g_phys.mColorFunc + g_phys.mTypeCount);
     const std::vector<u32> w = packBCP(chunks, fch, &g_phys.mLayout,
-                                       g_phys.mFirstType, tf, sy);
+                                       g_phys.mFirstType, tf, sy, cf);
     check(w.size() * 4u == sizeof(BP_BCP) &&
           memcmp(w.data(), BP_BCP, sizeof(BP_BCP)) == 0,
           "bcp: packBCP == bcpasm.py's blob");
@@ -1090,7 +1093,7 @@ void testBCP() {
          (unsigned) n);
 }
 
-/* Atom symbols (BytePhys.h 'SYMBOLS'): xulam's [symbol=..] reaches the
+/* Atom symbols (BytePhys.h 'SYMBOLS'): xulam's @symbol(..) reaches the
    blob's table; types without one have none; lookups both ways; bad or
    repeated slots are refused. */
 void testSymbols() {
@@ -1127,8 +1130,9 @@ void testSymbols() {
     std::vector<u16> fch(d.mFuncChunk, d.mFuncChunk + d.mFuncCount);
     std::vector<u16> tf(d.mTypeFunc, d.mTypeFunc + d.mTypeCount);
     std::vector<u32> sy(d.mSymbols, d.mSymbols + d.mTypeCount);
+    std::vector<u16> cf(d.mColorFunc, d.mColorFunc + d.mTypeCount);
     const std::vector<u32> w = packBCP(chunks, fch, &d.mLayout,
-                                       d.mFirstType, tf, sy);
+                                       d.mFirstType, tf, sy, cf);
     check(w.size() * 4u == sizeof(DReg::BP_BCP) &&
           memcmp(w.data(), DReg::BP_BCP, sizeof(DReg::BP_BCP)) == 0,
           "symbols: packBCP == bcpasm.py's dreg blob");

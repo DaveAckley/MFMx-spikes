@@ -3,10 +3,12 @@
 // member saturation (Unsigned(4), Bool), short-circuit draws.  The C++ test
 // sets the window: ew[1] empty, ew[2] a TWindow, ew[3] a TLoops, ew[4]
 // some other non-empty atom.  Results: count bits 0..3, armed bit 4,
-// found bits 5..12.  The metadata block is tested too (bytephys_test
-// testSymbols): TWindow has symbol, color and doc, TLoops a symbol only,
-// the rest none.
-element TWindow [symbol=TW, color=0xff8888, doc="window; \"quoted\""] {
+// found bits 5..12.  The metadata annotations are tested too
+// (bytephys_test testSymbols): TWindow has symbol, color and doc, TLoops
+// a symbol only, the rest none.
+@symbol(TW) @color(0xff8888)
+@doc("window; \"quoted\"")
+element TWindow {
   Unsigned(4) count;
   Bool armed;
   Unsigned(8) found;

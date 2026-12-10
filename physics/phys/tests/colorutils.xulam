@@ -13,7 +13,8 @@
 //   7 brighter(0xffc8ff01): saturates     = 0xffffff04
 //   8 dimmer(0x00ff6403)                  = 0xffb24602
 //   else got
-element TColorUtils [color=0x336699] {
+@color(0x336699)
+element TColorUtils {
   ColorUtils cu;
   Unsigned got;
 

@@ -86,7 +86,7 @@
    saturates the element to w bits, as SETM does a member.
 
    SYMBOLS (BCP_VERSION 2, 2026-12-06).  Each type's slot holds its atom
-   symbol (xulam `element DReg [symbol=DR] {`): 1-3 ASCII chars, a
+   symbol (xulam `@symbol(DR) element DReg {`): 1-3 ASCII chars, a
    variable name ([A-Za-z_][A-Za-z0-9_]*, case matters), NUL-padded, so
    byte 3 is always NUL and one u32 compare matches a symbol
    (symbolWord("DR")).  0 = no symbol: that type has a number only.

@@ -23,7 +23,8 @@ The language (milestone 1):
     Unsigned(32) fuse;
     Unsigned(32) age;
   }
-  element BFB1 [symbol=BF1] {          // an atom type; [..] optional
+  @symbol(BF1)                         // annotations (optional)
+  element BFB1 {                       // an atom type
     constant Unsigned cOLD = 21;
     Aging a;                           // members: Unsigned(n) (1..32),
                                        //   Unsigned (= 32), Bool, a quark
@@ -32,12 +33,17 @@ The language (milestone 1):
     Unsigned f(Unsigned x) { ... }     //   Bool; params and locals
   }
 
-Element metadata: an optional [key=value, ...] after the name.
-symbol=DR (1-3 chars, a letter or _ then letters, digits or _; case
-matters; unique within the phys) names the type in the blob's symbol
-table (BytePhys.h SYMBOLS); an element without one has a number only.
-color=0xRRGGBB and doc="TEXT" go to the .phys file's appendix, for host
-tools.  Any other key is an error.
+Annotations (Liv 2026-12-10): @name is a token of its own, optionally
+followed by (VALUE, ...) (names, numbers, strings), and any number of
+them may come before any declaration.  Only an element's mean anything
+yet: @symbol(DR) (1-3 chars, a letter or _ then letters, digits or _;
+case matters; unique within the phys) names the type in the blob's
+symbol table (BytePhys.h SYMBOLS); an element without one has a number
+only.  @color(0xRRGGBB) and @doc("TEXT") go to the .phys file's
+appendix, for host tools.  Any other annotation, or one anywhere else
+(a quark, member, method, constant, typedef), is an error for now, so
+a typo is never ignored.  The old form, [key=value, ...] after the
+element's name, still compiles (docs/COMPAT.md xulam-bracket-meta).
 
 Statements: { ... }, local declarations (Unsigned x = 3; Unsigned(4) n;
 Bool b;), assignment (= += -= *= /= %=) on locals, self's members (a.age) and
@@ -122,8 +128,10 @@ class CompileError(Exception):
     pass
 
 
-# element metadata, [key=value, ...]: key -> the token kind of its value
+# element metadata, @key(value) before `element` (or the old [key=value,
+# ...] after its name): key -> the token kind of its value
 META_KINDS = {"symbol": "name", "color": "num", "doc": "str"}
+ANNOT_VALUES = ("name", "num", "str")   # what an @name(...) may hold
 SYMBOL_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,2}$")   # BytePhys.h SYMBOLS
 EMPTY_SYMBOL = "___"            # Empty's, in the host's census (census.py)
 
@@ -138,6 +146,7 @@ TOKEN = re.compile(r"""
   | (?P<str>"(?:[^"\\\n]|\\.)*")
   | (?P<num>0[xX][0-9a-fA-F]+|\d+)
   | (?P<name>[A-Za-z_]\w*)
+  | (?P<annot>@[A-Za-z_]\w*)
   | (?P<op>\+\+|--|\+=|-=|\*=|/=|%=|==|!=|<=|>=|&&|\|\||[-+*/%<>=!(){}\[\];,.])
 """, re.S | re.X)
 
@@ -389,15 +398,50 @@ class Parser:
     def unit(self):
         decls = []
         while self.peek().kind != "eof":
+            annots = self.annotations()
             if self.at("quark"):
+                self.no_annotations(annots, "a quark")
                 decls.append(self.quark())
             elif self.at("element"):
-                decls.append(self.element())
+                decls.append(self.element(annots))
             elif self.at("typedef"):
+                self.no_annotations(annots, "a typedef")
                 decls.append(self.typedef())
             else:
                 self.err("expected quark, element or typedef")
         return decls + self.inner_typedefs
+
+    # -- annotations (Liv 2026-12-10): @name, a token of its own, with an
+    # optional (VALUE, ...) after it, before any declaration.  Nothing a
+    # declaration starts with is '(', so the () can be optional.  Only
+    # an element's @symbol @color @doc mean anything yet; the rest parse
+    # and are refused, so a typo is never silently ignored.
+
+    def annotations(self):
+        """-> [(tok, name, [value tok, ...])], maybe empty."""
+        out = []
+        while self.peek().kind == "annot":
+            tok = self.take(kind="annot")
+            args = []
+            if self.maybe("("):
+                while not self.at(")"):
+                    v = self.peek()
+                    if v.kind not in ANNOT_VALUES:
+                        self.err(f"{tok.text}(...) holds names, numbers "
+                                 "or strings")
+                    self.i += 1
+                    args.append(v)
+                    if not self.maybe(","):
+                        break
+                self.take(")")
+            out.append((tok, tok.text[1:], args))
+        return out
+
+    def no_annotations(self, annots, what):
+        if annots:
+            tok = annots[0][0]
+            self.err(f"no annotation on {what} yet ({tok.text}); only an "
+                     "element takes @" + ", @".join(META_KINDS), tok)
 
     def typedef(self):
         """typedef TYPE NAME; or typedef TYPE NAME[N]; (as in ulam).
@@ -430,6 +474,7 @@ class Parser:
         self.take("{")
         members = []
         while not self.maybe("}"):
+            self.no_annotations(self.annotations(), "a quark member")
             typ = self.type_()
             mname = self.take(kind="name").text
             typ = self.array_suffix(typ)
@@ -437,17 +482,29 @@ class Parser:
             members.append(Member(line, mname, typ))
         return Quark(line, name, members)
 
-    def element(self):
+    def element(self, annots=()):
         line = self.take("element").line
         name = self.take(kind="name").text
         if self.at("="):
             self.err("the compiler assigns type numbers (like culam): "
                      "drop the '= N'")
         num = None                      # assigned by Program
-        meta = self.meta_block() if self.at("[") else {}
+        meta = self.element_meta(annots)
+        if self.at("["):                # COMPAT(xulam-bracket-meta)
+            if annots:
+                self.err("element metadata both as @annotations and "
+                         "[..]: use only the @ form")
+            meta = self.meta_block()
         self.take("{")
         members, methods, consts = [], [], {}
         while not self.maybe("}"):
+            annots = self.annotations()
+            if self.at("constant"):
+                self.no_annotations(annots, "a constant")
+            elif self.at("typedef"):
+                self.no_annotations(annots, "a typedef")
+            else:
+                self.no_annotations(annots, "a member or method")
             if self.maybe("constant"):
                 self.type_()
                 cname = self.take(kind="name").text
@@ -471,29 +528,48 @@ class Parser:
                 members.append(Member(tline, mname, typ))
         return Element(line, name, num, members, methods, consts, meta)
 
+    def element_meta(self, annots):
+        """@symbol(NAME) @color(N) @doc("TEXT") before `element` -> {key:
+        value text}.  symbol (1-3 chars) goes into the blob's symbol
+        table; color and doc into the .phys file's appendix (bcpasm
+        'meta')."""
+        meta = {}
+        for tok, key, args in annots:
+            if len(args) != 1 and key in META_KINDS:
+                self.err(f"@{key} takes one value: @{key}(...)", tok)
+            self.put_meta(meta, tok, key, args[0] if args else None)
+        return meta
+
+    def put_meta(self, meta, ktok, key, vtok):
+        if key not in META_KINDS:
+            self.err(f"no element key {key} "
+                     f"({', '.join(META_KINDS)})", ktok)
+        if key in meta:
+            self.err(f"{key} given twice", ktok)
+        if vtok.kind != META_KINDS[key]:
+            self.err(f"expected {META_KINDS[key]}", vtok)
+        if key == "symbol" and not SYMBOL_RE.match(vtok.text):
+            self.err("a symbol is 1-3 chars: a letter or _, then "
+                     "letters, digits or _", vtok)
+        if key == "symbol" and vtok.text == EMPTY_SYMBOL:
+            self.err(f"symbol {EMPTY_SYMBOL} is Empty's (the host's "
+                     "census shows it so)", vtok)
+        meta[key] = vtok.text
+
     def meta_block(self):
-        """[key=value, ...] after an element's name -> {key: value text}.
-        symbol=NAME (1-3 chars) goes into the blob's symbol table; color=N
-        and doc="TEXT" into the .phys file's appendix (bcpasm 'meta')."""
+        """COMPAT(xulam-bracket-meta): the old [key=value, ...] after an
+        element's name (until 2026-12-10), the same keys and checks as
+        the @ annotations."""
         self.take("[")
         meta = {}
         while True:
             ktok = self.take(kind="name")
-            key = ktok.text
-            if key not in META_KINDS:
-                self.err(f"no element key {key} "
+            if ktok.text not in META_KINDS:
+                self.err(f"no element key {ktok.text} "
                          f"({', '.join(META_KINDS)})", ktok)
-            if key in meta:
-                self.err(f"{key} given twice", ktok)
             self.take("=")
-            vtok = self.take(kind=META_KINDS[key])
-            if key == "symbol" and not SYMBOL_RE.match(vtok.text):
-                self.err("a symbol is 1-3 chars: a letter or _, then "
-                         "letters, digits or _", vtok)
-            if key == "symbol" and vtok.text == EMPTY_SYMBOL:
-                self.err(f"symbol {EMPTY_SYMBOL} is Empty's (the host's "
-                         "census shows it so)", vtok)
-            meta[key] = vtok.text
+            self.put_meta(meta, ktok, ktok.text, self.peek())
+            self.i += 1
             if not self.maybe(","):
                 break
         self.take("]")
@@ -2376,7 +2452,8 @@ INIT_ELEMENT = """\
 // section 13 in the MFMx tree.  Load the phys in mfmxctl with
 // `physics PATH/NAME.phys` before 'start'.  build.args names MyElement
 // the start element, so autoseed seeds it (and `seed 3` adds three).
-element MyElement [symbol=ME] {
+@symbol(ME)
+element MyElement {
   Void behave() {
     for (Unsigned sn = 1; sn <= 8; sn++) {
       if (ew[sn] is Self) {            // a neighbor: too crowded

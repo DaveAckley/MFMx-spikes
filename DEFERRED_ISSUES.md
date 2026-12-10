@@ -287,7 +287,9 @@ sibling of T6Grid (packed rows, orthogonal coords) behind a compile flag.
   run says what the ages were.
 - Sketch (Claude), simplest first:
   * DECLARATIVE: a mark on a data member, e.g.
-    `Unsigned(32) age [census=mean,max];`.  xulam knows every member's
+    `@census(mean, max) Unsigned(32) age;` (xulam's @annotations,
+    2026-12-10: the grammar already takes one there and refuses it
+    until it means something).  xulam knows every member's
     bits, so the phys carries a small table (type, bit offset, width,
     what to keep) and the census's once-a-second scan (already 21..150
     ms over the grid) adds them up with no bytecode run.  CENSUS

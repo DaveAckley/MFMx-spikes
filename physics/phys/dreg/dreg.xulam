@@ -4,7 +4,8 @@
 // bytephys_test checks that site by site).  A whole physics with Res
 // (res.xulam): dreg.phys, types 9 and up (--first-type in build.args).
 // Native swaps with an empty site; here that is a copy and an erase.
-element DReg [symbol=DR] {
+@symbol(DR)
+element DReg {
   Void behave() {
     Unsigned n = random.between(1, 4);
     if (!ew[n].isAccessible()) return;  // don't go there

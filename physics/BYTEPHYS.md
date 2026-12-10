@@ -156,7 +156,7 @@ case matters), NUL-padded: byte 3 is always NUL, so one u32 compare
 matches a symbol and a slot also reads as a C string.  Slot 0 = no
 symbol: the type has a number only (fine: template-made families need
 not be named).  Symbols are unique within a blob.  From xulam's
-`element DReg [symbol=DR] {` (section 13).  `symbolWord("DR")`,
+`@symbol(DR) element DReg {` (section 13).  `symbolWord("DR")`,
 `typeOfSymbol(view, word)`, `symbolOf(view, type)`; the generated
 header has `BP_SYMBOL_<ELEMENT>`.  Costs 4 bytes of L1 per type.
 
@@ -710,6 +710,14 @@ attack the second.
 
 ## 12. Change log
 
+- **xulam @annotations (2026-12-10, Liv):** `@name` is a token, with
+  an optional `(VALUE, ...)`, before any declaration; element metadata
+  is now `@symbol(DR) @color(N) @doc("T") element DReg {`, and the
+  in-tree phys and `--init` use it.  The old `[key=value]` block still
+  compiles (COMPAT(xulam-bracket-meta)).  Annotations elsewhere parse
+  and are refused until they mean something.  The blob, the .bcpasm
+  and the .phys are unchanged.  Tests: xulam_test, symbols_test.
+  Section 13 'Annotations'.
 - **xulam `*= /= %=` and ulam's ColorUtils (2026-12-08, Liv: do the
   xulam work):** x op= v is x = x op v on locals, members, array
   elements and for steps (a constant /= 0 or %= 0 is an error).
@@ -1140,16 +1148,31 @@ constants, members, methods }`.  Members are `Unsigned(n)` (1..32),
 `Unsigned` (32), `Bool` (1 bit) or a quark; they pack as in section 5.
 `constant Unsigned cNAME = 21;` is inlined.
 
-**Element metadata** (2026-12-06, Liv): an optional block after the
-name, `element DReg [symbol=DR, color=0xff8888, doc="TEXT"] {`.
-`symbol` (1-3 chars, a letter or _ then letters, digits or _; case
-matters; unique within the phys) goes into the blob's symbol table,
-the only key that reaches L1 (section 3 'Atom symbols'); an element
-without one has a number only, with no default from its name (unlike
-ulam's two letters).  `color` (a number) and `doc` (a string) go to the
-.phys file's appendix.  Any other key, or one given twice, is an error;
-keys never abbreviate (`[sy=Fo]` is an error: abbreviation is for
-mfmxctl words, not source, Liv 2026-12-06).
+**Annotations** (Liv 2026-12-10): `@name` is a token of its own (an
+identifier right after `@`), optionally followed by `(VALUE, ...)`
+with names, numbers or strings, and any number of them may come before
+any declaration.  The `()` can be optional because no declaration
+starts with `(`.  A metadata token of its own keeps metadata out of the
+grammar's way: `[..]` collided with array suffixes on members, `(*
+*)` would with a unary `*`, and `[[ ]]` with nested indexing.  Only an
+element's annotations mean anything yet; one anywhere else (a quark,
+member, method, constant, typedef) is refused, so a typo is never
+silently ignored, and those places are ready for later uses (census
+stats, getColor hints: DEFERRED_ISSUES.md).
+
+**Element metadata** (2026-12-06, Liv; @ form 2026-12-10):
+`@symbol(DR) @color(0xff8888) @doc("TEXT")` before `element DReg {`,
+one value each.  `symbol` (1-3 chars, a letter or _ then letters,
+digits or _; case matters; unique within the phys) goes into the blob's
+symbol table, the only key that reaches L1 (section 3 'Atom symbols');
+an element without one has a number only, with no default from its
+name (unlike ulam's two letters).  `color` (a number) and `doc` (a
+string) go to the .phys file's appendix.  Any other name, or one given
+twice, is an error; names never abbreviate (`@sy(Fo)` is an error:
+abbreviation is for mfmxctl words, not source, Liv 2026-12-06).  The
+old form, `element DReg [symbol=DR, color=.., doc=".."] {`, still
+compiles with the same checks (docs/COMPAT.md xulam-bracket-meta), but
+not both forms on one element.
 New keys go in META_KINDS (xulam.py) and META_KEYS (bcpasm.py), which
 writes them to the .bcpasm as `meta KEY VALUE` lines after the element
 line.  Today: dreg's DReg and Res are DR and Re; bfb's BFB1 and BFB4 are

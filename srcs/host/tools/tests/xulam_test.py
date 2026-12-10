@@ -499,9 +499,40 @@ def main():
                 "a ColorUtils with a value")
         refused("", "method names starting ColorUtils_ are xulam's",
                 "a ColorUtils_ method", extra="Void ColorUtils_x() { }")
-        rc, text = compile1("element A [symbol=___] { Void behave() { } }\n")
+        rc, text = compile1("@symbol(___) element A { Void behave() { } }\n")
         check(rc == 1 and "symbol ___ is Empty's" in text,
               f"symbol ___ refused: {text}")
+        # @annotations (Liv 2026-12-10): parse before any declaration,
+        # () optional; only an element's @symbol @color @doc mean
+        # anything yet, so every other place is refused, not ignored
+        for src, what in (
+                ("@census quark Q { Unsigned(3) a; }\n"
+                 "element A { Void behave() { } }\n", "a quark"),
+                ("quark Q { @census(max) Unsigned(3) a; }\n"
+                 "element A { Void behave() { } }\n", "a quark member"),
+                ("element A { @census(mean, max) Unsigned(3) a;\n"
+                 "  Void behave() { } }\n", "a member or method"),
+                ("element A { @inline Void behave() { } }\n",
+                 "a member or method"),
+                ("element A { @x constant Unsigned c = 1;\n"
+                 "  Void behave() { } }\n", "a constant"),
+                ("@x typedef Unsigned(3) T;\n"
+                 "element A { Void behave() { } }\n", "a typedef")):
+            rc, text = compile1(src)
+            check(rc == 1 and f"no annotation on {what} yet" in text,
+                  f"annotation on {what} refused: {text}")
+        rc, text = compile1("@symbol(Ab) @doc(\"d\") @color(0x1)\n"
+                            "element A { Void behave() { } }\n")
+        check(rc == 0, f"three annotations, () each: {text}")
+        rc, text = compile1("@symbol(Ab\nelement A { Void behave() { } }\n")
+        check(rc == 1 and "expected )" in text,
+              f"an unclosed annotation: {text}")
+        rc, text = compile1("@symbol(+) element A { Void behave() { } }\n")
+        check(rc == 1 and "holds names, numbers or strings" in text,
+              f"an annotation holding an operator: {text}")
+        rc, text = compile1("@ symbol(Ab) element A { Void behave() { } }\n")
+        check(rc == 1 and "bad character" in text,
+              f"a lone @ is no token: {text}")
         rc, text = compile1("quark ColorUtils { Unsigned(3) a; }\n"
                             "element A { Void behave() { } }\n")
         check(rc == 1 and "ColorUtils is built in" in text,

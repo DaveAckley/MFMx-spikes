@@ -193,7 +193,7 @@ bench stays compiled in.
   stays on the host: only the blob goes to L1.
 - `elements [NAME|PATH]` (`physics types` until 2026-12-07; any time,
   also after `start`) lists a phys's element types from its .phys file:
-  number, atom symbol (xulam `[symbol=DR]`, '-' if none), name, and any
+  number, atom symbol (xulam `@symbol(DR)`, '-' if none), name, and any
   color or doc.  No NAME: the chosen phys (`default` unless chosen;
   with `physics none`, the compiled-in bfb as its bfb.phys from the same
   build).

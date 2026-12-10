@@ -134,6 +134,20 @@ Rules:
 - Can go: when no run from before 2026-12-07 will be summarized again.
 - Tests: selftest `runsum` (a fake run without ELEMENT records).
 
+### COMPAT(xulam-bracket-meta)  xulam element metadata as [key=value]
+- Accepts: `element DReg [symbol=DR, color=0xff8888, doc="TEXT"] {`,
+  the element metadata form until 2026-12-10, with the same keys and
+  checks as the @ form (`@symbol(DR) @color(..) @doc("..") element
+  DReg {`); not both on one element.
+- Why: @annotations (Liv 2026-12-10) replaced it, a token of its own
+  that cannot collide with array suffixes; .xulam files outside the
+  tree may still use the old form.
+- Sites: xulam.py Parser.element (the `if self.at("[")`) and
+  Parser.meta_block.
+- Can go: when Liv says no .xulam of theirs uses it any more.
+- Tests: symbols_test (old form compiles, keeps its checks, refused
+  alongside @).
+
 ## Not concessions, but decided-against paths still in the code
 
 Found 2026-12-06 (the selftest's default bolt API is now `fire`, the
