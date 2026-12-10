@@ -725,6 +725,31 @@ from L1 (~7), the kOps table load from L1 (~7) and the indirect jump;
 putting the table (or a pre-translated program) in fast RAM would
 attack the second.
 
+**References timed (run 20261210-153315, 17694c7, 1350 MHz, events
+shortcut; section 5.4).**  About 37 runs per bench program.  Cycles
+per pattern instruction, code in L1 / in fast RAM, with the same run's
+getm/setm beside them:
+
+    getr1 41.6 / 33.1   getm1 58.0 / 49.0    (push 31, getr, drop)
+    getr2 44.3 / 35.4   getm2 61.1 / 52.3    (straddles two words)
+    setr1 56.9 / 46.5   setm1 74.6 / 64.4    (push, push 9, setr)
+    addr1 78.1 / 67.6                        (push 31, addr: x++)
+    bind  42.2 / 32.8                        (push 0, bind, drop)
+
+Net of the push and drop (~23 each in L1): getr ~79 cycles (getm
+~128), straddling ~87 (~137), setr ~125 (setm ~178), so a ref access
+saves ~50 cycles.  A whole `x++` on self is push + addr, ~156 cycles,
+where getm/setm took six instructions (~380).  bind, ~81 net with a
+one-entry Layout, costs what getr does: getm's extra ~50 was not the
+Layout scan but the rest of its path.  getr is still ~36 over getf
+(~43 net): the type compare and the bit extraction.  Real physics,
+bfb recompiled: FB1 1371 cycles/event, 22.9 insns (2.90x native 472;
+about 1650-1760, 3.6-3.8x before), FB4 9309, 370.0 insns (2.84x
+native 3280; 9442, 374 before).  FB1 gains most: few copies, many
+member accesses, its `age++` and `fuse--` one addr each.  0 trouble
+records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
+880 bytes (headroom 2832).
+
 
 ## 11. Open questions and wish list (to be fleshed out)
 
@@ -800,8 +825,10 @@ attack the second.
   addr PATH D or OFF W D.  The microbenchmark gets getr1, getr2,
   setr1, addr1 and bind (31 programs).  Tests: bytephys_test testRefs
   (each opcode, saturation, every fault, verify) and TCasts,
-  TCastFail; xulam_test (157).  Host-tested; on the QB: the
-  experiment.cmd of 2026-12-10 (bench, FB1, FB4).
+  TCastFail; xulam_test (157).  On the QB in 20261210-153315
+  (section 10 'References timed'): getr ~79 cycles net vs getm ~128,
+  FB1 1371 cycles/event (2.90x native, was ~3.7x), FB4 9309 (2.84x).
+  No casts ran there: no in-tree phys uses one yet.
 - **xulam references, slice 1 (2026-12-10, Liv):** `TYPE & NAME =
   MEMBER;` names a member of self (a quark, an Unsigned(n), a Bool, an
   array; through another reference too) and compiles exactly as the

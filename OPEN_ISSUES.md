@@ -49,10 +49,11 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
      references'): `T & t = (T &) ew[i];` then t.m; every compiled
      member access is getr/setr/addr (no phys uses getm now); x++,
      x += k one addr.  Host-tested (bytephys_test testRefs, TCasts,
-     TCastFail; xulam_test 157).  WAITING ON THE QB: experiment.cmd
-     of 2026-12-10, after build_all.sh: the bench's getr1/getr2/
-     setr1/addr1/bind against getm1 (57.1 L) and setm1 (69.4 L), and
-     bfb's FB1/FB4 cycles per event.
+     TCastFail; xulam_test 157).  QB 20261210-153315: getr ~79 cycles
+     net vs getm ~128, setr ~125 vs setm ~178; FB1 1371 cycles/event
+     (2.90x native; was ~3.7x), FB4 9309 (2.84x; was 9442); 0 trouble
+     (BYTEPHYS.md sec 10 'References timed').  Casts have run only on
+     the host: no in-tree phys uses one yet.
   3. Ref parameters, so quark methods (self is a ref); ColorUtils
      becomes a real quark.
   Absorbs 'getm/setm with member pos/len resolved at compile time'
