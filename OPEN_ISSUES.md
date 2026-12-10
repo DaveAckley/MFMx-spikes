@@ -348,14 +348,6 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Next work (needs Liv's go-ahead)
 
-- CENSUS NAMES FOR NATIVE TYPES (Liv 2026-12-10, seen in the slice 2
-  bench run): the census names types only from the loaded phys's
-  ELEMENT list, so native types (0..6, compiled into the EWP: 4 FB1,
-  5 FB4 ...) show as their number ('4', 'type 4'; census.py symbol()
-  / name() fallback).  Fix: a host table of the native types' names
-  and symbols (from ewp Physics.cpp's PHY_* list, one source), merged
-  under the phys's names; also for `elements` and runsum.
-
 - STREAM BITRATE (Liv 2026-12-09: the viewer fell a few frames further
   behind late in a big Grass run; 'a generous but real cap on frame
   size could help').  STEP 1 BUILT 2026-12-09: FEEDSTAT kbps / kbpsmax

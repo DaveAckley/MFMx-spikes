@@ -502,6 +502,15 @@ is the host bolt path, about 0.13 s per bolt, plus the dwell.)
 
 ## Cleanup / nice to have
 
+- Census names for native types (Liv 2026-12-10: later; the truly
+  native C++ types may not last).  The census names types only from
+  the loaded phys's ELEMENT list, so native types (0..6, compiled into
+  the EWP: 4 FB1, 5 FB4 ...) show as their number ('4', 'type 4';
+  census.py symbol() / name() fallback; seen in the slice 2 bench
+  run).  Fix if they stay: a host table of their names and symbols
+  from ewp Physics.cpp's PHY_* list (one source), under the phys's
+  names; `elements` and runsum too.
+
 - Mock only (2026-11-25, seen on latest and diagonal-tiles): under
   `--mock`, `zoom auto` turns itself off at the first frame with
   `zoom disabled: IndexError: index 108 is out of bounds for axis 0 with
