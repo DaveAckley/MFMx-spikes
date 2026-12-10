@@ -19,8 +19,8 @@ element BFB4 [symbol=BF4] {
   }
 
   Void behave() {
+    a.age++;
     for (Unsigned sn = 1; sn < 41; sn++)
       ew[sn] = self;                    // MAX FB!
-    a.age++;
   }
 }
