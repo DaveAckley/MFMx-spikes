@@ -515,6 +515,18 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   getColor calls (renderPhysicsHACK drew it).  sAER_HD 1.10, 9442
   cycles/event, 0 bolt timeouts, consensus 0.15 s, real ~134 a window,
   owed max 2.4, 22 Mbit/s.
+  RUN 20261209-235110 (Liv's getColor on BFB1 and BFB4, BFB4's age++
+  after its copies; .bv SUM 82eb0f7b; seeds DR, BF1 x2, BF4; 19 nukes;
+  1 h): BF4 owned the grid from ~1000 s.  getColor 2.20G calls, 100.0%
+  hits, but only 157422 runs (cold 144136: the table never filled;
+  collision 13286; raced 0), 0.47 s in runs, vs BFB1's 6.19M runs in
+  20261209-172149.  Likely why: BF4 copies itself over all 40
+  neighbors every event, so the grid holds a few nearby ages at a time
+  and they climb only ~4000 in the hour (8.28G events / 2.07M sites).
+  BF4 ran 851M events a 300 s window vs 717M in 20261209-205004 at the
+  same 9447 cycles/event (sAER_HD 1.32 vs 1.10): cause unknown, and the
+  nukes make it no fair comparison.  Bolts 0 timeouts, one consensus
+  over 0.3 s; feed real ~133 a window, owed max 3.0.
   RUN 20261209-172149 (Liv's BFB1 getColor, `physics bfb`, .bv
   LOADED 1 SUM 786f76e7; 1 h, ~68% occupied): the cache's first real
   load.  1.89G calls, 99.7% hits; runs 6.19M = cold 262159 (the table's
