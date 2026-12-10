@@ -12,6 +12,39 @@ comments and .cmd headers cite sections of the old, long file ("OPEN_ISSUES
 DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 `git show 954157f:OPEN_ISSUES.md`.
 
+## Current work
+
+- XULAM REFERENCES (Liv 2026-12-10: the current issue).  ulam's
+  `Aging & rage = self.a; rage.fuse++;`, and through refs the members
+  of OTHER atoms, which xulam cannot reach today.  Design in
+  physics/BYTEPHYS.md sec 11 'References'; in short:
+  * A ref is one u32 on the operand stack: first bit (0..79) in the
+    low bits, then storage (window site 0..40), then the type it was
+    bound against and a valid bit.  A sub-ref is `push OFFSET add`.
+  * New opcodes: `bind path ( sn -- ref )` does the Layout lookup
+    getm does today, ONCE; `getr off w`, `setr off w` and `addr off w
+    s8` (saturating add of a small signed constant: ++, --, += k in
+    one instruction) check the atom's type still matches the ref's
+    (BF_TYPE if not, getm's guarantee kept) and touch the bits.
+  * Self is no special case (Liv): its ref is a compile-time constant,
+    `push SELFREF`, still fewer dispatches than getm.  A spare width
+    bit could later mean 'self, no ref on the stack', only if the
+    microbenchmark says the push matters.
+  * Checked cast first, `(BFB4 &) ew[sn]` faults BF_TYPE (Liv: with
+    `is` it can implement `as`); `as` later, `Self &` later.
+  Slices, each useful alone:
+  1. Refs into self, resolved by the compiler (aliases), no new
+     opcodes: syntax and ulam's rules (initialized, never rebound,
+     never returned pointing at a local); a TRefs test element.
+  2. Runtime refs: bind/getr/setr/addr, the checked cast, ref locals:
+     other atoms' members.  Then self accesses switch from getm/setm
+     to refs, and the bench measures getr/setr/addr against getm1.
+  3. Ref parameters, so quark methods (self is a ref); ColorUtils
+     becomes a real quark.
+  Absorbs 'getm/setm with member pos/len resolved at compile time'
+  (Next work); feeds the getColor key mask and census stats
+  (DEFERRED_ISSUES: both want member offsets the compiler knows).
+
 ## Waiting on a QB run
 
 - XULAM IN THE WHEEL (2026-12-06): xulam half DONE 2026-12-07 on the
@@ -618,7 +651,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 - Cross-element calls in xulam (the whole-physics image is built,
   1b19246; the compiler side is not).
 - getm/setm with member pos/len resolved at compile time (~120 / ~160
-  cycles net today).
+  cycles net today): part of XULAM REFERENCES now (Current work).
 - Code cache: packed 64-byte units if small functions waste whole
-  256-byte slots (allocator only).  If deep call chains ever show `.bc`
-  scans, have CALL save the caller's slot for RET.
+  256-byte slots (allocator only: chunks stay up to 256 bytes, one
+  takes as many contiguous units as it needs, so no extra cross-chunk
+  jumps; the cost is fragmentation in the allocator).  Likely after
+  references' slice 3 (quark methods, many small functions), when
+  `.bc` misses climb; Liv 2026-12-10: it can wait.  If deep call
+  chains ever show `.bc` scans, have CALL save the caller's slot for
+  RET.

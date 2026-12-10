@@ -685,6 +685,43 @@ attack the second.
   type X, breaking ties uniformly at random", pushing its site number.
   Others: count atoms of a type in a radius, pick a random empty site,
   swap two sites, apply a symmetry (rotate or flip site numbers).
+- **References** (Liv 2026-12-10, the current work; OPEN_ISSUES 'XULAM
+  REFERENCES' has the slices).  ulam's `Aging & rage = self.a;`, and
+  through refs other atoms' members.  A ref is ONE u32, so it lives on
+  the operand stack, in locals and in arguments like any value:
+
+  ```
+  bits 0..6    first state bit of the target (0..79)
+  bits 7..12   storage: window site 0..40 (41..63 left for local
+               quarks later)
+  bits 13..    the type it was bound against, and a valid bit
+  ```
+
+  The first bit sits lowest so a sub-ref (`r.inner`, a quark inside a
+  quark) is `push OFFSET add`: offsets inside a quark are fixed at
+  compile time.  Planned opcodes:
+
+  | Mnemonic | Immediate | Stack effect | Does |
+  |----------|-----------|--------------|------|
+  | bind | u16 path | ( sn -- ref ) | the Layout lookup getm does, once; no such member: valid bit clear |
+  | getr | u8 off, u8 w | ( ref -- v ) | atom's type == ref's type, else BF_TYPE; read w bits at first + off |
+  | setr | u8 off, u8 w | ( ref v -- ) | the same check; write, saturated to w bits |
+  | addr | u8 off, u8 w, s8 d | ( ref -- ) | the same check; field += d (-128..127), saturating |
+
+  The per-access type check keeps getm's promise: after `ew[sn] =
+  Empty.instanceof;` a ref into sn faults instead of reading the new
+  atom's bits.  It costs a halfword load and a compare; the Layout
+  scan (most of getm's ~120 cycles net) is paid once, at bind.  addr
+  makes `x++`, `x--`, `x += k` one dispatch instead of four; off has a
+  spare top bit (off <= 79) that can later mark a signed Int(n) field,
+  clamped to its signed range.  Self is no special case (Liv): its
+  ref is a constant, `push SELFREF` then getr/setr/addr, already fewer
+  dispatches than push 0 + getm.  A spare width bit could later mean
+  'self, no ref on the stack' (the stack effect still fixed by the
+  immediate), only if the microbenchmark says the push matters.  The
+  checked cast `(BFB4 &) ew[sn]` is bind that faults (BF_TYPE) on a
+  clear valid bit; `as` can be written with `is` and the cast (two
+  lookups the compiler could fuse later).
 - **Types and fields** (version 1 started this, section 5): signed
   `int N` members (saturating needs signed arithmetic ops); ulam's
   voting multi-bit Bool; making atoms of a declared type (`new BFB1`,
