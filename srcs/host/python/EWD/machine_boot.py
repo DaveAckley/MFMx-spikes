@@ -9,6 +9,8 @@ import Records
 from machine_util import CACHE_POLICIES, DEFAULT_E1IMAGE, parse_ethseams
 
 COMPILED_IN_PHYS = "bfb"       # the phys built into the EWP (BytePrograms.h)
+DEFAULT_PHYS = "default"       # what a run loads unless it chooses another
+                               # (physics/phys/default; Liv 2026-12-09)
 PHYS_EXT = ".phys"             # a phys's file (xulam's PHYS_EXT; .bcp before
                                # 2026-12-07)
 
@@ -189,8 +191,11 @@ class BootMixin:
         big, so a bad --physics stops the run before any code is sent."""
         out = []
         imgs = getattr(self, "physics_images", [])
+        dflt = self.physics == DEFAULT_PHYS
         if not imgs:
-            if self.physics:
+            # the default phys is only a default: a layout with no
+            # physics image runs as it always did
+            if self.physics and not dflt:
                 raise RuntimeError(f"physics {self.physics}: no image in the "
                                    "config says physics = true")
             return out
@@ -205,7 +210,11 @@ class BootMixin:
             if path:
                 err = img.attachPhysics(path)
                 if err:
-                    raise RuntimeError(f"physics: {err}")
+                    hint = (f" (the {DEFAULT_PHYS} phys, loaded unless a "
+                            "run chooses another; the cross build makes it; "
+                            "`physics none` runs the compiled-in "
+                            f"{COMPILED_IN_PHYS})" if dflt else "")
+                    raise RuntimeError(f"physics: {err}{hint}")
             else:
                 img.attachNoPhysics()
             out.append(img.describePhysics())
@@ -268,8 +277,10 @@ class BootMixin:
             return None, (f"nothing: {self.physics} names no start element "
                           "and decay is not set, so nothing autoseeds; "
                           "`seed N TYPE` puts atoms in")
-        return None, ("nothing: decay is not set and no phys is chosen, so "
-                      "nothing autoseeds; `seed N TYPE` puts atoms in")
+        return None, ("nothing: decay is not set and physics none (the "
+                      f"compiled-in {COMPILED_IN_PHYS}) seeds nothing by "
+                      "itself, so nothing autoseeds; `seed N TYPE` puts "
+                      "atoms in")
 
     def physics_report(self):
         imgs = getattr(self, "physics_images", None)

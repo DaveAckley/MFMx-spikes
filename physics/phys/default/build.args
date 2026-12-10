@@ -1,0 +1,16 @@
+# default: the phys every run loads unless it chooses another (mfmxctl
+# --physics, `physics NAME`; `physics none` runs the EWP's compiled-in
+# bfb instead).  Was bfbdreg until 2026-12-09 (Liv).  The bfb and dreg
+# phys in one, sources shared, not copied: BFB1 7, BFB4 8, DReg 9, Res
+# 10 (numbered in order of name), the same numbers they have alone, so
+# the host draws them alike.  No sources of its own; no header.
+# No start element, on purpose (Liv 2026-12-09): a default run seeds
+# nothing until decay or `seed N TYPE` says what, as before there was
+# a default phys.
+# xulam arguments, read from this directory (physics/README.md).
+--name default
+--first-type 7
+--no-start
+../bfb
+../dreg
+aging.xulam     # quark Aging, from the xulam stdlib (physics/stdlib)

@@ -23,8 +23,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   `physics PATH/blinky.phys` (its start element MyElement autoseeds;
   'start' says `seeding type: ME = 7, blinky's start element`; runsum
   `.bv` LOADED 1): MyElement has only been
-  compiled and read, never run (expect sparse blinking).  Still to see: a run with `physics bfbdreg` (BFB1, BFB4,
-  DReg, Res together), and the new `mfmxctl` command (2026-12-07,
+  compiled and read, never run (expect sparse blinking).  Still to see: a run with the default phys (BFB1, BFB4,
+  DReg, Res together; bfbdreg until 2026-12-09, now loaded by every
+  run that chooses no phys), and the new `mfmxctl` command (2026-12-07,
   srcs/host/python/ctl.py.in; selftest installed_command only
   simulates it): after build_all.sh, `mfmxctl --help` from any
   directory, then a real run started that way.
@@ -497,7 +498,11 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   the atom's hidden counter, mStg[1]; very colorful on screen, Liv), and
   the cache sits idle.  Liv means to rewrite that as a getColor method
   of BFB1; that run will be the cache's test with many colors per
-  element (Grass's varies only with mAge).  It says nothing about the
+  element (Grass's varies only with mAge).  DEFAULT PHYS 2026-12-09
+  (Liv): bfbdreg renamed `default` and loaded unless a run chooses
+  another, so a plain `decay BFB1` run now draws with that getColor
+  (runsum's .bv should say LOADED 1); `physics none` keeps the old
+  compiled-in bfb and its built-in colors.  Not yet run on the QB.  It says nothing about the
   cache; a busy grid of
   a getColor element (Grass, 20261209-114634: 2.58G calls, 100% hits,
   runs 8192 = cold only, collision 0, raced 0) is what tests it.  The

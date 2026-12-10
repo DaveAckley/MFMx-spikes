@@ -64,12 +64,14 @@ def parse_args(argv):
     ap.add_argument("--layout", default=None, metavar="NAME",
                     help="use this [layout.NAME] instead of the config's "
                          "activeLayout (the default config has only seam4)")
-    ap.add_argument("--physics", default=None, metavar="PHYS",
+    ap.add_argument("--physics", default="default", metavar="PHYS",
                     help="load this phys (NAME.phys in the bindirs, where "
                          "the cross build puts it, or a path) into every "
                          "image whose "
-                         "config says physics = true; default: their "
-                         "compiled-in one (also the 'physics' command)")
+                         "config says physics = true; default: default "
+                         "(physics/phys/default: BFB1 BFB4 DReg Res); none: "
+                         "their compiled-in bfb (also the 'physics' "
+                         "command)")
     ap.add_argument("--mock", action="store_true",
                     help="use mock/mfmx instead of the real MFMx module (no hardware)")
     ap.add_argument("--clock", choices=("busy", "idle"), default=None,
@@ -180,7 +182,7 @@ def setup_paths(args):
         # --mock as on the QB (where the cross build writes them)
         import subprocess
         physics = os.path.join(HERE, "..", "..", "..", "..", "physics")
-        for name in ("bfb", "dreg", "bfbdreg"):
+        for name in ("bfb", "dreg", "default"):
             subprocess.run([sys.executable, "-I",
                             os.path.join(physics, "xulam", "xulam.py"),
                             "@build.args", "-o", os.path.join(d, "physics"),
@@ -284,7 +286,9 @@ def main(argv=None):
                 extra_bindirs=extra_bindirs, slowscan_gap=args.slowscan_gap,
                 layout=args.layout, link_wait=args.link_wait,
                 link_resets=args.link_resets,
-                link_linger=args.link_linger, physics=args.physics)
+                link_linger=args.link_linger,
+                # `--physics none`, as `physics none`: the compiled-in one
+                physics=None if args.physics == "none" else args.physics)
     sh.on_trouble = m.trouble            # exceptions -> TROUBLE records
     m.clock_mock = args.mock             # `clock` drives arcclk --mock
     # busy at 'start' unless told otherwise (Liv 2026-12-06); the mock

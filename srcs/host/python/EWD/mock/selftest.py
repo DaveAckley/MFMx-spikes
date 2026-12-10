@@ -933,12 +933,16 @@ def scenario_physics_cmd():
     rc, out = run("boot\nphysics\nelements\nphysics dreg\nphysics\n"
                   "start\nphysics\nelements\nphysics bfb\n"
                   "elements nosuch\nquit\n")
-    check("physics: bare shows the choice and the usage",
-          "physics: compiled-in" in out and
+    # `default` unless a run chooses another (Liv 2026-12-09; was the
+    # compiled-in bfb): BFB1 BFB4 DReg Res, no start element
+    check("physics: bare shows the default and the usage",
+          "physics: default (images EWP) (applied at next 'start')\n  file "
+          in out and "default.phys" in out and
           "usage: physics NAME|PATH|none" in out, out[:600])
-    check("elements: before a choice lists the compiled-in bfb",
-          "the compiled-in one, as bfb.phys" in out and
-          "  type  sym  element name\n     7  BF1  BFB1" in out,
+    check("elements: before a choice lists the default phys",
+          "  type  sym  element name\n     7  BF1  BFB1\n     8  BF4  BFB4\n"
+          "     9  DR   DReg\n    10  Re   Res" in out and
+          "compiled-in" not in out.split("mfmx> physics dreg")[0],
           out[:900])
     check("physics: bare after a choice names its file",
           "physics: dreg (images EWP) (applied at next 'start')\n  file "
@@ -954,15 +958,18 @@ def scenario_physics_cmd():
     # so no keyword competes with a phys's name; `none` exact.  The
     # command itself and `elements` abbreviate like every command.
     rc, out = run("boot\nele\nele dreg\nphy dreg\nphy\nele\n"
-                  "phy none\nphy\nphy dr\nphy n\nphy types\nquit\n")
-    check("elements: 'ele' lists the compiled-in bfb",
-          "the compiled-in one, as bfb.phys" in out, out[:900])
+                  "phy none\nphy\nele\nphy dr\nphy n\nphy types\nquit\n")
+    check("elements: 'ele' lists the default phys",
+          "     7  BF1  BFB1\n     8  BF4  BFB4\n     9  DR   DReg" in
+          out.split("mfmx> ele dreg")[0], out[:900])
     check("elements: 'ele dreg' lists dreg; 'ele' lists the choice",
-          out.count("   9  DR   DReg") == 2 and
+          out.count("   9  DR   DReg") == 3 and
           "physics: dreg (images EWP)" in out, out[:1800])
-    check("physics: 'phy none' = none",
+    check("physics: 'phy none' = none; 'ele' then lists the compiled-in bfb",
           "physics: none chosen: the images' compiled-in bfb runs\n" in out
-          and "physics: compiled-in (images EWP)" in out, out[-1500:])
+          and "physics: compiled-in (images EWP)" in out and
+          "(physics none: the compiled-in one, as bfb.phys)\n" in out,
+          out[-1500:])
     check("physics: 'n' and 'types' are names now, not keywords",
           "n.phys\nusage:" in out and
           "types.phys (the listing is the `elements` command now)" in out,
@@ -975,18 +982,21 @@ def scenario_physics_cmd():
           "loaded "
           "at 'start': " in out and "dreg.phys\nmfmx> phy\n" in out,
           out[:1800])
-    rc, pre = run("physics bfbdreg\nphysics\nphysics nosuch\nphysics\n"
-                  "quit\n")
+    rc, pre = run("physics dreg\nphysics\nphysics nosuch\nphysics\n"
+                  "physics bfbdreg\nquit\n")
     check("physics: before boot, plainly",
-          "physics: bfbdreg (4 types from 7: BF1 BF4 DR Re; start DR), "
+          "physics: dreg (2 types from 9: DR Re; start DR), "
           "loaded at "
           "'start': " in pre and "CONFIGLEN =" not in pre and
           "not configured" not in pre and
-          "physics: bfbdreg (applied at next 'start')" in pre, pre[:1500])
+          "physics: dreg (applied at next 'start')" in pre, pre[:1500])
     check("physics: a missing file keeps the earlier choice",
           "physics: no file " in pre and
-          pre.count("physics: bfbdreg (applied at next 'start')") == 2,
+          pre.count("physics: dreg (applied at next 'start')") == 2,
           pre[:1500])
+    check("physics: the old name bfbdreg says what it is called now",
+          "bfbdreg.phys (bfbdreg is called default since 2026-12-09)" in pre,
+          pre[-900:])
     check("physics: a phys name does not abbreviate ('phy dr')",
           "physics: no file" in out.split("mfmx> phy dr\n")[-1] and
           "dr.phys" in out.split("mfmx> phy dr\n")[-1], out[-600:])
@@ -996,13 +1006,23 @@ def scenario_physics_cmd():
     check("physics: NAME.bcp says to try NAME",
           "dreg.bcp.phys (a phys is NAME.phys since 2026-12-07: try dreg)"
           in out and "try bfb)" in out, out[-900:])
-    # bfbdreg: bfb and dreg in one phys (sources shared, xulam stdlib)
-    rc, out = run("boot\nphysics bfbdreg\nstart\nphysics\nelements\n"
-                  "quit\n")
-    check("physics: bfbdreg loads and lists all four types",
-          "physics: bfbdreg (images EWP) (loaded at 'start')" in out and
-          "     7  BF1  BFB1\n     8  BF4  BFB4\n     9  DR   DReg  (start)\n"
-          "    10  Re   Res" in out and rc == 0, out[-1500:])
+    # default (was bfbdreg): bfb and dreg in one phys (sources shared,
+    # xulam stdlib), loaded with no choice made; no start element, so
+    # nothing autoseeds and seed wants a TYPE, as before (Liv 2026-12-09)
+    rc, out = run("boot\nstart\nphysics\nelements\nseed 3\nquit\n")
+    check("physics: default loads at start and lists all four types",
+          "physics: default (images EWP) (loaded at 'start')" in out and
+          "     7  BF1  BFB1\n     8  BF4  BFB4\n     9  DR   DReg\n"
+          "    10  Re   Res" in out and "(start)" not in out and rc == 0,
+          out[-1500:])
+    check("physics: default seeds nothing unasked",
+          "seeding type: nothing: default names no start element" in out,
+          out[-2500:])
+    rc, out = run("boot\nstart\nquit\n", extra_args=("--physics", "none"))
+    check("physics: --physics none runs the compiled-in bfb",
+          "EWP: no physics loaded (mock)" in out and
+          "default.phys" not in out and
+          "physics none (the compiled-in bfb)" in out, out[-1500:])
     # a bare name is looked for in the current directory first (an
     # out-of-tree xulam project; Liv 2026-12-07), then in the bindirs
     proj = tempfile.mkdtemp(prefix="selftest-proj-")
@@ -1028,7 +1048,8 @@ def scenario_physics_cmd():
 def scenario_type_names():
     """decay and seed take a type's symbol or element name (bcpfile.
     type_number) as well as its number (Liv 2026-12-07: 'decay DR')."""
-    rc, out = run("decay DR\nphysics dreg\ndecay DR\ndecay Res\ndecay dr\n"
+    rc, out = run("physics none\ndecay DR\nphysics dreg\ndecay DR\n"
+                  "decay Res\ndecay dr\n"
                   "decay\ndecay 4 5\nboot\nstart\nmock\nseed 3 Re\n"
                   "seed 2 DReg\nseed 2 nope\nseed at 5 5 DR\nseed 2\nquit\n")
     check("types: a symbol not in the phys is refused, listing what is",
@@ -1144,16 +1165,26 @@ def scenario_start_element():
           "seeding type: decay Re" in out and "decay=10" in out,
           out[-2000:])
     # no decay, no start element: nothing seeds (Liv 2026-12-07: no EWP
-    # default; the grid sits empty until a command seeds it)
+    # default; the grid sits empty until a command seeds it).  The
+    # default phys has none on purpose (Liv 2026-12-09), so the same.
     rc, out = run("boot\nstart\nmock\nseed 2\nseed 2 7\nquit\n")
     check("start element: neither: nothing autoseeds, said",
-          "seeding type: nothing: decay is not set and no phys is chosen, "
-          "so nothing autoseeds" in out and "decay=None" in out,
-          out[-2000:])
+          "seeding type: nothing: default names no start element and "
+          "decay is not set, so nothing autoseeds" in out and
+          "decay=None" in out, out[-2000:])
     check("start element: neither: seed needs a TYPE",
-          "seed: no TYPE given, and decay is not set and no phys is "
-          "chosen: give one (seed N TYPE)" in out and
+          "seed: no TYPE given, and default names no start element and "
+          "decay is not set" in out and
           "seeded 2/2 type 7" in out, out[-2000:])
+    rc, out = run("boot\nstart\nmock\nseed 2\nquit\n",
+                  extra_args=("--physics", "none"))
+    check("start element: physics none: nothing autoseeds either",
+          "seeding type: nothing: decay is not set and physics none (the "
+          "compiled-in bfb) seeds nothing by itself, so nothing "
+          "autoseeds" in out and
+          "seed: no TYPE given, and decay is not set and physics none "
+          "(the compiled-in bfb) seeds nothing by itself: give one (seed "
+          "N TYPE)" in out, out[-2000:])
 
 
 def scenario_settings():
@@ -1658,11 +1689,12 @@ def scenario_records():
                   for f in ev(cyc, "frozen")),
           "\n".join(r.text for r in cyc[-6:]))
     el = recs("ELEMENT", "ELEMENT")
-    check("records: ELEMENT per type of the phys run (compiled-in bfb)",
+    check("records: ELEMENT per type of the phys run (default)",
           {(e.get("type"), e.get("sym"), e.get("name")) for e in el}
-          >= {("7", "BF1", "BFB1"), ("8", "BF4", "BFB4")}
-          and all(e.get("phys") == "bfb.phys" for e in el)
-          and [e.get("type") for e in el if e.has("start")] == ["7"],
+          >= {("7", "BF1", "BFB1"), ("8", "BF4", "BFB4"),
+              ("9", "DR", "DReg"), ("10", "Re", "Res")}
+          and all(e.get("phys") == "default.phys" for e in el)
+          and not [e.get("type") for e in el if e.has("start")],
           "\n".join(e.text for e in el))
     tr = recs("TROUBLE", "TROUBLE")
     whats = [t.get("what") for t in tr]
@@ -2026,7 +2058,7 @@ def scenario_installed_command():
     work = os.path.join(d, "elsewhere")
     os.makedirs(work)
     with open(os.path.join(work, "t.cmd"), "w") as f:
-        f.write("echo FROM-ELSEWHERE\nphysics bfbdreg\nelements\n")
+        f.write("echo FROM-ELSEWHERE\nphysics default\nelements\n")
 
     def launch(mod, *a):
         bin_ = os.path.join(d, f"{mod}-launcher")

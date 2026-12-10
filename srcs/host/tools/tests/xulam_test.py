@@ -102,10 +102,14 @@ def main():
                 (10, "Re", "Res")]
         check(rc == 0 and types(os.path.join(out4, "bfbdreg.phys")) == both,
               f"bfb + dreg in one phys: {text}")
-        rc, text = xulam(os.path.join(PHYS, "bfbdreg"), "@build.args",
+        # the default phys (was bfbdreg until 2026-12-09): the same four,
+        # no start element on purpose (--no-start), so no warning
+        rc, text = xulam(os.path.join(PHYS, "default"), "@build.args",
                          "-o", out4)
-        check(rc == 0 and types(os.path.join(out4, "bfbdreg.phys")) == both,
-              f"the bfbdreg phys: {text}")
+        dflt = os.path.join(out4, "default.phys")
+        check(rc == 0 and types(dflt) == both and "warning" not in text
+              and bcpfile.start_type(dflt) is None,
+              f"the default phys: {text}")
 
         # the search path: the cwd first, then -I DIRs in order, then
         # the stdlib; --no-stdlib drops it
@@ -324,6 +328,13 @@ def main():
         check(rc == 0 and "warning: phys nostart: no --start ELEMENT" in text
               and bcpfile.start_type(os.path.join(st, "nostart.phys")) is
               None, f"no --start warns: {text}")
+        rc, text = xulam(dreg, "--name", "nostart", "--first-type", "9",
+                         "--no-start", "-o", st, ".")
+        check(rc == 0 and "warning" not in text,
+              f"--no-start: none on purpose, no warning: {text}")
+        rc, text = xulam(dreg, "@build.args", "--no-start", "-o", st)
+        check(rc == 1 and "--start and --no-start both given" in text,
+              f"--start with --no-start refused: {text}")
         rc, text = xulam(os.path.join(PHYS, "tests"), "@build.args",
                          "-o", st)
         check(rc == 0 and "warning" not in text,

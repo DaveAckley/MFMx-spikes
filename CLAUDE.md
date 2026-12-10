@@ -264,11 +264,15 @@ Physics on the EWP (physics/BYTEPHYS.md, physics/README.md):
   physics/xulam/xulam.py does it, a compiler taking sources on the
   command line (physics/README.md "Building"; the wheel installs it
   as `xulam`, with physics/stdlib, found via -I then the stdlib); each
-  in-tree phys keeps its arguments in phys/NAME/build.args.  bfbdreg
-  = bfb + dreg in one phys (types 7..10).  The cross build runs it
+  in-tree phys keeps its arguments in phys/NAME/build.args.  default
+  = bfb + dreg in one phys (types 7..10, no start element; bfbdreg
+  until 2026-12-09).  The cross build runs it
   (physics.cmake; build_cross/physics/, .phys in build_cross/bin/) and
   so do the native tests.
-  Generated files are NEVER committed.  `physics NAME` loads a phys.
+  Generated files are NEVER committed.  `physics NAME` loads a phys;
+  with no choice a run loads `default` (Liv 2026-12-09), so the host
+  always draws with the phys the EWPs run; `physics none` (exact) runs
+  the compiled-in bfb.
 - Machine: srcs/shared/include/BytePhys.h (verify once at compile time,
   computed goto); chunk cache ByteCache.h (Physics::mCodeCache, 12 x 256 B
   in hart B fast RAM); EWP glue srcs/cross/images/ewp/src/Physics.cpp.

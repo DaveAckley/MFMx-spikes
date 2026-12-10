@@ -47,7 +47,7 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
                  tt_smi="/opt/tenstorrent/pipx/bin/tt-smi", reset_chips=True,
                  extra_bindirs=(), slowscan_gap=0.2, layout=None,
                  link_wait=6.0, link_resets=10, link_linger=0.0, policy="fourcorners",
-                 events="shortcut", elide=False, physics=None):
+                 events="shortcut", elide=False, physics="default"):
         self.M = mfmx
         self.config = config
         self.say = say
@@ -60,7 +60,10 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         self.events = parse_events(events)   # shortcut|honest AER, applied at next 'start'
         self.elide = bool(elide)             # keep bands shared by consecutive corners (hub flag)
         self.autoseed = "layout"             # on|off|layout, applied at next 'start'
-        self.physics = physics               # BCP file for physics images, at next 'start'
+        # the phys for physics images, at next 'start': a NAME or PATH,
+        # "default" unless chosen (Liv 2026-12-09), None = the images'
+        # compiled-in one (`physics none`)
+        self.physics = physics
         self.layout_seed_env = None          # the layout's MFMX_AUTOSEED_CHIPS (None: all)
         self.tt_smi, self.do_reset = tt_smi, reset_chips
         self.extra_bindirs = list(extra_bindirs)

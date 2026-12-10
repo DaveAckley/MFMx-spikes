@@ -44,7 +44,9 @@ srcs/.
       phys/NAME/       build.args + sources, one directory per phys:
         bfb/           BFB1, BFB4 (types 7, 8); compiled into the EWP
         dreg/          DReg, Res (types 9, 10)
-        bfbdreg/       bfb and dreg in one (types 7..10), sources shared
+        default/       bfb and dreg in one (types 7..10), sources shared;
+                       what a run loads unless it chooses another (was
+                       bfbdreg until 2026-12-09)
         tests/         test-only programs for bytephys_test
         bench/         the per-opcode microbenchmark (type 31)
 
@@ -96,10 +98,12 @@ unless `xulam --init --first-type N` asked for one.
   grid sits empty until a command seeds it (Liv 2026-12-07; there is
   no EWP default any more, which in run 20261207-031627 filled the grid
   with native FB4 while test10 sat unused).  So xulam warns about a
-  phys without --start.  bfb: BFB1, dreg and bfbdreg: DReg.
+  phys without --start; `--no-start` says none on purpose (no warning).
+  bfb: BFB1, dreg: DReg; default: none (--no-start, Liv 2026-12-09), so
+  a run that chooses no phys still seeds nothing until told what.
 
     cd dreg; xulam --first-type 9 .                    # ./dreg.phys
-    xulam -o out --name bfbdreg ../bfb ../dreg aging.xulam
+    xulam -o out --name both ../bfb ../dreg aging.xulam
                                                        # one phys from two
 
 - A SOURCE is a .xulam file (compiled), a .bcpasm file (assembled as
@@ -158,7 +162,15 @@ draw it) its types in BytePhys::isBytecodeType and the host renderers.
 
     python mfmxctl.py ... --physics dreg       # or, in a .cmd file,
     physics dreg                               # before 'start'
-    physics bfbdreg                            # bfb's and dreg's together
+    physics default                            # the default: bfb + dreg
+    physics none                               # the compiled-in bfb
+
+With no choice a run loads `default` (Liv 2026-12-09: there is always
+some physics, and the host draws with the same phys the EWPs run, its
+getColor included).  `physics none` (or `--physics none`) still runs
+the EWP's compiled-in bfb, drawn by the host's built-in colors.  A
+layout with no physics image runs as before; a missing default.phys
+stops the run at 'start', saying `physics none` is the way around it.
 
 A bare name is NAME.phys in the current directory first (an
 out-of-tree xulam project: `mfmxctl --physics MyProj` from inside it),
@@ -182,8 +194,9 @@ bench stays compiled in.
 - `elements [NAME|PATH]` (`physics types` until 2026-12-07; any time,
   also after `start`) lists a phys's element types from its .phys file:
   number, atom symbol (xulam `[symbol=DR]`, '-' if none), name, and any
-  color or doc.  No NAME: the chosen phys, else the compiled-in bfb (its
-  bfb.phys from the same build).
+  color or doc.  No NAME: the chosen phys (`default` unless chosen;
+  with `physics none`, the compiled-in bfb as its bfb.phys from the same
+  build).
 - Bare `physics` shows the choice, its file, whether it is loaded yet,
   and the usage.  Its argument is only ever a value, a phys's name or
   path, which never abbreviates, so no keyword competes with a name
@@ -191,7 +204,7 @@ bench stays compiled in.
   word, exact.  The commands themselves abbreviate like every mfmxctl
   command (`phy dreg`, `ele dreg`).
 - The host writes the blob right after the image in L1, at the end of
-  the bin file rounded up to 16.  With no physics chosen it writes four
+  the bin file rounded up to 16.  With `physics none` it writes four
   zero words there instead, so a blob left from an earlier run is never
   taken.  The bin file and the HostBlock are unchanged.
 - The EWP looks at __hostblock_end rounded up to 16 (the same place), at

@@ -124,7 +124,10 @@ def c_physics(ctx, a):
 
 
 def old_bcp_note(word):
-    """A bare NAME.bcp that was not found: say what it is called now."""
+    """A bare NAME.bcp, or an old phys name, that was not found: say what
+    it is called now."""
+    if word == "bfbdreg":
+        return " (bfbdreg is called default since 2026-12-09)"
     if os.sep in word or not word.endswith(".bcp"):
         return ""
     return (f" (a phys is NAME{PHYS_EXT} since 2026-12-07: "
@@ -143,7 +146,7 @@ def c_elements(ctx, a):
     if not name:
         name = m.physics or COMPILED_IN_PHYS
         if not m.physics:
-            note = (f"(no phys chosen: the compiled-in one, as "
+            note = (f"(physics none: the compiled-in one, as "
                     f"{COMPILED_IN_PHYS}{PHYS_EXT})\n")
     path = m.find_physics(name)
     if not os.path.isfile(path):
@@ -504,13 +507,16 @@ def register(ctx):
         "physics [NAME|PATH|none]: the phys to load (NAME.phys in the "
         "current directory, else in the bindirs, as the cross build "
         "writes it; or a path) for images whose "
-        "config says physics = true; none (exact) = their compiled-in one "
+        "config says physics = true; default unless chosen: `default` "
+        "(BFB1 BFB4 DReg Res, no start element); none (exact) = their "
+        "compiled-in bfb "
         "(before 'start'); bare: what is chosen.  The argument is a name, "
         "never abbreviated.  Its elements: the `elements` command")
     sh.command("elements", partial(c_elements, ctx),
         "elements [NAME|PATH]: a phys's element types: number, symbol, name "
         "(and color, doc), read from its .phys file, any time (default: the "
-        "chosen phys, else the compiled-in bfb).  Was `physics types`")
+        "chosen phys, `default` unless chosen; with `physics none` the "
+        "compiled-in bfb).  Was `physics types`")
     sh.command("clock", partial(c_clock, ctx),
         "clock [busy|idle]: show each chip's AI clock (sysfs); busy = every "
         "chip to the firmware fmax (arcclk --busy, firmware limits stay, "

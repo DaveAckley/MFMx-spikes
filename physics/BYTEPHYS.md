@@ -541,7 +541,8 @@ saturation on its own.
   = true` ([image.EWP] in config/default10.dtoml) get, at 'start', the
   chosen .phys file (mfmxctl `--physics NAME`, or `physics NAME` in a
   .cmd before `start`; NAME.phys in the bindirs, where the cross build
-  puts every phys, or a path) or, with none chosen, four zero words.
+  puts every phys, or a path; `default` unless chosen, since 2026-12-09)
+  or, with `physics none`, four zero words.
   The host verifies the
   file with verifyBCP and checks it fits (T6Image::attachPhysics; a bad
   file stops the run before any code is sent), then writes it at the
@@ -823,7 +824,8 @@ attack the second.
   stdlib), and physics/stdlib/ holds shared sources, found through -I
   DIR and then the stdlib (aging.ulam moved there from bfb).  First
   user: the bfbdreg phys (bfb's and dreg's sources, not copies; types
-  7..10, `physics bfbdreg`).
+  7..10, `physics bfbdreg`; renamed `default` 2026-12-09 and loaded
+  unless a run chooses another).
 - **Atom symbols and the appendix (2026-12-06, Liv's design):**
   BCP_VERSION 2: header word 52 (a reserved word before) points at a
   u32-per-type symbol table, checked by verifyBCP (BCP_BAD_SYMBOL);
@@ -1100,7 +1102,9 @@ through -I DIR and the stdlib (physics/README.md "Building"); the cross
 build and the native tests run it with each phys's build.args.  The
 phys today: bfb (BFB1, BFB4; compiled into the EWP), tests
 (bytephys_test only), dreg (DReg, Res; loaded with `physics dreg`) and
-bfbdreg (all four; `physics bfbdreg`).  Nothing
+default (all four, no start element; loaded unless a run chooses
+another, `physics none` for the compiled-in bfb; was bfbdreg until
+2026-12-09).  Nothing
 generated is committed, so nothing can go stale; `xulam.py --print
 FILE.xulam` shows the assembly.  The extensions (since 2026-12-07,
 .ulam and .bp before: xulam has left ulam behind) name the tool that

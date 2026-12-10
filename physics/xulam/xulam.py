@@ -2144,6 +2144,10 @@ def parser():
                    "(mfmxctl's autoseed and seed) when mfmxctl's decay is "
                    f"not set; an element name, into the {PHYS_EXT} file's "
                    "appendix")
+    p.add_argument("--no-start", action="store_true",
+                   help="no start element, on purpose: a run of the phys "
+                   "seeds nothing until mfmxctl's decay or seed N TYPE "
+                   "says what (silences the warning; the default phys)")
     p.add_argument("--first-type", type=int, default=None,
                    metavar="N", help="the first element's type number "
                    f"(default {FIRST_TYPE}); elements are numbered in "
@@ -2325,11 +2329,13 @@ def build(a, workdir):
         if len(paths) > 1:
             raise DriverError(f"two sources make {f}: {', '.join(paths)}")
     order = [bps[f][0] for f in sorted(bps)]
+    if a.start and a.no_start:
+        raise DriverError(f"phys {name}: --start and --no-start both given")
     text, blob = bcpasm.assemble_files(order, a.header or "", name,
                                        a.namespace or None, start=a.start)
     if blob is not None:
         check_blob(a, name, blob)
-        if not a.start and not a.no_phys:
+        if not a.start and not a.no_start and not a.no_phys:
             # run 20261207-031627: test10 loaded, autoseed dropped native
             # FB4, test10's elements never ran
             warn(a, f"phys {name}: no --start ELEMENT, so a run of it "
