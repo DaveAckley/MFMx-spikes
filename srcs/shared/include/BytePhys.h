@@ -125,6 +125,21 @@
    the return address and the caller's frame; RET restores both, so a
    callee's frame vanishes with it.  Results come back on the operand
    stack.
+
+   REFS (2026-12-10, xulam references slice 2).  A ref is one u32 naming
+   a place in an atom: bits 0..8 the type it was bound against, bit 9
+   INVALID, bits 10..15 the window site, bits 16 and up the first state
+   bit.  The type sits lowest so self's ref is its type number, a push8
+   (`push 9`); a sub-ref is `push OFF << 16, add`.  BIND path ( sn --
+   ref ) does GETM's Layout lookup once; a site whose type lacks the
+   path gives a ref with INVALID set, or, with BIND_CHECKED in the id
+   (`cast PATH`, the checked cast), faults BF_TYPE.  A path can name a
+   whole element or quark (a Layout entry of width 0, never GETM's).
+   GETR off w ( ref -- v ), SETR off w ( ref v -- ) and ADDR off w d
+   ( ref -- ) reach w bits at first + off, if the site's atom still has
+   the ref's type (else BF_TYPE: one compare covers INVALID too) and
+   the bits lie inside the 80 (else BF_REF).  SETR saturates to w bits;
+   ADDR adds the signed byte d, saturating at 0 and 2^w - 1.
 */
 #include "itype.h"
 #include "P4Atom.h"
@@ -172,6 +187,10 @@ namespace MFM {
       OP_MUL,                           //< a b -> a*b (saturates at 2^32-1)
       OP_DIV,                           //< a b -> a/b (unsigned; b 0 faults)
       OP_MOD,                           //< a b -> a%b (unsigned; b 0 faults)
+      OP_BIND,                          //< imm16 path: sn -> ref ('REFS')
+      OP_GETR,                          //< imm8 off, imm8 w: ref -> value
+      OP_SETR,                          //< imm8 off, imm8 w: ref value ->
+      OP_ADDR,                          //< imm8 off, w, s8 d: ref -> (+= d)
       OP_COUNT
     };
 
@@ -201,6 +220,7 @@ namespace MFM {
       BF_LOCAL,                         //< LOADL/STOREL outside the frame
       BF_INDEX,                         //< array index >= n (or a bad shape)
       BF_DIVZERO,                       //< div or mod by 0
+      BF_REF,                           //< a ref's bits run past the state
       BF_COUNT
     };
 
@@ -278,6 +298,25 @@ namespace MFM {
       u16 mRefCount;
       const MemberAt * mAts;
     };
+
+    /* A ref's fields (see 'REFS' above). */
+    enum : u32 {
+      REF_TYPE_MASK = 0x1ffu,           //< P4Atom's 9 type bits
+      REF_INVALID = 0x200u,             //< bind found no such member
+      REF_KEY_MASK = 0x3ffu,            //< type + INVALID: == the atom's type
+      REF_SITE_SHIFT = 10,
+      REF_SITE_MASK = 0x3fu,
+      REF_FIRST_SHIFT = 16,             //< first state bit, to the top
+      BIND_CHECKED = 0x8000u,           //< in BIND's id: fault, never INVALID
+      REF_OFF_MAX = 79u,                //< getr/setr/addr off (top bit spare)
+    };
+
+    /* The ref to state bit `first` of the atom of type `type` at site
+       sn (valid). */
+    constexpr u32 makeRef(u32 type, u32 sn, u32 first) {
+      return (type & REF_TYPE_MASK) | (sn << REF_SITE_SHIFT) |
+        (first << REF_FIRST_SHIFT);
+    }
 
     /* The physics types run as bytecode: BFB1, BFB4 (7, 8; the
        compiled-in physics, ewp/src/Physics.cpp PHY_BFB1, PHY_BFB4) and
@@ -486,6 +525,7 @@ namespace MFM {
           &&L_COPY, &&L_EMPTY, &&L_BETWEEN, &&L_ONEIN, &&L_GETM, &&L_SETM,
           &&L_ENTER, &&L_LOADL, &&L_STOREL, &&L_XJMP, &&L_XJZ, &&L_XJNZ,
           &&L_NEW, &&L_GETEL, &&L_SETEL, &&L_MUL, &&L_DIV, &&L_MOD,
+          &&L_BIND, &&L_GETR, &&L_SETR, &&L_ADDR,
         };
         static_assert(sizeof(kOps) / sizeof(kOps[0]) == OP_COUNT,
                       "kOps must list every Op, in order");
@@ -811,6 +851,71 @@ namespace MFM {
         setBits(a, at.mPos, at.mLen, v > max ? max : v);
         BP_NEXT;
       }
+      L_BIND: {                         // id checked by verify
+        const u32 id = BP_IMM16;
+        pc += 2;
+        BP_NEED(1);
+        const u32 sn = stk[sp - 1];
+        if (sn >= SITES) env.fault(BF_SITE);
+        const u32 type = env.atom(sn).getType();
+        const MemberAt * at = findAt(*layout, id & ~BIND_CHECKED, type);
+        if (at != nullptr)
+          stk[sp - 1] = makeRef(type, sn, at->mPos);
+        else if (id & BIND_CHECKED)
+          env.fault(BF_TYPE);
+        else
+          stk[sp - 1] = makeRef(type, sn, 0u) | REF_INVALID;
+        BP_NEXT;
+      }
+// The atom a ref r names, checked, and the first bit pos of w bits at
+// off in it (off, w checked by verify: off <= 79, 1 <= w <= 32)
+#define BP_REF_AT(r, off, w, a, pos)                                    \
+        const u32 site_ = ((r) >> REF_SITE_SHIFT) & REF_SITE_MASK;      \
+        if (site_ >= SITES) env.fault(BF_SITE);                         \
+        P4Atom & a = env.atom(site_);                                   \
+        if (((r) & REF_KEY_MASK) != a.getType()) env.fault(BF_TYPE);    \
+        const u32 pos = ((r) >> REF_FIRST_SHIFT) + (off);               \
+        if (pos + (w) > STATE_BITS) env.fault(BF_REF)
+      L_GETR: {
+        const u32 off = code[pc];
+        const u32 w = code[pc + 1];
+        pc += 2;
+        BP_NEED(1);
+        const u32 r = stk[sp - 1];
+        BP_REF_AT(r, off, w, a, pos);
+        stk[sp - 1] = getBits(a, pos, w);
+        BP_NEXT;
+      }
+      L_SETR: {
+        const u32 off = code[pc];
+        const u32 w = code[pc + 1];
+        pc += 2;
+        BP_NEED(2);
+        const u32 v = stk[--sp];
+        const u32 r = stk[--sp];
+        BP_REF_AT(r, off, w, a, pos);
+        const u32 max = lenMask(w);
+        setBits(a, pos, w, v > max ? max : v);
+        BP_NEXT;
+      }
+      L_ADDR: {
+        const u32 off = code[pc];
+        const u32 w = code[pc + 1];
+        const s32 d = (s8) code[pc + 2];
+        pc += 3;
+        BP_NEED(1);
+        const u32 r = stk[--sp];
+        BP_REF_AT(r, off, w, a, pos);
+        const u32 max = lenMask(w);
+        u32 v = getBits(a, pos, w);
+        if (d >= 0)
+          v = max - v < (u32) d ? max : v + (u32) d;
+        else
+          v = v < (u32) -d ? 0u : v - (u32) -d;
+        setBits(a, pos, w, v);
+        BP_NEXT;
+      }
+#undef BP_REF_AT
 #undef BP_NEED
 #undef BP_ROOM
 #undef BP_IMM16
@@ -824,12 +929,19 @@ namespace MFM {
       template <class Env>
       static const MemberAt & memberAt(const Layout & lay, u32 id,
                                        u32 type, Env & env) {
+        const MemberAt * at = findAt(lay, id, type);
+        if (at == nullptr) env.fault(BF_TYPE);
+        return *at;
+      }
+
+      /* The same, or null if it has none (BIND). */
+      static const MemberAt * findAt(const Layout & lay, u32 id, u32 type) {
         const MemberRef & r = lay.mRefs[id];
         for (u32 i = 0; i < r.mCount; ++i) {
           const MemberAt & c = lay.mAts[r.mFirst + i];
-          if (c.mType == type) return c;
+          if (c.mType == type) return &c;
         }
-        env.fault(BF_TYPE);
+        return nullptr;
       }
     };
 
@@ -839,10 +951,12 @@ namespace MFM {
              op == OP_LOADL || op == OP_STOREL || op == OP_JMP ||
              op == OP_JZ || op == OP_JNZ ? 1
            : op == OP_PUSH32 ? 4
-           : op == OP_XJMP || op == OP_XJZ || op == OP_XJNZ ? 3
+           : op == OP_XJMP || op == OP_XJZ || op == OP_XJNZ ||
+             op == OP_ADDR ? 3
            : op == OP_CALL || op == OP_GETM || op == OP_SETM ||
              op == OP_ENTER || op == OP_NEW || op == OP_GETEL ||
-             op == OP_SETEL ? 2
+             op == OP_SETEL || op == OP_BIND || op == OP_GETR ||
+             op == OP_SETR ? 2
            : op < OP_COUNT ? 0
            : -1;
     }
@@ -949,7 +1063,9 @@ namespace MFM {
        jump to no chunk, or a chunk whose last instruction is not
        halt0/halt1/jmp/xjmp/ret, so control could run off it (BF_PC; a
        call needs a next instruction to return to), a bad or read-only
-       field (BF_FIELD), a member id past the layout (BF_MEMBER), enter
+       field (BF_FIELD), a member id past the layout or getm/setm of a
+       whole (an at of width 0) (BF_MEMBER), getr/setr/addr with off
+       over 79, w not 1..32 or off + w over 80 (BF_REF), enter
        with nargs > nlocals or more than all the local slots (BF_FRAME),
        getel/setel with w or n 0 or w * n over 32 (BF_INDEX); _TYPES
        also covers the color functions.
@@ -1011,8 +1127,8 @@ namespace MFM {
       }
       for (u32 a = 0; a < nats; ++a) {
         const u32 pos = b[oats + 4u * a + 2u];
-        const u32 len = b[oats + 4u * a + 3u];
-        if (len == 0u || len > 32u || pos + len > STATE_BITS)
+        const u32 len = b[oats + 4u * a + 3u];  // 0: a whole (BIND only)
+        if (len > 32u || pos + len > STATE_BITS)
           return BCP_BAD_LAYOUT;
       }
       for (u32 t = 0; t < ntypes; ++t) {
@@ -1047,7 +1163,19 @@ namespace MFM {
           } else if (op == OP_SETF) {
             if (i0 == F_TYPE || i0 >= F_COUNT) return BF_FIELD;
           } else if (op == OP_GETM || op == OP_SETM) {
-            if ((i0 | (i1 << 8)) >= nrefs) return BF_MEMBER;
+            const u32 id = i0 | (i1 << 8);
+            if (id >= nrefs) return BF_MEMBER;
+            const u32 first = bcpRd16(b, orefs + 4u * id);
+            const u32 count = bcpRd16(b, orefs + 4u * id + 2u);
+            for (u32 a = first; a < first + count; ++a)
+              if (b[oats + 4u * a + 3u] == 0u)  // a whole: no value
+                return BF_MEMBER;
+          } else if (op == OP_BIND) {
+            if (((i0 | (i1 << 8)) & ~BIND_CHECKED) >= nrefs)
+              return BF_MEMBER;
+          } else if (op == OP_GETR || op == OP_SETR || op == OP_ADDR) {
+            if (i0 > REF_OFF_MAX || i1 == 0u || i1 > 32u ||
+                i0 + i1 > STATE_BITS) return BF_REF;
           } else if (op == OP_ENTER) {
             if (i0 > i1 || i1 > Machine::LOCALS_SIZE) return BF_FRAME;
           } else if (op == OP_NEW) {    // a real type, never INACCESSIBLE

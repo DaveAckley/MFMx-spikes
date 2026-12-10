@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// refs.xulam -- TEST ONLY: references, slice 1 (2026-12-10): TYPE & NAME
+// refs.xulam -- TEST ONLY: references.  TRefs: slice 1 (2026-12-10): TYPE & NAME
 // = MEMBER; names a member of self and compiles as if the member were
 // written out.  A quark reference, a reference through a reference, to
 // an Unsigned(n), a Bool and an ARGB; writes, ++ -- += through them
@@ -53,5 +53,45 @@ element TRefs {
   Unsigned lowOf() {
     TRPair & q = self.nest.p;
     return q.lo;
+  }
+}
+
+// TCasts -- slice 2 (2026-12-10): runtime references into other atoms
+// through the checked cast.  The test puts a TRefs at ew[1] and a TCasts
+// at ew[2].  Results: ew[1] r0 1000, hi 7, lo 9, n 0, flag 1; ew[2]
+// pair.lo 1, pair.hi 77; self got 100 (bits 0..7), pair.lo 9 (8..15).
+element TCasts {
+  Unsigned(8) got;
+  TRPair pair;                          // bits 8..23: a sub-ref steps there
+
+  Void behave() {
+    TRefs & t = (TRefs &) ew[1];        // an element reference
+    t.r0 = 1000;
+    t.nest.p.hi += 7;
+    t.nest.n -= 5;                      // saturates at 0
+    t.flag = true;
+    TRPair & tp = t.nest.p;             // an alias through a runtime ref
+    tp.lo = 9;
+    TRPair & q = ((TCasts &) ew[2]).pair;   // a sub-reference
+    q.hi = 77;
+    TRPair & qq = (TRPair &) ew[2];     // a quark reference: bit 8 there
+    qq.lo++;
+    Self & me = (Self &) ew[0];
+    me.got = t.r0 / 10;
+    pair.lo = tp.lo;
+  }
+}
+
+// TCastFail -- the checked cast and the per-access check fault BF_TYPE:
+// with ew[1] not a TRefs the cast faults (x stays 0); with one, the read
+// after ew[1] is emptied faults (x is 1 by then).
+element TCastFail {
+  Unsigned(4) x;
+
+  Void behave() {
+    TRefs & t = (TRefs &) ew[1];
+    x = 1;
+    ew[1] = Empty.instanceof;
+    x = t.r0;
   }
 }

@@ -427,6 +427,134 @@ void testFaults() {
   printf("faults: every machine fault caught (verify() or the run)\n");
 }
 
+/* A layout for the reference tests: member 0 is a whole type 4 (bind
+   only, width 0), member 1 is 4 bits at state bit 3 of type 4, member
+   2 is a whole quark at bit 8 of type 4 and at bit 40 of type 9. */
+const BytePhys::MemberRef R_REFS[3] = {{0u, 1u}, {1u, 1u}, {2u, 2u}};
+const BytePhys::MemberAt R_ATS[4] = {{4u, 0u, 0u}, {4u, 3u, 4u},
+                                     {4u, 8u, 0u}, {9u, 40u, 0u}};
+const BytePhys::Layout R_LAYOUT = {R_REFS, 3u, R_ATS};
+
+/* The window the reference tests run in: site 2 a type 4 with mStg[0]
+   0xabcd, site 3 a type 9, site 5 empty. */
+Env refEnv() {
+  Env e(1u, 0);
+  fillWindow(e, 1u, 4u);
+  e.mW[2] = P4Atom::makeAtom(4u);
+  e.mW[2].mStg[0] = 0xabcdu;
+  e.mW[3] = P4Atom::makeAtom(9u);
+  e.mW[5] = P4Atom::makeEmptyAtom();
+  return e;
+}
+
+/* Run code over R_LAYOUT in e: its fault (or verify's answer), and the
+   top of the stack at the halt in *top. */
+u32 refRun(const std::vector<u8> & code, Env & e, u32 * top = nullptr) {
+  RawImage ri(code, &R_LAYOUT);
+  if (ri.bad) return ri.bad;
+  BytePhys::Machine vm{};
+  try {
+    vm.run(ri.prog, e, 1000u);
+  } catch (const Fault & f) {
+    return f.code;
+  }
+  if (top) *top = vm.mDepth ? vm.mStack[vm.mDepth - 1u] : 0xdeadu;
+  return 0u;
+}
+
+u32 refFault(const std::vector<u8> & code) {
+  Env e = refEnv();
+  return refRun(code, e);
+}
+
+/* The four bytes of push32 v. */
+std::vector<u8> push32(u32 v) {
+  return {BytePhys::OP_PUSH32, (u8) v, (u8) (v >> 8), (u8) (v >> 16),
+          (u8) (v >> 24)};
+}
+
+std::vector<u8> cat(std::vector<u8> a, const std::vector<u8> & b) {
+  a.insert(a.end(), b.begin(), b.end());
+  return a;
+}
+
+void testRefs() {
+  using namespace BytePhys;
+  const u8 P8 = OP_PUSH8;
+  const u8 CHK = (u8) (BIND_CHECKED >> 8);
+  {
+    Env e = refEnv();
+    u32 top = 0u;
+    check(refRun({P8, 2, OP_BIND, 1, 0, OP_HALT1}, e, &top) == 0u &&
+          top == makeRef(4u, 2u, 3u), "refs: bind a member");
+    check(refRun({P8, 5, OP_BIND, 1, 0, OP_HALT1}, e, &top) == 0u &&
+          top == (makeRef(0u, 5u, 0u) | REF_INVALID),
+          "refs: bind on the wrong type gives an invalid ref");
+    check(refRun({P8, 3, OP_BIND, 2, CHK, OP_HALT1}, e, &top) == 0u &&
+          top == makeRef(9u, 3u, 40u), "refs: cast to a whole quark");
+    check(refRun({P8, 2, OP_BIND, 0, 0, OP_GETR, 3, 4, OP_HALT1}, e, &top)
+          == 0u && top == ((0xabcdu >> 3) & 15u), "refs: getr");
+    check(refRun({P8, 4, OP_GETR, 3, 4, OP_HALT1}, e, &top) == 0u &&
+          top == ((e.mW[0].mStg[0] >> 3) & 15u),
+          "refs: self's ref is its type number");
+    check(refRun(cat(cat({P8, 2, OP_BIND, 0, 0}, push32(3u << 16)),
+                     {OP_ADD, OP_GETR, 0, 4, OP_HALT1}), e, &top) == 0u &&
+          top == ((0xabcdu >> 3) & 15u), "refs: a sub-ref is push, add");
+    check(refRun({P8, 2, OP_BIND, 1, 0, P8, 200, OP_SETR, 0, 4, OP_HALT1},
+                 e) == 0u && getBits(e.mW[2], 3u, 4u) == 15u,
+          "refs: setr saturates to w");
+    check(refRun({P8, 2, OP_BIND, 1, 0, OP_DUP, OP_ADDR, 0, 4, 0x80,
+                  OP_ADDR, 0, 4, 2, OP_HALT1}, e) == 0u &&
+          getBits(e.mW[2], 3u, 4u) == 2u, "refs: addr -128 stops at 0");
+    check(refRun({P8, 2, OP_BIND, 1, 0, OP_ADDR, 0, 4, 127, OP_HALT1}, e)
+          == 0u && getBits(e.mW[2], 3u, 4u) == 15u,
+          "refs: addr +127 stops at 2^w - 1");
+    check((e.mW[2].mStg[0] & ~(15u << 3)) == (0xabcdu & ~(15u << 3)),
+          "refs: only the field changed");
+    e.mW[2].mStg[1] = 0xffffffffu;
+    check(refRun({P8, 2, OP_BIND, 0, 0, OP_ADDR, 32, 32, 1, OP_HALT1}, e)
+          == 0u && e.mW[2].mStg[1] == 0xffffffffu,
+          "refs: addr on 32 bits saturates");
+  }
+  check(refFault({P8, 5, OP_BIND, 1, CHK, OP_HALT1}) == BF_TYPE,
+        "refs: the checked cast faults on the wrong type");
+  check(refFault({P8, 5, OP_BIND, 1, 0, OP_GETR, 0, 4, OP_HALT1}) == BF_TYPE,
+        "refs: an invalid ref faults when used");
+  check(refFault({P8, 9, OP_GETR, 0, 4, OP_HALT1}) == BF_TYPE,
+        "refs: a ref to another type faults");
+  check(refFault({P8, 2, OP_BIND, 1, 0, P8, 2, OP_EMPTY, OP_GETR, 0, 4,
+                  OP_HALT1}) == BF_TYPE,
+        "refs: an access after the atom changed type faults");
+  check(refFault(cat(push32(makeRef(4u, 41u, 0u)), {OP_GETR, 0, 4,
+                                                    OP_HALT1})) == BF_SITE,
+        "refs: a ref to site 41");
+  check(refFault(cat(push32(makeRef(4u, 0u, 78u)), {OP_GETR, 0, 4,
+                                                    OP_HALT1})) == BF_REF,
+        "refs: bits past the 80");
+  check(refFault({P8, 41, OP_BIND, 1, 0, OP_HALT1}) == BF_SITE,
+        "refs: bind site 41");
+  check(refFault({OP_SETR, 0, 4, OP_HALT1}) == BF_STACK_UNDER,
+        "refs: setr needs two operands");
+  // verify
+  check(refFault({P8, 4, OP_GETR, 80, 1, OP_HALT1}) == BF_REF,
+        "refs: verify: off over 79");
+  check(refFault({P8, 4, OP_GETR, 0, 0, OP_HALT1}) == BF_REF,
+        "refs: verify: w 0");
+  check(refFault({P8, 4, OP_SETR, 0, 33, OP_HALT1}) == BF_REF,
+        "refs: verify: w 33");
+  check(refFault({P8, 4, OP_ADDR, 70, 16, 1, OP_HALT1}) == BF_REF,
+        "refs: verify: off + w over 80");
+  check(refFault({P8, 4, OP_BIND, 3, 0, OP_HALT1}) == BF_MEMBER,
+        "refs: verify: bind of no member");
+  check(refFault({P8, 4, OP_BIND, 3, CHK, OP_HALT1}) == BF_MEMBER,
+        "refs: verify: cast of no member");
+  check(refFault({P8, 0, OP_GETM, 0, 0, OP_HALT1}) == BF_MEMBER,
+        "refs: verify: getm of a whole");
+  check(refFault({P8, 4, OP_ADDR, 0, 4}) == BF_PC,
+        "refs: verify: truncated addr");
+  printf("refs: bind, cast, getr, setr, addr and their faults\n");
+}
+
 /* The state bits one at a time: mStg[0] 0..31, mStg[1] 32..63, mData0
    64..79. */
 bool stateBit(const P4Atom & a, u32 i) {
@@ -655,6 +783,43 @@ void testCompiler() {
           "refs: a local hides a ref; a ref in a method");
     check(getBits(a, 36u, 1u) == 1u, "refs: a Bool ref");
     check(getBits(a, 37u, 32u) == 0x00121300u, "refs: an ARGB ref");
+  }
+  {
+    // references, slice 2 (2026-12-10): runtime refs, the checked cast
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    e.mW[1] = P4Atom::makeAtom(BP_TYPE_TREFS);
+    e.mW[1].mStg[0] = 3u << 16;         // nest.n = 3
+    e.mW[2] = P4Atom::makeAtom(BP_TYPE_TCASTS);
+    const P4Atom a = runTest(testProg(BP_FUNC_TCASTS), BP_TYPE_TCASTS, e);
+    const P4Atom & t = e.mW[1];
+    check(getBits(t, 20u, 16u) == 1000u, "casts: write another atom's member");
+    check(getBits(t, 8u, 8u) == 7u, "casts: += through a runtime ref");
+    check(getBits(t, 16u, 4u) == 0u, "casts: -= saturates at 0");
+    check(getBits(t, 36u, 1u) == 1u, "casts: a Bool through a runtime ref");
+    check(getBits(t, 0u, 8u) == 9u, "casts: an alias through a runtime ref");
+    check(getBits(e.mW[2], 16u, 8u) == 77u, "casts: a sub-reference");
+    check(getBits(e.mW[2], 8u, 8u) == 1u, "casts: a quark reference");
+    check(getBits(a, 0u, 8u) == 100u, "casts: (Self &) ew[0]");
+    check(getBits(a, 8u, 8u) == 9u, "casts: read through an alias");
+  }
+  for (int has = 0; has < 2; ++has) {
+    // the checked cast faults on the wrong type; so does an access
+    // after the atom changed type (getm's promise, kept per access)
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    e.mW[0] = P4Atom::makeAtom(BP_TYPE_TCASTFAIL);
+    e.mW[1] = P4Atom::makeAtom(has ? BP_TYPE_TREFS : BP_TYPE_TCASTS);
+    u32 f = 0u;
+    BytePhys::Machine vm{};
+    try {
+      vm.run(testProg(BP_FUNC_TCASTFAIL), e, 10'000u);
+    } catch (const ::Fault & x) {
+      f = x.code;
+    }
+    check(f == BF_TYPE && getBits(e.mW[0], 0u, 4u) == (u32) has,
+          has ? "casts: an access after the atom changed faults"
+              : "casts: a cast to the wrong type faults");
   }
   {
     Env e(1u, 0);
@@ -1075,11 +1240,27 @@ void testBCP() {
   check(damaged(BCPH_RESERVED, 1u, true) == BCP_BAD_TABLE,
         "bcp: reserved words");
   {
-    const u32 oats = bcpRd32(BP_BCP, BCPH_OFF_ATS);
-    check(damaged(oats + 3u, 0x40u, true) == BCP_BAD_LAYOUT,
+    // (the bench's blob: compiled phys reach members by getr/setr since
+    // references' slice 2, so bfb's Layout is empty; the bench's getm
+    // patterns keep one)
+    const u8 * bb = Bench::BP_BCP;
+    const u32 bn = sizeof(Bench::BP_BCP);
+    auto benchDamaged = [&](u32 at, u8 x) -> u32 {
+      std::vector<u32> w(bn / 4u);
+      memcpy(w.data(), bb, bn);
+      u8 * b = (u8 *) w.data();
+      b[at] ^= x;
+      const u32 h = bcpChecksum(b, bn);
+      memcpy(b + BCPH_CHECKSUM, &h, 4u);  // (little-endian host)
+      BCPView v{};
+      return openBCP(b, bn, v);
+    };
+    check(bcpRd16(bb, BCPH_ATS) > 0u, "bcp: the bench has a Layout");
+    const u32 oats = bcpRd32(bb, BCPH_OFF_ATS);
+    check(benchDamaged(oats + 3u, 0x40u) == BCP_BAD_LAYOUT,
           "bcp: a member over 32 bits");
-    const u32 orefs = bcpRd32(BP_BCP, BCPH_OFF_REFS);
-    check(damaged(orefs + 2u, 0x08u, true) == BCP_BAD_LAYOUT,
+    const u32 orefs = bcpRd32(bb, BCPH_OFF_REFS);
+    check(benchDamaged(orefs + 2u, 0x08u) == BCP_BAD_LAYOUT,
           "bcp: a member ref past the ats");
     const u32 ot = bcpRd32(BP_BCP, BCPH_OFF_TYPE_FUNC);
     check(damaged(ot, 0x40u, true) == BCP_BAD_TYPES,
@@ -1359,6 +1540,7 @@ int main() {
   testEquivalence();
   testDReg();
   testFaults();
+  testRefs();
   testBits();
   testCompiler();
   testBench();

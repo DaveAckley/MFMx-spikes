@@ -72,6 +72,13 @@ sits in it).  Each distinct path gets a member id; the ids and where each
 element type keeps them go into one Layout shared by all programs.  A
 .bcpasm file with only declarations makes no program.
 
+References (BytePhys.h 'REFS'): `bind PATH` and `cast PATH` (bind that
+faults BF_TYPE instead of making an invalid ref) take a member path or
+a bare ELEMENT or QUARK (the whole of it); `getr PATH`, `setr PATH` and
+`addr PATH D` take a path whose bits count from its root's first bit
+(BFB4.a.age: from bit 0 of a BFB4; Aging.age: from an Aging's first),
+or raw numbers: getr OFF W, setr OFF W, addr OFF W D (D -128..127).
+
 Usage:
   bcpasm.py --list DIR     print the image listing of the .bcpasm files
                            in DIR
@@ -132,6 +139,13 @@ def load_tables():
 
 JUMPS = ("jmp", "jz", "jnz", "call")
 MEMBER_OPS = ("getm", "setm")
+# references (BytePhys.h 'REFS'): bind PATH and cast PATH (bind, checked)
+# take a member path or a whole element or quark; getr/setr PATH or OFF W,
+# addr PATH D or OFF W D, PATH's bits counted from its root's first bit
+BIND_OPS = ("bind", "cast")
+REF_OPS = ("getr", "setr", "addr")
+BIND_CHECKED = 0x8000      # BytePhys.h BIND_CHECKED
+REF_OFF_MAX = 79           # BytePhys.h REF_OFF_MAX
 STATE_BITS = 80
 MAX_MEMBER_BITS = 32
 INACCESSIBLE_TYPE = 511    # P4Atom::INACCESSIBLE_TYPE (MAX_TYPE): `new` refuses it
@@ -318,10 +332,54 @@ class Decls:
                 self._quark_at(self.quarks[a], quark, at, out)
             at += a if k == "u" else self.size(a)
 
-    def member_id(self, path, where):
+    def offset(self, path, where):
+        """(off, len) of the member path ROOT.a.b counted from ROOT's
+        first bit (getr/setr/addr)."""
+        names = path.split(".")
+        root, rest = names[0], names[1:]
+        if root in self.elements:
+            members = self.elements[root][1]
+        elif root in self.quarks:
+            members = self.quarks[root]
+        else:
+            raise SystemExit(f"{where}: no element or quark {root}")
+        r = self._walk(members, rest, 0) if rest else None
+        if r is None:
+            raise SystemExit(f"{where}: {root} has no member "
+                             f"{'.'.join(rest) or '(a path needs one)'}")
+        return r
+
+    def whole_id(self, name, where):
+        """The member id of a whole element or quark (bind only): per
+        element type that is it or holds it, its first bit and width 0."""
+        if name in self.ids:
+            return self.ids[name]
+        if name in self.elements:
+            ats = [(self.elements[name][0], 0, 0)]
+        elif name in self.quarks:
+            ats = []
+            for ename, (t, members) in self.elements.items():
+                starts = []
+                self._quark_at(members, name, 0, starts)
+                if len(starts) > 1:
+                    raise SystemExit(f"{where}: {ename} holds {name} "
+                                     f"{len(starts)} times")
+                if starts:
+                    ats.append((t, starts[0], 0))
+            if not ats:
+                raise SystemExit(f"{where}: no element holds quark {name}")
+        else:
+            raise SystemExit(f"{where}: no element or quark {name}")
+        self.ids[name] = len(self.ats)
+        self.ats.append(sorted(ats))
+        return self.ids[name]
+
+    def member_id(self, path, where, whole_ok=False):
         if path in self.ids:
             return self.ids[path]
         names = path.split(".")
+        if len(names) < 2 and whole_ok:
+            return self.whole_id(path, where)
         if len(names) < 2:
             raise SystemExit(f"{where}: member path TYPE.member, not {path}")
         root, rest = names[0], names[1:]
@@ -353,7 +411,7 @@ class Decls:
             raise SystemExit(f"{where}: no element or quark {root}")
         self.ids[path] = len(self.ats)
         self.ats.append(sorted(ats))
-        if len(self.ats) >= 1 << 16:
+        if len(self.ats) > BIND_CHECKED:    # (bind's flag bit)
             raise SystemExit("bcpasm: too many members")
         return self.ids[path]
 
@@ -364,7 +422,9 @@ class Decls:
             self._describe(members, 0, "  ", out)
         for path, i in self.ids.items():
             out.append(f"member {i} {path}: " + ", ".join(
-                f"type {t} bits {p}..{p + n - 1}" for t, p, n in self.ats[i]))
+                f"type {t} bits {p}..{p + n - 1}" if n else
+                f"type {t} from bit {p} (whole, bind only)"
+                for t, p, n in self.ats[i]))
         return out
 
     def _describe(self, members, pos, ind, out):
@@ -441,7 +501,7 @@ def parse_items(path, lines, ops):
         if not s:
             continue
         words = s.split()
-        if words[0] not in ops and words[0] != "push":
+        if words[0] not in ops and words[0] not in ("push", "cast"):
             raise SystemExit(f"{path}:{n}: unknown op {words[0]}")
         if words[0] in ("loadl", "storel") and len(words) == 2 and \
            words[1] in slots:
@@ -468,8 +528,10 @@ def insn_size(words, short=False):
         return 2 if int(words[1], 0) < 256 else 5
     if op in ("jmp", "jz", "jnz"):
         return 2 if short else 4
-    if op == "call" or op in MEMBER_OPS or \
-            op in ("enter", "new", "getel", "setel"):
+    if op == "addr":
+        return 4
+    if op == "call" or op in MEMBER_OPS or op in BIND_OPS or \
+            op in ("enter", "new", "getel", "setel", "getr", "setr"):
         return 3
     if op in ("getf", "setf", "loadl", "storel"):
         return 2
@@ -663,6 +725,42 @@ def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx):
             raise SystemExit(f"{path}:{n}: {op} needs a member path")
         i = decls.member_id(w[1], f"{path}:{n}")
         return [ops[op], i & 0xff, i >> 8]
+    if op in BIND_OPS:
+        if len(w) != 2:
+            raise SystemExit(f"{path}:{n}: {op} needs a member path, an "
+                             "element or a quark")
+        i = decls.member_id(w[1], f"{path}:{n}", whole_ok=True)
+        if op == "cast":
+            i |= BIND_CHECKED
+        return [ops["bind"], i & 0xff, i >> 8]
+    if op in REF_OPS:
+        # getr/setr PATH | OFF W;  addr PATH D | OFF W D
+        nd = 1 if op == "addr" else 0
+        args = w[1:]
+        form = f"{op} PATH{' D' * nd} or {op} OFF W{' D' * nd}"
+        try:
+            if len(args) == 1 + nd and not args[0][:1].isdigit():
+                off, wb = decls.offset(args[0], f"{path}:{n}")
+                nums = [int(x, 0) for x in args[1:]]
+            elif len(args) == 2 + nd:
+                nums = [int(x, 0) for x in args]
+                off, wb = nums[0], nums[1]
+                nums = nums[2:]
+            else:
+                raise ValueError
+        except ValueError:
+            raise SystemExit(f"{path}:{n}: {form}")
+        if not (0 <= off <= REF_OFF_MAX and 1 <= wb <= MAX_MEMBER_BITS and
+                off + wb <= STATE_BITS):
+            raise SystemExit(f"{path}:{n}: {op}: off {off} w {wb}: off <= "
+                             f"{REF_OFF_MAX}, 1 <= w <= 32, off + w <= 80")
+        out = [ops[op], off, wb]
+        if nd:
+            d = nums[0]
+            if not -128 <= d <= 127:
+                raise SystemExit(f"{path}:{n}: addr: d {d} is not -128..127")
+            out.append(d & 0xff)
+        return out
     if len(w) != 1:
         raise SystemExit(f"{path}:{n}: {op} takes no operand")
     return [ops[op]]

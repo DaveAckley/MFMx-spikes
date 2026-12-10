@@ -18,17 +18,19 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   `Aging & rage = self.a; rage.fuse++;`, and through refs the members
   of OTHER atoms, which xulam cannot reach today.  Design in
   physics/BYTEPHYS.md sec 11 'References'; in short:
-  * A ref is one u32 on the operand stack: first bit (0..79) in the
-    low bits, then storage (window site 0..40), then the type it was
-    bound against and a valid bit.  A sub-ref is `push OFFSET add`.
-  * New opcodes: `bind path ( sn -- ref )` does the Layout lookup
-    getm does today, ONCE; `getr off w`, `setr off w` and `addr off w
-    s8` (saturating add of a small signed constant: ++, --, += k in
-    one instruction) check the atom's type still matches the ref's
+  * A ref is one u32 on the operand stack: the type it was bound
+    against in the low bits, then an invalid bit, the window site and
+    the first state bit (BYTEPHYS.md sec 5.4; the type went lowest in
+    slice 2 so self's ref is a push8).  A sub-ref is `push OFF<<16
+    add`.
+  * Opcodes: `bind path ( sn -- ref )` does the Layout lookup getm
+    does, ONCE; `getr off w`, `setr off w` and `addr off w s8`
+    (saturating add of a small signed constant: ++, --, += k in one
+    instruction) check the atom's type still matches the ref's
     (BF_TYPE if not, getm's guarantee kept) and touch the bits.
   * Self is no special case (Liv): its ref is a compile-time constant,
-    `push SELFREF`, still fewer dispatches than getm.  A spare width
-    bit could later mean 'self, no ref on the stack', only if the
+    `push TYPE`, the same size as getm's `push 0`.  A spare width bit
+    could later mean 'self, no ref on the stack', only if the
     microbenchmark says the push matters.
   * Checked cast first, `(BFB4 &) ew[sn]` faults BF_TYPE (Liv: with
     `is` it can implement `as`); `as` later, `Self &` later.
@@ -43,6 +45,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   2. Runtime refs: bind/getr/setr/addr, the checked cast, ref locals:
      other atoms' members.  Then self accesses switch from getm/setm
      to refs, and the bench measures getr/setr/addr against getm1.
+     BUILT 2026-12-10 (BYTEPHYS.md sec 5.4, sec 13 'Runtime
+     references'): `T & t = (T &) ew[i];` then t.m; every compiled
+     member access is getr/setr/addr (no phys uses getm now); x++,
+     x += k one addr.  Host-tested (bytephys_test testRefs, TCasts,
+     TCastFail; xulam_test 157).  WAITING ON THE QB: experiment.cmd
+     of 2026-12-10, after build_all.sh: the bench's getr1/getr2/
+     setr1/addr1/bind against getm1 (57.1 L) and setm1 (69.4 L), and
+     bfb's FB1/FB4 cycles per event.
   3. Ref parameters, so quark methods (self is a ref); ColorUtils
      becomes a real quark.
   Absorbs 'getm/setm with member pos/len resolved at compile time'
@@ -655,7 +665,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 - Cross-element calls in xulam (the whole-physics image is built,
   1b19246; the compiler side is not).
 - getm/setm with member pos/len resolved at compile time (~120 / ~160
-  cycles net today): part of XULAM REFERENCES now (Current work).
+  cycles net): done by XULAM REFERENCES slice 2 (getr/setr carry pos
+  and len in the instruction; Current work), cost awaiting the QB.
 - Code cache: packed 64-byte units if small functions waste whole
   256-byte slots (allocator only: chunks stay up to 256 bytes, one
   takes as many contiguous units as it needs, so no extra cross-chunk

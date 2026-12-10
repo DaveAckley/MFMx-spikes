@@ -85,6 +85,7 @@ namespace MFM {
       case BytePhys::BF_LOCAL: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
       case BytePhys::BF_INDEX: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
       case BytePhys::BF_DIVZERO: FAIL(ZERO);
+      case BytePhys::BF_REF: FAIL(OUT_OF_BOUNDS);
       default: FAIL(ILLEGAL_ARGUMENT);
       }
     }

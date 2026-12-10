@@ -253,6 +253,10 @@ the right.
 | 22 | mul | | ( a b -- a*b ) | saturates at 2^32-1 |
 | 23 | div | | ( a b -- a/b ) | unsigned; b == 0 faults BF_DIVZERO |
 | 24 | mod | | ( a b -- a%b ) | unsigned; b == 0 faults BF_DIVZERO |
+| 25 | bind | u16 path | ( sn -- ref ) | a ref to that member (or whole element or quark) of atom sn (section 5.4); none there: an invalid ref; `cast PATH` (id bit 15 set) faults BF_TYPE instead |
+| 26 | getr | u8 off, u8 w | ( ref -- v ) | w bits at the ref's first bit + off; BF_TYPE if the atom's type is not the ref's, BF_REF past bit 79 |
+| 27 | setr | u8 off, u8 w | ( ref v -- ) | write them, saturated to w bits; the same checks |
+| 28 | addr | u8 off, u8 w, s8 d | ( ref -- ) | field += d (-128..127), saturating at 0 and 2^w - 1; the same checks |
 
 Notes:
 - Every jump, call and return target is checked against the program
@@ -393,6 +397,45 @@ storage word, untyped and unchecked against the atom's type.
 `getf type` is how a program asks what is at a site before touching its
 members.
 
+### 5.4 References (bind / getr / setr / addr)
+
+Since 2026-12-10 (xulam references, slice 2) compiled code reaches
+members through **refs**, not getm/setm.  A ref is one u32, so it lives
+on the operand stack and in locals like any value:
+
+```
+bits 0..8    the type it was bound against (P4Atom's 9 type bits)
+bit 9        INVALID: bind found no such member there
+bits 10..15  the window site, 0..40
+bits 16..    the first state bit it names (0..79)
+```
+
+The type sits lowest so that **self's ref is its type number**: site
+0, first bit 0, valid.  xulam reads `a.age` of a BFB4 (type 8) as
+`push 8; getr BFB4.a.age`, the same two instructions and five bytes
+as the old `push 0; getm BFB4.a.age`, without getm's Layout scan.
+(Section 11 sketched the first bit lowest; it moved up for this.)  A
+sub-ref, a ref to a member inside what a ref names, is `push OFF << 16;
+add`.
+
+- `bind PATH` ( sn -- ref ) does getm's Layout lookup once.  PATH may
+  name a whole element or quark (`bind BFB4`, `bind Aging`): bcpasm
+  gives those Layout entries width 0, which bind accepts and verify
+  refuses for getm/setm.  No such member at sn: the ref comes back
+  INVALID.  `cast PATH` assembles to bind with bit 15 of the id set,
+  and faults BF_TYPE instead: xulam's checked cast `(TYPE &) ew[i]`.
+- `getr`, `setr` and `addr` take OFF W (and addr a signed byte D): the
+  bits first + OFF .. first + OFF + W - 1.  bcpasm also takes a path,
+  ROOT.member..., counted from ROOT's first bit (`getr BFB4.a.age`;
+  `getr Aging.age` through a ref to an Aging).  Each access checks the
+  site's atom still has the ref's type (BF_TYPE: one compare, which an
+  INVALID ref always fails) and that the bits end by bit 79 (BF_REF;
+  only a hand-made ref can get there).  So getm's promise holds: after
+  `ew[i] = Empty.instanceof;` a ref into site i faults instead of
+  reading the new atom's bits.
+- verify: getr/setr/addr with OFF over 79, W outside 1..32 or OFF + W
+  over 80 is BF_REF; bind of no member id is BF_MEMBER.
+
 
 ## 6. Faults
 
@@ -413,12 +456,13 @@ own FAIL line, so `.pw` names the fault.
 | 7 | BF_SITE | site number 41 or more |
 | 8 | BF_FIELD | unknown field, or a write to `type` |
 | 9 | BF_FUEL | more than the event's fuel (10,000 instructions) |
-| 10 | BF_MEMBER | getm/setm member id not in the Layout (or no Layout) |
-| 11 | BF_TYPE | getm/setm on a site whose type does not have that member |
+| 10 | BF_MEMBER | getm/setm/bind member id not in the Layout (or no Layout); getm/setm of a whole (verify) |
+| 11 | BF_TYPE | getm/setm on a site whose type does not have that member; cast to a type the site's atom is not; getr/setr/addr through a ref whose atom changed type, or an invalid ref |
 | 12 | BF_FRAME | enter: nargs > nlocals, or not enough free local slots |
 | 13 | BF_LOCAL | loadl/storel slot outside the current frame (or no frame) |
 | 14 | BF_INDEX | getel/setel index past the array (verify: a bad w or n) |
 | 15 | BF_DIVZERO | div or mod by 0 |
+| 16 | BF_REF | getr/setr/addr bits past state bit 79 (verify: a bad OFF or W) |
 
 Since 2026-11-27 (VERIFY ONCE, section 12) the verifier (verifyBCP
 since 2026-11-28) checks an image before it runs (at compile time for
@@ -454,6 +498,9 @@ Syntax:
 - `getf setf` take a raw field name: type, data0, stg0, stg1.
 - `getm setm` take a member path: `ELEMENT.member[.member...]` or
   `QUARK.member[...]`.
+- `bind cast` take a member path or a bare ELEMENT or QUARK; `getr
+  setr` a path (bits from its root's first bit) or OFF W; `addr` a path
+  and D, or OFF W D (section 5.4).
 - `func NAME ARG... [| LOCAL...]` defines label NAME and assembles to
   `enter nargs nlocals`; until the next func, the names stand for slots
   0, 1, ... in loadl/storel (numbers work too).  `enter N M` is the raw
@@ -616,7 +663,8 @@ Loop optimization (run 20261127-094705, 7e10820, events shortcut): FB4
 
 **Microbenchmark (2026-11-27, run 20261127-110936).**  `seed N 31` puts down
 Bench atoms (type 31, PHY_BENCH).  Each event on one runs the next of
-26 programs written by physics/bcpasm/benchgen.py (the bench phys ->
+31 programs (26 until 2026-12-10, when getr1, getr2, setr1, addr1 and
+bind came) written by physics/bcpasm/benchgen.py (the bench phys ->
 ByteBench.h, BytePhys::Bench): open a frame, push
 two dummies, then 50 passes of a body of 8 copies of one opcode
 pattern, counter on the operand stack.  `base` has an empty body, so
@@ -687,41 +735,30 @@ attack the second.
   swap two sites, apply a symmetry (rotate or flip site numbers).
 - **References** (Liv 2026-12-10, the current work; OPEN_ISSUES 'XULAM
   REFERENCES' has the slices).  ulam's `Aging & rage = self.a;`, and
-  through refs other atoms' members.  A ref is ONE u32, so it lives on
-  the operand stack, in locals and in arguments like any value:
-
-  ```
-  bits 0..6    first state bit of the target (0..79)
-  bits 7..12   storage: window site 0..40 (41..63 left for local
-               quarks later)
-  bits 13..    the type it was bound against, and a valid bit
-  ```
-
-  The first bit sits lowest so a sub-ref (`r.inner`, a quark inside a
-  quark) is `push OFFSET add`: offsets inside a quark are fixed at
-  compile time.  Planned opcodes:
-
-  | Mnemonic | Immediate | Stack effect | Does |
-  |----------|-----------|--------------|------|
-  | bind | u16 path | ( sn -- ref ) | the Layout lookup getm does, once; no such member: valid bit clear |
-  | getr | u8 off, u8 w | ( ref -- v ) | atom's type == ref's type, else BF_TYPE; read w bits at first + off |
-  | setr | u8 off, u8 w | ( ref v -- ) | the same check; write, saturated to w bits |
-  | addr | u8 off, u8 w, s8 d | ( ref -- ) | the same check; field += d (-128..127), saturating |
-
-  The per-access type check keeps getm's promise: after `ew[sn] =
-  Empty.instanceof;` a ref into sn faults instead of reading the new
-  atom's bits.  It costs a halfword load and a compare; the Layout
-  scan (most of getm's ~120 cycles net) is paid once, at bind.  addr
-  makes `x++`, `x--`, `x += k` one dispatch instead of four; off has a
-  spare top bit (off <= 79) that can later mark a signed Int(n) field,
-  clamped to its signed range.  Self is no special case (Liv): its
-  ref is a constant, `push SELFREF` then getr/setr/addr, already fewer
-  dispatches than push 0 + getm.  A spare width bit could later mean
-  'self, no ref on the stack' (the stack effect still fixed by the
-  immediate), only if the microbenchmark says the push matters.  The
-  checked cast `(BFB4 &) ew[sn]` is bind that faults (BF_TYPE) on a
-  clear valid bit; `as` can be written with `is` and the cast (two
-  lookups the compiler could fuse later).
+  through refs other atoms' members.  Slices 1 (aliases into self) and
+  2 (bind/getr/setr/addr, the checked cast, runtime ref locals) are
+  BUILT: the machine in section 5.4, the language in section 13.  The
+  design as it stands:
+  - A ref is ONE u32, so it lives on the operand stack, in locals and
+    (slice 3) in arguments like any value.  Its layout is in section
+    5.4.  It was first sketched with the first bit lowest (so a sub-ref
+    is `push OFF; add`); the type went lowest instead so self's ref is
+    a push8.  Sites 41..63 are still free in the site field, for local
+    quarks later.
+  - The per-access type check keeps getm's promise: after `ew[sn] =
+    Empty.instanceof;` a ref into sn faults instead of reading the new
+    atom's bits.  It costs a halfword load and a compare; the Layout
+    scan (most of getm's ~120 cycles net) is paid once, at bind.
+  - addr makes `x++`, `x--`, `x += k` one dispatch instead of four.
+    Its off has a spare top bit (off <= 79) that can later mark a
+    signed Int(n) field, clamped to its signed range.
+  - Self is no special case (Liv): its ref is a constant, `push TYPE`,
+    then getr/setr/addr.  A spare width bit could later mean 'self, no
+    ref on the stack' (the stack effect still fixed by the immediate),
+    only if the microbenchmark says the push matters.
+  - The checked cast `(BFB4 &) ew[sn]` is bind that faults (BF_TYPE)
+    instead of making an invalid ref.  `as` can be written with `is`
+    and the cast (two lookups the compiler could fuse later).
 - **Types and fields** (version 1 started this, section 5): signed
   `int N` members (saturating needs signed arithmetic ops); ulam's
   voting multi-bit Bool; making atoms of a declared type (`new BFB1`,
@@ -747,6 +784,24 @@ attack the second.
 
 ## 12. Change log
 
+- **xulam references, slice 2 (2026-12-10, Liv):** four opcodes,
+  bind (25, `cast` its checked form), getr, setr and addr (26..28),
+  and a fault, BF_REF (16) (sections 4, 5.4, 6).  xulam reaches every
+  member through them: self's members by `push TYPE; getr/setr PATH`
+  (self's ref is its type number), `x++`, `x--`, `x += k` and `x -= k`
+  (k up to 127, 128) by one addr, so compiled phys use no getm/setm and
+  their Layout is empty.  New in the language: the checked cast `(TYPE
+  &) ew[i]` (TYPE an element, Self or a quark), only as a reference's
+  initializer, and runtime reference locals, `TYPE & r = (TYPE &)
+  ew[i];` (plus `.member...` to a quark inside), through which `r.m`
+  reads and writes another atom's members; a reference may name a
+  member of one (an alias, as in slice 1).  bcpasm: bind/cast PATH
+  (a bare element or quark names the whole), getr/setr PATH or OFF W,
+  addr PATH D or OFF W D.  The microbenchmark gets getr1, getr2,
+  setr1, addr1 and bind (31 programs).  Tests: bytephys_test testRefs
+  (each opcode, saturation, every fault, verify) and TCasts,
+  TCastFail; xulam_test (157).  Host-tested; on the QB: the
+  experiment.cmd of 2026-12-10 (bench, FB1, FB4).
 - **xulam references, slice 1 (2026-12-10, Liv):** `TYPE & NAME =
   MEMBER;` names a member of self (a quark, an Unsigned(n), a Bool, an
   array; through another reference too) and compiles exactly as the
@@ -1264,10 +1319,39 @@ in its scope compiles as the member written out, so it costs nothing.
 As in ulam it must be initialized, its TYPE is exactly the member's
 (typedefs resolved), it is never rebound (`NAME = v` writes the
 member), and a local of the same name in an inner block hides it.
-Not yet: a reference to ew[i] or to a local (slice 2: the checked
-cast `(TYPE &) ew[i]`), in a for's init, as a member, parameter or
-return type (slice 3), or to an array element.  `self.MEMBER` is
-MEMBER everywhere, as in ulam (self.method() too).
+`self.MEMBER` is MEMBER everywhere, as in ulam (self.method() too).
+
+**Runtime references** (slice 2, 2026-12-10): another atom's members,
+through the checked cast, as in ulam:
+
+```
+TRefs & t = (TRefs &) ew[1];        // BF_TYPE unless ew[1] is a TRefs
+t.r0 = 1000;
+t.nest.p.hi += 7;
+TRPair & tp = t.nest.p;             // an alias through t (no code)
+TRPair & q = ((TCasts &) ew[2]).pair;   // a ref to a quark inside
+TRPair & qq = (TRPair &) ew[2];     // any element holding a TRPair
+```
+
+TYPE in `(TYPE &) ew[i]` is an element, Self, or a quark (then the atom
+may be any element holding it once).  A cast is only a reference's
+initializer, possibly followed by `.member...` down to a quark: the
+reference is then a local slot holding the ref (section 5.4), made by
+`cast` (plus `push OFF << 16; add` for a member inside), and `t.m` is
+`loadl t; getr/setr/addr PATH`.  Every access rechecks the atom's
+type, so a reference into a site that was emptied or overwritten
+faults (BF_TYPE) rather than reading the new atom.  A reference may
+name a member of a runtime reference (`tp` above): an alias, as in
+slice 1.  Self's members compile the same way with self's ref, the
+constant `push TYPE` (BFB4's `a.age++` is `push 8; addr BFB4.a.age
+1`), and `x += k`, `x -= k` with a constant k up to 127 (128) are one
+`addr`.  Not yet: a cast as a value anywhere else (`n = (A &)
+ew[1];`), a runtime reference to an Unsigned or Bool (`Unsigned & x =
+((A &) ew[1]).n;`: name it through a reference to the element), a
+whole one as a value or assigned (`a = ...`; a reference is never
+rebound), a reference to a local or in a for's init, references as
+members, parameters or return types (slice 3), `as` and `Self &`.
+getColor may not cast (it sees only self).
 
 **Expressions:** unsigned literals (decimal, 0x), true/false,
 constants, locals, self's members (`a.age`), `+ -` (saturating), `*`
@@ -1292,8 +1376,8 @@ Self.  Quarks have members only, no code, so Self has no use in one
 yet.
 
 **Semantics:** every value is a u32 on the operand stack.  Storing into
-an Unsigned(n) member or local clamps to n bits (members by setm,
-locals and arguments by compiled code), Bool stores are 0 or 1.
+an Unsigned(n) member or local clamps to n bits (members by setr and
+addr, setm before 2026-12-10; locals and arguments by compiled code), Bool stores are 0 or 1.
 `ew[dst] = src` evaluates src first (C++17 order), so draw order
 matches native C++.  A call's arguments are evaluated left to right,
 every call, built-ins too (Liv 2026-12-08).
@@ -1352,9 +1436,8 @@ COLORUTILS_SRC), added to the element only if it uses it; their pure
 code is fine in getColor.  Method names starting `ColorUtils_` and
 names starting `_cu_` are xulam's.
 
-**Not yet:** other atoms' members (`ew[i]` as an element, i.e. ulam's
-casts and runtime references: slice 2); quark methods (but ColorUtils,
-built in);
+**Not yet:** `as`; quark methods (references' slice 3; but
+ColorUtils, built in);
 signed Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
 in quarks' code; making atoms of a declared type; inheritance,
 templates, virtual methods.
@@ -1365,7 +1448,8 @@ Everything else is checked by a separate TEST-ONLY phys,
 TIncDec, TArrays: arrays, typedef, ARGB and getColor, run by behave
 and by the host's runColor, TCompound: `*= /= %=`, TColorUtils: every
 ColorUtils method, by behave and runColor,
-TRefs: references into self, slice 1,
+TRefs: references into self, slice 1, TCasts and TCastFail: runtime
+references and the checked cast, slice 2,
 TFallback: every way a stack counter falls back to a slot, and returns
 from inside stack-counter loops), compiled with its own type numbers
 and assembled into BytePhysTests.h (namespace

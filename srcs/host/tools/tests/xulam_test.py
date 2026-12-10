@@ -588,15 +588,15 @@ def main():
               f"a reference costs nothing: {text} {text2}")
         rc, text = compile1("element A { Unsigned n; Void behave() { "
                             "self.n = self.n + 1; } }\n")
-        check(rc == 0 and "setm A.n" in text, f"self.MEMBER is MEMBER: {text}")
+        check(rc == 0 and "setr A.n" in text, f"self.MEMBER is MEMBER: {text}")
         for body, want, what in (
                 ("Unsigned & r;", "reference r needs = MEMBER", "no target"),
                 ("Unsigned & r = 3;", "a reference names a member of self",
                  "a number"),
                 ("Unsigned x = 1; Unsigned & r = x;",
                  "a reference to a local (x) comes later", "a local"),
-                ("Unsigned & r = ew[1];", "a reference to ew[...] comes "
-                 "later", "ew[1]"),
+                ("Unsigned & r = ew[1];", "a reference into another atom "
+                 "goes through the checked cast", "ew[1]"),
                 ("Bool & r = n;", "r is Bool &, but what it names is "
                  "Unsigned", "the wrong type"),
                 ("Unsigned & r = n; Unsigned & r = n;", "r declared twice",
@@ -621,8 +621,56 @@ def main():
                 "r = 1; return c; }")
         rc, text = compile1(quark + "element A { Q q; Unsigned n; Void "
                             "behave() { Q & r = q; n = r; } }\n")
-        check(rc == 1 and "a whole quark is not a value" in text,
+        check(rc == 1 and "a whole Q is not a value" in text,
               f"reference: a whole quark as a value: {text}")
+
+        # references, slice 2 (2026-12-10; tests/refs.xulam runs them):
+        # self's members through its constant ref (its type number), one
+        # addr for a small step, and runtime references into other atoms
+        rc, text = compile1("element A { Unsigned n; Void behave() { n++; "
+                            "n -= 128; n += 129; } }\n")
+        check(rc == 0 and "push 7           ; self" in text and
+              "addr A.n 1" in text and "addr A.n -128" in text and
+              "addr A.n 129" not in text and "getm" not in text,
+              f"refs: self's ref, addr for small steps only: {text}")
+        rc, text = compile1(quark + "element A { Q q; Unsigned n; Void "
+                            "behave() { A & a = (A &) ew[1]; Q & r = "
+                            "((Self &) ew[2]).q; Unsigned(4) & b = a.q.b; "
+                            "a.n = r.a + b; b++; } }\n")
+        check(rc == 0 and text.count("cast A") == 2 and
+              "push 0" not in text.split("cast A")[2].split("storel")[0] and
+              "setr A.n" in text and "getr Q.a" in text and
+              "addr A.q.b 1" in text,
+              f"refs: casts, a ref local, an alias through one: {text}")
+        rc, text = compile1(quark + "element A { Unsigned n; Q q; Void "
+                            "behave() { Q & r = ((A &) ew[1]).q; r.b = 1; "
+                            "} }\n")
+        check(rc == 0 and "push 2097152  ; .q: from bit 32" in text and
+              "setr Q.b" in text,
+              f"refs: a sub-reference steps to its first bit: {text}")
+        for body, want, what in (
+                ("n = (A &) ew[1];", "a cast makes a reference", "a value"),
+                ("Unsigned & r = ((A &) ew[1]).n;", "names an element or a "
+                 "quark, so far", "to a scalar"),
+                ("A & a = (A &) ew[1]; Unsigned x = a;", "a is a whole A, "
+                 "not a value", "a whole one as a value"),
+                ("A & a = (A &) ew[1]; a = 3;", "never rebound",
+                 "rebinding"),
+                ("A & a = (Empty &) ew[1];", "Empty has no members",
+                 "(Empty &)"),
+                ("A & a = (Nope &) ew[1];", "no element or quark Nope",
+                 "an unknown type"),
+                ("A & a = (A &) n;", "a cast takes a site", "not a site"),
+                ("A & a = (A &) ew[41];", "site 41 is past 40",
+                 "a site past 40"),
+                ("Nope & a = (A &) ew[1];", "no element or quark Nope",
+                 "an unknown reference type"),
+                ("ARGB & a = (A &) ew[1];", "a is ARGB &, but what it names "
+                 "is A", "the wrong type")):
+            refused(body, want, f"refs: {what}")
+        refused("", "getColor sees only self, read-only: it uses ew[...]",
+                "refs: getColor casts", extra="ARGB getColor(Unsigned s) "
+                "{ A & a = (A &) ew[1]; return a.c; }")
         os.makedirs(os.path.join(tmp, "empty"))
         rc, text = xulam(tmp, "-o", out, "empty")
         check(rc == 1 and "no .xulam or .bcpasm files" in text,

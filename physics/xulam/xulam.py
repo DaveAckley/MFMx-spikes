@@ -363,6 +363,12 @@ class Is(Node):                 # site is TYPE
     tname: str
 
 
+@dataclass
+class Cast(Node):               # (TYPE &) ew[i]: the checked cast
+    tname: str
+    expr: Node
+
+
 # --------------------------------------------------------------- parser
 
 class Parser:
@@ -782,6 +788,12 @@ class Parser:
                 return Num(tok.line, 0, True)
             return Name(tok.line, tok.text)
         if tok.text == "(":
+            if self.peek().kind == "name" and self.peek(1).text == "&" \
+                    and self.peek(2).text == ")":
+                tname = self.take().text        # (TYPE &) x, as in ulam
+                self.take("&")
+                self.take(")")
+                return Cast(tok.line, tname, self.unary())
             e = self.expr()
             self.take(")")
             return e
@@ -991,8 +1003,29 @@ class Program:
             raise CompileError(f"{path}:{line}: no quark {typ[1]}")
 
     def members_of(self, typ):
-        """Member list of a quark type."""
-        return self.quarks[typ[1]][1].members
+        """Member list of a quark type, or of an element (a reference
+        to a whole element is ("quark", ELEMENT) in Check)."""
+        if typ[1] in self.quarks:
+            return self.quarks[typ[1]][1].members
+        return self.elements[typ[1]][1].members
+
+    def bits(self, typ):
+        """Bits of a member type, a quark's the sum of its members' (as
+        bcpasm packs them: in order, from bit 0)."""
+        if typ[0] == "quark":
+            return sum(self.bits(m.typ) for m in self.members_of(typ))
+        return type_bits(typ)
+
+    def offset(self, root, names):
+        """First bit of member path names inside element or quark root."""
+        typ, off = ("quark", root), 0
+        for n in names:
+            for m in self.members_of(typ):
+                if m.name == n:
+                    typ = m.typ
+                    break
+                off += self.bits(m.typ)
+        return off
 
 
 # ------------------------------------------------------------ type check
@@ -1132,7 +1165,8 @@ class Check:
             if s.init is not None:
                 s.init = self.ref_expr(s.init)
             if s.ref:
-                self.ref_declare(s)
+                if self.ref_declare(s):
+                    return s            # a runtime reference: a local
                 return Block(s.line, [])
             if self.refs[-1].get(s.name) is not None:
                 self.err(s.line, f"{s.name} declared twice")
@@ -1166,10 +1200,14 @@ class Check:
         return s
 
     def ref_expr(self, e):
-        """e with every reference replaced by its target."""
+        """e with every reference replaced by its target (a runtime
+        reference, held in a local, stays a name)."""
         if isinstance(e, Name):
             _, target = self.ref_find(e.name)
-            return e if target is None else self.ref_copy(target, e.line)
+            return e if not isinstance(target, Node) else \
+                self.ref_copy(target, e.line)
+        if isinstance(e, Cast):
+            e.expr = self.ref_expr(e.expr)
         if isinstance(e, Dot):
             e.obj = self.ref_expr(e.obj)
             if isinstance(e.obj, Name) and e.obj.name == "self":
@@ -1211,22 +1249,40 @@ class Check:
             root = root.obj
         if isinstance(root, Index) and isinstance(root.base, Name) and \
                 root.base.name == "ew":
-            self.err(line, "a reference to ew[...] comes later (the "
-                     "checked cast, (TYPE &) ew[i]); so far a reference "
-                     "names a member of self")
-        if not isinstance(root, Name):
+            self.err(line, "a reference into another atom goes through "
+                     "the checked cast: TYPE & NAME = (TYPE &) ew[i]; "
+                     "(TYPE its element, or a quark it holds)")
+        if not isinstance(root, (Name, Cast)):
             self.err(line, "a reference names a member of self (MEMBER, "
-                     "MEMBER.inner or self.MEMBER), so far")
-        if self.ref_find(root.name)[0]:
+                     "MEMBER.inner or self.MEMBER), of another reference, "
+                     "or (TYPE &) ew[i]")
+        if isinstance(root, Name) and self.ref_find(root.name)[0] and \
+                not isinstance(self.ref_find(root.name)[1], tuple):
             self.err(line, f"a reference to a local ({root.name}) comes "
-                     "later; so far a reference names a member of self")
-        typ = self.member_type(target, line, whole_ok=True)
+                     "later; a reference names a member of self, of "
+                     "another reference, or (TYPE &) ew[i]")
+        typ = self.member_type(target, line, whole_ok=True, casting=True)
         want = self.prog.resolve(s.typ)
-        self.prog.check_type(want, self.path, line)
+        if want == ("quark", "Self"):
+            want = ("quark", self.elem.name)
+        if want[0] == "quark" and want[1] not in self.prog.quarks and \
+                want[1] not in self.prog.elements:
+            self.err(line, f"no element or quark {want[1]}")
         if want != typ:
             self.err(line, f"{name} is {show(want)} &, but what it names "
                      f"is {show(typ)}")
+        if isinstance(root, Cast):
+            # a runtime reference: a local holding the ref (Gen: cast,
+            # then the offset of any members named after it)
+            if typ[0] != "quark":
+                self.err(line, f"a reference into another atom names an "
+                         f"element or a quark, so far: {show(want)} & "
+                         f"NAME = (TYPE &) ew[i]; then NAME.member")
+            s.typ = ("ref", typ[1])
+            self.refs[-1][name] = s.typ
+            return True
         self.refs[-1][name] = target
+        return False
 
     # -- names
 
@@ -1249,30 +1305,64 @@ class Check:
                 return m.typ
         return None
 
-    def member_type(self, e, line, whole_ok=False):
-        """self's member a.b.c -> its scalar type (Gen.member_path's
-        rules and messages); whole_ok: a quark too (a reference's
-        target)."""
+    def ref_root(self, name):
+        """The element or quark a runtime reference named name refers
+        to, or None if name is no such reference (in Check's scopes, or
+        while the reference pass runs, its refs)."""
+        t = self.local(name)
+        if t is not None:
+            return t[1] if t[0] == "ref" else None
+        declared, target = self.ref_find(name)
+        return target[1] if isinstance(target, tuple) else None
+
+    def cast_type(self, e, line):
+        """(TYPE &) ew[i] -> TYPE's name (an element or quark; Self is
+        the element being defined).  The site is checked by s_local, after
+        the reference pass (its locals are not declared yet then)."""
+        if not (isinstance(e.expr, Index) and isinstance(e.expr.base, Name)
+                and e.expr.base.name == "ew"):
+            self.err(line, f"a cast takes a site: ({e.tname} &) ew[i]")
+        n = self.elem.name if e.tname == "Self" else e.tname
+        if n == "Empty":
+            self.err(line, "(Empty &): Empty has no members")
+        if n not in self.prog.elements and n not in self.prog.quarks:
+            self.err(line, f"({e.tname} &): no element or quark {e.tname}")
+        e.rname = n
+        return n
+
+    def member_type(self, e, line, whole_ok=False, casting=False):
+        """self's member a.b.c, or one of a runtime reference r.b.c ->
+        its scalar type (Gen.ref_path's rules and messages); whole_ok:
+        a quark or element too (a reference's target); casting: the
+        root may be (TYPE &) ew[i] (a reference's initializer)."""
         names = []
         while isinstance(e, Dot):
             names.append(e.name)
             e = e.obj
-        if not isinstance(e, Name):
-            self.err(line, "not a member of self")
-        names.append(e.name)
         names.reverse()
-        typ = self.member(names[0])
-        if typ is None:
-            self.err(line, f"{self.elem.name} has no member {names[0]}")
-        for n in names[1:]:
+        if isinstance(e, Cast):
+            if not casting:
+                self.err(line, "a cast makes a reference: TYPE & NAME = "
+                         "(TYPE &) ew[i]; then NAME.member")
+            typ = ("quark", self.cast_type(e, line))
+        elif not isinstance(e, Name):
+            self.err(line, "not a member of self")
+        elif self.ref_root(e.name) is not None:
+            typ = ("quark", self.ref_root(e.name))
+        else:
+            typ = self.member(e.name)
+            if typ is None:
+                self.err(line, f"{self.elem.name} has no member {e.name}")
+        for n in names:
             if typ[0] != "quark":
                 self.err(line, f"{n}: not inside a quark")
             found = [m.typ for m in self.prog.members_of(typ) if m.name == n]
             if not found:
-                self.err(line, f"quark {typ[1]} has no member {n}")
+                self.err(line, f"{typ[1]} has no member {n}")
             typ = found[0]
         if typ[0] == "quark" and not whole_ok:
-            self.err(line, "a whole quark is not a value (name a member)")
+            self.err(line, f"a whole {typ[1]} is not a value (name a "
+                     "member)")
         return typ
 
     def type_name(self, tname, line, what):
@@ -1313,6 +1403,14 @@ class Check:
         self.scopes.pop()
 
     def s_local(self, s):
+        if s.ref:                       # a runtime reference (ref_declare
+            root = s.init               # checked the rest): its site
+            while isinstance(root, Dot):
+                root = root.obj
+            self.window(root.expr.base, s.line)
+            self.site(root.expr.index)
+            self.declare(s.name, s.typ, s.line)
+            return
         s.typ = self.prog.resolve(s.typ)    # (Gen reads it too)
         if s.typ[0] == "quark":
             self.err(s.line, f"a local is Unsigned(n), Bool or an array "
@@ -1339,6 +1437,10 @@ class Check:
                          "index (a number or a name)")
         elif isinstance(lhs, Name) and self.local(lhs.name) is not None:
             typ = self.local(lhs.name)
+            if typ[0] == "ref":
+                self.err(line, f"{lhs.name} is a reference to a whole "
+                         f"{typ[1]}: assign its members (a reference is "
+                         "never rebound, as in ulam)")
         else:
             typ = self.member_type(lhs, line)
             self.does(line, "changes self's members")
@@ -1467,6 +1569,9 @@ class Check:
             return BOOL if e.boolean else U32
         if isinstance(e, Name):
             t = self.local(e.name)
+            if t is not None and t[0] == "ref":
+                self.err(line, f"{e.name} is a whole {t[1]}, not a value "
+                         "(name a member)")
             if t is not None:
                 return t
             if e.name in self.elem.consts:
@@ -1474,6 +1579,9 @@ class Check:
             return self.member_type(e, line)
         if isinstance(e, Dot):
             return self.member_type(e, line)
+        if isinstance(e, Cast):
+            self.err(line, "a cast makes a reference: TYPE & NAME = "
+                     "(TYPE &) ew[i]; then NAME.member")
         if isinstance(e, Call):
             return self.call(e)
         if isinstance(e, Bin):
@@ -1625,7 +1733,8 @@ EFFECT = {"push": 1, "dup": 1, "drop": -1, "swap": 0, "over": 1,
           "jnz": -1, "ret": 0, "halt0": 0, "halt1": 0, "getf": 0,
           "setf": -2, "copy": -2, "empty": -1, "between": -1, "onein": 0,
           "getm": 0, "setm": -2, "loadl": 1, "storel": -1, "new": -1,
-          "getel": -1, "setel": -2, "mul": -1, "div": -1, "mod": -1}
+          "getel": -1, "setel": -2, "mul": -1, "div": -1, "mod": -1,
+          "bind": 0, "cast": 0, "getr": 0, "setr": -2, "addr": -1}
 
 COMPARISONS = ("==", "!=", "<", "<=", ">", ">=")
 ARITHMETIC = {"+": "add", "-": "sub", "*": "mul", "/": "div", "%": "mod"}
@@ -1785,6 +1894,23 @@ class Gen:
 
     def s_local(self, s):
         line, name, typ, init = s.line, s.name, s.typ, s.init
+        if s.ref:
+            # TYPE & r = (CAST &) ew[i].m...: cast, then step to m...
+            names = []
+            while isinstance(init, Dot):
+                names.append(init.name)
+                init = init.obj
+            names.reverse()
+            self.value(init.expr.index)
+            self.emit(f"cast {init.rname}       ; ({init.tname} &) ew[...]")
+            off = self.prog.offset(init.rname, names)
+            if off:
+                self.emit(f"push {off << 16}  ; .{'.'.join(names)}: from "
+                          f"bit {off}")
+                self.emit("add")
+            slot = self.declare(name, typ, line)
+            self.emit(f"storel {slot}          ; {name}")
+            return
         if init is not None:
             self.value(init)
         slot = self.declare(name, typ, line)
@@ -1830,18 +1956,31 @@ class Gen:
                 self.emit(ARITHMETIC[op[:-1]])
             self.store_local(slot, typ)
             return
-        path = self.member_path(lhs)
-        self.emit("push 0            ; self")
+        push, path = self.ref_path(lhs)
+        push()
+        d = self.small_step(op, rhs)
+        if d is not None:               # x += k, x -= k, x++: one addr
+            self.emit(f"addr {path} {d}")
+            return
         if op == "=":
             self.value(rhs)
         else:
-            self.emit("push 0")
-            self.emit(f"getm {path}")
+            self.emit("dup")
+            self.emit(f"getr {path}")
             self.value(rhs)
             self.emit(ARITHMETIC[op[:-1]])
         if is_bool(lhs.typ):
             self.to_bool()
-        self.emit(f"setm {path}")
+        self.emit(f"setr {path}")
+
+    @staticmethod
+    def small_step(op, rhs):
+        """addr's d for x += k / x -= k with k a number it can carry,
+        else None."""
+        if not isinstance(rhs, Num) or op not in ("+=", "-="):
+            return None
+        d = rhs.value if op == "+=" else -rhs.value
+        return d if -128 <= d <= 127 else None
 
     def s_if(self, s):
         cond, then, other = s.cond, s.then, s.other
@@ -2040,10 +2179,10 @@ class Gen:
         base, at = lhs.base, lhs.base.typ
         loc = self.find_local(base.name) if isinstance(base, Name) else None
         if loc is None:
-            path = self.member_path(base)
-            self.emit("push 0            ; self")
-            self.emit("push 0")
-            self.emit(f"getm {path}")
+            push, path = self.ref_path(base)
+            push()
+            self.emit("dup")
+            self.emit(f"getr {path}")
         else:
             self.emit(f"loadl {loc[0]}")
         self.value(lhs.index)
@@ -2055,18 +2194,28 @@ class Gen:
             self.emit(ARITHMETIC[op[:-1]])
         self.emit(f"setel {self.shape(at)}")
         if loc is None:
-            self.emit(f"setm {path}")
+            self.emit(f"setr {path}")
         else:
             self.emit(f"storel {loc[0]}")
 
-    def member_path(self, e):
-        """self's member a.b.c (Check resolved it) -> its bcpasm path."""
+    def ref_path(self, e):
+        """A member a.b.c of self, or r.b.c of a runtime reference r
+        (Check resolved it) -> (a function emitting the ref, the bcpasm
+        path for getr/setr/addr).  Self's ref is a constant, its type
+        number (BytePhys.h 'REFS': site 0, first bit 0, valid)."""
         names = []
         while isinstance(e, Dot):
             names.append(e.name)
             e = e.obj
-        names.append(e.name)
-        return f"{self.name}.{'.'.join(reversed(names))}"
+        names.reverse()
+        loc = self.find_local(e.name)
+        if loc is not None and loc[1][0] == "ref":
+            slot, (_, root) = loc
+            return (lambda: self.emit(f"loadl {slot}           ; "
+                                      f"{e.name}"),
+                    f"{root}.{'.'.join(names)}")
+        return (lambda: self.emit(f"push {self.num}           ; self"),
+                f"{self.name}.{'.'.join([e.name] + names)}")
 
     # -- expressions
 
@@ -2090,11 +2239,13 @@ class Gen:
             elif name in self.consts:
                 self.emit(f"push {self.consts[name]}  ; {name}")
             else:
-                self.emit("push 0            ; self")
-                self.emit(f"getm {self.member_path(e)}")
+                push, path = self.ref_path(e)
+                push()
+                self.emit(f"getr {path}")
         elif isinstance(e, Dot):
-            self.emit("push 0            ; self")
-            self.emit(f"getm {self.member_path(e)}")
+            push, path = self.ref_path(e)
+            push()
+            self.emit(f"getr {path}")
         elif isinstance(e, Call):
             self.call(e)
         elif isinstance(e, Bin) and e.op in ARITHMETIC:
@@ -2146,20 +2297,17 @@ class Gen:
                 self.emit("dup               ; the new value")
             self.emit(f"storel {slot}")
             return
-        path = self.member_path(x)
-        self.emit("push 0            ; self")
-        self.emit(f"getm {path}")
-        if when == "post":
-            self.emit("dup               ; the old value")
-        self.emit("push 1")
-        self.emit(step)
-        if typ[1] < 32:
-            self.clamp(typ[1])
+        push, path = self.ref_path(x)   # addr steps and clamps it
+        d = 1 if op == "++" else -1
+        push()
+        self.emit("dup")
         if when == "pre":
-            self.emit("dup               ; the new value")
-        self.emit("push 0            ; self")
-        self.emit("swap")
-        self.emit(f"setm {path}")
+            self.emit(f"addr {path} {d}")
+            self.emit(f"getr {path}       ; the new value")
+        else:
+            self.emit(f"getr {path}       ; the old value")
+            self.emit("swap")
+            self.emit(f"addr {path} {d}")
 
     def type_name(self, tname):
         """An element type named in code (Check made sure of it): Self
