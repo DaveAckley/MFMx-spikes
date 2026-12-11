@@ -598,6 +598,21 @@ test; only then (4) an SFPU kernel behind it, xray/nuke as the first bulk user.
   EWP's instruction space, not the 3 KB bytecode cache.  The profiling
   build closes the loop: profile, fuse or transpile the hot parts,
   rebuild, measure.
+- Liv (same day), no per-phys image: preallocate an L1 section for
+  native ops (the EWP runs from L1 already); link the transpiled code
+  into it; the .phys carries that bin and a map of which handler is
+  where; the host writes it into every EWP at load.  One EWP image then
+  serves every phys whose extensions fit.  Claude, what it needs: (1) a
+  calling convention, not goto targets: one primary opcode `native k`
+  calls nativeTable[k] with the machine state and takes back sp (a call
+  per native op, fine for fused or whole methods); (2) a small
+  versioned SERVICE table at a fixed address (atoms, get/setBits, PRNG,
+  the fault path into the RecoverPoint), like HostBlock for the host,
+  so a .phys is tied to the table's version, not to one EWP build; the
+  host checks size and version at load; (3) trust: the EWP cannot
+  verify native code, so it is xulam's output from verified bytecode
+  only.  The section is reserved in _BUD.ld.in (the link fails if the
+  EWP grows into it); runsum could report how full a phys keeps it.
 - When: a phys nearing 64 handlers, or an EXT op hot in a profile.
   Today's enum numbers can simply be the handler ids.
 
