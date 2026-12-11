@@ -290,20 +290,19 @@ sibling of T6Grid (packed rows, orthogonal coords) behind a compile flag.
   through a reference (bcpasm already calls across files).
   Design: physics/BYTEPHYS.md sec 11 'References'.
 - Liv 2026-12-10: ref return types YES; ref data members NEVER; refs
-  to locals probably (Claude: they need quark locals with bits first,
-  `Hue h;`, which xulam refuses today; a ref to one could use a free
-  site value, 41..63, to mean 'a local slot').  Awaiting a go-ahead.
-- SLICE 4 (proposed): ref return types (compiler only: a ref is a
-  u32; the checker refuses returning a ref to a local, as ulam does),
-  then quark locals with bits (`Hue h;`, one local slot, <= 32 bits)
-  and refs to them (a local-slot ref: one site code, slot and bit
-  offset in the first-bit field; getr/setr/addr act on the slot, so
-  an EWP change and a QB run); scalar refs to locals (`Unsigned & r =
-  x;`) are compile-time aliases.
-- The ref's bit budget today (u32): type 0..8 (all 512 used), invalid
-  9, site 10..15 (41..63 free: 23 codes), first bit 16..31 (decoded
-  whole, but >= 80 faults BF_REF, so bits 23..31 are spare in
-  practice).  getr/setr/addr's off has a spare top bit (for Int(n)).
+  to locals: SLICE 4, BUILT 2026-12-10 (OPEN_ISSUES, BYTEPHYS.md
+  sec 12): local quarks, refs to locals (refl, site 63), ref return
+  types.
+- Left from slice 4: a quark method that writes its self, called on a
+  LOCAL quark inside getColor, still counts as changing self (purity
+  is per method, not per call); quark-valued parameters and returns
+  (a reference does it).
+- The ref's bit budget (u32): type 0..8 (all 512 used), invalid 9,
+  site 10..15 (63 = a local slot since slice 4; 41..62 free: 22
+  codes), first bit 16..31 (decoded whole, but >= 80 faults BF_REF
+  for a window ref, so bits 23..31 are spare in practice; a local
+  ref uses slot * 32 + bit, up to 1023).  getr/setr/addr's off has a
+  spare top bit (for Int(n)).
   Refs are never stored (operand stack and locals, one event), so the
   layout can change at any time at no compatibility cost; the
   language side is what is hard to change.

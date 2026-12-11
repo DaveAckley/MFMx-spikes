@@ -55,6 +55,9 @@ Frames and calls:
                                   until the next func
   enter NARGS NLOCALS             the raw form
   loadl SLOT / storel SLOT        SLOT is a number or a func name
+  refl SLOT                       a ref to that slot (BytePhys.h 'LOCAL
+                                  REFS'): getr/setr/addr then reach its
+                                  bits
   call NAME / ret                 results come back on the operand stack
   colorfunc LABEL                 LABEL starts a function: this program's
                                   color function, the host's getColor
@@ -507,7 +510,7 @@ def parse_items(path, lines, ops):
         words = s.split()
         if words[0] not in ops and words[0] not in ("push", "cast"):
             raise SystemExit(f"{path}:{n}: unknown op {words[0]}")
-        if words[0] in ("loadl", "storel") and len(words) == 2 and \
+        if words[0] in ("loadl", "storel", "refl") and len(words) == 2 and \
            words[1] in slots:
             words = [words[0], str(slots[words[1]])]
         for lab in pending:
@@ -537,7 +540,7 @@ def insn_size(words, short=False):
     if op == "call" or op in MEMBER_OPS or op in BIND_OPS or \
             op in ("enter", "new", "getel", "setel", "getr", "setr"):
         return 3
-    if op in ("getf", "setf", "loadl", "storel"):
+    if op in ("getf", "setf", "loadl", "storel", "refl"):
         return 2
     return 1
 
@@ -730,7 +733,7 @@ def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx,
             raise SystemExit(f"{path}:{n}: {op} {wb} {ne}: W, N >= 1 and "
                              "W * N <= 32")
         return [ops[op], wb, ne]
-    if op in ("loadl", "storel", "enter"):
+    if op in ("loadl", "storel", "refl", "enter"):
         want = 3 if op == "enter" else 2
         try:
             vals = [int(x, 0) for x in w[1:]]

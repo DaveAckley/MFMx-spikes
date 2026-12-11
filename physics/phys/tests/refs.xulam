@@ -82,6 +82,55 @@ element TCasts {
   }
 }
 
+// TLocalRefs -- slice 4 (2026-12-10): local quarks (one slot each),
+// references to locals (passed to a method, or a compile-time alias),
+// whole-quark copies, and reference return types.  Results: pair.lo 6
+// (bits 0..7), pair.hi 250 (8..15), k 26 (16..23), j 35 (24..31),
+// other.lo 7 (32..39), other.hi 9 (40..47).
+quark TLPair {
+  Unsigned(8) lo;
+  Unsigned(8) hi;
+
+  Void swap() { Unsigned t = lo; lo = hi; hi = t; }
+  Unsigned(8) & larger() { if (lo > hi) return lo; return hi; }
+}
+
+element TLocalRefs {
+  TLPair pair;
+  Unsigned(8) k;
+  Unsigned(8) j;
+  TLPair other;
+
+  TLPair & pick(Bool first) { if (first) return pair; return other; }
+  Unsigned(8) & kk() { return k; }
+  Void add(Unsigned(8) & x, Unsigned d) { x += d; }
+
+  Void behave() {
+    TLPair p;                           // a local quark, zeroed
+    p.lo = 250;
+    p.lo += 10;                         // saturates: 255
+    p.hi = 3;
+    p.hi++;                             // 4
+    p.swap();                           // a local's method: lo 4, hi 255
+    add(p.lo, 2);                       // a local's member by reference: 6
+    TLPair & rp = p;                    // a reference to a local
+    rp.hi -= 5;                         // 250
+    pair = p;                           // a whole quark into a member
+    TLPair q = pair;                    // and out into a local
+    Unsigned(8) & big = q.larger();     // a returned reference into q
+    big = 9;                            // q.hi
+    other = q;                          // other: lo 6, hi 9
+    pick(false).lo++;                   // other.lo 7
+    Unsigned(8) x = 20;
+    add(x, 5);                          // a scalar local by reference: 25
+    Unsigned(8) & rx = x;
+    rx++;                               // 26
+    Unsigned(8) & kr = kk();
+    kr = x;                             // k 26
+    j = kk() + pick(false).larger();    // 26 + 9
+  }
+}
+
 // TCastFail -- the checked cast and the per-access check fault BF_TYPE:
 // with ew[1] not a TRefs the cast faults (x stays 0); with one, the read
 // after ew[1] is emptied faults (x is 1 by then).

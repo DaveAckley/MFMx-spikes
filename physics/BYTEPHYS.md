@@ -257,6 +257,7 @@ the right.
 | 26 | getr | u8 off, u8 w | ( ref -- v ) | w bits at the ref's first bit + off; BF_TYPE if the atom's type is not the ref's, BF_REF past bit 79 |
 | 27 | setr | u8 off, u8 w | ( ref v -- ) | write them, saturated to w bits; the same checks |
 | 28 | addr | u8 off, u8 w, s8 d | ( ref -- ) | field += d (-128..127), saturating at 0 and 2^w - 1; the same checks |
+| 29 | refl | u8 slot | ( -- ref ) | a ref to that local slot of the current frame (section 5.4 'Local refs'); outside the frame BF_LOCAL; verify wants slot < 32 |
 
 Notes:
 - Every jump, call and return target is checked against the program
@@ -436,6 +437,18 @@ add`.
 - verify: getr/setr/addr with OFF over 79, W outside 1..32 or OFF + W
   over 80 is BF_REF; bind of no member id is BF_MEMBER.
 
+**Local refs** (slice 4, 2026-12-10).  `refl N` ( -- ref ) makes a ref
+to slot N of the current frame: site 63 (REF_SITE_LOCAL, never a window
+site), type bits 0, and as its first bit the slot's absolute index in
+the local slots times 32, so a sub-ref is `push OFF << 16; add` as
+before.  getr/setr/addr through one act on that slot's bits: BF_REF if
+they would leave the slot (a local quark is at most 32 bits), BF_LOCAL
+if the slot is no longer in a live frame (its frame returned).  A
+callee given such a ref reaches its caller's slot, which lies below
+its own frame.  The window path pays nothing: the local case sits in
+the `site >= 41` branch that used to fault at once (any other site
+41..62 still faults BF_SITE).
+
 
 ## 6. Faults
 
@@ -453,16 +466,16 @@ own FAIL line, so `.pw` names the fault.
 | 4 | BF_CALL_UNDER | ret with no call |
 | 5 | BF_OPCODE | not an opcode |
 | 6 | BF_PC | ran off the end, a truncated immediate, or a bad target |
-| 7 | BF_SITE | site number 41 or more |
+| 7 | BF_SITE | site number 41 or more (a ref's site 41..62; 63 is a local ref) |
 | 8 | BF_FIELD | unknown field, or a write to `type` |
 | 9 | BF_FUEL | more than the event's fuel (10,000 instructions) |
 | 10 | BF_MEMBER | getm/setm/bind member id not in the Layout (or no Layout); getm/setm of a whole (verify) |
 | 11 | BF_TYPE | getm/setm on a site whose type does not have that member; cast to a type the site's atom is not; getr/setr/addr through a ref whose atom changed type, or an invalid ref |
 | 12 | BF_FRAME | enter: nargs > nlocals, or not enough free local slots |
-| 13 | BF_LOCAL | loadl/storel slot outside the current frame (or no frame) |
+| 13 | BF_LOCAL | loadl/storel/refl slot outside the current frame (or no frame); a local ref whose frame returned (verify: refl past slot 31) |
 | 14 | BF_INDEX | getel/setel index past the array (verify: a bad w or n) |
 | 15 | BF_DIVZERO | div or mod by 0 |
-| 16 | BF_REF | getr/setr/addr bits past state bit 79 (verify: a bad OFF or W) |
+| 16 | BF_REF | getr/setr/addr bits past state bit 79, or out of a local ref's slot (verify: a bad OFF or W) |
 
 Since 2026-11-27 (VERIFY ONCE, section 12) the verifier (verifyBCP
 since 2026-11-28) checks an image before it runs (at compile time for
@@ -761,18 +774,20 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
   type X, breaking ties uniformly at random", pushing its site number.
   Others: count atoms of a type in a radius, pick a random empty site,
   swap two sites, apply a symmetry (rotate or flip site numbers).
-- **References** (Liv 2026-12-10, the current work; OPEN_ISSUES 'XULAM
-  REFERENCES' has the slices).  ulam's `Aging & rage = self.a;`, and
-  through refs other atoms' members.  Slices 1 (aliases into self), 2
-  (bind/getr/setr/addr, the checked cast, runtime ref locals) and 3
-  (ref parameters, quark methods) are BUILT: the machine in section
-  5.4, the language in section 13.  The design as it stands:
+- **References** (Liv 2026-12-10; CLOSED_ISSUES 'XULAM REFERENCES',
+  what is left and the design notes for later in DEFERRED_ISSUES
+  'xulam references: what is left').  ulam's `Aging & rage =
+  self.a;`, and through refs other atoms' members.  Slices 1 (aliases
+  into self), 2 (bind/getr/setr/addr, the checked cast, runtime ref
+  locals), 3 (ref parameters, quark methods) and 4 (local quarks,
+  refs to locals, refl, ref return types) are BUILT: the machine in
+  section 5.4, the language in section 13.  The design as it stands:
   - A ref is ONE u32, so it lives on the operand stack, in locals and
     in arguments like any value.  Its layout is in section
     5.4.  It was first sketched with the first bit lowest (so a sub-ref
     is `push OFF; add`); the type went lowest instead so self's ref is
-    a push8.  Sites 41..63 are still free in the site field, for local
-    quarks later.
+    a push8.  Site 63 marks a ref to a local slot (slice 4, section
+    5.4 'Local refs'); 41..62 are still free in the site field.
   - The per-access type check keeps getm's promise: after `ew[sn] =
     Empty.instanceof;` a ref into sn faults instead of reading the new
     atom's bits.  It costs a halfword load and a compare; the Layout
@@ -812,6 +827,24 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
 
 ## 12. Change log
 
+- **xulam references, slice 4 (2026-12-10, Liv):** local quarks (`Hue
+  h;`, up to 32 bits, one slot, zeroed; `Hue h = self.hue;` copies the
+  whole quark), whole-quark assignment (`self.hue = h;`, through a
+  reference too), references to locals (`Hue & r = h;` and `Unsigned &
+  r = x;` resolve at compile time like slice 1's; a local passed to a
+  reference parameter, or as a local quark's method self, is a `refl`
+  ref), and reference return types (`Hue & pick(...)`, `Unsigned(4) &
+  count()`; never a ref to the method's own local; read through as a
+  value, `m().member`, or held in `TYPE & r = m(...);`).  References
+  as data members are refused for good (Liv).  One opcode, `refl`
+  (41, section 5.4 'Local refs'); getr/setr/addr reach a local slot
+  through site 63 at no cost to the window path.  A write to a local
+  quark is no longer 'changes self's members' for getColor, but a
+  quark method that writes its self still is, even on a local.  Fixed
+  on the way: `addr` through an `Unsigned(n) &` parameter put its D
+  after the path's comment (no phys did it).  Tests: bytephys_test
+  testLocalRefs (refl and its faults), TLocalRefs (refs.xulam);
+  xulam_test 182.  Not yet run on the QB.
 - **The mix phys (2026-12-10, Liv: the references milestone should be
   about refs):** physics/phys/mix, Mixer (type 11, Mx) and quark Hue,
   the first phys built on references: it grows by copying itself into
@@ -1369,7 +1402,7 @@ slots go to whatever types run.)
 **Methods:** `Void behave()` is the event (entry, offset 0); returning
 from it commits the window (halt1).  Other methods take Unsigned(n),
 Bool, array and reference parameters (slice 3, below) and return
-Void, Unsigned(n), Bool or an array; they compile to
+Void, Unsigned(n), Bool, an array or a reference (slice 4); they compile to
 `func`-style frames (enter, loadl/storel) and `call`/`ret`.
 
 **Statements:** blocks; locals (`Unsigned x = e;`, `Unsigned(4) n;`,
@@ -1391,6 +1424,10 @@ As in ulam it must be initialized, its TYPE is exactly the member's
 (typedefs resolved), it is never rebound (`NAME = v` writes the
 member), and a local of the same name in an inner block hides it.
 `self.MEMBER` is MEMBER everywhere, as in ulam (self.method() too).
+Since slice 4 a reference may name a local of the same method too
+(`Unsigned & r = x;`, `Hue & r = h;`, `Unsigned(8) & lo = h.lo;`),
+resolved the same way; while it lives, an inner local may not take
+that local's name (the reference's uses would reach the new one).
 
 **Runtime references** (slice 2, 2026-12-10): another atom's members,
 through the checked cast, as in ulam:
@@ -1419,10 +1456,9 @@ constant `push TYPE` (BFB4's `a.age++` is `push 8; addr BFB4.a.age
 `addr`.  Not yet: a cast as a value anywhere else (`n = (A &)
 ew[1];`), a runtime reference to an Unsigned or Bool (`Unsigned & x =
 ((A &) ew[1]).n;`: name it through a reference to the element), a
-whole one as a value or assigned (`a = ...`; a reference is never
-rebound), a reference to a local or in a for's init, references as
-members or return types, `as`.  getColor may not cast (it sees only
-self).
+whole element as a value or assigned (`a = ...`; a whole quark is
+fine since slice 4), a reference in a for's init, `as`.  getColor may
+not cast (it sees only self).
 
 **Reference parameters and quark methods** (slice 3, 2026-12-10):
 
@@ -1451,8 +1487,9 @@ element TQuarks {
 A parameter `TYPE & NAME` takes a reference: TYPE an element (Self),
 a quark, Unsigned(n), Bool or an array (ARGB).  The argument is what
 it refers to, of exactly that type: `self`, a member of self or of a
-reference, a reference, or `(TYPE &) ew[i]` (plus `.member...`); a
-reference to a local is not yet possible.  The callee gets the ref in
+reference, a reference, or `(TYPE &) ew[i]` (plus `.member...`); since
+slice 4 also a local or a local quark's member (a `refl` ref, below),
+or what a reference-returning method returns.  The callee gets the ref in
 a local slot: a quark or element one as for a runtime reference,
 `Unsigned(4) & x` as the bits it names (`loadl x; getr 0 4`), so `x
 = v`, `x++`, `x[1] = v` write the caller's member.  A self member's
@@ -1474,6 +1511,57 @@ Self is the quark (`(Self &) ew[i]` casts to it); `is Self` and
 its calls into quark methods, and a write through a reference counts
 as changing self's members.  Calling another element's methods comes
 later.
+
+**Local quarks and reference returns** (slice 4, 2026-12-10):
+
+```
+quark TLPair {
+  Unsigned(8) lo;  Unsigned(8) hi;
+  Void swap() { Unsigned t = lo; lo = hi; hi = t; }
+  Unsigned(8) & larger() { if (lo > hi) return lo; return hi; }
+}
+element TLocalRefs {
+  TLPair pair;  Unsigned(8) k;  TLPair other;
+  TLPair & pick(Bool first) { if (first) return pair; return other; }
+  Void add(Unsigned(8) & x, Unsigned d) { x += d; }
+  Void behave() {
+    TLPair p;                         // a local quark: one slot, zeroed
+    p.lo = 250;  p.swap();            // its members; a method on it
+    add(p.lo, 2);                     // a local's member by reference
+    TLPair & rp = p;                  // a reference to a local
+    pair = p;                         // a whole quark, into a member
+    TLPair q = pair;                  // and out again
+    Unsigned(8) & big = q.larger();   // a returned reference into q
+    pick(false).lo++;                 // through a returned reference
+  }
+}
+```
+
+A local of a quark type holds the whole quark in one slot (at most 32
+bits; bigger is refused), zeroed when declared, or a copy of a whole
+quark of the same type (a member, a local, a reference, or what a
+`TYPE &` method returns): `getr 0 W` through its ref, or a `loadl`.
+A whole quark is assigned the same way (`pair = p;`, `r = p;` through
+a reference r writes what r names; never `+=` and such).  A whole
+quark is still no value in arithmetic, a comparison or a return.  Its
+members (`p.lo`) and methods (`p.swap()`) go through `refl SLOT`, a ref
+to the slot (section 5.4 'Local refs'); so does a local, or a local
+quark's member, given to a reference parameter (`add(x, 5)`).  A
+reference to a local inside its own method costs nothing (slice 1's
+resolution).  A local of an element type (a whole atom) comes later.
+
+A method may return a reference, `TYPE & NAME(...)`, TYPE as for a
+reference parameter; `return` gives what a reference argument could
+be (self, a member, a reference, a cast, a call) but never the
+method's own local, which is gone once it returns (ulam's rule; the
+machine faults BF_LOCAL if one escapes anyway).  The call's ref can
+initialize a reference (`TYPE & r = m(...);`), be a reference argument
+or another reference return, or name members (`m().lo`, `m().lo++`,
+`m().swap()`); read as a value, a scalar one reads what it names
+(`n = count() + 1;`), a whole quark is copied only into a quark (`Hue
+h = m();`).  A method that falls off its end returns ref 0, which
+faults BF_TYPE if used (it names an Empty at site 0, which the center
+never is).
 
 **Expressions:** unsigned literals (decimal, 0x), true/false,
 constants, locals, self's members (`a.age`), `+ -` (saturating), `*`
@@ -1560,9 +1648,13 @@ copy in the element, and names starting `ColorUtils_` and `_cu_` were
 xulam's; now ColorUtils is the only reserved name.)  Its pure code is
 fine in getColor.
 
-**Not yet:** `as`; calling another element's methods; references to
-locals or as return types (references as data members: never, Liv
-2026-12-10); signed Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
+**Not yet:** `as`; calling another element's methods; Atom (whole
+element) locals, event globals, transients and class ids (design notes
+in DEFERRED_ISSUES 'xulam references: what is left'); a quark method
+that writes its self, called on a local, in getColor (counted as
+changing self); quark-valued parameters and returns (a reference
+works); references as data members: never (Liv 2026-12-10); signed
+Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
 in quarks' code; making atoms of a declared type; inheritance,
 templates, virtual methods.
 
@@ -1575,7 +1667,8 @@ ColorUtils method, by behave and runColor,
 TRefs: references into self, slice 1, TCasts and TCastFail: runtime
 references and the checked cast, slice 2, TQuarks: quark methods,
 overloads and reference parameters, into self and another atom,
-slice 3,
+slice 3, TLocalRefs: local quarks, references to locals and
+reference return types, slice 4,
 TFallback: every way a stack counter falls back to a slot, and returns
 from inside stack-counter loops), compiled with its own type numbers
 and assembled into BytePhysTests.h (namespace

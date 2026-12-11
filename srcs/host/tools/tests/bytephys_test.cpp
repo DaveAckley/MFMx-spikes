@@ -453,8 +453,7 @@ Env refEnv() {
 
 /* Run code over R_LAYOUT in e: its fault (or verify's answer), and the
    top of the stack at the halt in *top. */
-u32 refRun(const std::vector<u8> & code, Env & e, u32 * top = nullptr) {
-  RawImage ri(code, &R_LAYOUT);
+u32 refRunImage(const RawImage & ri, Env & e, u32 * top = nullptr) {
   if (ri.bad) return ri.bad;
   BytePhys::Machine vm{};
   try {
@@ -464,6 +463,11 @@ u32 refRun(const std::vector<u8> & code, Env & e, u32 * top = nullptr) {
   }
   if (top) *top = vm.mDepth ? vm.mStack[vm.mDepth - 1u] : 0xdeadu;
   return 0u;
+}
+
+u32 refRun(const std::vector<u8> & code, Env & e, u32 * top = nullptr) {
+  RawImage ri(code, &R_LAYOUT);
+  return refRunImage(ri, e, top);
 }
 
 u32 refFault(const std::vector<u8> & code) {
@@ -557,6 +561,67 @@ void testRefs() {
   check(refFault({P8, 4, OP_ADDR, 0, 4}) == BF_PC,
         "refs: verify: truncated addr");
   printf("refs: bind, cast, getr, setr, addr and their faults\n");
+}
+
+/* Refs to local slots (references slice 4, BytePhys.h 'LOCAL REFS'):
+   refl, getr/setr/addr through them, a callee writing its caller's
+   local, and the faults. */
+void testLocalRefs() {
+  using namespace BytePhys;
+  const u8 P8 = OP_PUSH8;
+  Env e = refEnv();
+  u32 top = 0u;
+  check(refRun({OP_ENTER, 0, 2, OP_REFL, 1, OP_HALT1}, e, &top) == 0u &&
+        top == makeLocalRef(1u), "local refs: refl names the slot");
+  check(refRun({OP_ENTER, 0, 1, P8, 0x5a, OP_STOREL, 0, OP_REFL, 0,
+                OP_GETR, 4, 4, OP_HALT1}, e, &top) == 0u && top == 5u,
+        "local refs: getr");
+  check(refRun({OP_ENTER, 0, 1, P8, 0x81, OP_STOREL, 0, OP_REFL, 0,
+                P8, 200, OP_SETR, 2, 3, OP_LOADL, 0, OP_HALT1}, e, &top)
+        == 0u && top == 0x9du, "local refs: setr saturates, keeps the rest");
+  check(refRun({OP_ENTER, 0, 1, P8, 6, OP_STOREL, 0, OP_REFL, 0,
+                OP_ADDR, 0, 3, 5, OP_LOADL, 0, OP_HALT1}, e, &top) == 0u &&
+        top == 7u, "local refs: addr stops at 2^w - 1");
+  check(refRun({OP_ENTER, 0, 1, P8, 6, OP_STOREL, 0, OP_REFL, 0,
+                OP_ADDR, 0, 3, 0x80, OP_LOADL, 0, OP_HALT1}, e, &top) == 0u &&
+        top == 0u, "local refs: addr -128 stops at 0");
+  check(refRun(cat(cat({OP_ENTER, 0, 1}, push32(0xffffffffu)),
+                   {OP_STOREL, 0, OP_REFL, 0, OP_ADDR, 0, 32, 1, OP_LOADL, 0,
+                    OP_HALT1}), e, &top) == 0u && top == 0xffffffffu,
+        "local refs: addr on all 32 bits saturates");
+  check(refRun(cat(cat({OP_ENTER, 0, 1, P8, 0xab, OP_STOREL, 0, OP_REFL, 0},
+                       push32(4u << 16)),
+                   {OP_ADD, OP_GETR, 0, 4, OP_HALT1}), e, &top) == 0u &&
+        top == 0xau, "local refs: a sub-ref is push, add");
+  {
+    // main: a local, its ref to function 1, which writes 9 into it
+    RawImage ri({{OP_ENTER, 0, 1, OP_REFL, 0, OP_CALL, 1, 0, OP_LOADL, 0,
+                  OP_HALT1},
+                 {OP_ENTER, 1, 1, OP_LOADL, 0, P8, 9, OP_SETR, 0, 8, OP_RET}},
+                {0u, 1u}, &R_LAYOUT);
+    check(refRunImage(ri, e, &top) == 0u && top == 9u,
+          "local refs: a callee writes its caller's local");
+    // a callee's own local, used after it returned
+    RawImage gone({{OP_CALL, 1, 0, OP_GETR, 0, 4, OP_HALT1},
+                   {OP_ENTER, 0, 1, OP_REFL, 0, OP_RET}},
+                  {0u, 1u}, &R_LAYOUT);
+    check(refRunImage(gone, e) == BF_LOCAL,
+          "local refs: a returned frame's slot faults");
+  }
+  check(refFault({OP_REFL, 0, OP_HALT1}) == BF_LOCAL,
+        "local refs: refl with no frame");
+  check(refFault({OP_ENTER, 0, 1, OP_REFL, 1, OP_HALT1}) == BF_LOCAL,
+        "local refs: refl past the frame");
+  check(refFault({OP_ENTER, 0, 1, OP_REFL, 0, OP_GETR, 30, 4, OP_HALT1})
+        == BF_REF, "local refs: bits crossing out of the slot");
+  check(refFault(cat(push32(makeRef(0u, 62u, 0u)), {OP_GETR, 0, 4,
+                                                    OP_HALT1})) == BF_SITE,
+        "local refs: site 62 is neither a site nor a local");
+  check(refFault({OP_ENTER, 0, 1, OP_REFL, 32, OP_HALT1}) == BF_LOCAL,
+        "local refs: verify: refl past all the slots");
+  check(refFault({OP_ENTER, 0, 1, OP_REFL}) == BF_PC,
+        "local refs: verify: truncated refl");
+  printf("local refs: refl, getr/setr/addr on a slot, and their faults\n");
 }
 
 /* The state bits one at a time: mStg[0] 0..31, mStg[1] 32..63, mData0
@@ -826,6 +891,22 @@ void testCompiler() {
           getBits(o, 16u, 8u) == 3u && getBits(o, 24u, 8u) == 1u,
           "quarks: methods and a quark param on another atom");
     check(getBits(o, 32u, 8u) == 138u, "quarks: Self & parameters");
+  }
+  {
+    // references, slice 4 (2026-12-10): local quarks, refs to locals,
+    // reference return types
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    const P4Atom a = runTest(testProg(BP_FUNC_TLOCALREFS),
+                             BP_TYPE_TLOCALREFS, e);
+    check(getBits(a, 0u, 8u) == 6u && getBits(a, 8u, 8u) == 250u,
+          "locals: a local quark, its method, a ref to it, copied out");
+    check(getBits(a, 16u, 8u) == 26u,
+          "locals: a scalar local by reference; a returned scalar ref");
+    check(getBits(a, 24u, 8u) == 35u,
+          "locals: reading through returned references");
+    check(getBits(a, 32u, 8u) == 7u && getBits(a, 40u, 8u) == 9u,
+          "locals: a ref returned into a local; one into self");
   }
   for (int has = 0; has < 2; ++has) {
     // the checked cast faults on the wrong type; so does an access
@@ -1655,6 +1736,7 @@ int main() {
   testDReg();
   testFaults();
   testRefs();
+  testLocalRefs();
   testBits();
   testCompiler();
   testBench();

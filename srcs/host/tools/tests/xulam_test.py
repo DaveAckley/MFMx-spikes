@@ -595,8 +595,9 @@ def main():
                 ("Unsigned & r;", "reference r needs = MEMBER", "no target"),
                 ("Unsigned & r = 3;", "a reference names a member of self",
                  "a number"),
-                ("Unsigned x = 1; Unsigned & r = x;",
-                 "a reference to a local (x) comes later", "a local"),
+                ("Unsigned x = 1; Unsigned & r = x; { Unsigned x = 2; "
+                 "r = 3; }", "x would hide the local that reference r "
+                 "names", "a local hiding one a reference names"),
                 ("Unsigned & r = ew[1];", "a reference into another atom "
                  "goes through the checked cast", "ew[1]"),
                 ("Bool & r = n;", "r is Bool &, but what it names is "
@@ -640,8 +641,8 @@ def main():
         for body, want, what, extra in (
                 ("f(3);", "x is a reference: pass a member",
                  "a number for a ref", "Void f(Unsigned & x) { }"),
-                ("Unsigned y = 1; f(y);", "a reference to a local (y) "
-                 "comes later", "a local for a ref",
+                ("Bool y = true; f(y);", "x is Unsigned &, but the "
+                 "argument is Bool", "a local of the wrong type",
                  "Void f(Unsigned & x) { }"),
                 ("f(c);", "x is Unsigned &, but the argument is ARGB",
                  "the wrong type", "Void f(Unsigned & x) { }"),
@@ -660,7 +661,7 @@ def main():
                             "} }\n")
         check(rc == 1 and "it changes self's members (in Q.set" in text,
               f"refs: getColor calling a quark method that writes: {text}")
-        refused("", "a member or return type cannot be a reference (yet)",
+        refused("", "data member m cannot be a reference (never",
                 "reference: a member", members="Unsigned & m;")
         refused("", "getColor sees only self, read-only: it changes self's "
                 "members", "reference: getColor writes through one",
@@ -701,8 +702,8 @@ def main():
                  "quark, so far", "to a scalar"),
                 ("A & a = (A &) ew[1]; Unsigned x = a;", "a is a whole A, "
                  "not a value", "a whole one as a value"),
-                ("A & a = (A &) ew[1]; a = 3;", "never rebound",
-                 "rebinding"),
+                ("A & a = (A &) ew[1]; a = 3;", "a whole A is not a value",
+                 "assigning a whole element"),
                 ("A & a = (Empty &) ew[1];", "Empty has no members",
                  "(Empty &)"),
                 ("A & a = (Nope &) ew[1];", "no element or quark Nope",
@@ -718,6 +719,88 @@ def main():
         refused("", "getColor sees only self, read-only: it uses ew[...]",
                 "refs: getColor casts", extra="ARGB getColor(Unsigned s) "
                 "{ A & a = (A &) ew[1]; return a.c; }")
+
+        # slice 4 (2026-12-10; tests/refs.xulam TLocalRefs runs them): local
+        # quarks, references to locals, reference return types
+        rc, text = compile1("element A { Unsigned n; Void behave() { "
+                            "Unsigned x = 1; Unsigned & r = x; r = 3; "
+                            "n = r; } }\n")
+        rc2, text2 = compile1("element A { Unsigned n; Void behave() { "
+                              "Unsigned x = 1; x = 3; n = x; } }\n")
+        check(rc == 0 and rc2 == 0 and code(text) == code(text2),
+              f"slice 4: a reference to a local costs nothing: {text}")
+        q4 = ("quark Q { Unsigned(4) a; Unsigned(4) b;\n"
+              "  Void bump() { b++; }\n"
+              "  Unsigned(4) & big() { if (a > b) return a; return b; } }\n")
+        rc, text = compile1(q4 + "element A { Q q; Unsigned n; Void behave() "
+                            "{ Q h; h.a = 3; h.b++; q = h; Q k = q; n = k.a; "
+                            "} }\n")
+        check(rc == 0 and "refl 0           ; h" in text and
+              "setr Q.a" in text and "addr Q.b 1" in text and
+              "setr 0 8   ; whole Q" in text and
+              "getr 0 8   ; whole Q" in text and "refl 1           ; k" in text,
+              f"slice 4: a local quark, whole-quark copies: {text}")
+        rc, text = compile1(q4 + "element A { Q q; Unsigned n; Void behave() "
+                            "{ Q h = q; h.bump(); f(h.a); Unsigned(4) y = 2; "
+                            "f(y); } Void f(Unsigned(4) & x) { x++; } }\n")
+        check(rc == 0 and "refl 0           ; h\n        call q.m_bump" in text
+              and "refl 1           ; y\n        call m_f" in text and
+              "addr 0 4 1" in text,
+              f"slice 4: a local quark's method, locals by reference: {text}")
+        rc, text = compile1(q4 + "element A { Q q; Unsigned n; "
+                            "Q & pick() { return q; } "
+                            "Unsigned(4) & na() { return q.a; } "
+                            "Void behave() { Q & r = pick(); r.b = 1; "
+                            "pick().a = 2; n = na() + q.big(); "
+                            "Q h = pick(); } }\n")
+        check(rc == 0 and "call m_pick\n        storel 0          ; r" in text
+              and "getr 0 4       ; na()'s" in text and
+              "getr 0 4       ; big()'s" in text and
+              "push 262144  ; .b: from bit 4" in text and
+              "call m_pick\n        getr 0 8   ; whole Q" in text,
+              f"slice 4: reference return types: {text}")
+        rc, text = compile1(q4 + "element A { Q q; ARGB c; Void behave() { } "
+                            "ARGB getColor(Unsigned s) { Q h = q; h.a = 1; "
+                            "c[1] = h.a; return c; } }\n")
+        check(rc == 1 and "changes self's members" in text,
+              f"slice 4: getColor writing a member array is still impure: "
+              f"{text}")
+        rc, text = compile1(q4 + "element A { Q q; ARGB c; Void behave() { } "
+                            "ARGB getColor(Unsigned s) { Q h = q; h.a = 1; "
+                            "ARGB k = c; k[1] = h.a; return k; } }\n")
+        check(rc == 0 and "colorfunc c_getColor" in text,
+              f"slice 4: getColor may change its own locals: {text}")
+
+        def refused4(body, want, what, extra=""):
+            rc, text = compile1(q4 + f"element A {{ Q q; ARGB c; Unsigned n; "
+                                f"Void behave() {{ {body} }} {extra} }}\n")
+            check(rc == 1 and want in text, f"slice 4: {what}: {text}")
+        for body, want, what, extra in (
+                ("Q h; n = h;", "h is a whole Q, not a value", "a whole "
+                 "local quark as a value", ""),
+                ("A x;", "a local A (a whole atom) comes later",
+                 "an element local", ""),
+                ("Q h; h += 1;", "+= on a whole Q", "+= on a whole quark", ""),
+                ("Q h = n;", "h: Unsigned does not go into a Q",
+                 "a quark from a number", ""),
+                ("", "returns a reference to local h", "returning a local",
+                 "Q & bad() { Q h; return h; }"),
+                ("", "returns a reference to local h", "returning a local "
+                 "through a reference", "Q & bad() { Q h; Q & r = h; "
+                 "return r; }"),
+                ("", "the result is a reference: pass a member",
+                 "returning a number", "Q & bad() { return 3; }"),
+                ("", "the result is Q &, but the return value is Unsigned",
+                 "returning the wrong type", "Q & bad() { return n; }"),
+                ("n = pick() + 1;", "pick() returns a whole Q, not a value",
+                 "a returned whole quark as a value",
+                 "Q & pick() { return q; }"),
+                ("", "Void & is no type", "Void &", "Void & f() { }")):
+            refused4(body, want, what, extra)
+        rc, text = compile1("quark Big { Unsigned a; Bool b; }\n"
+                            "element A { Void behave() { Big g; } }\n")
+        check(rc == 1 and "a local quark fits one 32-bit slot: Big has 33 "
+              "bits" in text, f"slice 4: a local quark over 32 bits: {text}")
         os.makedirs(os.path.join(tmp, "empty"))
         rc, text = xulam(tmp, "-o", out, "empty")
         check(rc == 1 and "no .xulam or .bcpasm files" in text,

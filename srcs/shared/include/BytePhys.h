@@ -140,6 +140,16 @@
    the ref's type (else BF_TYPE: one compare covers INVALID too) and
    the bits lie inside the 80 (else BF_REF).  SETR saturates to w bits;
    ADDR adds the signed byte d, saturating at 0 and 2^w - 1.
+
+   LOCAL REFS (slice 4, 2026-12-10).  REFL n ( -- ref ) makes a ref to
+   slot n of the current frame (BF_LOCAL if outside it): site
+   REF_SITE_LOCAL (63, never a window site), type bits 0, and as its
+   first bit the slot's absolute index * 32, so a sub-ref adds as
+   above.  GETR/SETR/ADDR through one act on that slot's bits: BF_REF
+   if they cross out of the slot (a local quark is at most 32 bits),
+   BF_LOCAL if the slot is no longer in a live frame (the frame
+   returned).  The window path pays nothing: the local case hides in
+   the site >= 41 branch that used to fault at once.
 */
 #include "itype.h"
 #include "P4Atom.h"
@@ -191,6 +201,7 @@ namespace MFM {
       OP_GETR,                          //< imm8 off, imm8 w: ref -> value
       OP_SETR,                          //< imm8 off, imm8 w: ref value ->
       OP_ADDR,                          //< imm8 off, w, s8 d: ref -> (+= d)
+      OP_REFL,                          //< imm8 slot: -> ref to a local slot
       OP_COUNT
     };
 
@@ -217,7 +228,8 @@ namespace MFM {
       BF_MEMBER,                        //< no such member id (or no Layout)
       BF_TYPE,                          //< the site's type lacks that member
       BF_FRAME,                         //< ENTER: no room, or nargs > nlocals
-      BF_LOCAL,                         //< LOADL/STOREL outside the frame
+      BF_LOCAL,                         //< LOADL/STOREL/REFL outside the frame
+                                        //< (or a local ref's frame is gone)
       BF_INDEX,                         //< array index >= n (or a bad shape)
       BF_DIVZERO,                       //< div or mod by 0
       BF_REF,                           //< a ref's bits run past the state
@@ -309,6 +321,7 @@ namespace MFM {
       REF_FIRST_SHIFT = 16,             //< first state bit, to the top
       BIND_CHECKED = 0x8000u,           //< in BIND's id: fault, never INVALID
       REF_OFF_MAX = 79u,                //< getr/setr/addr off (top bit spare)
+      REF_SITE_LOCAL = 63u,             //< the site of a ref to a local slot
     };
 
     /* The ref to state bit `first` of the atom of type `type` at site
@@ -316,6 +329,13 @@ namespace MFM {
     constexpr u32 makeRef(u32 type, u32 sn, u32 first) {
       return (type & REF_TYPE_MASK) | (sn << REF_SITE_SHIFT) |
         (first << REF_FIRST_SHIFT);
+    }
+
+    /* The ref to bit 0 of local slot `slot` (an absolute index into
+       Machine::mLocals; 'LOCAL REFS'). */
+    constexpr u32 makeLocalRef(u32 slot) {
+      return (REF_SITE_LOCAL << REF_SITE_SHIFT) |
+        ((slot * 32u) << REF_FIRST_SHIFT);
     }
 
     /* The physics types run as bytecode: BFB1, BFB4 (7, 8; the
@@ -525,7 +545,7 @@ namespace MFM {
           &&L_COPY, &&L_EMPTY, &&L_BETWEEN, &&L_ONEIN, &&L_GETM, &&L_SETM,
           &&L_ENTER, &&L_LOADL, &&L_STOREL, &&L_XJMP, &&L_XJZ, &&L_XJNZ,
           &&L_NEW, &&L_GETEL, &&L_SETEL, &&L_MUL, &&L_DIV, &&L_MOD,
-          &&L_BIND, &&L_GETR, &&L_SETR, &&L_ADDR,
+          &&L_BIND, &&L_GETR, &&L_SETR, &&L_ADDR, &&L_REFL,
         };
         static_assert(sizeof(kOps) / sizeof(kOps[0]) == OP_COUNT,
                       "kOps must list every Op, in order");
@@ -867,22 +887,38 @@ namespace MFM {
           stk[sp - 1] = makeRef(type, sn, 0u) | REF_INVALID;
         BP_NEXT;
       }
-// The atom a ref r names, checked, and the first bit pos of w bits at
-// off in it (off, w checked by verify: off <= 79, 1 <= w <= 32)
-#define BP_REF_AT(r, off, w, a, pos)                                    \
-        const u32 site_ = ((r) >> REF_SITE_SHIFT) & REF_SITE_MASK;      \
-        if (site_ >= SITES) env.fault(BF_SITE);                         \
-        P4Atom & a = env.atom(site_);                                   \
+// A ref r's site.  Past the window (rare) it must be a local ref
+// ('LOCAL REFS'): the window path keeps its one compare, site >= 41.
+#define BP_REF_SITE(r) (((r) >> REF_SITE_SHIFT) & REF_SITE_MASK)
+// The atom a window ref r names, checked, and the first bit pos of w
+// bits at off in it (off, w checked by verify: off <= 79, 1 <= w <= 32)
+#define BP_REF_AT(r, site, off, w, a, pos)                              \
+        P4Atom & a = env.atom(site);                                    \
         if (((r) & REF_KEY_MASK) != a.getType()) env.fault(BF_TYPE);    \
         const u32 pos = ((r) >> REF_FIRST_SHIFT) + (off);               \
         if (pos + (w) > STATE_BITS) env.fault(BF_REF)
+// The live local slot a local ref r names, and the shift of w bits at
+// off in it (they must not leave the slot)
+#define BP_LOCAL_AT(r, off, w, slot, sh)                                \
+        const u32 lpos_ = ((r) >> REF_FIRST_SHIFT) + (off);             \
+        const u32 slot = lpos_ >> 5;                                    \
+        const u32 sh = lpos_ & 31u;                                     \
+        if (sh + (w) > 32u) env.fault(BF_REF);                          \
+        if (slot >= ft) env.fault(BF_LOCAL)
       L_GETR: {
         const u32 off = code[pc];
         const u32 w = code[pc + 1];
         pc += 2;
         BP_NEED(1);
         const u32 r = stk[sp - 1];
-        BP_REF_AT(r, off, w, a, pos);
+        const u32 site = BP_REF_SITE(r);
+        if (__builtin_expect(site >= SITES, 0)) {
+          if (site != REF_SITE_LOCAL) env.fault(BF_SITE);
+          BP_LOCAL_AT(r, off, w, slot, sh);
+          stk[sp - 1] = (mLocals[slot] >> sh) & lenMask(w);
+          BP_NEXT;
+        }
+        BP_REF_AT(r, site, off, w, a, pos);
         stk[sp - 1] = getBits(a, pos, w);
         BP_NEXT;
       }
@@ -893,9 +929,17 @@ namespace MFM {
         BP_NEED(2);
         const u32 v = stk[--sp];
         const u32 r = stk[--sp];
-        BP_REF_AT(r, off, w, a, pos);
         const u32 max = lenMask(w);
-        setBits(a, pos, w, v > max ? max : v);
+        const u32 nv = v > max ? max : v;
+        const u32 site = BP_REF_SITE(r);
+        if (__builtin_expect(site >= SITES, 0)) {
+          if (site != REF_SITE_LOCAL) env.fault(BF_SITE);
+          BP_LOCAL_AT(r, off, w, slot, sh);
+          mLocals[slot] = (mLocals[slot] & ~(max << sh)) | (nv << sh);
+          BP_NEXT;
+        }
+        BP_REF_AT(r, site, off, w, a, pos);
+        setBits(a, pos, w, nv);
         BP_NEXT;
       }
       L_ADDR: {
@@ -905,8 +949,20 @@ namespace MFM {
         pc += 3;
         BP_NEED(1);
         const u32 r = stk[--sp];
-        BP_REF_AT(r, off, w, a, pos);
         const u32 max = lenMask(w);
+        const u32 site = BP_REF_SITE(r);
+        if (__builtin_expect(site >= SITES, 0)) {
+          if (site != REF_SITE_LOCAL) env.fault(BF_SITE);
+          BP_LOCAL_AT(r, off, w, slot, sh);
+          u32 v = (mLocals[slot] >> sh) & max;
+          if (d >= 0)
+            v = max - v < (u32) d ? max : v + (u32) d;
+          else
+            v = v < (u32) -d ? 0u : v - (u32) -d;
+          mLocals[slot] = (mLocals[slot] & ~(max << sh)) | (v << sh);
+          BP_NEXT;
+        }
+        BP_REF_AT(r, site, off, w, a, pos);
         u32 v = getBits(a, pos, w);
         if (d >= 0)
           v = max - v < (u32) d ? max : v + (u32) d;
@@ -915,7 +971,16 @@ namespace MFM {
         setBits(a, pos, w, v);
         BP_NEXT;
       }
+      L_REFL: {
+        const u32 n = code[pc++];
+        if (fb + n >= ft) env.fault(BF_LOCAL);
+        BP_ROOM(1);
+        stk[sp++] = makeLocalRef(fb + n);
+        BP_NEXT;
+      }
+#undef BP_REF_SITE
 #undef BP_REF_AT
+#undef BP_LOCAL_AT
 #undef BP_NEED
 #undef BP_ROOM
 #undef BP_IMM16
@@ -949,7 +1014,7 @@ namespace MFM {
     constexpr int immBytes(u32 op) {
       return op == OP_PUSH8 || op == OP_GETF || op == OP_SETF ||
              op == OP_LOADL || op == OP_STOREL || op == OP_JMP ||
-             op == OP_JZ || op == OP_JNZ ? 1
+             op == OP_JZ || op == OP_JNZ || op == OP_REFL ? 1
            : op == OP_PUSH32 ? 4
            : op == OP_XJMP || op == OP_XJZ || op == OP_XJNZ ||
              op == OP_ADDR ? 3
@@ -1065,7 +1130,8 @@ namespace MFM {
        call needs a next instruction to return to), a bad or read-only
        field (BF_FIELD), a member id past the layout or getm/setm of a
        whole (an at of width 0) (BF_MEMBER), getr/setr/addr with off
-       over 79, w not 1..32 or off + w over 80 (BF_REF), enter
+       over 79, w not 1..32 or off + w over 80 (BF_REF), refl of a
+       slot past all the local slots (BF_LOCAL), enter
        with nargs > nlocals or more than all the local slots (BF_FRAME),
        getel/setel with w or n 0 or w * n over 32 (BF_INDEX); _TYPES
        also covers the color functions.
@@ -1178,6 +1244,8 @@ namespace MFM {
                 i0 + i1 > STATE_BITS) return BF_REF;
           } else if (op == OP_ENTER) {
             if (i0 > i1 || i1 > Machine::LOCALS_SIZE) return BF_FRAME;
+          } else if (op == OP_REFL) {
+            if (i0 >= Machine::LOCALS_SIZE) return BF_LOCAL;
           } else if (op == OP_NEW) {    // a real type, never INACCESSIBLE
             if ((i0 | (i1 << 8)) >= P4Atom::INACCESSIBLE_TYPE)
               return BF_TYPE;
