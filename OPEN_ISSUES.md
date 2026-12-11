@@ -114,6 +114,18 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   retry (rx seq moved late = slow; never moved, retrain up = the link
   retraining under us; never moved, all quiet = TX side or cable);
   Liv can reseat or swap the bh2<->bh3 eth7 cable to see if it moves.
+  THIRD 20261211-041235 (7b3e8ab), a different port, the same seam and
+  direction: bh2:eth11 -> bh3:eth11, both tries: peer rx seq 0x00 ->
+  0x00 after 500 ms, tx q2 status 0 (bh2 thinks it sent), ports up,
+  retrain 0/0, heartbeats moving, fec uncorrected 101 -> 125 at bh2 and
+  0 at bh3.  So the link trained but is sick: bh2's receiver takes
+  uncorrectable FEC errors from bh3, and bh2's frames never reach bh3
+  (nothing at all, not even damaged ones).  Physical, not our code: all
+  three failures are bh2 -> bh3, on two ports (eth7 twice, eth11), so
+  suspect bh2's end of the bh2<->bh3 cables or bh2's ports.  Next (Liv):
+  reseat bh2:eth11 <-> bh3:eth11; if eth7 or eth11 fails again, swap
+  that cable with a good one of the same seam (eth6, eth10): the fault
+  following the cable = the cable, staying = bh2's port.
 - runsum says `decay: NOT SET (the default autoseed type applies, not
   4)` for a run with no `seeding type:` line (20261207-095627: `start`
   failed before it printed one).  Since 7a0b1fa there is no default
