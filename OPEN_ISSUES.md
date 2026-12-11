@@ -26,9 +26,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   same 82 insns/event.  The microbenchmark (20261211-035900, BYTEPHYS.md
   sec 10 'Int timed'): the signed decode costs ~2-3 cycles per getr and
   addr, none on setr, so perhaps 30-40 of the 157; EXT ops cost ~23-31
-  cycles over primary but are rare in mix.  The rest is unexplained:
-  next, a second mix run of the same code to see how far runs spread
-  (3600, 3606, 3641 so far, at other odds or code) before any fix.
+  cycles over primary but are rare in mix.  The rest is unexplained.
+  The repeat (20261211-041502, 7b3e8ab, same code and script): 3764
+  cycles/event, 82.1 insns/event, 5.49G events: the +157 is real, not
+  run-to-run spread.  Next (needs Liv's go): an A/B in one build, a
+  Mixer with the Int step beside a twin with the Unsigned step, to
+  split the cost between the step's code and the build around it.
   Fixed on the way: ext ops counted as no instruction (L_EXT's stray
   `--used`), which made that run's sadd and slt rows wrong.
   SLICE 2 BUILT 2026-12-11: value casts `(Int(n)) x`, `(Unsigned(n))
