@@ -67,9 +67,9 @@ element Mixer {
   Void behave() {
     Unsigned n = random.between(1, 8);
     if (ew[n] is Empty) {
-      if (random.oneIn(4)) {
+      if (random.oneIn(2)) {
         Hue h = hue;                    // the child's hue, a local Hue
-        if (random.oneIn(30))
+        if (random.oneIn(10))
           h.randomize();
         else
           h.nudge();
