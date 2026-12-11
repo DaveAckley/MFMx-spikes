@@ -47,7 +47,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   test: the same build with padding that moves the interpreter, to see
   how far cycles/event swing with layout alone.  The L1 facts known
   (ERISC_NOTES 9.25): 16 banks on Wormhole, the interleave unstated,
-  so pad by several sizes (16 B .. a few KiB).
+  so pad by several sizes (16 B .. a few KiB).  The port map (9.25):
+  hart B shares port #2 with NC and T0, whose spin loops take turns
+  from it.  Seen in passing, not changed: FastT0.cpp stepT0 reads
+  hb.mAIClockFrequency (L1) at the top of every spin, before its
+  "don't hit L1 til new milli" test (not volatile, but with calls in
+  the loop probably one load a spin; the disassembly is not checked);
+  NC's runHTFuncsNC not yet read.
+  A cheap test: read it only once a milli, and see whether B speeds up.
   Fixed on the way: ext ops counted as no instruction (L_EXT's stray
   `--used`), which made that run's sadd and slt rows wrong.
   SLICE 2 BUILT 2026-12-11: value casts `(Int(n)) x`, `(Unsigned(n))

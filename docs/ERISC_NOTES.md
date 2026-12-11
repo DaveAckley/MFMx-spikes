@@ -896,6 +896,14 @@ not identical", no numbers of its own).  Read for mix's +150 cycles/event betwee
   conflicts still apply).  Narrow writes and atomics hold their port and bank for five cycles.
 - RISC-V instruction fetch: icache fills are 128-bit L1 reads (four instructions); icache size, line and prefetch NOT
   stated.  The page advises keeping the call stack in local data RAM.
+- The port map (the page's L1.svg, Wormhole; Liv sent it 2026-12-11): a crossbar joins the 16 banks to 16 ports, each
+  128b.  Port #2 is shared by RISCV B, RISCV NC and RISCV T0 (and, through a sub-mux, Packer 0 read, Packer 2,
+  ThCon, Mover read, and the unpackers' BFP-exponent reads).  Port #3: RISCV T1, T2 (and Mover write, TDMA-RISC,
+  Packer 3).  NoC 0: writes on #4, #5, reads on #6, #7; NoC 1: writes on #12, #13, reads on #14 and on #15 (with the
+  debug timestamper and daisychain).  Ports #0, #1, #8..#11: unpackers, packers 0, 1, the ECC scrubber.
+- So on an EWP, hart B (physics) shares ONE port with NC and T0, which spin in StandardLife's loop: every L1 access
+  they make takes a round-robin turn from B, whatever the address.  Bank conflicts with the NoC come on top, and those
+  do depend on the address.  Whether icache fills use the same port is not said.
 - Reading for us: hot interpreter code and its read-only tables (the EXT page) are fetched from L1 and can collide on a
   bank with NoC traffic (event-window exchanges, reports); which bank depends on the address, by an unknown mapping.  So
   a build that moves hot code may shift cycles/event with no change in work.  Untested: a padding experiment (OPEN_ISSUES).
