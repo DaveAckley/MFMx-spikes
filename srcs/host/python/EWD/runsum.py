@@ -916,6 +916,58 @@ def host_colors(misc):
     return r
 
 
+def link_fec(misc):
+    """Each eth-seam link end's FEC counts at bring-up and before the
+    shutdown (LINKFEC records, machine_seams.link_fec_records; Liv
+    2026-12-11): a link taking uncorrectable errors shows here by name,
+    run after run, before it fails a smoke test.  Corrected counts are
+    FEC at work, normal; uncorrected ones are frames lost."""
+    recs = list(Records.records(misc_lines(misc, "LINKFEC"), "LINKFEC"))
+    if not recs:
+        return []
+    ends = {}
+    for rec in recs:
+        key = (rec.get("chip", "?"), rec.get("eth", "?"))
+        ends.setdefault(key, {})[rec.get("tag", "?")] = rec
+
+    def num(rec, k):
+        try:
+            return int(rec.get(k)) if rec is not None else None
+        except (KeyError, ValueError):
+            return None
+
+    r = section("eth links (LINKFEC: FEC counts per link end, at bring-up "
+                "and before shutdown)")
+    sick, du_all, dc_all = [], 0, 0
+    for (chip, eth), tags in sorted(ends.items()):
+        up, down = tags.get("up"), tags.get("down")
+        u0, u1 = num(up, "fecu"), num(down, "fecu")
+        c0, c1 = num(up, "fecc"), num(down, "fecc")
+        r0, r1 = num(up, "retrain"), num(down, "retrain")
+        if u0 is not None and u1 is not None:
+            du_all += max(u1 - u0, 0)
+        if c0 is not None and c1 is not None:
+            dc_all += max(c1 - c0, 0)
+        worst = max(v for v in (u0, u1, 0) if v is not None)
+        retrained = r0 is not None and r1 is not None and r1 > r0
+        if worst or retrained:
+            peer = (down or up).get("peer", "?")
+            sick.append((worst, f"  {chip}:eth{eth} (link to {peer}): "
+                         f"uncorrected {u0 if u0 is not None else '-'} -> "
+                         f"{u1 if u1 is not None else '-'}, corrected "
+                         f"{c0 if c0 is not None else '-'} -> "
+                         f"{c1 if c1 is not None else '-'}, retrain "
+                         f"{r0 if r0 is not None else '-'} -> "
+                         f"{r1 if r1 is not None else '-'}"))
+    r.append(f"{len(ends)} link ends; during the run: {du_all} uncorrected, "
+             f"{dc_all} corrected (FEC at work)")
+    if not sick:
+        r.append("no uncorrected FEC errors and no retraining on any link end")
+    for _w, line in sorted(sick, key=lambda s: -s[0]):
+        r.append(line)
+    return r
+
+
 def host_census(misc):
     """The census over the run: CENSUS records (one a minute, and the
     final one at shutdown; census.py, since 2026-12-09), about 12 of
@@ -1220,7 +1272,8 @@ def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
     for part in (head_info(out, cmdline, elapsed), bolts(misc),
                  torn_bolts(tiles),
                  lamer_failures(rundir, misc), feed(misc),
-                 aer(misc), cards(misc), misc_counts(misc), notches(misc),
+                 aer(misc), cards(misc), link_fec(misc), misc_counts(misc),
+                 notches(misc),
                  hub_marks(tiles), host_aiclk(rundir),
                  physics_timing(tiles, misc),
                  physics_failures(tiles, rundir, misc), host_colors(misc),

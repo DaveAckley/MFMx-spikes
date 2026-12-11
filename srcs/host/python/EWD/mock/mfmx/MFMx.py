@@ -514,8 +514,18 @@ class EthSeamHost:
     def health(self, chip, ethx):
         if not any(chip in (a, b) and ethx == x for a, b, x in self.up):
             return {"ok": 0}
+        # MFMX_MOCK_FECU="CHIP:ETH:N": that end counts N uncorrectable
+        # FEC errors, 7 more each time it is read (a sick link, as
+        # bh2:eth11 in 20261211-041235)
+        fecu = 0
+        spec = os.environ.get("MFMX_MOCK_FECU", "")
+        if spec:
+            c, x, n = (int(v) for v in spec.split(":"))
+            if (c, x) == (chip, ethx):
+                self.fecu_reads = getattr(self, "fecu_reads", 0) + 1
+                fecu = n + 7 * (self.fecu_reads - 1)
         return {"ok": 1, "port": 1, "heartbeat": 1000 + chip, "retrain": 0,
-                "fecCorrected": 12345, "fecUncorrected": 0}
+                "fecCorrected": 12345, "fecUncorrected": fecu}
 
 
 # --------------------------------------------------------------------- phases

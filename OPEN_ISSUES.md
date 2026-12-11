@@ -125,7 +125,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   suspect bh2's end of the bh2<->bh3 cables or bh2's ports.  Next (Liv):
   reseat bh2:eth11 <-> bh3:eth11; if eth7 or eth11 fails again, swap
   that cable with a good one of the same seam (eth6, eth10): the fault
-  following the cable = the cable, staying = bh2's port.
+  following the cable = the cable, staying = bh2's port.  Liv does not
+  yet know which cables join which cards: pulling one end of any cable
+  and booting (`--boot -c 'quit close'`) makes the preflight name both
+  ends of the link it carries.  Meanwhile, since 2026-12-11 every run
+  logs each link end's FEC counts at bring-up and before the shutdown
+  (LINKFEC records, runsum's 'eth links'), so a sick link shows by name
+  across runs without pulling anything.
 - runsum says `decay: NOT SET (the default autoseed type applies, not
   4)` for a run with no `seeding type:` line (20261207-095627: `start`
   failed before it printed one).  Since 7a0b1fa there is no default

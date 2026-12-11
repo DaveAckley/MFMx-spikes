@@ -3,6 +3,7 @@
 packet-slot geometry."""
 import os
 
+import Records
 from machine_util import ETH_DIRS
 
 
@@ -87,7 +88,37 @@ class SeamMixin:
                 f"eth-seam bring-up failed ({err}); T6s were NOT released and no "
                 f"link is left up; use 'stop'/'close' to leave the chips "
                 f"cleanly{said}")
-        return "eth-seams up:\n" + h.status().rstrip() + said
+        return ("eth-seams up:\n" + h.status().rstrip() + said + "\n"
+                + self.link_fec_records("up"))
+
+    def link_fec_records(self, tag):
+        """LINKFEC records (Liv 2026-12-11): every live seam link end's
+        health counters, at bring-up (tag up) and just before the seams
+        go down (tag down), so runsum shows each link's FEC errors over
+        the run and a cable going bad shows up across runs before it
+        fails a smoke test (20261211-041235: bh2:eth11, trained but
+        taking uncorrectable FEC errors).  The counters count since the
+        link trained.  Diagnostics: never raises."""
+        try:
+            h = self.M.EthSeamHost.get()
+            t = Records.num(self._run_secs(), "s", 1)
+            n = 0
+            for a, _d, b, xs in self.seams:
+                for x in xs:
+                    for chip, peer in ((a, b), (b, a)):
+                        r = h.health(chip, x)
+                        if not r.get("ok"):
+                            continue
+                        self.rec("LINKFEC", "LINKFEC", ("tag", tag), ("t", t),
+                                 ("chip", f"bh{chip}"), ("eth", x),
+                                 ("peer", f"bh{peer}"), ("port", r["port"]),
+                                 ("retrain", r["retrain"]),
+                                 ("fecc", r["fecCorrected"]),
+                                 ("fecu", r["fecUncorrected"]))
+                        n += 1
+            return f"link FEC counts ({tag}): {n} link ends logged"
+        except Exception as e:          # diagnostics never break start/stop
+            return f"link FEC counts ({tag}) not logged: {e!r}"
 
     def _down_seams(self):
         """After the T6s are stopped.  Harmless when nothing is up."""

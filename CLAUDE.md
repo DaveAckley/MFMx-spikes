@@ -184,7 +184,9 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   *.mfmk (logs with records, docs/MARKS.md) + all-tail.mfmk, the tail of
   all.mfmk); it lands in /data/claude/CLAUDES_PLACE/.
   runsum.txt sections: bolts, torn bolts (T6 BOLTR_TORN marks), feed,
-  AER, cards (clock, temp, power, VCORE every 5 min), nukes/seeds, hub marks (.cp .ct .ck, with the hubs' AI clock), physics
+  AER, cards (clock, temp, power, VCORE every 5 min), eth links
+  (LINKFEC: each link end's FEC counts at bring-up and before the
+  shutdown; a sick link by name), nukes/seeds, hub marks (.cp .ct .ck, with the hubs' AI clock), physics
   timing, physics failures (`.pf`/`.pw`, decoded; "none" when clean,
   so the tile logs need sending only if it lists some), host getColor
   (COLORS record), census (CENSUS records),

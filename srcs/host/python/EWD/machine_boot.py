@@ -577,6 +577,7 @@ class BootMixin:
                 out.append(f"bh{bh.getChipNumber()} not at event windows "
                            f"({self.pname(bh.getStep())}); left alone")
         if self.seams:
+            out.append(self.link_fec_records("down"))   # (while still up)
             out.append(self._down_seams())
         return "\n".join(out)
 

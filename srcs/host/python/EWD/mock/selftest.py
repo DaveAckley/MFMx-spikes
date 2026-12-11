@@ -230,6 +230,11 @@ def scenario_ethseams():
     check("seams: E1 image found through the bindirs",
           "e1image: " in out and out.split("e1image: ")[1].split("\n")[0].endswith("e1fwd16.bin"), out[-600:])
     check("seams: stop tears the links down", "eth-seams down" in out)
+    check("seams: FEC counts logged at bring-up and before the down",
+          "link FEC counts (up): " in out and
+          "link FEC counts (down): " in out and
+          out.index("link FEC counts (down)") < out.index("eth-seams down"),
+          out[-800:])
     check("seams: no link left after stop", "bh0 eth6: no link" in out, out[-500:])
 
     cfg = seam_config('[ "0:E:1:6" ]')
@@ -263,6 +268,18 @@ def scenario_ethseams():
           any(t.get("what") == "link" and "eth7" in t.get("note") for t in tr)
           and m is not None and "link 1" in open(m.group(1)).read(),
           "\n".join(t.text for t in tr) + out[-500:])
+
+    # a sick link (as bh2:eth11 in 20261211-041235): LINKFEC records at
+    # bring-up and before the down; runsum names the end and its counts
+    rc, out = run("boot\nstart\nstop\nquit\n", api="fire",
+                  extra_args=("--config", cfg),
+                  env_extra={"MFMX_MOCK_FECU": "0:7:101"})
+    m = re.search(r"run summary: (\S+/runsum\.txt)", out)
+    rs = open(m.group(1)).read() if m else ""
+    check("seams-fec: runsum names the link end taking uncorrected errors",
+          "eth links (LINKFEC" in rs and "8 link ends; during the run: 7 "
+          "uncorrected" in rs and "bh0:eth7 (link to bh1): uncorrected 101 "
+          "-> 108" in rs, rs[-1500:] + out[-500:])
 
     rc, out = run("boot\nstart\nquit\n", api="async", extra_args=("--config", cfg))
     check("seams-nofire: refused without firePHASER", "need the firePHASER start path" in out, out[-500:])

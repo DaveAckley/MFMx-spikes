@@ -212,6 +212,11 @@ records and still reads the old `KEY:text` lines of runs made before
               minute and
               a final one at shutdown; runsum's 'census', since
               2026-12-09)
+    LINKFEC   tag t chip eth peer port retrain fecc fecu   (machine_seams
+              .link_fec_records: one per live eth-seam link end, tag=up
+              after bring-up, tag=down just before the seams go down;
+              fecc/fecu the FEC corrected/uncorrected counts since the
+              link trained; runsum's 'eth links', since 2026-12-11)
     TROUBLE   t what [fields] note   (Machine.trouble; runsum's trouble
               list, since 2026-12-07).  what= and its fields:
               open (the run's first record: this run writes TROUBLE,
