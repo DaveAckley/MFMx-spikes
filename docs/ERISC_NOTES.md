@@ -883,3 +883,19 @@ the links down; runs 2 and 3 still aborted at process exit (bugs 2 and 3); runs 
   9.23 step 2 checks it.
 - For a later in-mfmxctl reset (DEFERRED_ISSUES AI clock entry): the same three ioctls on /dev/tenstorrent/N are all it
   takes, but the wait for ARC ready and link training would have to be ours (pyluwen does it today).
+
+### 9.25 Tensix L1 banks and contention (read 2026-12-11, Liv's pointer; nothing measured here)
+
+Source: tenstorrent/tt-isa-documentation, WormholeB0/TensixTile/L1.md (the BlackholeA0 page shares it: "similar, but
+not identical", no numbers of its own).  Read for mix's +150 cycles/event between builds (OPEN_ISSUES 'XULAM INT').
+- Size: 1464 KiB on Wormhole, 1536 KiB on Blackhole.  Wormhole: 16 banks, each one 128-bit read or write per cycle;
+  16 access ports, any port to any bank, a CONFLICT when two ports hit one bank in a cycle; muxes round-robin.  Bank
+  count, port count and the address-to-bank mapping (interleave, hashing) are NOT stated, for either chip.
+- Contenders: the baby RISC-Vs (loads ~4 per 7 cycles sustained, dependent loads one per 8; stores one per 5), the
+  mover, unpackers, packers, ThCon, and the NoC (its own four 128-bit connections, so no port contention, but bank
+  conflicts still apply).  Narrow writes and atomics hold their port and bank for five cycles.
+- RISC-V instruction fetch: icache fills are 128-bit L1 reads (four instructions); icache size, line and prefetch NOT
+  stated.  The page advises keeping the call stack in local data RAM.
+- Reading for us: hot interpreter code and its read-only tables (the EXT page) are fetched from L1 and can collide on a
+  bank with NoC traffic (event-window exchanges, reports); which bank depends on the address, by an unknown mapping.  So
+  a build that moves hot code may shift cycles/event with no change in work.  Untested: a padding experiment (OPEN_ISSUES).

@@ -45,7 +45,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   addresses may shift cycles systematically but opaquely.  If the
   build costs, layout is a live suspect beside the signed decode; one
   test: the same build with padding that moves the interpreter, to see
-  how far cycles/event swing with layout alone.
+  how far cycles/event swing with layout alone.  The L1 facts known
+  (ERISC_NOTES 9.25): 16 banks on Wormhole, the interleave unstated,
+  so pad by several sizes (16 B .. a few KiB).
   Fixed on the way: ext ops counted as no instruction (L_EXT's stray
   `--used`), which made that run's sadd and slt rows wrong.
   SLICE 2 BUILT 2026-12-11: value casts `(Int(n)) x`, `(Unsigned(n))
