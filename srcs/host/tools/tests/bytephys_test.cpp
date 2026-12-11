@@ -1807,10 +1807,44 @@ void testArrays() {
 /* The mix phys (Mixer, physics/phys/mix): one event each way, with
    draws always the lowest (mode 1: between gives lo, oneIn true), so
    n = 1.  Hue r, g, b are bits 0..7, 8..15, 16..23. */
-P4Atom mixer(u32 r, u32 g, u32 b) {
-  P4Atom a = P4Atom::makeAtom(BytePhys::Mix::BP_TYPE_MIXER);
+P4Atom mixer(u32 r, u32 g, u32 b,
+             u32 type = BytePhys::Mix::BP_TYPE_MIXER) {
+  P4Atom a = P4Atom::makeAtom(type);
   a.mStg[0] = r | g << 8 | b << 16;
   return a;
+}
+
+/* MixerU, Mixer's A/B twin with the Unsigned color step: the same
+   answers as Mixer's, at both ends of the step's clamp. */
+void testMixU() {
+  using namespace BytePhys;
+  const u32 types[2] = {Mix::BP_TYPE_MIXER, Mix::BP_TYPE_MIXERU};
+  const u16 funcs[2] = {Mix::BP_FUNC_MIXER, Mix::BP_FUNC_MIXERU};
+  for (u32 k = 0u; k < 2u; ++k) {
+    const Program p = {&g_mix, funcs[k]};
+    const u32 t = types[k];
+    // blend then nudge by -4: (101,0,50)+(200,100,51) -> 147, 46, 47;
+    // (1,0,9)+(2,0,0) -> 2, 0, 5 -> 0 (clamped), 0, 1
+    const u32 in[2][6] = {{101u, 0u, 50u, 200u, 100u, 51u},
+                          {1u, 0u, 9u, 2u, 0u, 0u}};
+    const u32 out[2] = {147u | 46u << 8 | 47u << 16, 0u | 0u << 8 | 1u << 16};
+    for (u32 c = 0u; c < 2u; ++c) {
+      Env e(1u, 1);
+      fillWindow(e, 1u);
+      e.mW[0] = mixer(in[c][0], in[c][1], in[c][2], t);
+      e.mW[1] = mixer(in[c][3], in[c][4], in[c][5], t);
+      Machine vm{};
+      try {
+        check(vm.run(p, e, 10'000u), "mixU: blend commits");
+      } catch (const ::Fault & f) {
+        check(false, "mixU: blend faulted");
+      }
+      check(e.mW[0].mStg[0] == out[c],
+            k ? "mixU: MixerU blends and steps as Mixer does"
+              : "mixU: Mixer's answer for the twin");
+    }
+  }
+  printf("mix: MixerU, the Unsigned-step twin, agrees with Mixer\n");
 }
 
 void testMix() {
@@ -1897,6 +1931,7 @@ void testMix() {
 
 int main() {
   testMix();
+  testMixU();
   testArrays();
   testInts();
   testBCP();

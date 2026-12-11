@@ -1,6 +1,7 @@
 # mix: Mixer (type 11) and its quark Hue, a phys made of references
 # (casts into neighbors, quark methods, a reference parameter; Liv
-# 2026-12-10: the references milestone).  Load with `physics mix`;
+# 2026-12-10: the references milestone), and MixerU (type 12), the
+# Int-vs-Unsigned step A/B twin (2026-12-11).  Load with `physics mix`;
 # only bytephys_test includes the header.
 # xulam arguments, read from this directory (physics/README.md).
 --name mix

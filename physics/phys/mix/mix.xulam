@@ -92,3 +92,83 @@ element Mixer {
     return hue.argb();
   }
 }
+
+// The A/B twin (2026-12-11, OPEN_ISSUES 'XULAM INT'): MixerU is Mixer
+// with HueU, which is Hue with the color step as it was before Int
+// (41ec705), all Unsigned.  Both run in one build at once, so runsum's
+// per-type timing splits the Int step's own cost from the build's.
+// They blend only with their own kind.
+quark HueU {
+  Unsigned(8) r;
+  Unsigned(8) g;
+  Unsigned(8) b;
+
+  Void blend(HueU & o) {
+    Unsigned s = r + o.r;
+    r = (s + 1) / 2;
+    o.r = s / 2;
+    s = g + o.g;
+    g = (s + 1) / 2;
+    o.g = s / 2;
+    s = b + o.b;
+    b = (s + 1) / 2;
+    o.b = s / 2;
+  }
+
+  Void nudge() {
+    r = step(r);
+    g = step(g);
+    b = step(b);
+  }
+
+  // the Unsigned step, as before Int
+  Unsigned step(Unsigned v) {
+    Unsigned d = random.between(0, 8);
+    if (v + d < 4) return 0;
+    return v + d - 4;                   // (stored into 8 bits: clamps)
+  }
+
+  Void randomize() {
+    r = random.between(0, 255);
+    g = random.between(0, 255);
+    b = random.between(0, 255);
+  }
+
+  ARGB argb() {
+    ColorUtils cu;
+    return cu.color(r, g, b);
+  }
+}
+
+@symbol(Mu) @color(0xff8080)
+@doc("MixerU: Mixer with the Unsigned color step, its A/B twin")
+element MixerU {
+  HueU hue;
+
+  Void behave() {
+    Unsigned n = random.between(1, 8);
+    if (ew[n] is Empty) {
+      if (random.oneIn(2)) {
+        HueU h = hue;
+        if (random.oneIn(10))
+          h.randomize();
+        else
+          h.nudge();
+        ew[n] = self;
+        MixerU & kid = (MixerU &) ew[n];
+        kid.hue = h;
+      }
+      return;
+    }
+    if (ew[n] is MixerU) {
+      MixerU & other = (MixerU &) ew[n];
+      hue.blend(other.hue);
+    }
+    if (random.oneIn(50))
+      hue.nudge();
+  }
+
+  ARGB getColor(Unsigned selector) {
+    return hue.argb();
+  }
+}

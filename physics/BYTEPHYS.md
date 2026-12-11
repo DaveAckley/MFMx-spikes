@@ -842,8 +842,11 @@ About 50 runs per program, 38 programs.  L / F cycles per instruction:
   (~150).
 - So the decode explains only part of mix's +157 cycles/event
   (20261211-031939 vs 20261211-014826): a Mixer event does perhaps a
-  dozen getr/addr, ~30-40 cycles; EXT ops are rare there.  The rest is
-  open (run-to-run spread, image layout).
+  dozen getr/addr, ~30-40 cycles; EXT ops are rare there.  Not spread:
+  the repeat, 20261211-041502, ran at 3764.  So mix now carries an A/B
+  twin (2026-12-11): MixerU (type 12, Mu, with quark HueU) is Mixer
+  with the Unsigned color step it had before Int, run beside Mixer in
+  one build; testMixU checks they agree.
 
 
 ## 11. Open questions and wish list (to be fleshed out)
