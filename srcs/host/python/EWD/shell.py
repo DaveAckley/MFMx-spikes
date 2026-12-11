@@ -333,7 +333,11 @@ class Shell:
             return hits[0]
         if hits:
             raise AbbrevError(f"ambiguous {what} {word!r}: {', '.join(sorted(hits))}")
-        raise AbbrevError(f"unknown {what} {word!r}; try 'help'")
+        if isinstance(choices, dict):   # the command table: too many to list
+            raise AbbrevError(f"unknown {what} {word!r}; try 'help'")
+        # a keyword: say what it may be (Liv 2026-12-11), in the caller's order
+        raise AbbrevError(f"unknown {what} {word!r}; one of: "
+                          f"{', '.join(choices)}")
 
     def dispatch(self, line):
         """Run one command line.  Returns False if it failed (parse error,

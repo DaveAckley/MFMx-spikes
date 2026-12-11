@@ -794,7 +794,8 @@ def scenario_abbrev_args():
           "grid crosses full (at the hub origins" in out and
           "grid crosses tiny" in out and "grid crosses dot" in out and
           "grid crosses none" in out and
-          "unknown grid crosses 'x'" in out and
+          "unknown grid crosses 'x'; one of: full, tiny, dot, none" in out
+          and
           "mDrawGrid False, grid crosses full" in out, out[-900:])
     rc, out = run("boot\nbolt di of\nbolt di ON\nbolt di x\nquit\n")
     check("args: bolt diagnose on|off abbreviated, case blind, junk refused",
