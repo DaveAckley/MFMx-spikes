@@ -813,6 +813,38 @@ member accesses, its `age++` and `fuse--` one addr each.  0 trouble
 records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
 880 bytes (headroom 2832).
 
+**Int timed (run 20261211-035900, db27079, 1350 MHz; Int slice 1).**
+About 50 runs per program, 38 programs.  L / F cycles per instruction:
+
+```
+    getr1 44.3 / 35.7   (41.6 / 33.1 in 20261210-153315)
+    getr2 47.0 / 37.7   (44.3 / 35.4)
+    setr1 56.6 / 45.2   (56.9 / 46.5)
+    addr1 81.1 / 69.6   (78.1 / 67.6)
+    getrs 48.3 / 39.7   setrs 59.6 / 51.2   addrs 90.9 / 79.7  (Int(8))
+    fit   54.8 / 43.1   fitss 44.7 / 32.1
+    base 32.5 / 19.7 (32.2 / 19.7), add 29.3 / 20.8 (28.9 / 20.6)
+```
+
+- The signed decode Int slice 1 put in getr/setr/addr (an AND, a
+  branch) costs ~2-3 cycles per getr and addr, nothing on setr; the
+  other ops moved under half a cycle.
+- An Int field costs over its unsigned twin: getr +4, setr +3 / +6,
+  addr +10 (the sign extension, the signed clamp).
+- EXT: in that build ext ops counted as NO instruction (a stray
+  `--used`, fixed after), so runsum's sadd and slt rows were wrong; per
+  pattern copy instead, `push 0; sadd` took 89.5 / 66.4 cycles against
+  `push 0; add`'s 58.5 / 41.6, and `dup dup slt drop` 128.2 / 95.8
+  against lt's 105.6 / 79.5: an EXT op costs ~23-31 cycles in L1 and
+  ~16-25 in fast RAM over its primary twin (the second dispatch, its
+  table in L1).
+- fit is one instruction of ~45-55 cycles where the clamp was six
+  (~150).
+- So the decode explains only part of mix's +157 cycles/event
+  (20261211-031939 vs 20261211-014826): a Mixer event does perhaps a
+  dozen getr/addr, ~30-40 cycles; EXT ops are rare there.  The rest is
+  open (run-to-run spread, image layout).
+
 
 ## 11. Open questions and wish list (to be fleshed out)
 

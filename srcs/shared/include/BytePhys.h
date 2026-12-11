@@ -1082,8 +1082,9 @@ namespace MFM {
         BP_NEED(1);
         stk[sp - 1] = fitValue(stk[sp - 1], code[pc++]);  // checked by verify
         BP_NEXT;
-      L_EXT:                            // (one instruction: its op's
-        --used;                         // BP_NEXT counts it again)
+      L_EXT:                            // (one instruction in all: this
+        // jump is no BP_NEXT, so the op counts once, as its ext did;
+        // a `--used` here until 2026-12-11 made it count none)
         goto *kExt[code[pc++] & (EXT_SLOTS - 1u)];  // verify: k < X_COUNT
       L_SADD: {
         BP_NEED(2);

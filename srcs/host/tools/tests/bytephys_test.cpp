@@ -1659,6 +1659,18 @@ void testInts() {
         "ints: slt");
   check(top({OP_EXT, X_SADD, OP_HALT1}, {1u}) ==
         (0xdead0000u | BF_STACK_UNDER), "ints: sadd needs two operands");
+  {
+    // ext K counts as one instruction (fuel, `.pb`, `.pt`): ext sadd,
+    // push, ext slt, halt1 is four (20261211-035900 showed it as none)
+    RawImage ri({OP_EXT, X_SADD, P8, 3, OP_EXT, X_SLT, OP_HALT1}, nullptr);
+    Machine vm{};
+    Env e(1u, 0);
+    vm.mStack[0] = 1u;
+    vm.mStack[1] = 2u;
+    vm.run(ri.prog, e, 1000u, 2u);
+    check(ri.bad == 0u && vm.mExecuted == 4u,
+          "ints: an ext op counts as one instruction");
+  }
   // fit W MODE
   auto fit = [&](u32 imm, u32 v) {
     return top({OP_FIT, (u8) imm, OP_HALT1}, {v});
