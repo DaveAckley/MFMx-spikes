@@ -20,9 +20,22 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   the cycle froze, the rest of the run was dead air.  The lamers' host
   PHASER slots still held their complete ack for 181 (seen 181 want
   182): they never acked 182, whether they missed the bolt or stalled.
-  No slowscan evidence in all.mfmk; tile logs and the bh1 dumpl1
-  (QB /tmp/MFMX-20261211-115313/dumps/10) not sent.  The first timeout
-  since the lost-acks fix (2026-12-05; a dozen-plus clean runs since).
+  The first timeout since the lost-acks fix (2026-12-05; a dozen-plus
+  clean runs since).  DIAGNOSED from the tile logs (Liv sent the run
+  dir): all 137 other hubs logged `.sc:474`; the three lamers logged
+  `.sc:1`, then `.xb:0` and an `.xw` SAVE heartbeat every second to the
+  end.  Bolt 181 was RUN_EVENTS with args (473, 1) (the lamers' own ack
+  slots echo them).  So the lamers took 182's command, NEW_LEADER, with
+  181's ARGS: scy 1, next leader 473, and a SAVE for corner 473 never
+  finishes.  Cause: _boltDetectorNC (T6PhaseLockedLoop.cpp) accepts a
+  block when header, ankle and footer (words 0, 11, 15) match, but the
+  args between are not checked, and shootPHASER writes all 16 words in
+  one write-combined burst with the sfence only after it, so they land
+  in any order.  A TORN BODY UNDER COMPLETE MARKERS.  Fix proposed (not
+  begun): the host writes the body, sfences, then the markers; and/or
+  the T6 checks a body checksum carried in a spare word.  Also: the
+  entering side does not check the leader arg (< 4) as the exiting side
+  does, so a bad one hangs silently instead of FAILing.
 - XULAM INT, slice 1 (Liv 2026-12-11: "we need Int", go): Int and
   Int(n) as ulam has them, saturating; signed wins; unary minus.
   Machine: `fit` and `ext` (the EXT page, with sadd ssub smul sdiv smod
