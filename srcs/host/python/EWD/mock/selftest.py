@@ -1574,6 +1574,34 @@ def scenario_runsum():
     check("runsum: says so when no bolt was torn",
           "none in 2 tile logs" in torn, torn)
 
+    # physics failures (Liv 2026-12-10): `.pf`/`.pw` marks, decoded with
+    # FailCodes.h, the run's build/FileIDs.py and the tree's source line
+    # (here a bytecode BF_TYPE in a type 11 atom: BAD_CAST is FailCodes'
+    # 25th code; Physics.cpp line 83 is its FAIL)
+    pf_none = "\n".join(runsum.physics_failures(runsum.scan_tiles(d), d,
+                                                os.path.join(d, "misc")))
+    check("runsum: says so when no physics failed",
+          "== physics failures" in pf_none and
+          "none in 2 tile logs" in pf_none, pf_none)
+    pfd = tempfile.mkdtemp(prefix="runsum-pf-")
+    for sub in ("tiles", "misc", "build"):
+        os.mkdir(os.path.join(pfd, sub))
+    with open(os.path.join(pfd, "build", "FileIDs.py"), "w") as f:
+        f.write('PATHS = {13: "/srcs/cross/images/ewp/src/Physics.cpp"}\n'
+                "IDS = {}\n")
+    pfv, pwv = 25 << 9 | 11, 13 << 16 | 83
+    with open(os.path.join(pfd, "tiles", "at0a6.mfmk"), "w") as f:
+        f.write(f"{{13:352 1 0 10,6 hb .pf:{pfv}.}}\n"
+                f"{{13:354 1 0 10,6 hb .pw:{pwv}.}}\n"
+                f"{{13:352 2 0 10,6 hb .pf:{pfv}.}}\n")
+    pf = "\n".join(runsum.physics_failures(runsum.scan_tiles(pfd), pfd,
+                                           os.path.join(pfd, "misc")))
+    check("runsum: decodes physics failure marks",
+          "2 .pf marks on 1 tiles" in pf and
+          f".pf:{pfv} x2: FAIL BAD_CAST, center type 11" in pf and
+          "Physics.cpp:83  <- case BytePhys::BF_TYPE: FAIL(BAD_CAST);"
+          in pf, pf)
+
     # physics timing: any type, named from the run's ELEMENT records
     # (Liv 2026-12-07: test10's DR, type 9, had no timing); a run with
     # none names 7 and 8 as bfb's bytecode FB1/FB4, as before

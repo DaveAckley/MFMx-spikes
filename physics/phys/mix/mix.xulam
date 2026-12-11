@@ -15,17 +15,21 @@ quark Hue {
   Unsigned(8) g;
   Unsigned(8) b;
 
-  // self and o both become the mean of the two
+  // self and o both become the mean of the two: self the half rounded
+  // up, o the half rounded down, so the pair's total never changes.
+  // (Both getting the rounded-down mean lost 1 on every odd sum, and
+  // colony centers, where nearly every event is a blend, drained to
+  // black: run of 2026-12-10, Liv.)
   Void blend(Hue & o) {
-    Unsigned m = (r + o.r) / 2;
-    r = m;
-    o.r = m;
-    m = (g + o.g) / 2;
-    g = m;
-    o.g = m;
-    m = (b + o.b) / 2;
-    b = m;
-    o.b = m;
+    Unsigned s = r + o.r;
+    r = (s + 1) / 2;
+    o.r = s / 2;
+    s = g + o.g;
+    g = (s + 1) / 2;
+    o.g = s / 2;
+    s = b + o.b;
+    b = (s + 1) / 2;
+    o.b = s / 2;
   }
 
   // a small random step in each channel (-4..+4, clamped to 0..255)

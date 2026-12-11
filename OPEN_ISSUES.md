@@ -65,9 +65,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   milestone waits for that ("make it about refs").  BUILT 2026-12-10:
   physics/phys/mix, Mixer (type 11) with quark Hue: casts into
   neighbors, quark methods, a reference parameter writing both atoms;
-  host-tested (bytephys_test testMix).  WAITING ON THE QB:
-  experiment.cmd of 2026-12-10 (physics mix, 20 seeds, a nuke at 15
-  min); then suggest the milestone line.  Not yet: `as`,
+  host-tested (bytephys_test testMix).  First QB run (2026-12-10,
+  eb38808, Liv: "pretty!"): colony centers went black, blend's
+  rounding drained color (fixed: the pair's total is kept).  WAITING
+  ON THE QB: the same experiment.cmd with the fix; runsum now has a
+  'physics failures' section (none = no tile logs needed).  Then
+  suggest the milestone line.  Not yet: `as`,
   refs to locals, ref members and return types, other elements'
   methods.
   Absorbs 'getm/setm with member pos/len resolved at compile time'

@@ -820,7 +820,12 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
   `hue.blend(other.hue)` (a quark method whose reference parameter
   writes the neighbor); getColor is Hue's argb() (ColorUtils).  540
   bytes.  `physics mix`.  Tests: bytephys_test testMix (both branches,
-  getColor, 3000 random events without a fault).
+  getColor, 3000 random events without a fault).  First QB run
+  (2026-12-10, Liv): pretty colonies, but their centers went black:
+  blend gave both atoms the rounded-down mean, losing 1 on every odd
+  sum, and colony interiors blend nearly every event.  Now self gets
+  the half rounded up and the neighbor the half rounded down, so a
+  pair's total never changes (testMix checks odd sums).
 - **xulam references, slice 3 (2026-12-10, Liv):** reference
   parameters (`Aging & a`, `Unsigned(4) & n`, `ARGB & c`, `Self &
   s`) and quark methods, whose self is a reference (the hidden first

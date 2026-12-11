@@ -1570,12 +1570,14 @@ void testMix() {
   using namespace BytePhys;
   const Program p = {&g_mix, Mix::BP_FUNC_MIXER};
   {
-    // a Mixer at ew[1]: both become the mean (150, 50, 50); then the
-    // 1-in-50 nudge (always, here) steps self by between(0, 8) - 4 = -4
+    // a Mixer at ew[1]: sums 301, 100, 101; self gets the halves
+    // rounded up (151, 50, 51), the neighbor rounded down (150, 50, 50),
+    // so the pair's total is kept; then the 1-in-50 nudge (always,
+    // here) steps self by between(0, 8) - 4 = -4
     Env e(1u, 1);
     fillWindow(e, 1u);
-    e.mW[0] = mixer(100u, 0u, 50u);
-    e.mW[1] = mixer(200u, 100u, 50u);
+    e.mW[0] = mixer(101u, 0u, 50u);
+    e.mW[1] = mixer(200u, 100u, 51u);
     Machine vm{};
     try {
       check(vm.run(p, e, 10'000u), "mix: blend commits");
@@ -1584,8 +1586,8 @@ void testMix() {
     }
     check(e.mW[1].mStg[0] == (150u | 50u << 8 | 50u << 16),
           "mix: blend writes the neighbor through a reference");
-    check(e.mW[0].mStg[0] == (146u | 46u << 8 | 46u << 16),
-          "mix: blend and nudge write self");
+    check(e.mW[0].mStg[0] == (147u | 46u << 8 | 47u << 16),
+          "mix: blend (halves rounded up) and nudge write self");
   }
   {
     // ew[1] empty: the copy goes there, then randomize (between gives

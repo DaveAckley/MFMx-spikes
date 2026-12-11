@@ -522,7 +522,7 @@ def grep(outpath, rundir, pat, mx):
 # BOLTR_TORN:SEQ (T6PhaseLockedLoop.cpp, since 28fd6dc) is the one
 # undotted tag: a T6 saw a PHASER bolt whose block was not yet complete
 # and waited for the rest (OPEN_ISSUES lost-acks, FOURTH CASE).
-TILE_TAG = re.compile(r" (?:\.(pt|bc|sw|bv|pb|cp|ct|ck)|(BOLTR_TORN)):")
+TILE_TAG = re.compile(r" (?:\.(pt|bc|sw|bv|pb|cp|ct|ck|pf|pw)|(BOLTR_TORN)):")
 PT_WINDOW_SECS = 300            # the physics timing table's time step
 
 
@@ -549,6 +549,9 @@ class TileScan:
         self.torn = 0                           # BOLTR_TORN marks
         self.torn_tiles = set()
         self.torn_seqs = {}                     # seq value -> marks
+        self.pf = {}                            # `.pf:` value -> marks
+        self.pw = {}                            # `.pw:` value -> marks
+        self.pf_tiles = set()
 
 
 def scan_tiles(rundir, window=PT_WINDOW_SECS):
@@ -587,6 +590,11 @@ def scan_tiles(rundir, window=PT_WINDOW_SECS):
                     v = v.rstrip(".")
                     if tag == "bv":
                         s.bv[v] = s.bv.get(v, 0) + 1
+                    elif tag == "pf" or tag == "pw":
+                        d = s.pf if tag == "pf" else s.pw
+                        d[v] = d.get(v, 0) + 1
+                        if tag == "pf":
+                            s.pf_tiles.add(path)
                     elif tag == "pt":
                         _pt(s, path, v, now)
                     elif tag == "pb":
@@ -661,6 +669,99 @@ def torn_bolts(s):
     r.append("most tiles per seq: " +
              ", ".join(f"{v} x{n}" for v, n in top))
     return r
+
+
+# Physics failures (EWP `.pf:V.` and `.pw:W.`, DECIMAL, from
+# srcs/cross/images/ewp/src/Physics.cpp: a FAIL inside an event, the
+# event undone and its center erased; a bytecode fault is one, its kind
+# named by the FAIL line, EwpPhysEnv::fault).  V = (FAIL code counted
+# from DUMMY) << 9 | the center's type; W = file id << 16 | line, the
+# file named by the run's build/FileIDs.py.  Each EWP logs its first 8
+# failures, then every 1024th, so the counts are marks, not failures.
+FAILCODES_H = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "shared",
+    "include", "FailCodes.h"))
+
+
+def fail_names(path=FAILCODES_H):
+    """{code counted from DUMMY: name} from FailCodes.h ({} if absent)."""
+    names = {}
+    try:
+        with open(path) as f:
+            for l in f:
+                m = re.match(r"XX\((\w+)\)", l.strip())
+                if m:
+                    names[len(names) + 1] = m.group(1)
+    except OSError:
+        pass
+    return names
+
+
+def file_paths(rundir):
+    """{file id: path} from the run's build/FileIDs.py ({} if absent)."""
+    p = os.path.join(rundir, "build", "FileIDs.py")
+    scope = {}
+    try:
+        with open(p) as f:
+            exec(compile(f.read(), p, "exec"), scope)
+    except (OSError, SyntaxError):
+        return {}
+    return dict(scope.get("PATHS", {}))
+
+
+def physics_failures(s, rundir, misc):
+    """Every `.pf` / `.pw` mark, decoded.  Shown even when there are
+    none, since none is the news (Liv 2026-12-10: so a run's tgz says
+    whether the tile logs need sending)."""
+    if not s.files:
+        return []
+    r = section("physics failures (EWP .pf/.pw marks, tiles/*.mfmk)")
+    if not s.pf and not s.pw:
+        return r + [f"none in {s.files} tile logs"]
+    fails = fail_names()
+    paths = file_paths(rundir)
+    names = dict(NATIVE_NAMES)
+    names.update(element_names(misc))
+    r.append(f"{sum(s.pf.values())} .pf marks on {len(s.pf_tiles)} tiles "
+             "(each EWP logs its first 8 failures, then every 1024th)")
+    for v, n in sorted(s.pf.items(), key=lambda kv: -kv[1]):
+        try:
+            x = int(v)
+        except ValueError:
+            continue                    # torn mark
+        code, t = x >> 9, x & 0x1ff
+        r.append(f"  .pf:{v} x{n}: FAIL {fails.get(code, code)}, center "
+                 f"type {t} ({names.get(t, 'type ' + str(t))})")
+    for v, n in sorted(s.pw.items(), key=lambda kv: -kv[1]):
+        try:
+            x = int(v)
+        except ValueError:
+            continue
+        fid, line = x >> 16, x & 0xffff
+        p = paths.get(fid)
+        r.append(f"  .pw:{v} x{n}: at {p or 'file ' + str(fid)}:{line}"
+                 f"{source_line(p, line)}")
+    return r
+
+
+TREE = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+
+
+def source_line(path, line):
+    """'  <- TEXT' of line `line` of tree file path ("/srcs/..."), or ''.
+    (This tree's copy: the run's build may differ.)  For a bytecode
+    fault it names the BF_ code (Physics.cpp EwpPhysEnv::fault)."""
+    if not path:
+        return ""
+    try:
+        with open(TREE + path, errors="replace") as f:
+            for i, l in enumerate(f, 1):
+                if i == line:
+                    return "  <- " + l.strip()
+    except OSError:
+        pass
+    return ""
 
 
 # Hub init marks worth seeing in every summary (tiles/*.mfmk): per tag,
@@ -1121,7 +1222,8 @@ def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
                  lamer_failures(rundir, misc), feed(misc),
                  aer(misc), cards(misc), misc_counts(misc), notches(misc),
                  hub_marks(tiles), host_aiclk(rundir),
-                 physics_timing(tiles, misc), host_colors(misc),
+                 physics_timing(tiles, misc),
+                 physics_failures(tiles, rundir, misc), host_colors(misc),
                  host_census(misc),
                  cache_and_stack(tiles),
                  bench_timing(tiles),

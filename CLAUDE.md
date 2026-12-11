@@ -185,7 +185,9 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   all.mfmk); it lands in /data/claude/CLAUDES_PLACE/.
   runsum.txt sections: bolts, torn bolts (T6 BOLTR_TORN marks), feed,
   AER, cards (clock, temp, power, VCORE every 5 min), nukes/seeds, hub marks (.cp .ct .ck, with the hubs' AI clock), physics
-  timing, host getColor (COLORS record), census (CENSUS records),
+  timing, physics failures (`.pf`/`.pw`, decoded; "none" when clean,
+  so the tile logs need sending only if it lists some), host getColor
+  (COLORS record), census (CENSUS records),
   code cache and stack,
   microbenchmark, corner notches, lamers
   (on a bolt timeout), trouble records and console crash lines,
