@@ -37,7 +37,9 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (3.69G), both ~82 insns/event: the Int step costs nothing
   measurable.  The +150 over 3606 is the build's (the Int machine
   changes, image layout) or 3606 was a low run; the 3606 build
-  (4c2c4d0) was never repeated.  Open; no step chosen yet.
+  (4c2c4d0) was never repeated.  Next (Liv: go): branch
+  rerun-4c2c4d0 (in the bundle) reruns 20261211-014826 on its own
+  build; near 3606 = the build costs, near 3760 = 3606 was low.
   Fixed on the way: ext ops counted as no instruction (L_EXT's stray
   `--used`), which made that run's sadd and slt rows wrong.
   SLICE 2 BUILT 2026-12-11: value casts `(Int(n)) x`, `(Unsigned(n))
