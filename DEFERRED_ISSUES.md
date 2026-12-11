@@ -570,10 +570,18 @@ test; only then (4) an SFPU kernel behind it, xray/nuke as the first bulk user.
   handlers, per-handler immediate sizes).  64 becomes a limit per phys,
   not on the ISA; EXT is then for overflow.  Costs: a BCP version,
   listings need the map, mOps rebuilt if a tile switches blobs.
-  Profiling is best done on the HOST (the same Machine, sample windows;
-  no EWP cost); its bigger payoff may be finding sequences worth fusing
-  into superinstructions (push N; getr PATH is everywhere), which need
-  new handlers in the EWP build.
+  A profile could also find sequences worth fusing into
+  superinstructions (push N; getr PATH is everywhere), which need new
+  handlers in the EWP build.
+- Liv (same day): primary vs EXT is code SIZE as well as a dispatch:
+  every EXT op is a byte longer, and the code cache works in 256-byte
+  chunks, so bigger code means more chunks, chunk crossings and misses.
+  And profile on the EWP, not on host sample windows: ulam physics
+  unfolds structures over time that depend on a vanishingly small part
+  of the possible event-window space, which sample windows would not
+  find.  So: a profiling EWP build option (slower is fine), e.g. a
+  per-handler counter at each dispatch on hart B, reported as marks
+  the way .pt and .pb are, summed by runsum.
 - When: a phys nearing 64 handlers, or an EXT op hot in a profile.
   Today's enum numbers can simply be the handler ids.
 
