@@ -1,25 +1,22 @@
-# EXPERIMENT: Int microbenchmark (EXT, fit, Int fields, getr/setr/addr again) at 1350, ~10 min
-# Why (OPEN_ISSUES 'XULAM INT'): 20261211-031939, mix with its color
-# step in Int, ran 3763 cycles/event against 3606 in 20261211-014826
-# (+4.4%) at the same 82 insns/event.  Suspect: the signed decode Int
-# slice 1 added to every getr/setr/addr (an AND and a branch), not the
-# rare EXT ops.  The microbenchmark (runsum 'bytecode microbenchmark';
-# 38 programs now):
-# - getr1, getr2, setr1, addr1 against 20261210-153315's, from before
-#   the decode (L / F cycles per insn: getr1 41.6 / 33.1, getr2 44.3 /
-#   35.4, setr1 56.9 / 46.5, addr1 78.1 / 67.6).  Higher now = the
-#   decode's cost.
-# - New: sadd vs add and slt vs lt (EXT's second dispatch, its table in
-#   L1); fit and fitss (one instruction each; the clamp they replace was
-#   six); getrs, setrs, addrs on an Int(8) field vs getr1, setr1, addr1
-#   (the signed path).
-# 20 Bench atoms (type 31), each running the next program per event; Liv
-# 2026-12-11: keep it short, the benchmark is the point (no mix phase).
-# Expect no `.pf` (a BF_OPCODE would point at EXT's dispatch).
+# EXPERIMENT: repeat of 20261211-031939 (mix with Int) for run-to-run spread, 20 seeds at 1350, a big nuke at 15 min then autonuke, policy ewsnap10, shortcut (sAER_HD), ~32 min
+# Why (OPEN_ISSUES 'XULAM INT'): 20261211-031939 ran mix with its color
+# step in Int at 3763 cycles/event, against 3606 for the Unsigned step
+# in 20261211-014826 (+157, +4.4%).  The microbenchmark
+# (20261211-035900) puts the signed decode at ~2-3 cycles per getr and
+# addr, perhaps 30-40 of the 157.  This run repeats 031939 exactly (the
+# same commands, the same mix code; the only machine change since is
+# that ext ops count as one instruction again, so insns/event may rise
+# a hair, cycles not at all).  Read runsum 'physics timing' type 11:
+# - near 3763: the slowdown is real and repeatable; next, an A/B in one
+#   build (Mixer with the Int step and a twin with the Unsigned step,
+#   one after the other) to split the step's code from the build;
+# - near 3606, or anywhere between: runs spread more than the ~1% seen
+#   so far, and 157 is mostly noise.
+# Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1 with
+# mix's checksum; `seeded 20/20 type 11`; runsum physics failures none.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh (the bench programs are compiled into the EWP).
-# Expect: `bh0..bh3: OK: busy, running 1350 MHz`.
+# Needs build_all.sh (13b30cc changed BytePhys.h).
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy ewsnap10
@@ -28,7 +25,7 @@ elide on
 grid off
 grid crosses tiny
 autoseed off
-decay 31
+decay 11
 dwell 2 4
 physics mix
 clock busy
@@ -40,11 +37,19 @@ zhd
 cycle repeat on
 cycle start
 wait 30
-echo BENCH: 20 Bench atoms, type 31
-seed 10 31
-wait 20
-seed 10 31
-wait 480
+echo 20 Mixers (type 11) at random sites
+seed 20 11
+echo block 1 of 2 (15 min)
+wait 900
+status
+zhd
+echo a big nuke: survivors should regrow into the hole
+nuke 959 540 400
+wait 10
+echo also start autonuking for ongoing higher-spatial-freqs
+autonuke on
+echo block 2 of 2 (15 min)
+wait 900
 zhd
 status
 quit close
