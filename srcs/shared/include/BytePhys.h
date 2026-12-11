@@ -78,7 +78,9 @@
    atom itself as site 0, it ends in halt1 with the color (0xAARRGGBB)
    on top of the operand stack (mDepth says how deep).  xulam makes it
    a stub, `call m_getColor; halt1`, so behave() can call getColor too.
-   NO_FUNC: the type has none (the host's own colors then).
+   NO_FUNC: the type has none (the host's own colors then).  The host
+   runs it on a copy of the atom (ByteColor.h), so writes to self
+   vanish (allowed since 2026-12-11, as in ulam).
 
    ARRAYS (2026-12-08).  GETEL/SETEL w n treat a u32 as n elements of w
    bits, w * n <= 32, element 0 the MOST significant (so 0xAARRGGBB is

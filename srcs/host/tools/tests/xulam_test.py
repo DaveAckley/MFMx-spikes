@@ -543,13 +543,20 @@ def main():
             "getColor's signature", extra="Unsigned getColor(Unsigned s) "
             "{ return 0; }")
         for code, what in (("if (ew[1] is Empty) return 0;", "uses ew"),
-                           ("n = 1;", "changes self's members"),
-                           ("c[1] = 2;", "changes self's members"),
                            ("Bool b = random.oneIn(2);",
                             "draws random numbers")):
-            refused("", f"getColor sees only self, read-only: it {what}",
-                f"getColor {what}", extra="ARGB getColor(Unsigned s) "
-                f"{{ {code} return c; }}")
+            refused("", "getColor runs on the host with only a copy of "
+                f"self: it {what}", f"getColor {what}",
+                extra=f"ARGB getColor(Unsigned s) {{ {code} return c; }}")
+        # Liv 2026-12-11: getColor may write self (the host's copy), as
+        # in ulam: directly, through a reference, in a quark method
+        rc, text = compile1("quark Q { Unsigned(4) a; Void set() { a = 1; } }"
+                            "\nelement A { Q q; ARGB c; Unsigned n; Void "
+                            "behave() { } ARGB getColor(Unsigned s) { n = 1; "
+                            "c[1] = 2; q.set(); f(n); return c; } "
+                            "Void f(Unsigned & x) { x++; } }\n")
+        check(rc == 0 and "colorfunc c_getColor" in text,
+              f"getColor may change self's members: {text}")
         refused("", "uses ew[...] (in look", "getColor calls an impure method",
             extra="ARGB getColor(Unsigned s) { return look(); } "
             "ARGB look() { ew[1] = self; return c; }")
@@ -651,22 +658,14 @@ def main():
                  "element's methods comes later", "an element's method",
                  "")):
             refused(body, want, f"refs: {what}", extra=extra)
-        refused("", "getColor sees only self, read-only: it changes self's "
-                "members (in f, line 1)", "refs: getColor through a ref "
-                "parameter", extra="ARGB getColor(Unsigned s) { f(n); "
-                "return c; } Void f(Unsigned & x) { x = 1; }")
-        rc, text = compile1("quark Q { Unsigned(4) a; Void set() { a = 1; } }"
-                            "\nelement A { Q q; ARGB c; Void behave() { } "
-                            "ARGB getColor(Unsigned s) { q.set(); return c; "
-                            "} }\n")
-        check(rc == 1 and "it changes self's members (in Q.set" in text,
-              f"refs: getColor calling a quark method that writes: {text}")
+        rc, text = compile1("quark Q { Unsigned(4) a; Void roll() { a = "
+                            "random.between(1, 3); } }\nelement A { Q q; "
+                            "ARGB c; Void behave() { } ARGB getColor("
+                            "Unsigned s) { q.roll(); return c; } }\n")
+        check(rc == 1 and "it draws random numbers (in Q.roll" in text,
+              f"refs: getColor calling a quark method that draws: {text}")
         refused("", "data member m cannot be a reference (never",
                 "reference: a member", members="Unsigned & m;")
-        refused("", "getColor sees only self, read-only: it changes self's "
-                "members", "reference: getColor writes through one",
-                extra="ARGB getColor(Unsigned s) { Unsigned & r = n; "
-                "r = 1; return c; }")
         rc, text = compile1(quark + "element A { Q q; Unsigned n; Void "
                             "behave() { Q & r = q; n = r; } }\n")
         check(rc == 1 and "a whole Q is not a value" in text,
@@ -716,7 +715,8 @@ def main():
                 ("ARGB & a = (A &) ew[1];", "a is ARGB &, but what it names "
                  "is A", "the wrong type")):
             refused(body, want, f"refs: {what}")
-        refused("", "getColor sees only self, read-only: it uses ew[...]",
+        refused("", "getColor runs on the host with only a copy of self: "
+                "it uses ew[...]",
                 "refs: getColor casts", extra="ARGB getColor(Unsigned s) "
                 "{ A & a = (A &) ew[1]; return a.c; }")
 
@@ -761,15 +761,9 @@ def main():
               f"slice 4: reference return types: {text}")
         rc, text = compile1(q4 + "element A { Q q; ARGB c; Void behave() { } "
                             "ARGB getColor(Unsigned s) { Q h = q; h.a = 1; "
-                            "c[1] = h.a; return c; } }\n")
-        check(rc == 1 and "changes self's members" in text,
-              f"slice 4: getColor writing a member array is still impure: "
-              f"{text}")
-        rc, text = compile1(q4 + "element A { Q q; ARGB c; Void behave() { } "
-                            "ARGB getColor(Unsigned s) { Q h = q; h.a = 1; "
-                            "ARGB k = c; k[1] = h.a; return k; } }\n")
+                            "h.bump(); c[1] = h.a; return c; } }\n")
         check(rc == 0 and "colorfunc c_getColor" in text,
-              f"slice 4: getColor may change its own locals: {text}")
+              f"slice 4: getColor with a local quark and its method: {text}")
 
         def refused4(body, want, what, extra=""):
             rc, text = compile1(q4 + f"element A {{ Q q; ARGB c; Unsigned n; "

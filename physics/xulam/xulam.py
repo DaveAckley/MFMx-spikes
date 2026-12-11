@@ -1127,10 +1127,14 @@ class Check:
             self.pure(self.key(g), g.line, set())
 
     def pure(self, key, line, seen):
-        """getColor runs on the host with only self, read-only (BytePhys.h
-        'COLORS'): it and every method it calls (quarks' too) may not
-        touch ew[...], draw random numbers or change self's members (a
-        write through a reference counts: it may be one of self's)."""
+        """getColor runs on the host with only a copy of self (BytePhys.h
+        'COLORS', ByteColor.h): it and every method it calls (quarks'
+        too) may not touch ew[...] or draw random numbers, which the host
+        has not got (it would stop the call at run time, BF_SITE, and the
+        atom would get its fallback color).  Writes to self are fine
+        (Liv 2026-12-11, as in ulam): they change the copy, which is
+        thrown away, so the color still depends only on the atom and
+        the selector, as the host's color cache needs."""
         seen.add(key)
         top = key.split(".", 1)[1].startswith("getColor/") and \
             key.startswith(self.elem.name + ".")
@@ -1141,7 +1145,8 @@ class Check:
                 name = name[len(self.elem.name) + 1:]
             via = "" if top else f" (in {name}, line {at})"
             self.err(at if top else line,
-                     f"getColor sees only self, read-only: it {what}{via}")
+                     f"getColor runs on the host with only a copy of self: "
+                     f"it {what}{via}")
         for callee in self.prog.calls.get(key, {}):
             if callee not in seen:
                 self.pure(callee, line, seen)
@@ -1372,15 +1377,6 @@ class Check:
                 t = f[1]
         return t if t is not None and t[0] != "ref" else None
 
-    def writes_self(self, e):
-        """Whether a write to member path e may change self (for
-        getColor's purity): not when its root is a local holding a
-        value.  (A write through a reference may reach self.)"""
-        while isinstance(e, (Dot, Index)):
-            e = e.obj if isinstance(e, Dot) else e.base
-        return not (isinstance(e, Name) and self.local_type(e.name)
-                    is not None)
-
     def quark_value(self, e, want, line, what):
         """e as a whole quark of type want (slice 4: a local quark's
         value, its initializer, a whole-quark assignment): a local, a
@@ -1585,11 +1581,8 @@ class Check:
             typ = self.local(lhs.name)
             if typ[0] == "ref":             # writes what it refers to
                 typ = typ[1]                # (never rebinds it, as in ulam)
-                self.does(line, "changes self's members")
         else:
             typ = self.member_type(lhs, line, whole_ok=True)
-            if self.writes_self(lhs):
-                self.does(line, "changes self's members")
         if typ[0] == "quark":               # a whole quark (slice 4)
             if typ[1] in self.prog.elements:
                 self.err(line, f"a whole {typ[1]} is not a value: assign "
@@ -1622,12 +1615,8 @@ class Check:
             at = self.local(base.name)
             if at[0] == "ref" and at[1][0] != "quark":
                 at = at[1]                  # an array through a reference
-                if writing:
-                    self.does(e.line, "changes self's members")
         elif isinstance(base, (Name, Dot)):
             at = self.member_type(base, e.line)
-            if writing and self.writes_self(base):
-                self.does(e.line, "changes self's members")
         else:
             self.err(e.line, "only ew[...] and arrays can be indexed")
         if at[0] != "array":
@@ -1820,13 +1809,10 @@ class Check:
             typ = self.local(x.name)
             if typ[0] == "ref" and typ[1][0] != "quark":
                 typ = typ[1]                # through a reference
-                self.does(e.line, "changes self's members")
         elif not isinstance(x, (Name, Dot)):
             self.err(e.line, f"{op} needs a local or a member of self")
         else:
             typ = self.member_type(x, e.line)
-            if self.writes_self(x):
-                self.does(e.line, "changes self's members")
         if typ[0] != "u":
             self.err(e.line, f"{op} needs an Unsigned")
         return typ

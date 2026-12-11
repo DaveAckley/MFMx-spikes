@@ -907,6 +907,14 @@ void testCompiler() {
           "locals: reading through returned references");
     check(getBits(a, 32u, 8u) == 7u && getBits(a, 40u, 8u) == 9u,
           "locals: a ref returned into a local; one into self");
+    // its getColor writes self (Liv 2026-12-11): the host's copy, so
+    // the same color every call (k 26 + 10, pair swapped: lo 250, hi 6)
+    Machine vm{};
+    u32 c1 = 0u;
+    u32 c2 = 0u;
+    check(runColor(vm, g_tests, a, 0u, c1) &&
+          runColor(vm, g_tests, a, 0u, c2) && c1 == 0xff24fa06u &&
+          c2 == c1, "locals: a getColor that writes self, twice");
   }
   for (int has = 0; has < 2; ++has) {
     // the checked cast faults on the wrong type; so does an access

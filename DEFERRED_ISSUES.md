@@ -293,10 +293,9 @@ sibling of T6Grid (packed rows, orthogonal coords) behind a compile flag.
   to locals: SLICE 4, BUILT 2026-12-10 (OPEN_ISSUES, BYTEPHYS.md
   sec 12): local quarks, refs to locals (refl, site 63), ref return
   types.
-- Left from slice 4: a quark method that writes its self, called on a
-  LOCAL quark inside getColor, still counts as changing self (purity
-  is per method, not per call); quark-valued parameters and returns
-  (a reference does it).
+- Left from slice 4: quark-valued parameters and returns (a reference
+  does it).  (getColor may write self since 2026-12-11, Liv, so a
+  quark method writing a local's self there is fine now.)
 - The ref's bit budget (u32): type 0..8 (all 512 used), invalid 9,
   site 10..15 (63 = a local slot since slice 4; 41..62 free: 22
   codes), first bit 16..31 (decoded whole, but >= 80 faults BF_REF

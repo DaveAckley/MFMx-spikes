@@ -129,6 +129,15 @@ element TLocalRefs {
     kr = x;                             // k 26
     j = kk() + pick(false).larger();    // 26 + 9
   }
+
+  // Writes self, as in ulam (Liv 2026-12-11): on the host it runs on a
+  // copy, so every call starts from the atom: 0xff, k + 10, hi, lo
+  ARGB getColor(Unsigned s) {
+    k += 10;
+    pair.swap();
+    ColorUtils cu;
+    return cu.color(k, pair.lo, pair.hi);
+  }
 }
 
 // TCastFail -- the checked cast and the per-access check fault BF_TYPE:

@@ -185,7 +185,9 @@ in bcpasm), so behave() may call getColor too.  `colorFor(view, type)`.
 The host's order: getColor, else the appendix color, else its own
 colors.  mfmxctl `colors N` sets the selector and repaints the picture
 from the host's copy of the grid.  The EWP ignores the table.  Since
-getColor is pure (xulam sees to it), whole atom -> color is cached in
+getColor's color depends only on the atom and the selector (it runs on
+a copy of the atom, so its writes to self vanish, and xulam keeps
+`ew[...]` and random draws out of it), whole atom -> color is cached in
 ONE lock-free table every decoder thread shares, 64K sets of 4 (8 MB;
 SharedColorTable.h, a sequence number per entry, chess-engine style;
 HostColors.h 'THE CACHE'), so an atom runs once for the whole grid.
@@ -827,6 +829,17 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
 
 ## 12. Change log
 
+- **getColor may write self (2026-12-11, Liv: "ulam hasn't got
+  that"):** xulam no longer refuses a getColor that changes self's
+  members (directly, through a reference, or in a quark method it
+  calls).  On the host it always ran on a copy (ByteColor.h
+  ColorEnv::mSelf), so the writes vanish and the color still depends
+  only on (atom, selector), as the color cache needs.  `ew[...]` and
+  random draws stay compile errors where xulam sees them; elsewhere
+  the run stops (BF_SITE) and the atom gets its fallback color (Liv:
+  fine).  Compiler only, no machine change.  Tests: TLocalRefs'
+  getColor writes self and gives the same color twice (bytephys_test);
+  xulam_test 178.
 - **xulam references, slice 4 (2026-12-10, Liv):** local quarks (`Hue
   h;`, up to 32 bits, one slot, zeroed; `Hue h = self.hue;` copies the
   whole quark), whole-quark assignment (`self.hue = h;`, through a
@@ -839,8 +852,8 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
   as data members are refused for good (Liv).  One opcode, `refl`
   (41, section 5.4 'Local refs'); getr/setr/addr reach a local slot
   through site 63 at no cost to the window path.  A write to a local
-  quark is no longer 'changes self's members' for getColor, but a
-  quark method that writes its self still is, even on a local.  Fixed
+  quark is no longer 'changes self's members' for getColor (and since
+  2026-12-11 no write is: getColor runs on a copy, section 13).  Fixed
   on the way: `addr` through an `Unsigned(n) &` parameter put its D
   after the path's comment (no phys did it).  Tests: bytephys_test
   testLocalRefs (refl and its faults), TLocalRefs (refs.xulam);
@@ -1507,10 +1520,9 @@ only the methods some element reaches are emitted.  Methods (of
 elements too) may share a name if they take different numbers of
 arguments, as in ulam; their labels are then m_NAME_N.  In a quark,
 Self is the quark (`(Self &) ew[i]` casts to it); `is Self` and
-`Self.instanceof` want an element.  getColor's purity rules follow
-its calls into quark methods, and a write through a reference counts
-as changing self's members.  Calling another element's methods comes
-later.
+`Self.instanceof` want an element.  getColor's rules (no `ew[...]`, no
+random draws) follow its calls into quark methods.  Calling another
+element's methods comes later.
 
 **Local quarks and reference returns** (slice 4, 2026-12-10):
 
@@ -1622,10 +1634,15 @@ blue, so 0xAARRGGBB reads as one.
 
 **getColor** (since 2026-12-08): `ARGB getColor(Unsigned selector) {
 ... }` in an element is how the host draws its atoms (section 3
-'Colors'; mfmxctl `colors N` picks the selector).  It sees only self,
-read-only: it and everything it calls may not use `ew[...]`, draw
-random numbers or change self's members (an error names what and
-where).  behave() may call it like any method.  `super.getColor(s)`
+'Colors'; mfmxctl `colors N` picks the selector).  On the host it runs
+on a COPY of the atom, which is all it has (Liv 2026-12-11): it may
+change self's members like any method, as in ulam, and the changes are
+thrown away after the call.  It and everything it calls may not use
+`ew[...]` or draw random numbers, which the host has not got (an error
+names what and where); what xulam cannot see (a reference, later)
+stops the call at run time instead (BF_SITE), and the atom gets its
+fallback color.  behave() may call it like any method (its writes then
+stick).  `super.getColor(s)`
 is UrSelf's, as in ulam: the element's declared `color=` (alpha 0xff),
 white if it declares none; xulam has no inheritance yet, so super is
 always UrSelf and this is its only super call (a constant; the
@@ -1650,9 +1667,8 @@ fine in getColor.
 
 **Not yet:** `as`; calling another element's methods; Atom (whole
 element) locals, event globals, transients and class ids (design notes
-in DEFERRED_ISSUES 'xulam references: what is left'); a quark method
-that writes its self, called on a local, in getColor (counted as
-changing self); quark-valued parameters and returns (a reference
+in DEFERRED_ISSUES 'xulam references: what is left'); quark-valued
+parameters and returns (a reference
 works); references as data members: never (Liv 2026-12-10); signed
 Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
 in quarks' code; making atoms of a declared type; inheritance,

@@ -5,9 +5,10 @@
    BytePhys.h 'COLORS': a phys may give an element type a color function,
    xulam's `ARGB getColor(Unsigned selector)`, which the host runs to draw
    that type's atoms.  Here the machine sees ONLY the atom itself, as
-   site 0, read-only in effect (it is a copy); any other site, or a
-   random draw (xulam refuses both in getColor, so only a hand-made blob
-   can try), stops the run.  Host only: it throws to stop a run
+   site 0, and a COPY of it: getColor may write self (xulam allows it
+   since 2026-12-11, as in ulam) and the writes vanish with the call.
+   Any other site, or a random draw (xulam refuses both in getColor
+   where it can see them), stops the run.  Host only: it throws to stop a run
    (Env::fault must not return).  The renderer (ZHostDecompressor.cpp,
    HostColors) and bytephys_test share it. */
 #include "BytePhys.h"

@@ -18,8 +18,9 @@
    and the old one is never freed (kept in mLoaded; a few KB per
    physics change, at most a handful per run).
 
-   THE CACHE.  xulam makes getColor a pure function of (atom, selector)
-   (it sees only self, read-only, no random draws), so whole atoms ->
+   THE CACHE.  getColor is a function of (atom, selector) alone: it
+   runs on a copy of the atom (its writes to self vanish), and xulam
+   keeps ew[...] and random draws out of it, so whole atoms ->
    colors are cached; a hit skips the interpreter.  Since 2026-12-08
    (second try, Liv: one table, chess-engine style) every decoder
    thread shares ONE lock-free table, SharedColorTable.h (TABLE_SETS
