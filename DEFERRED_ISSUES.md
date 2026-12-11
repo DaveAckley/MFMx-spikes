@@ -582,6 +582,22 @@ test; only then (4) an SFPU kernel behind it, xray/nuke as the first bulk user.
   find.  So: a profiling EWP build option (slower is fine), e.g. a
   per-handler counter at each dispatch on hart B, reported as marks
   the way .pt and .pb are, summed by runsum.
+- Liv (same day), further: let the xulam programmer define FUSED ops,
+  given bytes in their phys's map, and a pass that TRANSPILES bytecode
+  to C++ rather than only interpreting it.  Claude: safe if xulam writes
+  the C++ from verified bytecode (an annotation marks a sequence or a
+  method; the generated handler keeps the interpreter's run-time checks
+  and BF faults), never hand-written C++.  Transpiling a hot method
+  whole is the same machinery (ahead-of-time; the native FB1/FB4 twins
+  are ~2.9x faster than their bytecode).  bytephys_test's native-vs-
+  bytecode comparison generalizes to transpiled-vs-interpreted on the
+  host.  The cost: a phys with native handlers needs its OWN EWP image
+  (cross build at phys build time; the host loads EWP .bins at boot
+  anyway), so `physics NAME` would pick an image too, while a phys
+  without them keeps today's runtime loading; and native code grows the
+  EWP's instruction space, not the 3 KB bytecode cache.  The profiling
+  build closes the loop: profile, fuse or transpile the hot parts,
+  rebuild, measure.
 - When: a phys nearing 64 handlers, or an EXT op hot in a profile.
   Today's enum numbers can simply be the handler ids.
 
