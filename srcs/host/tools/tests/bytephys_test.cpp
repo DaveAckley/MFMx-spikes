@@ -916,6 +916,25 @@ void testCompiler() {
           runColor(vm, g_tests, a, 0u, c2) && c1 == 0xff24fa06u &&
           c2 == c1, "locals: a getColor that writes self, twice");
   }
+  {
+    // Int slice 1 (2026-12-11): Int(n) members, locals, parameters,
+    // returns, saturating; signed wins; a narrow Int local by reference
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    const P4Atom a = runTest(testProg(BP_FUNC_TINTS), BP_TYPE_TINTS, e);
+    auto sget = [&](u32 pos, u32 len) {
+      return (s32) signExtend(getBits(a, pos, len), len);
+    };
+    check(sget(0u, 4u) == 5 && sget(4u, 4u) == -7,
+          "ints: a quark's Int(4)s, unary minus, saturation, a constant");
+    check(sget(8u, 6u) == -31, "ints: Int * Int saturates into Int(6); ++");
+    check(getBits(a, 14u, 4u) == 9u, "ints: unary minus, signed compare");
+    check(sget(18u, 8u) == -104, "ints: an Int return, signed -");
+    check(sget(26u, 8u) == 127, "ints: an Int(8) return saturates");
+    check(getBits(a, 34u, 1u) == 1u,
+          "ints: Int < Unsigned(32) is signed, the Unsigned saturated");
+    check(sget(35u, 6u) == -2, "ints: an Int(6) local written by reference");
+  }
   for (int has = 0; has < 2; ++has) {
     // the checked cast faults on the wrong type; so does an access
     // after the atom changed type (getm's promise, kept per access)
@@ -1290,6 +1309,18 @@ void testCodeCache() {
         "mask: a flip above the mask runs the masked opcode");
   check(runRaw({(u8) (above | BytePhys::OP_HALT0)}) == 0u,
         "mask: the top bits set still run halt0");
+  // EXT masks k to EXT_SLOTS the same way (Int slice 1): past X_COUNT
+  // faults, a byte above the mask runs the op it masks to
+  {
+    using namespace BytePhys;
+    const u8 P8 = OP_PUSH8;
+    check(runRaw({P8, 1, P8, 2, OP_EXT, (u8) X_COUNT, OP_HALT1}) ==
+          BF_OPCODE, "ext mask: k past X_COUNT faults BF_OPCODE");
+    check(runRaw({P8, 1, P8, 2, OP_EXT, (u8) (EXT_SLOTS - 1u), OP_HALT1})
+          == BF_OPCODE, "ext mask: the last slot faults BF_OPCODE");
+    check(runRaw({P8, 1, P8, 2, OP_EXT, (u8) (0xf8u | X_SADD), OP_HALT1})
+          == 0u, "ext mask: a byte above the mask runs the masked op");
+  }
   printf("code cache: %u scans, %u misses, %u bytes copied; "
          "cache<12> %zu bytes\n",
          (unsigned) cache.mScans, (unsigned) cache.mMisses,
@@ -1575,6 +1606,115 @@ void testDReg() {
 
 /* GETEL/SETEL (arrays, 2026-12-08) and a run with preloaded operands
    whose result is left on the stack (the host's getColor call). */
+/* Int slice 1 (2026-12-11): the signed ops behind ext, fit, and signed
+   fields through getr/setr/addr ('EXT', FIT_*, REF_OFF_SIGNED). */
+void testInts() {
+  using namespace BytePhys;
+  const u8 P8 = OP_PUSH8;
+  const u8 SG = (u8) REF_OFF_SIGNED;
+  const u32 MAXI = 0x7fffffffu;
+  const u32 MINI = 0x80000000u;
+  auto neg = [](s32 v) { return (u32) v; };
+  // the operands preloaded (a below b); -> the top, or 0xdead0000 | fault
+  auto top = [](const std::vector<u8> & code, std::vector<u32> args) {
+    RawImage ri(code, nullptr);
+    if (ri.bad) return 0xdead0000u | ri.bad;
+    Machine vm{};
+    Env e(1u, 0);
+    for (size_t i = 0; i < args.size(); ++i) vm.mStack[i] = args[i];
+    try {
+      vm.run(ri.prog, e, 1000u, (u32) args.size());
+    } catch (const ::Fault & f) {
+      return 0xdead0000u | f.code;
+    }
+    return vm.mDepth ? vm.mStack[vm.mDepth - 1u] : 0xdeadbeefu;
+  };
+  auto x = [&](u8 k, u32 a, u32 b) {
+    return top({OP_EXT, k, OP_HALT1}, {a, b});
+  };
+  check(x(X_SADD, neg(-5), 3u) == neg(-2), "ints: sadd");
+  check(x(X_SADD, MAXI, 1u) == MAXI, "ints: sadd saturates high");
+  check(x(X_SADD, MINI, neg(-1)) == MINI, "ints: sadd saturates low");
+  check(x(X_SSUB, MINI, 1u) == MINI, "ints: ssub saturates low");
+  check(x(X_SSUB, 0u, MINI) == MAXI, "ints: 0 - INT_MIN saturates");
+  check(x(X_SMUL, neg(-3), 4u) == neg(-12), "ints: smul");
+  check(x(X_SMUL, 0x10000u, 0x10000u) == MAXI, "ints: smul saturates high");
+  check(x(X_SMUL, neg(-0x10000), 0x10000u) == MINI,
+        "ints: smul saturates low");
+  check(x(X_SDIV, neg(-7), 2u) == neg(-3), "ints: sdiv truncates toward 0");
+  check(x(X_SDIV, MINI, neg(-1)) == MAXI, "ints: INT_MIN / -1 saturates");
+  check(x(X_SDIV, 1u, 0u) == (0xdead0000u | BF_DIVZERO), "ints: sdiv by 0");
+  check(x(X_SMOD, neg(-7), 2u) == neg(-1), "ints: smod has the dividend's "
+        "sign");
+  check(x(X_SMOD, 7u, neg(-2)) == 1u, "ints: smod by a negative");
+  check(x(X_SMOD, MINI, neg(-1)) == 0u, "ints: INT_MIN % -1");
+  check(x(X_SMOD, 1u, 0u) == (0xdead0000u | BF_DIVZERO), "ints: smod by 0");
+  check(x(X_SLT, neg(-1), 0u) == 1u && x(X_SLT, 0u, neg(-1)) == 0u,
+        "ints: slt");
+  check(top({OP_EXT, X_SADD, OP_HALT1}, {1u}) ==
+        (0xdead0000u | BF_STACK_UNDER), "ints: sadd needs two operands");
+  // fit W MODE
+  auto fit = [&](u32 imm, u32 v) {
+    return top({OP_FIT, (u8) imm, OP_HALT1}, {v});
+  };
+  const u32 SS = FIT_FROM_SIGNED | FIT_TO_SIGNED;
+  check(fit(4u, 20u) == 15u && fit(4u, 9u) == 9u, "ints: fit 4 (uu)");
+  check(fit(4u | SS, 9u) == 7u && fit(4u | SS, neg(-9)) == neg(-8) &&
+        fit(4u | SS, neg(-3)) == neg(-3), "ints: fit 4 ss");
+  check(fit(4u | FIT_FROM_SIGNED, neg(-3)) == 0u &&
+        fit(4u | FIT_FROM_SIGNED, 20u) == 15u, "ints: fit 4 su");
+  check(fit(4u | FIT_TO_SIGNED, 0xffffffffu) == 7u &&
+        fit(32u | FIT_TO_SIGNED, 0xffffffffu) == MAXI &&
+        fit(31u | FIT_TO_SIGNED, 0xffffffffu) == 0x3fffffffu &&
+        fit(32u | FIT_TO_SIGNED, 5u) == 5u, "ints: fit us");
+  check(fit(32u | SS, MINI) == MINI && fit(32u, 0xffffffffu) == 0xffffffffu,
+        "ints: fit 32 leaves a value alone");
+  // signed fields: R_LAYOUT member 1 is 4 bits at state bit 3 of type
+  // 4; refEnv's site 2 holds 0xabcd, so those bits are 9 (-7 signed)
+  {
+    Env e = refEnv();
+    u32 t = 0u;
+    check(refRun({P8, 2, OP_BIND, 1, 0, OP_GETR, SG, 4, OP_HALT1}, e, &t)
+          == 0u && t == neg(-7), "ints: getr sign-extends an Int field");
+    check(refRun({P8, 2, OP_BIND, 1, 0, OP_GETR, 0, 4, OP_HALT1}, e, &t)
+          == 0u && t == 9u, "ints: getr of the same bits, unsigned");
+    check(refRun(cat(cat({P8, 2, OP_BIND, 1, 0}, push32(neg(-9))),
+                     {OP_SETR, SG, 4, OP_HALT1}), e) == 0u &&
+          getBits(e.mW[2], 3u, 4u) == 8u, "ints: setr clamps to -8");
+    check(refRun({P8, 2, OP_BIND, 1, 0, P8, 9, OP_SETR, SG, 4, OP_HALT1}, e)
+          == 0u && getBits(e.mW[2], 3u, 4u) == 7u, "ints: setr clamps to 7");
+    check(refRun({P8, 2, OP_BIND, 1, 0, OP_ADDR, SG, 4, 0x80, OP_HALT1}, e)
+          == 0u && getBits(e.mW[2], 3u, 4u) == 8u,
+          "ints: addr saturates at -8");
+    check(refRun({P8, 2, OP_BIND, 1, 0, OP_DUP, OP_ADDR, SG, 4, 3,
+                  OP_GETR, SG, 4, OP_HALT1}, e, &t) == 0u && t == neg(-5),
+          "ints: addr steps an Int field");
+    check(refRun({P8, 2, OP_BIND, 1, 0, OP_ADDR, SG, 4, 127, OP_HALT1}, e)
+          == 0u && getBits(e.mW[2], 3u, 4u) == 7u,
+          "ints: addr saturates at 7");
+    check((e.mW[2].mStg[0] & ~(15u << 3)) == (0xabcdu & ~(15u << 3)),
+          "ints: only the field changed");
+    // a local Int(4) inside a slot, through a local ref
+    check(refRun({OP_ENTER, 0, 1, P8, 0x0c, OP_STOREL, 0, OP_REFL, 0,
+                  OP_GETR, SG, 4, OP_HALT1}, e, &t) == 0u && t == neg(-4),
+          "ints: getr sign-extends in a local slot");
+    check(refRun({OP_ENTER, 0, 1, OP_REFL, 0, OP_DUP, OP_ADDR, SG, 6, 0xfd,
+                  OP_GETR, SG, 6, OP_HALT1}, e, &t) == 0u && t == neg(-3),
+          "ints: addr on a local Int(6)");
+  }
+  // verify
+  check(top({OP_EXT, (u8) X_COUNT, OP_HALT1}, {1u, 2u}) ==
+        (0xdead0000u | BF_OPCODE), "ints: verify: ext of no ExtOp");
+  check(top({OP_FIT, 0, OP_HALT1}, {1u}) == (0xdead0000u | BF_INDEX) &&
+        top({OP_FIT, 33, OP_HALT1}, {1u}) == (0xdead0000u | BF_INDEX),
+        "ints: verify: fit width 0 or 33");
+  check(top({OP_FIT}, {1u}) == (0xdead0000u | BF_PC),
+        "ints: verify: truncated fit");
+  check(refFault({P8, 4, OP_GETR, (u8) (SG | 80u), 1, OP_HALT1}) == BF_REF,
+        "ints: verify: a signed off over 79");
+  printf("ints: ext's signed ops, fit, signed fields\n");
+}
+
 void testArrays() {
   using namespace BytePhys;
   const u8 P32 = OP_PUSH32;
@@ -1740,6 +1880,7 @@ void testMix() {
 int main() {
   testMix();
   testArrays();
+  testInts();
   testBCP();
   testSymbols();
   testEquivalence();

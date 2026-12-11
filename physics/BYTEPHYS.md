@@ -260,6 +260,28 @@ the right.
 | 27 | setr | u8 off, u8 w | ( ref v -- ) | write them, saturated to w bits; the same checks |
 | 28 | addr | u8 off, u8 w, s8 d | ( ref -- ) | field += d (-128..127), saturating at 0 and 2^w - 1; the same checks |
 | 29 | refl | u8 slot | ( -- ref ) | a ref to that local slot of the current frame (section 5.4 'Local refs'); outside the frame BF_LOCAL; verify wants slot < 32 |
+| 2a | fit | u8 w \| mode | ( v -- v' ) | clamp v to w bits (1..32): `fit W` unsigned (2^w - 1), `fit W ss` signed to [-2^(w-1), 2^(w-1) - 1], `fit W su` a signed value to unsigned (negatives 0), `fit W us` an unsigned value to signed; mode bits FIT_FROM_SIGNED 0x80, FIT_TO_SIGNED 0x40; verify wants w 1..32 (BF_INDEX) |
+| 2b | ext | u8 k | (k's) | the EXT page below: one more dispatch and byte; verify wants k < X_COUNT (BF_OPCODE) |
+
+**The EXT page** (Int slice 1, 2026-12-11; BytePhys.h 'EXT', enum
+ExtOp).  `ext k` runs extended operation k, for operations too rare to
+spend a primary slot on (Liv: keep those for specialized ops such as
+window scans).  bcpasm writes each by its own mnemonic, two bytes.
+Numbers are the ISA: append only.  Dispatch: the primary dispatch to
+`ext` (a byte, a mask, a fast-RAM load, an indirect jump), then k
+masked to EXT_SLOTS (8) and a load from the page's table, kept in
+read-only data (L1), and a second indirect jump; the pair counts as one
+instruction.  Slots past X_COUNT hold L_BADOP, so code corrupted after
+verify faults BF_OPCODE there, as in the primary table.
+
+| k | Mnemonic | Stack effect | Notes |
+|---|----------|--------------|-------|
+| 0 | sadd | ( a b -- a+b ) | signed (two's complement), saturating at the s32 range |
+| 1 | ssub | ( a b -- a-b ) | the same |
+| 2 | smul | ( a b -- a*b ) | the same |
+| 3 | sdiv | ( a b -- a/b ) | truncates toward 0; INT_MIN / -1 gives INT_MAX; b == 0 faults BF_DIVZERO |
+| 4 | smod | ( a b -- a%b ) | the dividend's sign (as C); b == 0 faults BF_DIVZERO |
+| 5 | slt | ( a b -- a<b ) | signed; 1 or 0 (eq serves both) |
 
 Notes:
 - Every jump, call and return target is checked against the program
@@ -290,6 +312,14 @@ BF_OPCODE, so opcodes 32..63 can be added with no further change
 - an escape opcode whose next byte selects one of a second table:
   fast RAM stays the same, but each instruction it covers costs an
   extra byte and dispatch.
+
+Both exist now: since Int slice 1 (2026-12-11) `ext` (0x2b) is that
+escape, and opcodes 0..43 leave 20 primary slots (44..63).  A RARE
+operation goes onto the EXT page instead (append to `enum ExtOp` and
+`kExt` in run(), which pads with L_BADOP to EXT_SLOTS, growing that
+power of two when needed; the handler; bcpasm reads the mnemonics from
+the enum; verify already bounds k); a primary slot is for one that must be
+fast (Liv 2026-12-11: e.g. window scans).
 
 Then:
 
@@ -451,6 +481,15 @@ its own frame.  The window path pays nothing: the local case sits in
 the `site >= 41` branch that used to fault at once (any other site
 41..62 still faults BF_SITE).
 
+**Int fields** (Int slice 1, 2026-12-11).  The top bit of getr, setr
+and addr's OFF byte, REF_OFF_SIGNED (0x80), marks an Int(w) field, two's
+complement in its w bits: getr sign-extends it to an s32, setr clamps
+the s32 it stores to [-2^(w-1), 2^(w-1) - 1], and addr adds its D
+saturating in that range.  Atom fields and local slots alike.  bcpasm
+sets the bit for a path to an `int NAME BITS` member, or for a raw
+`sOFF W`.  (getm and setm know nothing of signs: they read an int
+member's bits unsigned.)
+
 
 ## 6. Faults
 
@@ -466,7 +505,7 @@ own FAIL line, so `.pw` names the fault.
 | 2 | BF_STACK_UNDER | popped an empty operand stack |
 | 3 | BF_CALL_OVER | call nested deeper than 8 (e.g. runaway recursion) |
 | 4 | BF_CALL_UNDER | ret with no call |
-| 5 | BF_OPCODE | not an opcode |
+| 5 | BF_OPCODE | not an opcode (verify: ext of no ExtOp) |
 | 6 | BF_PC | ran off the end, a truncated immediate, or a bad target |
 | 7 | BF_SITE | site number 41 or more (a ref's site 41..62; 63 is a local ref) |
 | 8 | BF_FIELD | unknown field, or a write to `type` |
@@ -475,8 +514,8 @@ own FAIL line, so `.pw` names the fault.
 | 11 | BF_TYPE | getm/setm on a site whose type does not have that member; cast to a type the site's atom is not; getr/setr/addr through a ref whose atom changed type, or an invalid ref |
 | 12 | BF_FRAME | enter: nargs > nlocals, or not enough free local slots |
 | 13 | BF_LOCAL | loadl/storel/refl slot outside the current frame (or no frame); a local ref whose frame returned (verify: refl past slot 31) |
-| 14 | BF_INDEX | getel/setel index past the array (verify: a bad w or n) |
-| 15 | BF_DIVZERO | div or mod by 0 |
+| 14 | BF_INDEX | getel/setel index past the array (verify: a bad w or n; fit with w not 1..32) |
+| 15 | BF_DIVZERO | div, mod, sdiv or smod by 0 |
 | 16 | BF_REF | getr/setr/addr bits past state bit 79, or out of a local ref's slot (verify: a bad OFF or W) |
 
 Since 2026-11-27 (VERIFY ONCE, section 12) the verifier (verifyBCP
@@ -518,14 +557,18 @@ Syntax:
   function there.  A file named after a quark is no program.
 - `bind cast` take a member path or a bare ELEMENT or QUARK; `getr
   setr` a path (bits from its root's first bit) or OFF W; `addr` a path
-  and D, or OFF W D (section 5.4).
+  and D, or OFF W D (section 5.4); a path to an int member, or `sOFF`,
+  sets REF_OFF_SIGNED.
+- `fit W [uu|ss|su|us]` (section 4); `sadd ssub smul sdiv smod slt`
+  assemble to `ext K` (the EXT page).
 - `func NAME ARG... [| LOCAL...]` defines label NAME and assembles to
   `enter nargs nlocals`; until the next func, the names stand for slots
   0, 1, ... in loadl/storel (numbers work too).  `enter N M` is the raw
   form.  The program starts at offset 0, so its first func is the
   entry; a program with no locals needs no enter.
 - `quark NAME` and `element NAME TYPE` start a declaration; the member
-  lines after it (`unsigned NAME BITS`, `bool NAME`, `QUARKNAME NAME`)
+  lines after it (`unsigned NAME BITS`, `int NAME BITS`, `bool NAME`,
+  `QUARKNAME NAME`)
   belong to it, and the first other line ends it.
 - Errors: unknown names, a member declared twice, an element over 80
   bits, a quark that contains itself, two elements with one type number,
@@ -795,8 +838,8 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
     atom's bits.  It costs a halfword load and a compare; the Layout
     scan (most of getm's ~120 cycles net) is paid once, at bind.
   - addr makes `x++`, `x--`, `x += k` one dispatch instead of four.
-    Its off has a spare top bit (off <= 79) that can later mark a
-    signed Int(n) field, clamped to its signed range.
+    Its off's top bit (off <= 79) marks a signed Int(n) field since
+    Int slice 1 (section 5.4 'Int fields').
   - Self is no special case (Liv): its ref is a constant, `push TYPE`,
     then getr/setr/addr.  A spare width bit could later mean 'self, no
     ref on the stack' (the stack effect still fixed by the immediate),
@@ -829,6 +872,20 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
 
 ## 12. Change log
 
+- **Int, slice 1 (2026-12-11, Liv: "we need Int"):** xulam's `Int` and
+  `Int(n)` (section 13 'Int'), with ulam's rules.  Machine: two primary
+  opcodes, `fit` (42) and `ext` (43); `ext` opens the EXT page (section
+  4; Liv: save the primary slots for specialized ops like window
+  scans), where the signed, saturating `sadd ssub smul sdiv smod slt`
+  live; the top bit of getr/setr/addr's OFF marks an Int field
+  (section 5.4 'Int fields'), so Int members cost no opcode.  20
+  primary slots stay free.  `fit` also replaces xulam's six-instruction
+  clamp on every narrow Unsigned store into a local, argument or
+  return (mix has none: 572 bytes, unchanged).  bcpasm: `int NAME BITS`, `fit W
+  [MODE]`, the ext mnemonics, `sOFF`.  Tests: bytephys_test testInts
+  (every op's edges, fit's modes, signed fields in atoms and slots,
+  verify) and TInts (tests/ints.xulam); xulam_test 191.  Not yet run on
+  the QB.
 - **Mix uses a local Hue (2026-12-11, Liv: for the QB run):** a
   growing Mixer makes its child's hue in a local Hue (`Hue h = hue;`,
   then `h.nudge()` or `h.randomize()` through `refl`), copies itself,
@@ -1621,6 +1678,40 @@ number is an Unsigned.  Elsewhere a Bool still counts as 0 or 1 (`+`,
 ulam would want a cast, and xulam has none yet (Liv 2026-12-07: keep
 it loose for now).
 
+**Int** (Int slice 1, 2026-12-11; ulam's rules, read from its manual
+and compiler): `Int` (32 bits) and `Int(n)`, 1 <= n <= 32, two's
+complement, as members (bcpasm `int NAME BITS`), quark members,
+locals, parameters, returns, references (`Int(6) & x`) and reference
+returns; `constant Int c = -5;`.  Arithmetic SATURATES, as everywhere
+in ulam: in the s32 range on the stack (`sadd ssub smul sdiv smod` on
+the EXT page; `/` truncates toward 0, `%` has the dividend's sign),
+and storing into an Int(n) clamps to its range (`fit n ss` for a local,
+argument or return, setr/addr's signed field for a member).
+- Unary minus, `-x`, takes an Int (as in ulam: an Unsigned is an
+  error), saturating (`-INT_MIN` is INT_MAX); `-5` is an Int constant.
+- A number is flexible, as ulam's are: it takes the other side's
+  type, so `a + 1` is an Int for an Int a, and `u + 1` stays
+  Unsigned.
+- Signed wins: `+ - * / %` and the comparisons with an Int and an
+  Unsigned operand are signed and an Int (`slt` for `<`); an
+  Unsigned(32) operand is first saturated into the Int range (`fit 32
+  us`: at most INT_MAX), so a huge one does not turn negative (ulam
+  widens instead;
+  xulam's values are 32 bits).  `x > 0` on an Int is a real signed
+  test (the jnz shortcut is Unsigned only).
+- An Int never mixes with a Bool.  Into an Int goes any Int
+  (saturating), an Unsigned(m) narrower than it (always safe), or a
+  number that fits; an Int never goes into an Unsigned, a Bool or an
+  array, and an Unsigned(32) not into an Int(32): those want casts,
+  which come with Int slice 2.  Site numbers, array indexes and
+  random's arguments are Unsigneds; arrays of Int come later.
+- A narrow Int local passed by reference (`bump(c)`) may come back
+  holding just its n bits, as the callee wrote them, so xulam reads
+  such a local as `refl SLOT; getr s0 n` (sign-extending), never by
+  loadl.
+- Since Int slice 1 every narrow Unsigned store clamps with one `fit
+  n` instead of six instructions (dup, push, lt, jnz, drop, push).
+
 **Arrays (since 2026-12-08):** `Unsigned(8) c[4];`, `Bool f[8];` as
 members, locals, parameters, returns and typedefs: 1-D, Unsigned(n) or
 Bool elements, at most 32 bits in all, packed in one u32 (one member
@@ -1675,8 +1766,8 @@ fine in getColor.
 element) locals, event globals, transients and class ids (design notes
 in DEFERRED_ISSUES 'xulam references: what is left'); quark-valued
 parameters and returns (a reference
-works); references as data members: never (Liv 2026-12-10); signed
-Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
+works); references as data members: never (Liv 2026-12-10); value
+casts `(Int) x`, `(Unsigned) y` (Int slice 2); arrays of Int; bit ops; arrays over 32 bits, arrays of quarks, arrays
 in quarks' code; making atoms of a declared type; inheritance,
 templates, virtual methods.
 
@@ -1690,7 +1781,8 @@ TRefs: references into self, slice 1, TCasts and TCastFail: runtime
 references and the checked cast, slice 2, TQuarks: quark methods,
 overloads and reference parameters, into self and another atom,
 slice 3, TLocalRefs: local quarks, references to locals and
-reference return types, slice 4,
+reference return types, slice 4, TInts: Int(n) everywhere, Int slice
+1,
 TFallback: every way a stack counter falls back to a slot, and returns
 from inside stack-counter loops), compiled with its own type numbers
 and assembled into BytePhysTests.h (namespace

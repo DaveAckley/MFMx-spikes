@@ -14,8 +14,17 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Current work
 
-- None: XULAM REFERENCES slice 4 closed 2026-12-11 (CLOSED_ISSUES; what
-  is left of references: DEFERRED_ISSUES).  Next work waits on Liv.
+- XULAM INT, slice 1 (Liv 2026-12-11: "we need Int", go): Int and
+  Int(n) as ulam has them, saturating; signed wins; unary minus.
+  Machine: `fit` and `ext` (the EXT page, with sadd ssub smul sdiv smod
+  slt), Int fields by getr/setr/addr's OFF top bit.  BUILT 2026-12-11
+  (BYTEPHYS.md secs 4, 5.4 'Int fields', 12, 13 'Int'); host-tested
+  (bytephys_test testInts, TInts; xulam_test 191).  WAITING ON THE QB:
+  build_all.sh (BytePhys.h: opcodes 42, 43), then any run, e.g.
+  experiment.cmd (mix's code is unchanged, 572 bytes: it clamps no
+  local; runsum physics failures none).  No phys uses Int yet.  NEXT (slice 2): value casts `(Int) x`, `(Unsigned) y`,
+  `(Bool) z` (saturating), then ulam's mixing rules in full; arrays of
+  Int.
 
 ## Waiting on a QB run
 

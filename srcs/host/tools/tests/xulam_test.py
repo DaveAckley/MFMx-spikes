@@ -472,7 +472,8 @@ def main():
         refused("n /= 0;", "/= by 0", "a constant /= 0")
         refused("n %= 0;", "%= by 0", "a constant %= 0")
         refused("Bool b; b *= 2;", "*= needs an Unsigned", "Bool *= 2")
-        refused("n *= true;", "*= takes an Unsigned, not a Bool", "n *= true")
+        refused("n *= true;", "*= takes an Unsigned or an Int, not a Bool",
+                "n *= true")
         refused("c /= 2;", "/= on a whole array", "ARGB /= 2")
         refused("Unsigned i = 0; c[i++] %= 2;", "plain index", "c[i++] %= 2")
         rc, text = compile1("element A { Unsigned n; Void behave() { "
@@ -791,6 +792,48 @@ def main():
                  "Q & pick() { return q; }"),
                 ("", "Void & is no type", "Void &", "Void & f() { }")):
             refused4(body, want, what, extra)
+        # Int slice 1 (2026-12-11; tests/ints.xulam runs them): Int(n),
+        # unary minus, signed wins, fit for narrow stores
+        rc, text = compile1("element A { Int(6) n; Unsigned(4) u; Void "
+                            "behave() { Int a = -7; a += u; n = a / 2; n--; "
+                            "Unsigned(4) k = 20; Unsigned w = 3; "
+                            "if (a < w) n = 1; if (a > 0) u = 2; } }\n")
+        check(rc == 0 and "int n 6" in text and "push 4294967289  ; -7"
+              in text and "sadd" in text and "sdiv" in text and
+              "addr A.n -1" in text and "fit 4           ; saturate" in text
+              and "fit 32 us" in text and "slt" in text and
+              "push 0\n        swap\n        slt" in text,
+              f"ints: Int(n), -N, signed ops, fit, signed wins: {text}")
+        rc, text = compile1("element A { Int(6) n; Void behave() { "
+                            "Int(6) c = 1; bump(c); n = c; } "
+                            "Void bump(Int(6) & x) { x -= 3; } }\n")
+        check(rc == 0 and "refl 0           ; c\n        getr s0 6" in text
+              and "addr s0 6 -3" in text,
+              f"ints: a narrow Int local by reference: {text}")
+        for body, want, what in (
+                ("Unsigned x = -1;", "Int does not go into Unsigned without "
+                 "a cast", "a negative into an Unsigned"),
+                ("Int a = 1; n = a;", "Int does not go into Unsigned",
+                 "an Int into an Unsigned"),
+                ("Unsigned u = 1; Int a = u;", "Unsigned does not go into "
+                 "Int without a cast", "Unsigned(32) into Int(32)"),
+                ("Unsigned x = 1; x = -x;", "unary - takes an Int, not "
+                 "Unsigned", "unary minus on an Unsigned"),
+                ("Int a = 1; Int b = a + true;", "+: an Int does not mix "
+                 "with a Bool", "Int with a Bool"),
+                ("Int a = 1; Bool b = a;", "Int does not go into Bool",
+                 "an Int into a Bool"),
+                ("Int a = 1; ew[a] = self;", "a site number is an Unsigned, "
+                 "not an Int", "an Int site"),
+                ("Int a = 0x80000000;", "2147483648 is too big for an Int",
+                 "a constant too big"),
+                ("Int a = 1; n = random.between(a, 3);", "random.between "
+                 "takes Unsigneds, not an Int", "an Int to random"),
+                ("Int a = 1; Unsigned b = 1; b += a;", "Int does not go into "
+                 "Unsigned", "+= an Int on an Unsigned")):
+            refused(body, want, f"ints: {what}")
+        refused("", "array elements are Unsigned(n) or Bool (arrays of Int "
+                "come later)", "ints: an Int array", members="Int(4) a[2];")
         rc, text = compile1("quark Big { Unsigned a; Bool b; }\n"
                             "element A { Void behave() { Big g; } }\n")
         check(rc == 1 and "a local quark fits one 32-bit slot: Big has 33 "

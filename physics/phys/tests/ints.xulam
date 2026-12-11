@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// ints.xulam -- TEST ONLY: Int (Int slice 1, 2026-12-11), as in ulam:
+// Int(n) members, locals, parameters and returns, two's complement and
+// SATURATING; unary minus; a negative constant; Unsigned with Int is
+// signed (signed wins); an Int(n) local passed by reference; signed
+// comparisons.  Results (bytephys_test): v.dx 5 (bits 0..3), v.dy -7
+// (4..7), n -31 (8..13), u 9 (14..17), s -104 (18..25), t 127 (26..33),
+// lt true (34), c6 -2 (35..40).
+quark TIVel {
+  Int(4) dx;
+  Int(4) dy;
+
+  Void flip() { dx = -dx; dy = -dy; }
+}
+
+element TInts {
+  constant Int cMIN = -5;
+  TIVel v;
+  Int(6) n;
+  Unsigned(4) u;
+  Int(8) s;
+  Int(8) t;
+  Bool lt;
+  Int(6) c6;
+
+  Int(8) twice(Int(8) x) { return x * 2; }
+  Void bump(Int(6) & x) { x -= 3; }
+
+  Void behave() {
+    Int a = -7;
+    u = 4;
+    a += u;                             // an Unsigned into an Int: -3
+    n = a * 20;                         // -60 saturates to Int(6): -32
+    n++;                                // -31
+    v.dx = cMIN;                        // -5
+    v.dy = 9;                           // saturates to Int(4): 7
+    v.flip();                           // a quark's Ints: 5, -7
+    Int(6) c = 1;
+    bump(c);                            // a narrow Int local by ref: -2
+    c6 = c;
+    s = twice(c) - 100;                 // -4 - 100
+    t = twice(100);                     // 200 saturates to Int(8): 127
+    Unsigned w = 0xffffffff;
+    lt = a < w;                         // signed: -3 < (Int) w (saturated)
+    if (-a > 2)                         // 3 > 2
+      u = 9;
+  }
+}

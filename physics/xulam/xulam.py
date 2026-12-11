@@ -344,6 +344,11 @@ class Not(Node):
 
 
 @dataclass
+class Neg(Node):                # -x (Int slice 1): x an Int, or a number
+    expr: Node
+
+
+@dataclass
 class IncDec(Node):             # ++x --x (when "pre"), x++ x-- ("post")
     when: str
     op: str                     # "++" or "--"
@@ -480,7 +485,8 @@ class Parser:
         n = int(self.take(kind="num").text, 0)
         self.take("]")
         if typ[0] not in ("u", "bool"):
-            self.err("array elements are Unsigned(n) or Bool", tok)
+            self.err("array elements are Unsigned(n) or Bool (arrays of "
+                     "Int come later)", tok)
         bits = typ[1] if typ[0] == "u" else 1
         if n < 1 or bits * n > 32:
             self.err(f"an array is 1 or more elements in at most 32 bits "
@@ -507,10 +513,15 @@ class Parser:
             else:
                 self.no_annotations(annots, "a member or method")
             if self.maybe("constant"):
-                self.type_()
+                ctyp = self.type_()
                 cname = self.take(kind="name").text
                 self.take("=")
-                consts[cname] = int(self.take(kind="num").text, 0)
+                neg = self.maybe("-")   # constant Int c = -3; (Int slice 1)
+                v = int(self.take(kind="num").text, 0)
+                if neg and ctyp[0] != "i":
+                    self.err(f"constant {cname}: a negative constant is an "
+                             "Int (constant Int NAME = -N;)")
+                consts[cname] = -v if neg else v
                 self.take(";")
                 continue
             if self.at("typedef"):      # (global, like a top-level one)
@@ -612,6 +623,14 @@ class Parser:
             if not 1 <= bits <= 32:
                 self.err("Unsigned(n) needs 1 <= n <= 32", tok)
             return ("u", bits)
+        if tok.text == "Int":           # Int slice 1 (2026-12-11)
+            bits = 32
+            if self.maybe("("):
+                bits = int(self.take(kind="num").text, 0)
+                self.take(")")
+            if not 1 <= bits <= 32:
+                self.err("Int(n) needs 1 <= n <= 32", tok)
+            return ("i", bits)
         if tok.text == "Bool":
             return ("bool",)
         if tok.text == "Void":
@@ -657,7 +676,7 @@ class Parser:
 
     def is_local_decl(self):
         tok = self.peek()
-        if tok.text in ("Unsigned", "Bool"):
+        if tok.text in ("Unsigned", "Bool", "Int"):
             return self.peek(1).kind == "name" or \
                 self.peek(1).text in ("(", "&")
         # TYPE NAME: a typedef'd type (ARGB c;); no expression starts
@@ -758,6 +777,9 @@ class Parser:
         if self.at("!"):
             line = self.take().line
             return Not(line, self.unary())
+        if self.at("-"):                # -x, as in ulam (Int slice 1)
+            line = self.take().line
+            return Neg(line, self.unary())
         if self.at("++") or self.at("--"):  # ++x: as in ulam, a value
             tok = self.take()
             return IncDec(tok.line, "pre", tok.text, self.postfix())
@@ -1057,7 +1079,20 @@ def show(typ):
         return f"{show(typ[1])}[{typ[2]}]"
     if typ[0] == "u":
         return "Unsigned" if typ[1] == 32 else f"Unsigned({typ[1]})"
+    if typ[0] == "i":
+        return "Int" if typ[1] == 32 else f"Int({typ[1]})"
     return {"bool": "Bool", "void": "Void"}.get(typ[0], typ[-1])
+
+
+def is_int(typ):
+    return typ is not None and typ[0] == "i"
+
+
+I32 = ("i", 32)
+INT_MAX = 0x7fffffff
+# the signed ops (BytePhys.h 'EXT'), for an arithmetic op whose result is
+# an Int
+SIGNED = {"+": "sadd", "-": "ssub", "*": "smul", "/": "sdiv", "%": "smod"}
 
 
 class Check:
@@ -1111,6 +1146,10 @@ class Check:
         for m in ms:
             self.cur = self.key(m)
             self.prog.calls[self.cur] = {}
+            # narrow Int locals passed by reference (Int slice 1): a
+            # callee writes only their w bits, so Gen reads them
+            # sign-extended (refl; getr sOFF w), not by loadl
+            m.addressed = self.addressed = set()
             self.ret = m.ret
             self.scopes = [{}]
             self.loops = 0
@@ -1155,16 +1194,50 @@ class Check:
         """Note an impure act of the current method (the first one)."""
         self.prog.impure.setdefault(self.cur, (line, what))
 
-    def assignable(self, dst, src, line, what):
+    def assignable(self, dst, src, line, what, e=None):
         """Arrays never mix with Bools or with other arrays; an Unsigned
         goes into an array and back (loose, as Bool and Unsigned are;
-        0xAARRGGBB is an ARGB)."""
+        0xAARRGGBB is an ARGB).  Int (slice 1, ulam's rules): an Int
+        goes into any Int (saturating into a narrower one); an Unsigned
+        into an Int only if the Int is wider (always safe) or it is a
+        constant that fits; never an Int into an Unsigned, a Bool or an
+        array, nor a Bool into an Int: those want a cast, which comes
+        with Int slice 2.  e: the value's node, to know a constant."""
         if src is None or dst is None or dst == src:
             return
+        if is_int(dst) or is_int(src):
+            lv = self.lit_value(e)
+            if is_int(dst) and is_int(src):
+                return
+            if is_int(dst) and src[0] == "u":
+                if lv is not None:
+                    if lv > INT_MAX:
+                        self.err(line, f"{what}: {lv} is too big for an Int")
+                    return
+                if src[1] < dst[1]:
+                    return
+            self.err(line, f"{what}: {show(src)} does not go into "
+                     f"{show(dst)} without a cast (casts come with Int "
+                     "slice 2)")
         arrays = [t for t in (dst, src) if t[0] == "array"]
         if arrays and (is_bool(dst) or is_bool(src) or len(arrays) == 2):
             self.err(line, f"{what}: {show(src)} does not go into "
                      f"{show(dst)}")
+
+    def lit_value(self, e):
+        """The value of a constant expression (a number, -number or a
+        constant: a 'flexible' literal, which takes the other side's
+        type, as ulam's numbers do), else None."""
+        if isinstance(e, Num) and not e.boolean:
+            return e.value
+        if isinstance(e, Neg):
+            v = self.lit_value(e.expr)
+            return None if v is None else -v
+        if isinstance(e, Name) and e.name in self.elem.consts and \
+                self.local(e.name) is None and \
+                self.member(e.name) is None:
+            return self.elem.consts[e.name]
+        return None
 
     # -- references, slice 1 (2026-12-10; CLOSED_ISSUES 'XULAM
     # REFERENCES'): TYPE & NAME = MEMBER; names a member of self, so the
@@ -1260,7 +1333,7 @@ class Check:
         elif isinstance(e, Bin):
             e.left = self.ref_expr(e.left)
             e.right = self.ref_expr(e.right)
-        elif isinstance(e, Not):
+        elif isinstance(e, (Not, Neg)):
             e.expr = self.ref_expr(e.expr)
         elif isinstance(e, IncDec):
             e.target = self.ref_expr(e.target)
@@ -1500,8 +1573,10 @@ class Check:
 
     def site(self, e):
         """A site number: an Unsigned."""
-        if is_bool(self.value(e)):
-            self.err(e.line, "a site number is an Unsigned, not a Bool")
+        t = self.value(e)
+        if is_bool(t) or is_int(t):
+            self.err(e.line, f"a site number is an Unsigned, not "
+                     f"{'a Bool' if is_bool(t) else 'an Int'}")
         if isinstance(e, Num) and e.value >= SITES:
             self.err(e.line, f"site {e.value} is past 40")
 
@@ -1558,7 +1633,8 @@ class Check:
             self.declare(s.name, s.typ, s.line)
             return
         if s.init is not None:
-            self.assignable(s.typ, self.value(s.init), s.line, s.name)
+            self.assignable(s.typ, self.value(s.init), s.line, s.name,
+                            s.init)
         self.declare(s.name, s.typ, s.line)
 
     def s_expr(self, s):
@@ -1599,13 +1675,34 @@ class Check:
         lhs.typ = typ
         shown = s.shown or op
         if op != "=" and is_bool(typ):
-            self.err(line, f"{shown} needs an Unsigned")
+            self.err(line, f"{shown} needs an Unsigned or an Int")
         vt = self.value(rhs)
         if op != "=" and is_bool(vt):
-            self.err(line, f"{op} takes an Unsigned, not a Bool")
+            self.err(line, f"{op} takes an Unsigned or an Int, not a Bool")
         if op in ("/=", "%=") and isinstance(rhs, Num) and rhs.value == 0:
             self.err(line, f"{op} by 0")
-        self.assignable(typ, vt, line, "=")
+        if op != "=" and (is_int(typ) or is_int(vt)):
+            # x op= v is x = x op v: signed if either is an Int (ulam:
+            # signed wins), and then only an Int can take the result
+            s.signed = True
+            self.widen(rhs, vt)
+            self.assignable(typ, I32, line, shown)
+            return
+        self.assignable(typ, vt, line, "=", rhs if op == "=" else None)
+
+    def widen(self, e, t):
+        """e, of type t, meets an Int (signed wins): an Unsigned(32)
+        that is no constant may exceed the Int range, so Gen saturates
+        it there first (fit 32 us: at most INT_MAX); narrower ones always
+        fit; a constant
+        must fit."""
+        lv = self.lit_value(e)
+        if lv is not None:
+            if lv > INT_MAX:
+                self.err(e.line, f"{lv} is too big for an Int")
+            return
+        if t == U32:
+            e.widen = True
 
     def element(self, e, writing=False):
         """a[i] (a an array local or member of self) -> the element type;
@@ -1623,8 +1720,10 @@ class Check:
             self.err(e.line, f"only ew[...] and arrays can be indexed "
                      f"({show(at)} is no array)")
         base.typ = at
-        if is_bool(self.value(e.index)):
-            self.err(e.line, "an array index is an Unsigned, not a Bool")
+        it = self.value(e.index)
+        if is_bool(it) or is_int(it):
+            self.err(e.line, f"an array index is an Unsigned, not "
+                     f"{'a Bool' if is_bool(it) else 'an Int'}")
         if isinstance(e.index, Num) and e.index.value >= at[2]:
             self.err(e.line, f"index {e.index.value} is past the end of "
                      f"{show(at)}")
@@ -1709,7 +1808,8 @@ class Check:
                          f"{root.name}, which is gone once the method "
                          "returns (as in ulam)")
             return
-        self.assignable(self.ret, self.value(s.value), s.line, "return")
+        self.assignable(self.ret, self.value(s.value), s.line, "return",
+                        s.value)
 
     # -- expressions
 
@@ -1741,9 +1841,20 @@ class Check:
                          "(name a member)")
             if t is not None:
                 return t
-            if e.name in self.elem.consts:
-                return U32
+            if e.name in self.elem.consts:      # a negative one is an Int
+                return I32 if self.elem.consts[e.name] < 0 else U32
             return self.member_type(e, line)
+        if isinstance(e, Neg):          # -x (Int slice 1)
+            t = self.value(e.expr)
+            if self.lit_value(e) is not None:
+                e.const = self.lit_value(e)     # -3: an Int constant
+                if e.const < -INT_MAX - 1:
+                    self.err(line, f"{e.const} is too small for an Int")
+                return I32
+            if not is_int(t):
+                self.err(line, f"unary - takes an Int, not {show(t)} (as in "
+                         "ulam; casts come with Int slice 2)")
+            return I32
         if isinstance(e, Dot):
             return self.member_type(e, line)
         if isinstance(e, Cast):
@@ -1793,6 +1904,17 @@ class Check:
             self.err(e.line, f"{op} by 0")
         if op in ("&&", "||"):
             return BOOL
+        if is_int(a) or is_int(b):
+            # Int slice 1, as in ulam: signed wins (Unsigned with Int is
+            # signed: the op and the result), and an Int never mixes
+            # with a Bool
+            if is_bool(a) or is_bool(b):
+                self.err(e.line, f"{op}: an Int does not mix with a Bool "
+                         "(as in ulam)")
+            e.signed = True
+            self.widen(e.left, a)
+            self.widen(e.right, b)
+            return BOOL if op in COMPARISONS else I32
         if op in ("==", "!="):
             if is_bool(a) != is_bool(b):
                 self.err(e.line, f"{op} compares a Bool with an Unsigned "
@@ -1813,8 +1935,8 @@ class Check:
             self.err(e.line, f"{op} needs a local or a member of self")
         else:
             typ = self.member_type(x, e.line)
-        if typ[0] != "u":
-            self.err(e.line, f"{op} needs an Unsigned")
+        if typ[0] not in ("u", "i"):
+            self.err(e.line, f"{op} needs an Unsigned or an Int")
         return typ
 
     def call(self, e):
@@ -1843,9 +1965,10 @@ class Check:
                 self.err(line, f"random.{fn.name} takes {want} "
                          "argument(s)")
             for a in args:
-                if is_bool(self.value(a)):
+                at = self.value(a)
+                if is_bool(at) or is_int(at):
                     self.err(line, f"random.{fn.name} takes Unsigneds, "
-                             "not a Bool")
+                             f"not {'a Bool' if is_bool(at) else 'an Int'}")
             self.does(line, "draws random numbers")
             t = U32 if fn.name == "between" else BOOL      # oneIn, oddsOf
             e.typ = t
@@ -1887,7 +2010,7 @@ class Check:
             if p.typ[0] == "ref":
                 self.ref_arg(a, p.typ[1], line, p.name)
             else:
-                self.assignable(p.typ, self.value(a), line, p.name)
+                self.assignable(p.typ, self.value(a), line, p.name, a)
         self.prog.calls[self.cur].setdefault(self.prog.mkey(owner, m), line)
         e.owner, e.method = owner, m        # (Gen)
         t = None if m.ret == ("void",) else m.ret
@@ -1913,6 +2036,9 @@ class Check:
             if isinstance(root, Cast):      # (member_type skipped it)
                 self.window(root.expr.base, line)
                 self.site(root.expr.index)
+            lt = self.local_type(a.name) if isinstance(a, Name) else None
+            if is_int(lt) and lt[1] < 32:
+                self.addressed.add(a.name)
         if got != want:
             self.err(line, f"{name} is {show(want)} &, but {what} is "
                      f"{show(got)}")
@@ -1924,7 +2050,7 @@ def type_bits(typ):
     """Bits of a scalar or array type."""
     if typ[0] == "array":
         return type_bits(typ[1]) * typ[2]
-    return typ[1] if typ[0] == "u" else 1
+    return typ[1] if typ[0] in ("u", "i") else 1
 
 
 def member_line(name, typ):
@@ -1932,6 +2058,8 @@ def member_line(name, typ):
         return f"  unsigned {name} {type_bits(typ)}"
     if typ[0] == "u":
         return f"  unsigned {name} {typ[1]}"
+    if typ[0] == "i":                   # bcpasm: an Int(n) field
+        return f"  int {name} {typ[1]}"
     if typ[0] == "bool":
         return f"  bool {name}"
     return f"  {typ[1]} {name}"
@@ -1956,7 +2084,8 @@ EFFECT = {"push": 1, "dup": 1, "drop": -1, "swap": 0, "over": 1,
           "getm": 0, "setm": -2, "loadl": 1, "storel": -1, "new": -1,
           "getel": -1, "setel": -2, "mul": -1, "div": -1, "mod": -1,
           "bind": 0, "cast": 0, "getr": 0, "setr": -2, "addr": -1,
-          "refl": 1}
+          "refl": 1, "fit": 0, "sadd": -1, "ssub": -1, "smul": -1,
+          "sdiv": -1, "smod": -1, "slt": -1}
 
 COMPARISONS = ("==", "!=", "<", "<=", ">", ">=")
 ARITHMETIC = {"+": "add", "-": "sub", "*": "mul", "/": "div", "%": "mod"}
@@ -2046,6 +2175,7 @@ class Gen:
         line, name, ret, params, body = m.line, m.name, m.ret, m.params, \
             m.body
         self.ret = ret
+        self.addressed = getattr(m, "addressed", set())     # (Check)
         self.is_behave = name == "behave" and not self.quark
         self.locals = {}            # name -> (slot, type); flat per method
         self.scopes = [set()]
@@ -2097,6 +2227,18 @@ class Gen:
             if key.split("#")[0] == name:
                 return self.locals[key]
         return None
+
+    def load_local(self, name, loc):
+        """Push value local name (its (slot, type) loc).  A narrow Int
+        passed by reference somewhere in the method (Check's addressed)
+        may hold only its w bits, as a callee wrote them: read it
+        sign-extended through its ref."""
+        slot, typ = loc
+        if is_int(typ) and typ[1] < 32 and name in self.addressed:
+            self.emit(f"refl {slot}           ; {name}")
+            self.emit(f"getr s0 {typ[1]}")
+        else:
+            self.emit(f"loadl {slot}")
 
     def value_local(self, name):
         """find_local, but None for a reference (what it names is read
@@ -2191,21 +2333,22 @@ class Gen:
             self.emit(f"setr 0 {self.prog.bits(lhs.typ)}   ; whole "
                       f"{lhs.typ[1]}")
             return
+        signed = getattr(s, "signed", False)    # (Check: an Int involved)
         if isinstance(lhs, Name) and self.value_local(lhs.name) is not None:
-            slot, typ = self.value_local(lhs.name)
+            loc = self.value_local(lhs.name)
             if op == "=":
                 self.value(rhs)
             else:
-                self.emit(f"loadl {slot}")
+                self.load_local(lhs.name, loc)
                 self.value(rhs)
-                self.emit(ARITHMETIC[op[:-1]])
-            self.store_local(slot, typ)
+                self.emit(self.arith(op[:-1], signed))
+            self.store_local(loc[0], loc[1])
             return
         push, path = self.ref_path(lhs)
         push()
         d = self.small_step(op, rhs)
         if d is not None:               # x += k, x -= k, x++: one addr
-            self.emit(f"addr {path} {d}")
+            self.emit(f"addr {path} {d}")   # (signed for an Int field)
             return
         if op == "=":
             self.value(rhs)
@@ -2213,18 +2356,31 @@ class Gen:
             self.emit("dup")
             self.emit(f"getr {path}")
             self.value(rhs)
-            self.emit(ARITHMETIC[op[:-1]])
+            self.emit(self.arith(op[:-1], signed))
         if is_bool(lhs.typ):
             self.to_bool()
         self.emit(f"setr {path}")
 
     @staticmethod
+    def arith(op, signed):
+        """The instruction for arithmetic op: Int's saturating signed one
+        (BytePhys.h 'EXT') when the result is an Int."""
+        return SIGNED[op] if signed else ARITHMETIC[op]
+
+    @staticmethod
     def small_step(op, rhs):
-        """addr's d for x += k / x -= k with k a number it can carry,
-        else None."""
-        if not isinstance(rhs, Num) or op not in ("+=", "-="):
+        """addr's d for x += k / x -= k with k a number (or -number) it
+        can carry, else None."""
+        if isinstance(rhs, Neg) and isinstance(rhs.expr, Num) and \
+                not rhs.expr.boolean:
+            k = -rhs.expr.value
+        elif isinstance(rhs, Num) and not rhs.boolean:
+            k = rhs.value
+        else:
             return None
-        d = rhs.value if op == "+=" else -rhs.value
+        if op not in ("+=", "-="):
+            return None
+        d = k if op == "+=" else -k
         return d if -128 <= d <= 127 else None
 
     def s_if(self, s):
@@ -2393,22 +2549,17 @@ class Gen:
             self.to_bool()
         elif typ[0] in ("u", "array") and type_bits(typ) < 32:
             self.clamp(type_bits(typ))
+        elif typ[0] == "i" and typ[1] < 32:
+            self.emit(f"fit {typ[1]} ss        ; saturate to Int({typ[1]})")
 
     def store_local(self, slot, typ):
         self.fit(typ)
         self.emit(f"storel {slot}")
 
     def clamp(self, bits):
-        """( v -- min(v, 2^bits - 1) )"""
-        mx = (1 << bits) - 1
-        lok = self.new_label("fits")
-        self.emit("dup")
-        self.emit(f"push {mx + 1}")
-        self.emit("lt")
-        self.emit(f"jnz {lok}")
-        self.emit("drop")
-        self.emit(f"push {mx}          ; saturate to {bits} bits")
-        self.label(lok)
+        """( v -- min(v, 2^bits - 1) ): one fit since Int slice 1 (was
+        dup, push, lt, jnz, drop, push)."""
+        self.emit(f"fit {bits}           ; saturate to {bits} bits")
 
     def to_bool(self):
         self.emit("push 0")
@@ -2460,15 +2611,14 @@ class Gen:
             target = e.method.ret[1]
             push = lambda: self.call(e)
             if target[0] != "quark":
-                return push, f"0 {type_bits(target)}"
+                return push, self.raw_path(target)
             return push, f"{target[1]}.{'.'.join(names)}"
         loc = self.find_local(e.name)
         if loc is not None and loc[1][0] == "ref":
             slot, (_, target) = loc
             push = lambda: self.emit(f"loadl {slot}           ; {e.name}")
             if target[0] != "quark":    # Unsigned & x: the bits it names
-                return push, f"0 {type_bits(target)}"   # (no comment:
-                # addr puts its D after the path)
+                return push, self.raw_path(target)
             return push, f"{target[1]}.{'.'.join(names)}"
         if loc is not None and loc[1][0] == "quark":
             slot, (_, qname) = loc      # a local quark's member (slice 4)
@@ -2476,6 +2626,13 @@ class Gen:
             return push, f"{qname}.{'.'.join(names)}"
         return (self.push_self,
                 f"{self.name}.{'.'.join([e.name] + names)}")
+
+    @staticmethod
+    def raw_path(target):
+        """getr/setr/addr's OFF W for the bits a scalar ref names: 0 W,
+        or s0 W for an Int (REF_OFF_SIGNED).  (No comment: addr puts its
+        D after the path.)"""
+        return f"{'s' if is_int(target) else ''}0 {type_bits(target)}"
 
     def push_self(self):
         """Self's ref: an element's is the constant, its type number; a
@@ -2550,9 +2707,22 @@ class Gen:
     # -- expressions
 
     def value(self, e):
-        """Push e's value."""
+        """Push e's value; an Unsigned(32) meeting an Int (Check.widen)
+        is saturated into the Int range first (signed wins, as in ulam,
+        without a huge Unsigned turning negative)."""
+        self.value1(e)
+        if getattr(e, "widen", False):
+            self.emit("fit 32 us         ; an Unsigned as an Int")
+
+    def value1(self, e):
         if isinstance(e, Num):
             self.emit(f"push {e.value}")
+        elif isinstance(e, Neg) and getattr(e, "const", None) is not None:
+            self.emit(f"push {e.const & 0xffffffff}  ; {e.const}")
+        elif isinstance(e, Neg):        # -x: 0 - x, saturating (Int)
+            self.emit("push 0")
+            self.value(e.expr)
+            self.emit("ssub")
         elif isinstance(e, Name) and e.name in self.stackvars:
             k = self.depth - self.stackvars[e.name] - 1
             if k == 0:
@@ -2565,9 +2735,10 @@ class Gen:
             name = e.name
             loc = self.value_local(name)
             if loc is not None:
-                self.emit(f"loadl {loc[0]}")
+                self.load_local(name, loc)
             elif name in self.consts:
-                self.emit(f"push {self.consts[name]}  ; {name}")
+                self.emit(f"push {self.consts[name] & 0xffffffff}  ; "
+                          f"{name}")
             else:
                 push, path = self.ref_path(e)
                 push()
@@ -2580,12 +2751,12 @@ class Gen:
             self.call(e)
             m = getattr(e, "method", None)
             if m is not None and m.ret[0] == "ref":     # read what the
-                bits = type_bits(m.ret[1])              # ref names
-                self.emit(f"getr 0 {bits}       ; {e.fn.name}()'s")
+                path = self.raw_path(m.ret[1])          # ref names
+                self.emit(f"getr {path}       ; {e.fn.name}()'s")
         elif isinstance(e, Bin) and e.op in ARITHMETIC:
             self.value(e.left)
             self.value(e.right)
-            self.emit(ARITHMETIC[e.op])
+            self.emit(self.arith(e.op, getattr(e, "signed", False)))
         elif isinstance(e, Bin) and e.op in COMPARISONS:
             self.compare(e)
         elif isinstance(e, Is):
@@ -2617,16 +2788,16 @@ class Gen:
         when, op, x, typ = e.when, e.op, e.target, e.typ
         if isinstance(x, Name) and x.name in self.stackvars:
             raise NeedSlot(x.name)      # the body changes the counter
-        step = "add" if op == "++" else "sub"
+        step = self.arith("+" if op == "++" else "-", is_int(typ))
         if isinstance(x, Name) and self.value_local(x.name) is not None:
-            slot = self.value_local(x.name)[0]
-            self.emit(f"loadl {slot}")
+            loc = self.value_local(x.name)
+            slot = loc[0]
+            self.load_local(x.name, loc)
             if when == "post":
                 self.emit("dup               ; the old value")
             self.emit("push 1")
             self.emit(step)
-            if typ[1] < 32:
-                self.clamp(typ[1])
+            self.fit(typ)
             if when == "pre":
                 self.emit("dup               ; the new value")
             self.emit(f"storel {slot}")
@@ -2666,10 +2837,15 @@ class Gen:
         self.value(b)
         if op in (">", "<="):
             self.emit("swap")
-        self.emit("eq" if op in ("==", "!=") else "lt")
+        self.emit("eq" if op in ("==", "!=") else self.less(e))
         if op in ("!=", ">=", "<="):
             self.emit("push 0")
             self.emit("eq")
+
+    @staticmethod
+    def less(e):
+        """lt, or Int's slt when comparison e is signed (Check)."""
+        return "slt" if getattr(e, "signed", False) else "lt"
 
     def call(self, e):
         """Push a call's result; return its type (None for Void)."""
@@ -2778,8 +2954,11 @@ class Gen:
         """Jump to lab when the comparison is on_true."""
         op, a, b = e.op, e.left, e.right
         zero = isinstance(b, Num) and b.value == 0
-        if zero and op in ("==", "!=", ">", "<="):
+        signed = getattr(e, "signed", False)
+        if zero and (op in ("==", "!=") or
+                     (op in (">", "<=") and not signed)):
             # x == 0 / x <= 0: x is zero; x != 0 / x > 0: x is nonzero
+            # (for an Unsigned: an Int below 0 is neither)
             self.value(a)
             nonzero = op in ("!=", ">")
             self.emit(f"{'jnz' if nonzero == on_true else 'jz'} {lab}")
@@ -2788,7 +2967,7 @@ class Gen:
         self.value(b)
         if op in (">", "<="):
             self.emit("swap")
-        self.emit("eq" if op in ("==", "!=") else "lt")
+        self.emit("eq" if op in ("==", "!=") else self.less(e))
         # the pushed flag is the truth of: ==, <, > (after swap), and the
         # NEGATION of: !=, >=, <=
         positive = op in ("==", "<", ">")

@@ -27,6 +27,7 @@ Declarations (global: every .bcpasm file sees every other file's):
   quark NAME                start a quark
   element NAME TYPE         start an element of atom type TYPE
     unsigned NAME BITS      a member, 1..32 bits
+    int NAME BITS           a signed member (two's complement), 1..32 bits
     bool NAME               a 1-bit member
     QUARKNAME NAME          a member that is a whole quark
 
@@ -85,6 +86,14 @@ a bare ELEMENT or QUARK (the whole of it); `getr PATH`, `setr PATH` and
 `addr PATH D` take a path whose bits count from its root's first bit
 (BFB4.a.age: from bit 0 of a BFB4; Aging.age: from an Aging's first),
 or raw numbers: getr OFF W, setr OFF W, addr OFF W D (D -128..127).
+A path to an `int NAME BITS` member, or a raw sOFF, marks an Int field
+(REF_OFF_SIGNED: getr sign-extends, setr and addr clamp to its signed
+range).
+
+Ints (Int slice 1, BytePhys.h 'EXT'): `fit W [uu|ss|su|us]` clamps the
+top of the stack to W bits (the mode: how the value is read, unsigned
+or signed, and the range it gets; uu by default); sadd ssub smul sdiv
+smod slt are the signed, saturating ops, each `ext K` (two bytes).
 
 Usage:
   bcpasm.py --list DIR     print the image listing of the .bcpasm files
@@ -144,6 +153,19 @@ def load_tables():
     return ops, fields
 
 
+_EXT = None
+
+
+def ext_ops():
+    """{mnemonic: k} of EXT's second page (BytePhys.h 'EXT', enum ExtOp:
+    X_SADD is `sadd`): each assembles to `ext k`, two bytes."""
+    global _EXT
+    if _EXT is None:
+        _EXT = parse_enum(open(HDR).read(), "ExtOp", "X_")
+        _EXT.pop("count", None)
+    return _EXT
+
+
 JUMPS = ("jmp", "jz", "jnz", "call")
 MEMBER_OPS = ("getm", "setm")
 # references (BytePhys.h 'REFS'): bind PATH and cast PATH (bind, checked)
@@ -153,6 +175,10 @@ BIND_OPS = ("bind", "cast")
 REF_OPS = ("getr", "setr", "addr")
 BIND_CHECKED = 0x8000      # BytePhys.h BIND_CHECKED
 REF_OFF_MAX = 79           # BytePhys.h REF_OFF_MAX
+REF_OFF_SIGNED = 0x80      # BytePhys.h REF_OFF_SIGNED: an Int(w) field
+SCALAR = ("u", "s")        # member kinds with bits: unsigned/bool, int
+# fit W [MODE] (BytePhys.h FIT_*): how to read the value, what to clamp to
+FIT_MODES = {"uu": 0x00, "ss": 0xc0, "su": 0x80, "us": 0x40}
 STATE_BITS = 80
 MAX_MEMBER_BITS = 32
 INACCESSIBLE_TYPE = 511    # P4Atom::INACCESSIBLE_TYPE (MAX_TYPE): `new` refuses it
@@ -266,12 +292,12 @@ class Decls:
 
     def _member(self, path, n, w, cur):
         """Add a member line to cur; False if w is not a member line."""
-        if w[0] == "unsigned" and len(w) == 3:
+        if w[0] in ("unsigned", "int") and len(w) == 3:
             bits = int(w[2], 0)
             if not 1 <= bits <= MAX_MEMBER_BITS:
-                raise SystemExit(f"{path}:{n}: unsigned width 1.."
+                raise SystemExit(f"{path}:{n}: {w[0]} width 1.."
                                  f"{MAX_MEMBER_BITS}")
-            item = (w[1], "u", bits)
+            item = (w[1], "u" if w[0] == "unsigned" else "s", bits)
         elif w[0] == "bool" and len(w) == 2:
             item = (w[1], "u", 1)
         elif (len(w) == 2 and w[0][:1].isupper() and
@@ -289,12 +315,12 @@ class Decls:
             raise SystemExit(f"bcpasm: no quark {quark}")
         if quark in seen:
             raise SystemExit(f"bcpasm: quark {quark} contains itself")
-        return sum(a if k == "u" else self.size(a, seen + (quark,))
+        return sum(a if k in SCALAR else self.size(a, seen + (quark,))
                    for _, k, a in self.quarks[quark])
 
     def check(self):
         for name, (t, members) in self.elements.items():
-            bits = sum(a if k == "u" else self.size(a)
+            bits = sum(a if k in SCALAR else self.size(a)
                        for _, k, a in members)
             if bits > STATE_BITS:
                 raise SystemExit(f"{self.where[name]}: element {name} is "
@@ -315,18 +341,19 @@ class Decls:
             self.size(q)
 
     def _walk(self, members, names, pos):
-        """(pos, len) of the scalar member path names in members."""
+        """(pos, len, signed) of the scalar member path names in
+        members (signed: an int member)."""
         at = pos
         for m, k, a in members:
             if m == names[0]:
-                if k == "u":
+                if k in SCALAR:
                     if len(names) != 1:
                         return None
-                    return (at, a)
+                    return (at, a, k == "s")
                 if len(names) == 1:
                     return None         # a whole quark is not a scalar
                 return self._walk(self.quarks[a], names[1:], at)
-            at += a if k == "u" else self.size(a)
+            at += a if k in SCALAR else self.size(a)
         return None
 
     def _quark_at(self, members, quark, pos, out):
@@ -337,11 +364,12 @@ class Decls:
                 if a == quark:
                     out.append(at)
                 self._quark_at(self.quarks[a], quark, at, out)
-            at += a if k == "u" else self.size(a)
+            at += a if k in SCALAR else self.size(a)
 
     def offset(self, path, where):
-        """(off, len) of the member path ROOT.a.b counted from ROOT's
-        first bit (getr/setr/addr)."""
+        """(off, len, signed) of the member path ROOT.a.b counted from
+        ROOT's first bit (getr/setr/addr; signed: an int member, so the
+        instruction gets REF_OFF_SIGNED)."""
         names = path.split(".")
         root, rest = names[0], names[1:]
         if root in self.elements:
@@ -437,8 +465,9 @@ class Decls:
     def _describe(self, members, pos, ind, out):
         at = pos
         for m, k, a in members:
-            if k == "u":
-                out.append(f"{ind}{m}: bits {at}..{at + a - 1}")
+            if k in SCALAR:
+                out.append(f"{ind}{m}: bits {at}..{at + a - 1}"
+                           + (" (int)" if k == "s" else ""))
                 at += a
             else:
                 out.append(f"{ind}{m} ({a}): bits {at}..{at + self.size(a) - 1}")
@@ -508,7 +537,8 @@ def parse_items(path, lines, ops):
         if not s:
             continue
         words = s.split()
-        if words[0] not in ops and words[0] not in ("push", "cast"):
+        if words[0] not in ops and words[0] not in ("push", "cast") and \
+                words[0] not in ext_ops():
             raise SystemExit(f"{path}:{n}: unknown op {words[0]}")
         if words[0] in ("loadl", "storel", "refl") and len(words) == 2 and \
            words[1] in slots:
@@ -540,7 +570,8 @@ def insn_size(words, short=False):
     if op == "call" or op in MEMBER_OPS or op in BIND_OPS or \
             op in ("enter", "new", "getel", "setel", "getr", "setr"):
         return 3
-    if op in ("getf", "setf", "loadl", "storel", "refl"):
+    if op in ("getf", "setf", "loadl", "storel", "refl", "fit") or \
+            op in ext_ops():
         return 2
     return 1
 
@@ -776,11 +807,15 @@ def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx,
         args = w[1:]
         form = f"{op} PATH{' D' * nd} or {op} OFF W{' D' * nd}"
         try:
-            if len(args) == 1 + nd and not args[0][:1].isdigit():
-                off, wb = decls.offset(args[0], f"{path}:{n}")
+            if len(args) == 1 + nd and "." in args[0]:     # a PATH
+                off, wb, sg = decls.offset(args[0], f"{path}:{n}")
                 nums = [int(x, 0) for x in args[1:]]
             elif len(args) == 2 + nd:
-                nums = [int(x, 0) for x in args]
+                # sOFF: an Int(W) field (REF_OFF_SIGNED), as an int
+                # member's path gets by itself
+                sg = args[0].startswith("s")
+                nums = [int(args[0][1:] if sg else args[0], 0)] + \
+                    [int(x, 0) for x in args[1:]]
                 off, wb = nums[0], nums[1]
                 nums = nums[2:]
             else:
@@ -791,13 +826,30 @@ def encode(path, n, w, ops, fields, decls, labels, chunk_of, off, c, fidx,
                 off + wb <= STATE_BITS):
             raise SystemExit(f"{path}:{n}: {op}: off {off} w {wb}: off <= "
                              f"{REF_OFF_MAX}, 1 <= w <= 32, off + w <= 80")
-        out = [ops[op], off, wb]
+        out = [ops[op], off | (REF_OFF_SIGNED if sg else 0), wb]
         if nd:
             d = nums[0]
             if not -128 <= d <= 127:
                 raise SystemExit(f"{path}:{n}: addr: d {d} is not -128..127")
             out.append(d & 0xff)
         return out
+    if op == "fit":
+        # fit W [uu|ss|su|us]: clamp to W bits; the mode says how the
+        # value is read and the range it gets (BytePhys.h FIT_*)
+        try:
+            wb = int(w[1], 0)
+            mode = w[2] if len(w) == 3 else "uu"
+            if len(w) not in (2, 3) or mode not in FIT_MODES:
+                raise ValueError
+        except (ValueError, IndexError):
+            raise SystemExit(f"{path}:{n}: fit W [{'|'.join(FIT_MODES)}]")
+        if not 1 <= wb <= 32:
+            raise SystemExit(f"{path}:{n}: fit: W {wb} is not 1..32")
+        return [ops["fit"], wb | FIT_MODES[mode]]
+    if op in ext_ops():                 # the second page: ext K
+        if len(w) != 1:
+            raise SystemExit(f"{path}:{n}: {op} takes no operand")
+        return [ops["ext"], ext_ops()[op]]
     if len(w) != 1:
         raise SystemExit(f"{path}:{n}: {op} takes no operand")
     return [ops[op]]

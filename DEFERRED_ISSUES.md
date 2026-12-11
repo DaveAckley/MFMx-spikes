@@ -554,6 +554,29 @@ test; only then (4) an SFPU kernel behind it, xray/nuke as the first bulk user.
   per report (zhd counters) with and without.  Touches hub, host decoder,
   mock/selftest.
 
+### Per-phys opcode maps, profile-guided (Liv, 2026-12-11, IDEA)
+
+- Liv: why fix every bytecode ahead of time?  xulam could assign the
+  bytes per phys: it knows which handlers a phys needs, so those get
+  primary slots; a profiling option could gather handler counts and a
+  later build map the hot ones primary, the cold ones to EXT.  What
+  must be fixed is the HANDLER API (a stable handler id, its immediate
+  format and stack effect) and a standard set of handlers.
+- Claude: nearly free at run time.  run() already dispatches through
+  mOps, a fast-RAM copy; the phys would carry a byte -> handler id
+  table, and opening it builds mOps from that (L_BADOP elsewhere): the
+  same mask, load and jump per instruction.  bcpasm and verify work in
+  handler ids through the map (verify checks the map too: real
+  handlers, per-handler immediate sizes).  64 becomes a limit per phys,
+  not on the ISA; EXT is then for overflow.  Costs: a BCP version,
+  listings need the map, mOps rebuilt if a tile switches blobs.
+  Profiling is best done on the HOST (the same Machine, sample windows;
+  no EWP cost); its bigger payoff may be finding sequences worth fusing
+  into superinstructions (push N; getr PATH is everywhere), which need
+  new handlers in the EWP build.
+- When: a phys nearing 64 handlers, or an EXT op hot in a profile.
+  Today's enum numbers can simply be the handler ids.
+
 ### Speed / measurement ideas (not started)
 
 (The exchange itself is done, see CLOSED_ISSUES.md: duty 97%.  What is left

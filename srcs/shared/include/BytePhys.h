@@ -141,7 +141,10 @@
    ( ref -- ) reach w bits at first + off, if the site's atom still has
    the ref's type (else BF_TYPE: one compare covers INVALID too) and
    the bits lie inside the 80 (else BF_REF).  SETR saturates to w bits;
-   ADDR adds the signed byte d, saturating at 0 and 2^w - 1.
+   ADDR adds the signed byte d, saturating at 0 and 2^w - 1.  Since
+   Int slice 1 (2026-12-11) the top bit of off, REF_OFF_SIGNED, marks
+   an Int(w) field: GETR sign-extends it, SETR clamps to [-2^(w-1),
+   2^(w-1) - 1], ADDR saturates there.
 
    LOCAL REFS (slice 4, 2026-12-10).  REFL n ( -- ref ) makes a ref to
    slot n of the current frame (BF_LOCAL if outside it): site
@@ -204,7 +207,51 @@ namespace MFM {
       OP_SETR,                          //< imm8 off, imm8 w: ref value ->
       OP_ADDR,                          //< imm8 off, w, s8 d: ref -> (+= d)
       OP_REFL,                          //< imm8 slot: -> ref to a local slot
+      OP_FIT,                           //< imm8 w | FIT_*: v -> v in w bits
+      OP_EXT,                           //< imm8 ExtOp: the second page ('EXT')
       OP_COUNT
+    };
+
+    /* EXT (Int slice 1, 2026-12-11).  OP_EXT k runs extended operation
+       k: one more dispatch and one more byte, for operations too rare to
+       spend a primary slot on (Liv: keep those for specialized ops such
+       as window scans).  verify refuses k >= X_COUNT.  The numbers are
+       the ISA too: append only.  The signed ones treat operands as s32
+       (two's complement) and SATURATE at the s32 range, as ulam's Int
+       arithmetic does; sdiv truncates toward 0, smod takes the
+       dividend's sign (as C), sdiv of INT_MIN by -1 gives INT_MAX, and
+       either by 0 faults BF_DIVZERO.  eq serves both. */
+    enum ExtOp : u8 {
+      X_SADD = 0,                       //< a b -> a+b (signed, saturating)
+      X_SSUB,                           //< a b -> a-b (signed, saturating)
+      X_SMUL,                           //< a b -> a*b (signed, saturating)
+      X_SDIV,                           //< a b -> a/b (signed; b 0 faults)
+      X_SMOD,                           //< a b -> a%b (signed; b 0 faults)
+      X_SLT,                            //< a b -> a<b (signed)
+      X_COUNT
+    };
+
+    /* EXT's dispatch masks k to EXT_SLOTS (a power of two >= X_COUNT;
+       the rest fault BF_OPCODE), as the primary dispatch masks its
+       byte: code corrupted after verify can still only reach a handler
+       or the fault.  Grow it when ExtOp outgrows it. */
+    enum : u32 {
+      EXT_SLOTS = 8,
+    };
+    static_assert((u32) X_COUNT <= EXT_SLOTS &&
+                  (EXT_SLOTS & (EXT_SLOTS - 1u)) == 0u,
+                  "EXT_SLOTS: a power of two, at least X_COUNT");
+
+    /* FIT's immediate: the width w (1..32) in the low 6 bits, and how to
+       read the value and what range to clamp it to.  Unsigned to
+       unsigned clamps to 2^w - 1 (the old six-instruction clamp); signed
+       to signed to [-2^(w-1), 2^(w-1) - 1], sign-extended; signed to
+       unsigned also takes negatives to 0; unsigned to signed takes
+       anything over 2^(w-1) - 1 to that. */
+    enum : u32 {
+      FIT_WIDTH_MASK = 0x3fu,
+      FIT_TO_SIGNED = 0x40u,            //< clamp to w bits signed
+      FIT_FROM_SIGNED = 0x80u,          //< the value is an s32
     };
 
     /* Atom fields GETF/SETF can name.  F_TYPE is read-only (setting it
@@ -322,7 +369,8 @@ namespace MFM {
       REF_SITE_MASK = 0x3fu,
       REF_FIRST_SHIFT = 16,             //< first state bit, to the top
       BIND_CHECKED = 0x8000u,           //< in BIND's id: fault, never INVALID
-      REF_OFF_MAX = 79u,                //< getr/setr/addr off (top bit spare)
+      REF_OFF_MAX = 79u,                //< getr/setr/addr off (in the low 7)
+      REF_OFF_SIGNED = 0x80u,           //< ...its top bit: an Int(w) field
       REF_SITE_LOCAL = 63u,             //< the site of a ref to a local slot
     };
 
@@ -331,6 +379,36 @@ namespace MFM {
     constexpr u32 makeRef(u32 type, u32 sn, u32 first) {
       return (type & REF_TYPE_MASK) | (sn << REF_SITE_SHIFT) |
         (first << REF_FIRST_SHIFT);
+    }
+
+    /* Signed helpers (Int slice 1): an s64 saturated to s32, a w-bit
+       field sign-extended, and the w-bit signed range. */
+    inline u32 satS32(s64 v) {
+      return v > 0x7fffffffll ? 0x7fffffffu
+           : v < -0x80000000ll ? 0x80000000u : (u32) (s32) v;
+    }
+    inline u32 signExtend(u32 v, u32 w) {
+      if (w >= 32u) return v;
+      const u32 m = 1u << (w - 1u);
+      return ((v & ((1u << w) - 1u)) ^ m) - m;
+    }
+    inline s32 sMax(u32 w) { return (s32) ((1u << (w - 1u)) - 1u); }
+    inline s32 sMin(u32 w) { return -sMax(w) - 1; }
+
+    /* FIT's work (see FIT_*): v clamped as imm says. */
+    inline u32 fitValue(u32 v, u32 imm) {
+      const u32 w = imm & FIT_WIDTH_MASK;
+      const bool fromS = (imm & FIT_FROM_SIGNED) != 0u;
+      if (imm & FIT_TO_SIGNED) {
+        const s32 hi = sMax(w);
+        const s32 lo = sMin(w);
+        if (!fromS) return v > (u32) hi ? (u32) hi : v;
+        const s32 s = (s32) v;
+        return (u32) (s > hi ? hi : s < lo ? lo : s);
+      }
+      if (fromS && (s32) v < 0) return 0u;
+      const u32 max = lenMask(w);
+      return v > max ? max : v;
     }
 
     /* The ref to bit 0 of local slot `slot` (an absolute index into
@@ -547,10 +625,21 @@ namespace MFM {
           &&L_COPY, &&L_EMPTY, &&L_BETWEEN, &&L_ONEIN, &&L_GETM, &&L_SETM,
           &&L_ENTER, &&L_LOADL, &&L_STOREL, &&L_XJMP, &&L_XJZ, &&L_XJNZ,
           &&L_NEW, &&L_GETEL, &&L_SETEL, &&L_MUL, &&L_DIV, &&L_MOD,
-          &&L_BIND, &&L_GETR, &&L_SETR, &&L_ADDR, &&L_REFL,
+          &&L_BIND, &&L_GETR, &&L_SETR, &&L_ADDR, &&L_REFL, &&L_FIT,
+          &&L_EXT,
         };
         static_assert(sizeof(kOps) / sizeof(kOps[0]) == OP_COUNT,
                       "kOps must list every Op, in order");
+        // EXT's page: read-only data, not copied to fast RAM (each use
+        // pays a load from it; Int slice 1).  Every ExtOp in order, then
+        // L_BADOP up to EXT_SLOTS (the masked k can land there)
+        static void * const kExt[EXT_SLOTS] = {
+          &&L_SADD, &&L_SSUB, &&L_SMUL, &&L_SDIV, &&L_SMOD, &&L_SLT,
+          &&L_BADOP, &&L_BADOP,
+        };
+        static_assert(X_COUNT == 6u && EXT_SLOTS == 8u,
+                      "kExt: list every ExtOp in order, then L_BADOPs to "
+                      "EXT_SLOTS");
         if (__builtin_expect(mOpsFrom != (const void *) kOps, 0)) {
           for (u32 i = 0; i < OPS_SLOTS; ++i)
             mOps[i] = i < OP_COUNT ? kOps[i] : &&L_BADOP;
@@ -907,32 +996,41 @@ namespace MFM {
         const u32 sh = lpos_ & 31u;                                     \
         if (sh + (w) > 32u) env.fault(BF_REF);                          \
         if (slot >= ft) env.fault(BF_LOCAL)
+// getr/setr/addr's first immediate: off in the low 7 bits, and in the
+// top bit REF_OFF_SIGNED, an Int(w) field (Int slice 1): getr sign-
+// extends it, setr clamps to its signed range, addr saturates there
       L_GETR: {
-        const u32 off = code[pc];
+        const u32 ob = code[pc];
+        const u32 off = ob & ~REF_OFF_SIGNED;
         const u32 w = code[pc + 1];
         pc += 2;
         BP_NEED(1);
         const u32 r = stk[sp - 1];
         const u32 site = BP_REF_SITE(r);
+        u32 v;
         if (__builtin_expect(site >= SITES, 0)) {
           if (site != REF_SITE_LOCAL) env.fault(BF_SITE);
           BP_LOCAL_AT(r, off, w, slot, sh);
-          stk[sp - 1] = (mLocals[slot] >> sh) & lenMask(w);
-          BP_NEXT;
+          v = (mLocals[slot] >> sh) & lenMask(w);
+        } else {
+          BP_REF_AT(r, site, off, w, a, pos);
+          v = getBits(a, pos, w);
         }
-        BP_REF_AT(r, site, off, w, a, pos);
-        stk[sp - 1] = getBits(a, pos, w);
+        stk[sp - 1] = (ob & REF_OFF_SIGNED) ? signExtend(v, w) : v;
         BP_NEXT;
       }
       L_SETR: {
-        const u32 off = code[pc];
+        const u32 ob = code[pc];
+        const u32 off = ob & ~REF_OFF_SIGNED;
         const u32 w = code[pc + 1];
         pc += 2;
         BP_NEED(2);
         const u32 v = stk[--sp];
         const u32 r = stk[--sp];
         const u32 max = lenMask(w);
-        const u32 nv = v > max ? max : v;
+        const u32 nv = (ob & REF_OFF_SIGNED)
+          ? fitValue(v, w | FIT_TO_SIGNED | FIT_FROM_SIGNED) & max
+          : v > max ? max : v;
         const u32 site = BP_REF_SITE(r);
         if (__builtin_expect(site >= SITES, 0)) {
           if (site != REF_SITE_LOCAL) env.fault(BF_SITE);
@@ -944,8 +1042,20 @@ namespace MFM {
         setBits(a, pos, w, nv);
         BP_NEXT;
       }
+// addr's step: v (w raw bits) + d, saturating at the field's range
+#define BP_ADDR_STEP(v, w, max, d, sgn)                                 \
+        if (sgn) {                                                      \
+          const s64 n_ = (s64) (s32) signExtend(v, w) + d;              \
+          v = (u32) (s32) (n_ > sMax(w) ? sMax(w)                       \
+                           : n_ < sMin(w) ? sMin(w) : (s32) n_) & max;  \
+        } else if (d >= 0)                                              \
+          v = max - v < (u32) d ? max : v + (u32) d;                    \
+        else                                                            \
+          v = v < (u32) -d ? 0u : v - (u32) -d
       L_ADDR: {
-        const u32 off = code[pc];
+        const u32 ob = code[pc];
+        const u32 off = ob & ~REF_OFF_SIGNED;
+        const bool sgn = (ob & REF_OFF_SIGNED) != 0u;
         const u32 w = code[pc + 1];
         const s32 d = (s8) code[pc + 2];
         pc += 3;
@@ -957,20 +1067,60 @@ namespace MFM {
           if (site != REF_SITE_LOCAL) env.fault(BF_SITE);
           BP_LOCAL_AT(r, off, w, slot, sh);
           u32 v = (mLocals[slot] >> sh) & max;
-          if (d >= 0)
-            v = max - v < (u32) d ? max : v + (u32) d;
-          else
-            v = v < (u32) -d ? 0u : v - (u32) -d;
+          BP_ADDR_STEP(v, w, max, d, sgn);
           mLocals[slot] = (mLocals[slot] & ~(max << sh)) | (v << sh);
           BP_NEXT;
         }
         BP_REF_AT(r, site, off, w, a, pos);
         u32 v = getBits(a, pos, w);
-        if (d >= 0)
-          v = max - v < (u32) d ? max : v + (u32) d;
-        else
-          v = v < (u32) -d ? 0u : v - (u32) -d;
+        BP_ADDR_STEP(v, w, max, d, sgn);
         setBits(a, pos, w, v);
+        BP_NEXT;
+      }
+#undef BP_ADDR_STEP
+      L_FIT:
+        BP_NEED(1);
+        stk[sp - 1] = fitValue(stk[sp - 1], code[pc++]);  // checked by verify
+        BP_NEXT;
+      L_EXT:                            // (one instruction: its op's
+        --used;                         // BP_NEXT counts it again)
+        goto *kExt[code[pc++] & (EXT_SLOTS - 1u)];  // verify: k < X_COUNT
+      L_SADD: {
+        BP_NEED(2);
+        const s32 b = (s32) stk[--sp];
+        stk[sp - 1] = satS32((s64) (s32) stk[sp - 1] + b);
+        BP_NEXT;
+      }
+      L_SSUB: {
+        BP_NEED(2);
+        const s32 b = (s32) stk[--sp];
+        stk[sp - 1] = satS32((s64) (s32) stk[sp - 1] - b);
+        BP_NEXT;
+      }
+      L_SMUL: {
+        BP_NEED(2);
+        const s32 b = (s32) stk[--sp];
+        stk[sp - 1] = satS32((s64) (s32) stk[sp - 1] * b);
+        BP_NEXT;
+      }
+      L_SDIV: {
+        BP_NEED(2);
+        const s32 b = (s32) stk[--sp];
+        if (b == 0) env.fault(BF_DIVZERO);
+        stk[sp - 1] = satS32((s64) (s32) stk[sp - 1] / b);
+        BP_NEXT;
+      }
+      L_SMOD: {
+        BP_NEED(2);
+        const s32 b = (s32) stk[--sp];
+        if (b == 0) env.fault(BF_DIVZERO);
+        stk[sp - 1] = (u32) (s32) ((s64) (s32) stk[sp - 1] % b);
+        BP_NEXT;
+      }
+      L_SLT: {
+        BP_NEED(2);
+        const s32 b = (s32) stk[--sp];
+        stk[sp - 1] = (u32) ((s32) stk[sp - 1] < b);
         BP_NEXT;
       }
       L_REFL: {
@@ -1016,7 +1166,8 @@ namespace MFM {
     constexpr int immBytes(u32 op) {
       return op == OP_PUSH8 || op == OP_GETF || op == OP_SETF ||
              op == OP_LOADL || op == OP_STOREL || op == OP_JMP ||
-             op == OP_JZ || op == OP_JNZ || op == OP_REFL ? 1
+             op == OP_JZ || op == OP_JNZ || op == OP_REFL ||
+             op == OP_FIT || op == OP_EXT ? 1
            : op == OP_PUSH32 ? 4
            : op == OP_XJMP || op == OP_XJZ || op == OP_XJNZ ||
              op == OP_ADDR ? 3
@@ -1132,10 +1283,11 @@ namespace MFM {
        call needs a next instruction to return to), a bad or read-only
        field (BF_FIELD), a member id past the layout or getm/setm of a
        whole (an at of width 0) (BF_MEMBER), getr/setr/addr with off
-       over 79, w not 1..32 or off + w over 80 (BF_REF), refl of a
-       slot past all the local slots (BF_LOCAL), enter
-       with nargs > nlocals or more than all the local slots (BF_FRAME),
-       getel/setel with w or n 0 or w * n over 32 (BF_INDEX); _TYPES
+       (its low 7 bits) over 79, w not 1..32 or off + w over 80
+       (BF_REF), refl of a slot past all the local slots (BF_LOCAL),
+       enter with nargs > nlocals or more than all the local slots
+       (BF_FRAME), getel/setel with w or n 0 or w * n over 32, or fit
+       with w not 1..32 (BF_INDEX), ext of no ExtOp (BF_OPCODE); _TYPES
        also covers the color functions.
        constexpr: bcpasm's headers static_assert it for every blob. */
     constexpr u32 verifyBCP(const u8 * b, u32 size) {
@@ -1242,8 +1394,14 @@ namespace MFM {
             if (((i0 | (i1 << 8)) & ~BIND_CHECKED) >= nrefs)
               return BF_MEMBER;
           } else if (op == OP_GETR || op == OP_SETR || op == OP_ADDR) {
-            if (i0 > REF_OFF_MAX || i1 == 0u || i1 > 32u ||
-                i0 + i1 > STATE_BITS) return BF_REF;
+            const u32 off = i0 & ~REF_OFF_SIGNED;
+            if (off > REF_OFF_MAX || i1 == 0u || i1 > 32u ||
+                off + i1 > STATE_BITS) return BF_REF;
+          } else if (op == OP_FIT) {    // w 1..32, either mode bits
+            const u32 w = i0 & FIT_WIDTH_MASK;
+            if (w == 0u || w > 32u) return BF_INDEX;
+          } else if (op == OP_EXT) {
+            if (i0 >= X_COUNT) return BF_OPCODE;
           } else if (op == OP_ENTER) {
             if (i0 > i1 || i1 > Machine::LOCALS_SIZE) return BF_FRAME;
           } else if (op == OP_REFL) {
