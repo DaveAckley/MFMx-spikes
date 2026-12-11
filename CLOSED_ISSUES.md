@@ -11,6 +11,17 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-11  XULAM REFERENCES slice 4 runs on the QB (Liv)
+
+- Local quarks (`Hue h;`, one slot), references to locals (refl, site
+  63), reference return types; getColor may write self (63ee837).
+  BYTEPHYS.md secs 5.4 'Local refs', 12, 13.
+- QB 20261211-010313 (c6609c0, mix making each child's hue in a local
+  Hue: refl, a local quark's methods, a whole-quark store through a
+  cast): 5.23G Mixer events, 3600 cycles/event (3641 in
+  20261210-191139), 1.50 sAER_HD, no physics failures, 0 bolt
+  timeouts, 0 trouble, hart B stack high water 816 bytes as before.
+
 ## 2026-12-11  The mfmx wheel's version moves again (Liv)
 
 - Every build installed mfmx 226.3327.41370: pyproject.toml took the

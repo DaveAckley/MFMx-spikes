@@ -14,18 +14,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Current work
 
-- XULAM REFERENCES SLICE 4 (Liv 2026-12-10: go): local quarks (`Hue
-  h;`, one slot), references to locals, reference return types; one
-  opcode, refl (41).  BUILT 2026-12-10 (BYTEPHYS.md sec 5.4 'Local
-  refs', sec 13 'Local quarks and reference returns'); host-tested
-  (bytephys_test testLocalRefs, TLocalRefs; xulam_test 182).  WAITING
-  ON THE QB: build_all.sh (BytePhys.h changed; every .phys is rebuilt,
-  old ones refused), then experiment.cmd: mix now makes a child's hue
-  in a local Hue (2026-12-11, Liv), so the run exercises refl, a local
-  quark's methods and a whole-quark store; runsum physics failures
-  none, and it should look as 20261210-191139 did.  Slices 1-3:
-  CLOSED_ISSUES; the rest: DEFERRED_ISSUES 'xulam references: what is
-  left'.
+- None: XULAM REFERENCES slice 4 closed 2026-12-11 (CLOSED_ISSUES; what
+  is left of references: DEFERRED_ISSUES).  Next work waits on Liv.
 
 ## Waiting on a QB run
 

@@ -1,18 +1,18 @@
-# EXPERIMENT: physics mix with a local Hue (references slice 4) from 20 seeds at 1350, a big nuke at 15 min, policy ewsnap10, shortcut (sAER_HD), ~32 min
+# EXPERIMENT: physics mix, faster spread and more new colors (Liv 41ec705), from 20 seeds at 1350, a big nuke at 15 min then autonuke, policy ewsnap10, shortcut (sAER_HD), ~32 min
 # The first phys built on xulam references (2026-12-10; Liv: the
 # references milestone should be about refs): physics/phys/mix.  A
 # Mixer (type 11, symbol Mx) carries a quark Hue (r, g, b).  Each event
-# it looks at one of ew[1..8]: for an empty one it sometimes makes the
-# child's hue in a LOCAL Hue (slice 4, 2026-12-11: a local quark in a
-# slot, its methods through `refl`), nudged or (1 in 30) randomized,
+# it looks at one of ew[1..8]: for an empty one, half the time (Liv
+# 41ec705; was 1 in 4) it makes the child's hue in a LOCAL Hue (slice
+# 4: a local quark in a slot, its methods through `refl`), nudged or
+# (1 in 10; was 1 in 30) randomized,
 # copies itself there, and stores that hue into the copy through a
 # checked cast `(Mixer &) ew[n]` (a whole-quark store); a Mixer it
 # casts and blends with (`hue.blend(other.hue)`, a quark method with a
 # reference parameter, writing both atoms).  getColor is Hue's argb().
 # So: colored blobs that grow, meet and blur into each other, with new
-# colors appearing as they grow; it should look as 20261210-191139 did.
-# This build also has getColor allowed to write self (63ee837; mix's
-# does not) and needs build_all.sh (BytePhys.h: the new opcode refl).
+# colors appearing as they grow: faster and more varied than
+# 20261211-010313 (the same mix at the old odds).
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1 with
 # mix's checksum; `seeded 20/20 type 11`; the grid filling with color
 # in a few minutes; runsum 'physics timing' with type 11 (Mx Mixer);
@@ -22,7 +22,8 @@
 # growing to all.  Watch also the host getColor line: hues vary far
 # more than BF1/BF4 ages did, so expect many more getColor runs
 # (cache misses) than in the bfb runs.
-# After the nuke at 15 min, survivors regrow into the hole.
+# After the nuke at 15 min, survivors regrow into the hole; autonuke
+# then keeps punching smaller holes (higher spatial frequencies).
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
 # Needs build_all.sh (the cross build makes mix.phys).
