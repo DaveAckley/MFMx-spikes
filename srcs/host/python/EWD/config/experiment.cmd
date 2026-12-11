@@ -53,6 +53,9 @@ status
 zhd
 echo a big nuke: survivors should regrow into the hole
 nuke 959 540 400
+wait 10
+echo also start autonuking for ongoing higher-spatial-freqs
+autonuke on
 echo block 2 of 2 (15 min)
 wait 900
 zhd
