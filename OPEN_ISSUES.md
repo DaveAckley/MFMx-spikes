@@ -38,7 +38,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   done since 4573687) and flushPhaserWrite.  It relies on the
   multicast keeping the two batches in order; a T6 body checksum stays
   the fallback if a torn body shows up again.  Watch: bolt timeouts,
-  and any `.sc` off by a bolt in the tile logs.  Also: the
+  and any `.sc` off by a bolt in the tile logs.  FIRST RUN
+  20261211-135207 (d49d4a8): 1132 bolts, 0 timeouts, no torn bolts;
+  one clean run proves little against one timeout in a dozen-plus
+  runs, so it stays open for a few more.  Also: the
   entering side does not check the leader arg (< 4) as the exiting side
   does, so a bad one hangs silently instead of FAILing.
 - XULAM INT, slice 1 (Liv 2026-12-11: "we need Int", go): Int and
@@ -89,7 +92,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   layout (banks, icache).  BUILT 2026-12-11 (Liv: try it):
   T0 keeps the clock in fast local RAM (fT0.mAIFreq) and reads hb once
   a milli; experiment.cmd reruns the A/B mix to compare with
-  20261211-071015 (3760 / 3756).
+  20261211-071015 (3760 / 3756).  RAN 20261211-135207 (d49d4a8):
+  Mixer 3791, MixerU 3780 cycles/event (2.64G, 2.78G events, ~82
+  insns/event): +0.8% and +0.6%, a touch slower, not faster.  T0's
+  per-spin L1 load was not what B was waiting on (the change also
+  moved T0 code, so a small layout shift is possible).  Left: NC's
+  runHTFuncsNC, and the padding layout test.
   Fixed on the way: ext ops counted as no instruction (L_EXT's stray
   `--used`), which made that run's sadd and slt rows wrong.
   SLICE 2 BUILT 2026-12-11: value casts `(Int(n)) x`, `(Unsigned(n))
