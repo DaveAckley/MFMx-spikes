@@ -1442,6 +1442,39 @@ def scenario_specks_refresh():
     mock._refreshed.clear()
 
 
+def scenario_zoom_by_type():
+    """Auto zoom's box by atom type (Liv 2026-12-10): a black atom (a
+    drained Mixer) is occupied; [0] (no census pass yet) falls back to
+    the pixels; [1] (nothing occupied) keeps the box."""
+    import numpy as np
+    sys.path.insert(0, EWD)
+    import zoomview
+    img = np.zeros((1080, 1920, 3), np.uint8)
+    img[:] = zoomview.EMPTY_BGR
+    img[500:520, 1500:1520] = (200, 200, 200)   # a bright patch, east
+    z = zoomview.ZoomView()
+    z.box_fn = lambda: [1, 100, 200, 300, 400]  # black atoms, west
+    z.apply(img)
+    check("zoom by type: the box is the occupied atoms', not the pixels'",
+          z.box == [100, 200, 300, 400] and "(by type)" in z.status(),
+          z.status())
+    z = zoomview.ZoomView()
+    z.box_fn = lambda: [0]
+    z.apply(img)
+    check("zoom by type: before the first census pass, the pixels",
+          z.box == [1500, 500, 1520, 520] and "(by pixels)" in z.status(),
+          z.status())
+    z.box_fn = lambda: [1]
+    z.apply(img)
+    check("zoom by type: nothing occupied keeps the box",
+          z.box == [1500, 500, 1520, 520] and "(by type)" in z.status(),
+          z.status())
+    rc, out = run("boot\nstart\nfeed on\nwait 1.5\nzoom\nquit\n",
+                  env_extra={"MFMX_MOCK_OCCBOX": "10,20,300,400"})
+    check("zoom by type: mfmxctl's zoom reads the QuietBox's box",
+          "(by type)" in out, out[-600:])
+
+
 def scenario_zhd():
     import json
     rows = [(0, 81, 3270179, 12, 0, 40, 1, True, 3270179, 123456, 125, 2, 0, True),   # at0e7, asked, waiting

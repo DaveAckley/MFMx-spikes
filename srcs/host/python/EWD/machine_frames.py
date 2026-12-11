@@ -122,7 +122,11 @@ class FrameMixin:
         failure turns the census off."""
         import census
         c = self.census
-        if not c.on:
+        # auto zoom's box comes from the same pass (QuietBox.occupiedBox,
+        # Liv 2026-12-10), so the scan runs while either wants it; only
+        # `census on` takes the counts and writes CENSUS records
+        if not c.on and (self.zoom.mode != "auto" or
+                         getattr(self, "census_failed", False)):
             return []
         try:
             sc = getattr(self, "census_scanner", None)
@@ -130,17 +134,19 @@ class FrameMixin:
             if sc is None and qb is not None and hasattr(qb, "census") \
                     and not getattr(self, "census_stopped", False):
                 sc = self.census_scanner = census.Scanner(
-                    qb.census, enabled=lambda: self.census.on).start()
+                    qb.census, enabled=lambda: self.census.on or
+                    self.zoom.mode == "auto").start()
             if sc is not None:
                 got = sc.take()
-                if got is not None:
+                if got is not None and c.on:
                     self._census_take(*got)
                 if sc.error is not None:
                     self.census_scanner = None  # ended; `census on` starts anew
                     raise sc.error
-            return c.lines() if c.shown else []
+            return c.lines() if c.on and c.shown else []
         except Exception as e:
             c.on = False
+            self.census_failed = True   # (zoom alone does not restart it)
             self.say(f"census disabled: {type(e).__name__}: {e}")
             return []
 
@@ -164,6 +170,9 @@ class FrameMixin:
             self.say(f"grid edges disabled: {type(e).__name__}: {e}")
         if self.zoom.mode == "off":
             arr = show
+        if self.zoom.box_fn is None and self.qb is not None and \
+                hasattr(self.qb, "occupiedBox"):
+            self.zoom.box_fn = self.qb.occupiedBox  # occupancy by type
         if self.zoom.mode != "off":
             try:
                 # one thread: notice a finished bolt between the zoom stages,

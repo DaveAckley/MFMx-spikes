@@ -151,9 +151,11 @@ def register(ctx):
         "zoom [off|auto|reset|map|specks [R] [refresh] (also who for each; "
         "refresh asks the hubs to re-report them)|region X0 Y0 X1 Y1|shrink "
         "on/off|SCALE|status]: crop and scale the video (status shows per-stage "
-        "cost); auto fits the box of every non-empty site ever seen (shrink on: "
-        "of the last ~5 s instead, so it zooms back in), SCALE (1..64) is fixed; "
-        "off by default; grid must be off")
+        "cost); auto fits the box of every occupied site ever seen, by atom "
+        "type (not Empty, not Inaccessible; from the census pass, so a black "
+        "atom counts; the pixels until the first pass) (shrink on: of the "
+        "last ~5 s instead, so it zooms back in), SCALE (1..64) is fixed; "
+        "auto by default")
     sh.command("feed", partial(c_feed, ctx),
         "feed [on|off|status]: start/stop sending graphics frames (RTMP feed, "
         "built on first 'on')")

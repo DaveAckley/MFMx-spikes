@@ -590,15 +590,47 @@ namespace MFM {
 
   std::map<u32,u64> QuietBox::census() {
     u64 counts[P4Atom::INACCESSIBLE_TYPE + 1u] = { };
+    // the occupied box rides along (Liv 2026-12-10: auto zoom by type):
+    // a row's flag ORs in each of its sites, a column's is its own
+    u8 rowOcc[DG::ACTIVE_GRID_HEIGHT] = { };
+    u32 x0 = DG::ACTIVE_GRID_WIDTH;
+    u32 x1 = 0u;
     for (u32 x = 0; x < DG::ACTIVE_GRID_WIDTH; ++x) {
+      u32 colOcc = 0u;
       for (u32 y = 0; y < DG::ACTIVE_GRID_HEIGHT; ++y) {
-        ++counts[mFullSimGrid[x][y].getType()];   // 9 bits: 0..511
+        const u32 t = mFullSimGrid[x][y].getType();   // 9 bits: 0..511
+        ++counts[t];
+        const u32 occ = (u32) (t != P4Atom::EMPTY_TYPE) &
+          (u32) (t != P4Atom::INACCESSIBLE_TYPE);
+        colOcc |= occ;
+        rowOcc[y] |= (u8) occ;
+      }
+      if (colOcc) {
+        if (x < x0) x0 = x;
+        x1 = x + 1u;
       }
     }
+    u64 box = OCC_BOX_EMPTY;
+    if (x0 < x1) {
+      u32 y0 = 0u;
+      while (!rowOcc[y0]) ++y0;
+      u32 y1 = DG::ACTIVE_GRID_HEIGHT;
+      while (!rowOcc[y1 - 1u]) --y1;
+      box = (u64) x0 | (u64) y0 << 16 | (u64) x1 << 32 | (u64) y1 << 48;
+    }
+    mOccupiedBox.store(box, std::memory_order_relaxed);
     std::map<u32,u64> ret;
     for (u32 t = 0; t <= P4Atom::INACCESSIBLE_TYPE; ++t) {
       if (counts[t]) ret[t] = counts[t];
     }
     return ret;
+  }
+
+  std::vector<u32> QuietBox::occupiedBox() {
+    const u64 b = mOccupiedBox.load(std::memory_order_relaxed);
+    if (b == OCC_BOX_UNKNOWN) return {0u};              // no census yet
+    if (b == OCC_BOX_EMPTY) return {1u};                // nothing occupied
+    return {1u, (u32) (b & 0xffffu), (u32) (b >> 16 & 0xffffu),
+            (u32) (b >> 32 & 0xffffu), (u32) (b >> 48)};
   }
 }

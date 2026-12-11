@@ -11,6 +11,23 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-10  Auto zoom judges occupancy by atom type (Liv)
+
+- In the first mix run the grid was 99% Mixer, yet auto zoom sat
+  centered on the grid's west edge: it took a site as occupied when
+  its PIXEL was brighter than the empty color, and the Mixers whose
+  hue had drained to black (a blend bug, fixed in 8c03ccf) counted as
+  empty, so the box shrank to wherever color was left.  Now the
+  census's pass over the host's atom grid (QuietBox::census, ~60 ms
+  once a second on its own thread) also finds the box of sites whose
+  type is neither Empty nor Inaccessible; zoom reads it each frame
+  (QuietBox.occupiedBox) and falls back to the pixels only before the
+  first pass.  The pass now runs while zoom is auto even with `census
+  off` (no CENSUS records then).  `zoom` says `(by type)` or `(by
+  pixels)`.  zoom map, specks and region maps still read the pixels.
+  The per-frame pixel scan (once ~460 ms, ~28 ms after the 2026-11-23
+  fix) is gone from the frame thread.
+
 ## 2026-12-07  xulam: `++`/`--` as values, `Self`, `TYPE.instanceof`
 
 - Liv's first xulam: `random.between(0, emptycount++)` failed

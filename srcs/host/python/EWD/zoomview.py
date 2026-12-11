@@ -5,7 +5,7 @@ The host keeps one 1920 x 1080 BGR image, a pixel per site.  ZoomView crops
 and scales that image on its way to the feed; nothing on the hubs changes.
 
   mode "off"    frames go out untouched
-  mode "auto"   fit the box of every non-empty site ever seen into the frame
+  mode "auto"   fit the box of every occupied site ever seen into the frame
                 as large as possible, sites kept square.  The box only
                 grows, so the zoom only moves outward.  The goal is only
                 recomputed when the box outgrows the shown view; it is then
@@ -21,10 +21,17 @@ factor (crisp sites) and then a bilinear step down to the exact scale; with
 OpenCV that is cv2.warpAffine, without it a plain numpy nearest sample.
 Cost: a few to a few tens of ms per frame; the feed has 200 ms at 5 Hz.
 
-"Non-empty" means a pixel brighter than the empty-site color (5,10,15 BGR)
-and not the inaccessible-site color; the hub grid crosses (`grid on`) are
-drawn white into the same image and would count, so use zoom auto with the
-grid off.
+"Occupied" means a site whose atom's type is neither Empty nor
+Inaccessible (Liv 2026-12-10), from the host's atom grid: the census
+pass (QuietBox.census, once a second on its own thread) also finds the
+occupied box, and box_fn reads it (QuietBox.occupiedBox).  Until the
+first pass, or with no box_fn (tests, the mock), it falls back to the
+pixels: one brighter than the empty-site color (5,10,15 BGR) and not the
+inaccessible-site color.  That fallback took a black atom (a Mixer whose
+hue drained to 0) for an empty site, and its box for wherever color was
+left; the hub grid crosses (`grid on`) are drawn white into the image
+and would count there too.  `zoom map`, specks and region maps still
+read the pixels: they look for what the picture shows.
 """
 import collections
 import time
@@ -71,6 +78,12 @@ class ZoomView:
         self.cost = {"scan": [0, 0.0, 0.0], "step": [0, 0.0, 0.0],
                      "render": [0, 0.0, 0.0], "frame": [0, 0.0, 0.0]}
         self.scans_skipped = 0            # scans left out while a bolt was pending
+        # Occupancy by TYPE (Liv 2026-12-10): box_fn() -> QuietBox.
+        # occupiedBox()'s list ([0] no census pass yet, [1] nothing
+        # occupied, [1, x0, y0, x1, y1]), from the census's pass over the
+        # host's atom grid.  None, or [0], falls back to the pixels.
+        self.box_fn = None
+        self.box_source = None            # "type" or "pixels", last scan
 
     def note_cost(self, what, t0):
         """Record the time since t0 (perf_counter) under `what`."""
@@ -124,6 +137,8 @@ class ZoomView:
         if self.box is not None:
             x0, y0, x1, y1 = self.box
             s += f"; seen box {x1 - x0}x{y1 - y0} at ({x0},{y0})"
+        if self.box_source is not None:
+            s += f" (by {self.box_source})"
         if self.cur is not None:
             s += f"; showing {self.cur[2]:.2f}x"
         return s
@@ -290,6 +305,14 @@ class ZoomView:
                     max(b[2] for b in self.recent), max(b[3] for b in self.recent)]
 
     def observe(self, img):
+        """This frame's box into the box: by type (box_fn) when the census
+        has made one, else by pixel brightness."""
+        r = list(self.box_fn()) if self.box_fn is not None else [0]
+        if r and r[0] == 1:
+            self.box_source = "type"
+            self.note_frame_box(tuple(r[1:5]) if len(r) == 5 else None)
+            return
+        self.box_source = "pixels"
         self.note_frame_box(self.frame_box(img))
 
     def target(self, margin=None):

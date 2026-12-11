@@ -740,6 +740,17 @@ class _QBCore:
             return {int(t): int(n) for t, n in json.loads(spec).items()}
         return {0: 1918 * 1080}
 
+    def occupiedBox(self):
+        """Auto zoom's box by type (QuietBox::occupiedBox): [0] (no census
+        pass yet, so zoom reads the pixels), unless MFMX_MOCK_OCCBOX
+        ("x0,y0,x1,y1", or "none" for nothing occupied) gives one."""
+        spec = os.environ.get("MFMX_MOCK_OCCBOX")
+        if not spec:
+            return [0]
+        if spec == "none":
+            return [1]
+        return [1] + [int(v) for v in spec.split(",")]
+
     def init(self):
         if self._inited:
             raise RuntimeError("QB::IHHThread already running")

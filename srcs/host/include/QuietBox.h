@@ -13,6 +13,7 @@
 #include <atomic>
 #include <map>
 #include <string>
+#include <vector>
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -269,8 +270,20 @@ namespace MFM {
        releases the GIL: holding it stalled the feed's pacer thread once
        a second.  The decoder threads keep writing meanwhile, so a site
        changing during the pass counts as either its old or its new
-       type. */
+       type.  The same pass finds the box of occupied sites (type neither
+       Empty nor Inaccessible), for occupiedBox(). */
     std::map<u32,u64> census() ;
+    /* Auto zoom's box (Liv 2026-12-10: occupancy by TYPE, not by pixel
+       brightness, which took a black atom for an empty site): the last
+       census pass's box, -> {0} before any pass, {1} if nothing is
+       occupied, else {1, x0, y0, x1, y1} (sites = pixels, x1 and y1
+       one past). */
+    std::vector<u32> occupiedBox() ;
+    enum : u64 {
+      OCC_BOX_UNKNOWN = ~0ull,                  //< no census pass yet
+      OCC_BOX_EMPTY = ~0ull - 1ull,             //< nothing occupied
+    };
+    std::atomic<u64> mOccupiedBox{OCC_BOX_UNKNOWN};
 
     /* HOST-SIDE FULL GRID: the host's copy of every site's atom, written
        by the decoder threads as change reports arrive (the same fresh
@@ -307,6 +320,7 @@ namespace MFM {
       qb.def("colorStats",&QuietBox::colorStats);
       qb.def("census",&QuietBox::census,
              py::call_guard<py::gil_scoped_release>());
+      qb.def("occupiedBox",&QuietBox::occupiedBox);
       qb.def("init",&QuietBox::init);
       qb.def("shutdown",&QuietBox::shutdown,py::call_guard<py::gil_scoped_release>());
       qb.def("suspendIHH",&QuietBox::suspendInterHubHacks);
