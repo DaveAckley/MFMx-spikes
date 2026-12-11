@@ -1,26 +1,21 @@
-# EXPERIMENT: Int vs Unsigned step A/B in one build: 10 Mixers (Int step) and 10 MixerUs (Unsigned step) at 1350, a big nuke at 15 min then autonuke, policy ewsnap10, shortcut (sAER_HD), ~32 min
-# Why (OPEN_ISSUES 'XULAM INT'): mix with its color step in Int ran at
-# 3763 and 3764 cycles/event (20261211-031939, 20261211-041502), against
-# 3606 for the Unsigned step in 20261211-014826 (+157, +4.4%); the
-# microbenchmark (20261211-035900) explains perhaps 30-40 of that.  Now
-# mix has two elements: Mixer (type 11, the Int step) and MixerU (type
-# 12, the step as it was before Int, all Unsigned), the same otherwise,
-# blending only with their own kind.  Both run side by side in one
-# build, so they share the EWP, the clock and the conditions.  Read
-# runsum 'physics timing', type 11 against type 12:
-# - 12 near 3606 and 11 near 3763: the Int step's own code costs it
-#   (look at its listing next);
-# - both near 3763: the cost is in the build (the signed decode, code
-#   size or layout), not the step;
-# - anything else: think again.
-# Also: the census shows both Mx and Mu; neither should die out (if one
-# does, its timing covers less of the run: compare event counts).
-# Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1 with
-# mix's new checksum; `seeded 10/10 type 11` and `seeded 10/10 type
-# 12`; runsum physics failures none; runsum 'eth links' (new in d11ff00).
+# EXPERIMENT: T0 off L1 port #2: the A/B mix again (10 Mixers, 10 MixerUs) with T0 reading the AI clock once a milli, at 1350, a big nuke at 15 min then autonuke, policy ewsnap10, shortcut (sAER_HD), ~32 min
+# Why (OPEN_ISSUES 'XULAM INT', ERISC_NOTES 9.25): hart B, which runs
+# the physics, shares L1 port #2 with harts NC and T0, round-robin.
+# T0's spin loop (FastT0.cpp stepT0) read hb.mAIClockFrequency from L1
+# on every pass; now it keeps the clock in fast local RAM and reads hb
+# once a milli.  Everything else is as in 20261211-071015 (Mixer 3760,
+# MixerU 3756 cycles/event).  Read runsum 'physics timing', both types:
+# - clearly under 3756..3760: T0's spin was stealing B's L1 turns, and
+#   NC's loop is the next to look at;
+# - within ~1% of them: that one load did not matter.
+# (MixerU vs Mixer is the same A/B as before, for free.)
+# Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
+# `seeded 10/10 type 11` and `seeded 10/10 type 12`; runsum physics
+# failures none; 0 bolt timeouts (T0 keeps the tile's millis and ticks,
+# so a mistake there could show up as timing trouble).
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh (mix.xulam changed; and 13b30cc changed BytePhys.h).
+# Needs build_all.sh (FastT0.cpp, in every T6 image).
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy ewsnap10

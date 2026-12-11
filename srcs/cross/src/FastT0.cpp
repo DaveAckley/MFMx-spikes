@@ -60,6 +60,7 @@ namespace MFM {
     u32 debugTicksElapsed;
     u32 lastMillisElapsed;
     u32 newMillisElapsed;
+    u32 mAIFreq; //< hb.mAIClockFrequency, refreshed once a milli
 
     static u64 readDebugTimestamper() {
       u32 hi1, lo, hi2;
@@ -88,7 +89,14 @@ namespace MFM {
 
   void stepT0(HostBlock & hb) {
 
-    u32 aiFreq = hb.mAIClockFrequency;
+    // The AI clock comes from fast local RAM, not from hb in L1 on
+    // every spin: hart B (physics) shares L1 port #2 with T0 and NC,
+    // so each L1 access here takes a turn from it (ERISC_NOTES 9.25;
+    // Liv 2026-12-11).  Read from hb only until the host has set it,
+    // then once a milli below.
+    u32 aiFreq = fT0.mAIFreq;
+    if (unlikely(aiFreq == 0u))
+      aiFreq = fT0.mAIFreq = hb.mAIClockFrequency;
 
     u64 now = FastT0::readDebugTimestamper(); // pound away at the timestamper!
     u64 cycles = now - fT0.debugTimestamperStart;
@@ -100,7 +108,7 @@ namespace MFM {
       if (fT0.newMillisElapsed != fT0.lastMillisElapsed) { // don't hit L1 til new milli
         fT0.lastMillisElapsed = fT0.newMillisElapsed;
         totalMillisElapsed = fT0.newMillisElapsed;
-        aiFreq = hb.mAIClockFrequency; // and refresh aiFreq then too, just in case
+        fT0.mAIFreq = hb.mAIClockFrequency; // refresh it then, just in case
         // CALL THE T0 STEPFUNCS ONCE PER ~MILLI!
         fT0.stepHTFuncsT0();
       }

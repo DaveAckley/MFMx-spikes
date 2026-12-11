@@ -53,8 +53,10 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   hb.mAIClockFrequency (L1) at the top of every spin, before its
   "don't hit L1 til new milli" test (not volatile, but with calls in
   the loop probably one load a spin; the disassembly is not checked);
-  NC's runHTFuncsNC not yet read.
-  A cheap test: read it only once a milli, and see whether B speeds up.
+  NC's runHTFuncsNC not yet read.  BUILT 2026-12-11 (Liv: try it):
+  T0 keeps the clock in fast local RAM (fT0.mAIFreq) and reads hb once
+  a milli; experiment.cmd reruns the A/B mix to compare with
+  20261211-071015 (3760 / 3756).
   Fixed on the way: ext ops counted as no instruction (L_EXT's stray
   `--used`), which made that run's sadd and slt rows wrong.
   SLICE 2 BUILT 2026-12-11: value casts `(Int(n)) x`, `(Unsigned(n))
