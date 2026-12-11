@@ -19,11 +19,15 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   Machine: `fit` and `ext` (the EXT page, with sadd ssub smul sdiv smod
   slt), Int fields by getr/setr/addr's OFF top bit.  BUILT 2026-12-11
   (BYTEPHYS.md secs 4, 5.4 'Int fields', 12, 13 'Int'); host-tested
-  (bytephys_test testInts, TInts; xulam_test 191).  WAITING ON THE QB:
-  build_all.sh (BytePhys.h: opcodes 42, 43), then experiment.cmd: mix's
-  Hue.step now uses Int and casts (2026-12-11), so the run exercises
-  the EXT page and fit (runsum physics failures none; it should look
-  as 20261211-014826 did).
+  (bytephys_test testInts, TInts; xulam_test 191).  RAN ON THE QB:
+  20261211-031939 (60d4f3f, mix's Hue.step in Int: ssub, sadd, fit's
+  signed modes): 5.46G events, no physics failures, 0 bolt timeouts.
+  OPEN: 3763 cycles/event vs 3606 in 20261211-014826 (+4.4%; runs
+  agree within ~1%) at the same 82 insns/event.  Suspect: the signed
+  decode Int slice 1 added to every getr/setr/addr (an AND, a branch),
+  not the rare EXT ops.  Next: a microbenchmark run (getr/setr/addr vs
+  20261210-153315's ~79/~125 net; sadd, fit) before any fix (e.g. a
+  separate signed path keeping the unsigned one as before).
   SLICE 2 BUILT 2026-12-11: value casts `(Int(n)) x`, `(Unsigned(n))
   x`, `(Bool) b`, saturating, compiler only (BYTEPHYS.md sec 13 'Int');
   TInts and xulam_test 194.  Later: arrays of Int (a sign-extending
