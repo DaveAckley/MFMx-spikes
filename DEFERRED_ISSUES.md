@@ -293,6 +293,82 @@ sibling of T6Grid (packed rows, orthogonal coords) behind a compile flag.
   to locals probably (Claude: they need quark locals with bits first,
   `Hue h;`, which xulam refuses today; a ref to one could use a free
   site value, 41..63, to mean 'a local slot').  Awaiting a go-ahead.
+- SLICE 4 (proposed): ref return types (compiler only: a ref is a
+  u32; the checker refuses returning a ref to a local, as ulam does),
+  then quark locals with bits (`Hue h;`, one local slot, <= 32 bits)
+  and refs to them (a local-slot ref: one site code, slot and bit
+  offset in the first-bit field; getr/setr/addr act on the slot, so
+  an EWP change and a QB run); scalar refs to locals (`Unsigned & r =
+  x;`) are compile-time aliases.
+- The ref's bit budget today (u32): type 0..8 (all 512 used), invalid
+  9, site 10..15 (41..63 free: 23 codes), first bit 16..31 (decoded
+  whole, but >= 80 faults BF_REF, so bits 23..31 are spare in
+  practice).  getr/setr/addr's off has a spare top bit (for Int(n)).
+  Refs are never stored (operand stack and locals, one event), so the
+  layout can change at any time at no compatibility cost; the
+  language side is what is hard to change.
+
+Design notes (Liv and Claude, 2026-12-10; nothing decided):
+
+- SCRATCH ATOMS / ARENA.  Not by growing EventWindow::ATOM_COUNT (EW
+  goes into PT_Ewp and more; Liv).  The Machine owns the scratch;
+  site numbers above 40 name it LOGICALLY: where the VM turns a site
+  into an atom (BP_REF_AT, copies, `is`) 0..40 go to the window and
+  41+ to the scratch.  Commits never touch it; cleared (Empty) at the
+  start of every event and every getColor call, so the host's
+  getColor Machine has it too and getColor stays pure.  Better as ONE
+  ARENA, stored in bytes and addressed in BITS (ulam data is bit
+  packed; the 16-bit first field reaches 8 KB), with xulam assigning
+  regions: Atom locals (96 bits), event globals, transients.  Budget:
+  hart B has ~1 KB for 'other' (Liv: ~2 KB stack, ~3 KB code cache),
+  so the EWP arena is small (~128-256 B) unless it takes cache slots;
+  the host has no such limit.
+- ATOM LOCALS, three ways onto the arena: (1) compiler-assigned
+  regions, overlaid between functions never live together (overlay
+  linker style, from xulam's call graph); recursion with an Atom
+  local is a compile error; no run-time cost.  (2) An atom stack:
+  `enter` also bumps an atom-frame pointer, `ret` pops it, BF_FRAME
+  on overflow; recursion allowed, a few cycles a call.  Refs look
+  the same either way, so (1) can become (2) later.  (3) EVENT
+  GLOBALS (Liv): `element Foo { global Atom bar; }` (or in a quark),
+  read anywhere as Foo.bar; Empty at every event's start.  Easiest
+  (fixed regions, no lifetime analysis), so the natural first user of
+  the arena.  Not ulam (mark it so in BYTEPHYS.md); clear only those
+  the event's element can reach; a keyword like `event` may read
+  better than `global` (per event, not across events); getColor sees
+  them cleared.
+- TRANSIENTS (ulam): quark-like classes that can be members only of
+  other transients, much bigger than atoms (ulam: up to ~1 KB).  On
+  the arena they are just bigger regions; the EWP budget above is
+  the limit.  Whether xulam wants them at all: Liv undecided.
+- CLASS IDS (Liv: bite the bullet sooner rather than later).  ulam:
+  an element has an element id and a class id; quarks and primitives
+  only a class id; refs depend mainly on the class id, so refs to
+  quarks and primitives work.  A ref to bits not in an atom (a local,
+  the arena) can only know their type dynamically from its class id
+  (Liv).  Sketch: 10 bits, a tag bit + 9: tag 0 = an element, its id
+  IS its element type (grid-wide, --first-type); tag 1 = a quark or
+  primitive, numbered per phys (never stored in atoms, so free).
+  Step one needs no VM change: xulam numbers every class and the .phys
+  carries a class table (id, name, kind, bits, later bases): helps
+  `elements`, census names, the getColor key mask, inheritance.
+- THE REF IS THEN SHORT OF BITS: element type 9 + storage 6 + bit
+  offset 16 + class id 10 = 41 (invalid becomes a sentinel offset,
+  e.g. 127: any access then fails the existing pos + w > 80 check,
+  BF_REF instead of BF_TYPE, free).  (a) A layout per storage kind,
+  still 32 bits: window refs [type 9][site 6][off 7][class 10];
+  scratch refs (one site code) [class 10][site 6][arena off 16], no
+  element type, so a ref into an Atom local's members loses the
+  staleness check (forbid assigning the local while a ref into it
+  lives, or accept ulam's rule); BP_REF_AT already branches on the
+  site.  (b) Two-word refs: all fits, but every getr/setr/addr pops
+  two (FB1 is at 2.9x native; the bench would show it).  Claude leans
+  (a).  First read ulam's own runtime (UlamRef: effective self, pos,
+  storage; does it check staleness?) and follow ulam's form.
+- ORDER (Claude): slice 4; class ids in xulam and the .phys; the arena
+  with event globals; Atom locals and transients; inheritance and
+  virtual methods (class ids at run time).  The arena steps decide
+  the ref layout.
 
 ### Element-chosen census stats, a getStats-like hook (Liv, 2026-12-10, IDEA)
 
