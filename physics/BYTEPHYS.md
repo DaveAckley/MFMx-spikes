@@ -829,6 +829,12 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
 
 ## 12. Change log
 
+- **Mix uses a local Hue (2026-12-11, Liv: for the QB run):** a
+  growing Mixer makes its child's hue in a local Hue (`Hue h = hue;`,
+  then `h.nudge()` or `h.randomize()` through `refl`), copies itself,
+  and stores the hue into the copy through the cast (`kid.hue = h;`,
+  one setr of 24 bits) instead of calling the methods on the copy.
+  Same behavior; 572 bytes (was 556).  testMix's growth case checks it.
 - **getColor may write self (2026-12-11, Liv: "ulam hasn't got
   that"):** xulam no longer refuses a getColor that changes self's
   members (directly, through a reference, or in a quark method it

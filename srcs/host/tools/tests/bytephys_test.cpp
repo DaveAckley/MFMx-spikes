@@ -1679,8 +1679,9 @@ void testMix() {
           "mix: blend (halves rounded up) and nudge write self");
   }
   {
-    // ew[1] empty: the copy goes there, then randomize (between gives
-    // 0) reaches into it through the cast; self stays as it was
+    // ew[1] empty: randomize (between gives 0) makes the child's hue in
+    // a local Hue, the copy goes there, and the hue goes into it through
+    // the cast (references slice 4); self stays as it was
     Env e(1u, 1);
     fillWindow(e, 1u);
     e.mW[0] = mixer(100u, 0u, 50u);
@@ -1692,7 +1693,8 @@ void testMix() {
       check(false, "mix: growth faulted");
     }
     check(e.mW[1].getType() == Mix::BP_TYPE_MIXER &&
-          e.mW[1].mStg[0] == 0u, "mix: the copy's hue, set through a cast");
+          e.mW[1].mStg[0] == 0u,
+          "mix: the copy's hue, from a local Hue through a cast");
     check(e.mW[0].mStg[0] == (100u | 0u << 8 | 50u << 16),
           "mix: growth leaves self's hue alone");
   }

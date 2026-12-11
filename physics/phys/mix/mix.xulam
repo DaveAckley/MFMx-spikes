@@ -2,9 +2,11 @@
 // mix.xulam -- Mixer: a small phys made of references (xulam references,
 // 2026-12-10; Liv: the milestone should be about refs).  A Mixer carries
 // a Hue.  Each event it looks at one near neighbor:
-//   - empty: now and then it copies itself there, then reaches into the
-//     copy through a checked cast and changes the copy's hue a little
-//     (nudge) or, rarely, entirely (randomize);
+//   - empty: now and then it makes the child's hue in a local Hue (a copy
+//     of its own, changed a little, nudge, or rarely entirely,
+//     randomize), copies itself there, and puts that hue into the copy
+//     through a checked cast (references slice 4, 2026-12-11: a local
+//     quark, its methods, a whole-quark store);
 //   - a Mixer: it casts it and blends hues with it, both becoming the
 //     mean (a quark method with a reference parameter, writing into the
 //     neighbor).
@@ -66,12 +68,14 @@ element Mixer {
     Unsigned n = random.between(1, 8);
     if (ew[n] is Empty) {
       if (random.oneIn(4)) {
+        Hue h = hue;                    // the child's hue, a local Hue
+        if (random.oneIn(30))
+          h.randomize();
+        else
+          h.nudge();
         ew[n] = self;
         Mixer & kid = (Mixer &) ew[n];  // the copy, through a cast
-        if (random.oneIn(30))
-          kid.hue.randomize();
-        else
-          kid.hue.nudge();
+        kid.hue = h;                    // the whole Hue at once
       }
       return;
     }
