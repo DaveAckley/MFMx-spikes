@@ -834,6 +834,27 @@ def main():
             refused(body, want, f"ints: {what}")
         refused("", "array elements are Unsigned(n) or Bool (arrays of Int "
                 "come later)", "ints: an Int array", members="Int(4) a[2];")
+        # Int slice 2 (2026-12-11): value casts, saturating, at most one
+        # fit; a store skips its clamp when the value already fits
+        rc, text = compile1("element A { Unsigned(4) n; Int(4) i; Bool b; "
+                            "Void behave() { Int a = -3; Unsigned w = 1; "
+                            "n = (Unsigned(4)) a; i = (Int(4)) w; "
+                            "Unsigned x = (Unsigned) a; Int y = (Int) w; "
+                            "Int z = (Int) b; Unsigned(4) q = n; "
+                            "Unsigned(2) r = (Unsigned(2)) n; } }\n")
+        check(rc == 0 and "fit 4 su        ; (Unsigned(4)) of an Int" in text
+              and "fit 4 us        ; (Int(4)) of an Unsigned" in text and
+              "fit 32 su" in text and "fit 32 us" in text and
+              text.count("fit 2") == 1 and
+              "getr A.n\n        storel 5" in text,
+              f"ints: value casts; no clamp when it already fits: {text}")
+        for body, want, what in (
+                ("Bool b = (Bool) n;", "(Bool) of Unsigned: a number is no "
+                 "truth "
+                 "value", "(Bool) of a number"),
+                ("n = (Unsigned) c;", "ARGB is an array", "a cast of an "
+                 "array")):
+            refused(body, want, f"ints: {what}")
         rc, text = compile1("quark Big { Unsigned a; Bool b; }\n"
                             "element A { Void behave() { Big g; } }\n")
         check(rc == 1 and "a local quark fits one 32-bit slot: Big has 33 "

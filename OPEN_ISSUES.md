@@ -20,11 +20,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   slt), Int fields by getr/setr/addr's OFF top bit.  BUILT 2026-12-11
   (BYTEPHYS.md secs 4, 5.4 'Int fields', 12, 13 'Int'); host-tested
   (bytephys_test testInts, TInts; xulam_test 191).  WAITING ON THE QB:
-  build_all.sh (BytePhys.h: opcodes 42, 43), then any run, e.g.
-  experiment.cmd (mix's code is unchanged, 572 bytes: it clamps no
-  local; runsum physics failures none).  No phys uses Int yet.  NEXT (slice 2): value casts `(Int) x`, `(Unsigned) y`,
-  `(Bool) z` (saturating), then ulam's mixing rules in full; arrays of
-  Int.
+  build_all.sh (BytePhys.h: opcodes 42, 43), then experiment.cmd: mix's
+  Hue.step now uses Int and casts (2026-12-11), so the run exercises
+  the EXT page and fit (runsum physics failures none; it should look
+  as 20261211-014826 did).
+  SLICE 2 BUILT 2026-12-11: value casts `(Int(n)) x`, `(Unsigned(n))
+  x`, `(Bool) b`, saturating, compiler only (BYTEPHYS.md sec 13 'Int');
+  TInts and xulam_test 194.  Later: arrays of Int (a sign-extending
+  getel), casts to typedef'd types.
 
 ## Waiting on a QB run
 

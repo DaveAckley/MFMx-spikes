@@ -41,10 +41,11 @@ quark Hue {
     b = step(b);
   }
 
-  Unsigned step(Unsigned v) {
-    Unsigned d = random.between(0, 8);
-    if (v + d < 4) return 0;
-    return v + d - 4;                   // (stored into 8 bits: clamps)
+  // a signed step (Int, 2026-12-11), and a cast back to 8 bits that
+  // saturates at 0 and 255, as ulam's casts do
+  Unsigned(8) step(Unsigned(8) v) {
+    Int d = (Int) random.between(0, 8) - 4;
+    return (Unsigned(8)) ((Int) v + d);
   }
 
   Void randomize() {

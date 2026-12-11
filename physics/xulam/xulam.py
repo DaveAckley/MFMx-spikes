@@ -349,6 +349,12 @@ class Neg(Node):                # -x (Int slice 1): x an Int, or a number
 
 
 @dataclass
+class VCast(Node):              # (TYPE) x, a value cast (Int slice 2)
+    to: tuple                   # ("i", n), ("u", n) or ("bool",)
+    expr: Node
+
+
+@dataclass
 class IncDec(Node):             # ++x --x (when "pre"), x++ x-- ("post")
     when: str
     op: str                     # "++" or "--"
@@ -834,6 +840,13 @@ class Parser:
                 self.take("&")
                 self.take(")")
                 return Cast(tok.line, tname, self.unary())
+            if self.peek().text in ("Int", "Unsigned", "Bool") and (
+                    self.peek(1).text == ")" or
+                    (self.peek(1).text == "(" and self.peek(3).text == ")"
+                     and self.peek(4).text == ")")):
+                to = self.type_()               # (TYPE) x, as in ulam: a
+                self.take(")")                  # value cast (Int slice 2)
+                return VCast(tok.line, to, self.unary())
             e = self.expr()
             self.take(")")
             return e
@@ -1201,8 +1214,8 @@ class Check:
         goes into any Int (saturating into a narrower one); an Unsigned
         into an Int only if the Int is wider (always safe) or it is a
         constant that fits; never an Int into an Unsigned, a Bool or an
-        array, nor a Bool into an Int: those want a cast, which comes
-        with Int slice 2.  e: the value's node, to know a constant."""
+        array, nor a Bool into an Int: those want a value cast (Int
+        slice 2).  e: the value's node, to know a constant."""
         if src is None or dst is None or dst == src:
             return
         if is_int(dst) or is_int(src):
@@ -1217,8 +1230,7 @@ class Check:
                 if src[1] < dst[1]:
                     return
             self.err(line, f"{what}: {show(src)} does not go into "
-                     f"{show(dst)} without a cast (casts come with Int "
-                     "slice 2)")
+                     f"{show(dst)} without a cast ({show(dst)}) x")
         arrays = [t for t in (dst, src) if t[0] == "array"]
         if arrays and (is_bool(dst) or is_bool(src) or len(arrays) == 2):
             self.err(line, f"{what}: {show(src)} does not go into "
@@ -1333,7 +1345,7 @@ class Check:
         elif isinstance(e, Bin):
             e.left = self.ref_expr(e.left)
             e.right = self.ref_expr(e.right)
-        elif isinstance(e, (Not, Neg)):
+        elif isinstance(e, (Not, Neg, VCast)):
             e.expr = self.ref_expr(e.expr)
         elif isinstance(e, IncDec):
             e.target = self.ref_expr(e.target)
@@ -1844,6 +1856,8 @@ class Check:
             if e.name in self.elem.consts:      # a negative one is an Int
                 return I32 if self.elem.consts[e.name] < 0 else U32
             return self.member_type(e, line)
+        if isinstance(e, VCast):        # (TYPE) x (Int slice 2)
+            return self.vcast(e)
         if isinstance(e, Neg):          # -x (Int slice 1)
             t = self.value(e.expr)
             if self.lit_value(e) is not None:
@@ -1853,7 +1867,7 @@ class Check:
                 return I32
             if not is_int(t):
                 self.err(line, f"unary - takes an Int, not {show(t)} (as in "
-                         "ulam; casts come with Int slice 2)")
+                         "ulam; cast it: -((Int) x))")
             return I32
         if isinstance(e, Dot):
             return self.member_type(e, line)
@@ -1889,6 +1903,22 @@ class Check:
                          "T)")
             return self.element(e)
         self.err(line, f"cannot compute {type(e).__name__.lower()}")
+
+    def vcast(self, e):
+        """(TYPE) x, as in ulam (Int slice 2): to an Int(n) or an
+        Unsigned(n) from an Int, an Unsigned or a Bool (0 or 1),
+        SATURATING in the destination type, as ulam's casts do ((Unsigned)
+        -3 is 0, (Int(4)) 100 is 7); to a Bool only from a Bool (ulam
+        refuses a number: compare it instead).  Its type is TYPE."""
+        t = self.value(e.expr)
+        to = e.to
+        if t[0] == "array":
+            self.err(e.line, f"({show(to)}): {show(t)} is an array (name "
+                     "an element)")
+        if is_bool(to) and not is_bool(t):
+            self.err(e.line, f"(Bool) of {show(t)}: a number is no truth "
+                     "value (as in ulam): compare it, as x != 0")
+        return to
 
     def binary(self, e):
         op = e.op
@@ -2290,7 +2320,7 @@ class Gen:
             self.value(init)
         slot = self.declare(name, typ, line)
         if init is not None:
-            self.store_local(slot, typ)
+            self.store_local(slot, typ, getattr(init, "typ", None))
         else:                       # zero it every time it is reached
             self.emit("push 0")     # (a loop body reuses the slot)
             self.emit(f"storel {slot}")
@@ -2342,7 +2372,8 @@ class Gen:
                 self.load_local(lhs.name, loc)
                 self.value(rhs)
                 self.emit(self.arith(op[:-1], signed))
-            self.store_local(loc[0], loc[1])
+            self.store_local(loc[0], loc[1],
+                             getattr(rhs, "typ", None) if op == "=" else None)
             return
         push, path = self.ref_path(lhs)
         push()
@@ -2533,7 +2564,7 @@ class Gen:
             self.ref_value(val)
         else:
             self.value(val)
-            self.fit(self.ret)
+            self.fit(self.ret, getattr(val, "typ", None))
         for _ in self.counters:         # drop loop counters under the value
             self.emit("swap")
             self.emit("drop              ; a loop counter")
@@ -2542,9 +2573,27 @@ class Gen:
 
     # -- helpers
 
-    def fit(self, typ):
-        """( v -- v as typ holds it ): clamp to an Unsigned(n)'s or a
-        small array's bits; a Bool is 0 or 1."""
+    @staticmethod
+    def fits(src, typ):
+        """Whether every value of type src already is one of typ, so a
+        store needs no clamp: the same kind (Int, Unsigned or array, a
+        Bool into a Bool) and no wider.  src None: unknown."""
+        if src is None:
+            return False
+        if is_bool(typ) or is_bool(src):
+            return is_bool(typ) and is_bool(src)
+        if src[0] != typ[0] or src[0] not in ("u", "i", "array"):
+            return False
+        return type_bits(src) <= type_bits(typ) and (
+            src[0] != "array" or src == typ)
+
+    def fit(self, typ, src=None):
+        """( v -- v as typ holds it ): clamp to an Unsigned(n)'s, an
+        Int(n)'s or a small array's bits; a Bool is 0 or 1.  Nothing
+        when src, the value's type (Check's), already fits (Int slice
+        2)."""
+        if self.fits(src, typ):
+            return
         if typ[0] == "bool":
             self.to_bool()
         elif typ[0] in ("u", "array") and type_bits(typ) < 32:
@@ -2552,8 +2601,8 @@ class Gen:
         elif typ[0] == "i" and typ[1] < 32:
             self.emit(f"fit {typ[1]} ss        ; saturate to Int({typ[1]})")
 
-    def store_local(self, slot, typ):
-        self.fit(typ)
+    def store_local(self, slot, typ, src=None):
+        self.fit(typ, src)
         self.emit(f"storel {slot}")
 
     def clamp(self, bits):
@@ -2694,6 +2743,25 @@ class Gen:
                       f"bit {off}")
             self.emit("add")
 
+    def convert(self, src, to):
+        """( v -- v as to ): a value cast's work (Int slice 2; Check made
+        sure it is one), saturating in to; nothing when every src value
+        already fits (a Bool is 0 or 1, an Unsigned(1))."""
+        if is_bool(to):
+            return
+        if is_bool(src):
+            src = ("u", 1)
+        n = to[1]
+        if is_int(to):
+            if is_int(src) and src[1] > n:
+                self.emit(f"fit {n} ss        ; (Int({n}))")
+            elif src[0] == "u" and src[1] >= n:
+                self.emit(f"fit {n} us        ; (Int({n})) of an Unsigned")
+        elif is_int(src):
+            self.emit(f"fit {n} su        ; (Unsigned({n})) of an Int")
+        elif src[1] > n:
+            self.emit(f"fit {n}           ; (Unsigned({n}))")
+
     def quark_value(self, e, typ):
         """Push a whole quark of type typ (slice 4; Check made sure of
         e): a local quark's slot, else its bits through a ref."""
@@ -2719,6 +2787,9 @@ class Gen:
             self.emit(f"push {e.value}")
         elif isinstance(e, Neg) and getattr(e, "const", None) is not None:
             self.emit(f"push {e.const & 0xffffffff}  ; {e.const}")
+        elif isinstance(e, VCast):      # (TYPE) x: at most one fit
+            self.value(e.expr)
+            self.convert(e.expr.typ, e.to)
         elif isinstance(e, Neg):        # -x: 0 - x, saturating (Int)
             self.emit("push 0")
             self.value(e.expr)
@@ -2900,7 +2971,7 @@ class Gen:
                 self.ref_value(a)
             else:
                 self.value(a)
-                self.fit(p.typ)
+                self.fit(p.typ, getattr(a, "typ", None))
         lab = self.prog.label(owner, m)
         if owner != self.name:              # another file's (bcpasm)
             lab = f"{owner.lower()}.{lab}"

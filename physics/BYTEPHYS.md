@@ -872,6 +872,19 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
 
 ## 12. Change log
 
+- **Mix's color step in Int (2026-12-11, Liv: an Int experiment):**
+  `Hue.step` is `Int d = (Int) random.between(0, 8) - 4; return
+  (Unsigned(8)) ((Int) v + d);` (was Unsigned arithmetic with a test for
+  going below 0), the same behavior, so a QB run exercises ssub, sadd
+  and fit's signed modes on every nudge.  564 bytes (was 572).
+- **Int, slice 2: value casts (2026-12-11, Liv):** `(Int) x`,
+  `(Int(n)) x`, `(Unsigned(n)) x` of an Int, Unsigned or Bool,
+  saturating as ulam's casts do, each at most one `fit`; `(Bool)` only
+  of a Bool (ulam refuses numbers).  Slice 1's "needs a cast" refusals
+  now have their cast.  Stores into locals, arguments and returns skip
+  the clamp when the value's type already fits.  Compiler only: no
+  machine change, no new opcode.  Tests: TInts' casts (bytephys_test),
+  xulam_test 194.
 - **Int, slice 1 (2026-12-11, Liv: "we need Int"):** xulam's `Int` and
   `Int(n)` (section 13 'Int'), with ulam's rules.  Machine: two primary
   opcodes, `fit` (42) and `ext` (43); `ext` opens the EXT page (section
@@ -1702,9 +1715,21 @@ argument or return, setr/addr's signed field for a member).
 - An Int never mixes with a Bool.  Into an Int goes any Int
   (saturating), an Unsigned(m) narrower than it (always safe), or a
   number that fits; an Int never goes into an Unsigned, a Bool or an
-  array, and an Unsigned(32) not into an Int(32): those want casts,
-  which come with Int slice 2.  Site numbers, array indexes and
-  random's arguments are Unsigneds; arrays of Int come later.
+  array, and an Unsigned(32) not into an Int(32): those want a cast
+  (below).  Site numbers, array indexes and random's arguments are
+  Unsigneds; arrays of Int come later.
+- Value casts (Int slice 2), as in ulam: `(Int) x`, `(Int(n)) x`,
+  `(Unsigned) x`, `(Unsigned(n)) x` of an Int, an Unsigned or a Bool (0
+  or 1), SATURATING in the destination type: `(Unsigned) -3` is 0,
+  `(Int(4)) 100` is 7, `(Int) 0xffffffff` is INT_MAX.  At most one
+  `fit` (`fit n su`, `fit n us`, `fit n ss`, `fit n`), none when the
+  value already fits.  `(Bool) b` only of a Bool: of a number it is an
+  error, as in ulam (compare it: `x != 0`); a cast of an array is too.
+  Casts bind like unary operators: `(Int) u * 2` is `((Int) u) * 2`.
+  Typedef'd types (ARGB) do not cast yet.
+- Since Int slice 2 a store into a local, argument or return skips its
+  clamp when the value's type already fits (an Unsigned(8) member into
+  an Unsigned(8) local, a cast to the same type).
 - A narrow Int local passed by reference (`bump(c)`) may come back
   holding just its n bits, as the callee wrote them, so xulam reads
   such a local as `refl SLOT; getr s0 n` (sign-extending), never by
@@ -1766,8 +1791,8 @@ fine in getColor.
 element) locals, event globals, transients and class ids (design notes
 in DEFERRED_ISSUES 'xulam references: what is left'); quark-valued
 parameters and returns (a reference
-works); references as data members: never (Liv 2026-12-10); value
-casts `(Int) x`, `(Unsigned) y` (Int slice 2); arrays of Int; bit ops; arrays over 32 bits, arrays of quarks, arrays
+works); references as data members: never (Liv 2026-12-10); arrays of
+Int; casts to typedef'd types; bit ops; arrays over 32 bits, arrays of quarks, arrays
 in quarks' code; making atoms of a declared type; inheritance,
 templates, virtual methods.
 

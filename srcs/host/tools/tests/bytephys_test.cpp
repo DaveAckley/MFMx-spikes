@@ -934,6 +934,12 @@ void testCompiler() {
     check(getBits(a, 34u, 1u) == 1u,
           "ints: Int < Unsigned(32) is signed, the Unsigned saturated");
     check(sget(35u, 6u) == -2, "ints: an Int(6) local written by reference");
+    // Int slice 2: value casts, saturating
+    check(getBits(a, 41u, 4u) == 0u, "ints: (Unsigned(4)) of -3 is 0");
+    check(sget(45u, 4u) == 7, "ints: (Int(4)) of 0xffffffff is 7");
+    check(getBits(a, 49u, 8u) == 255u,
+          "ints: (Unsigned(8)) of 291 is 255; (Int) of an Unsigned");
+    check(sget(57u, 2u) == 1, "ints: (Int(2)) of a Bool");
   }
   for (int has = 0; has < 2; ++has) {
     // the checked cast faults on the wrong type; so does an access

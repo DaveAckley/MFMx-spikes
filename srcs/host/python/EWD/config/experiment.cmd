@@ -1,4 +1,12 @@
-# EXPERIMENT: physics mix, faster spread and more new colors (Liv 41ec705), from 20 seeds at 1350, a big nuke at 15 min then autonuke, policy ewsnap10, shortcut (sAER_HD), ~32 min
+# EXPERIMENT: physics mix with Int (its color step signed, cast back), from 20 seeds at 1350, a big nuke at 15 min then autonuke, policy ewsnap10, shortcut (sAER_HD), ~32 min
+# Int slices 1 and 2 (2026-12-11): Hue.step is now `Int d = (Int)
+# random.between(0, 8) - 4; return (Unsigned(8)) ((Int) v + d);`, the
+# same behavior as before (a -4..+4 step clamped to 0..255), but every
+# nudge runs the EXT page's ssub and sadd and fit's signed modes.  Needs
+# build_all.sh (BytePhys.h: opcodes fit 42 and ext 43).  Compare with
+# 20261211-014826 (the same mix without Int): it should look the same,
+# cycles/event near 3606, runsum physics failures none (a BF_OPCODE
+# there would mean the EXT dispatch).
 # The first phys built on xulam references (2026-12-10; Liv: the
 # references milestone should be about refs): physics/phys/mix.  A
 # Mixer (type 11, symbol Mx) carries a quark Hue (r, g, b).  Each event

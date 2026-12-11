@@ -3,9 +3,11 @@
 // Int(n) members, locals, parameters and returns, two's complement and
 // SATURATING; unary minus; a negative constant; Unsigned with Int is
 // signed (signed wins); an Int(n) local passed by reference; signed
-// comparisons.  Results (bytephys_test): v.dx 5 (bits 0..3), v.dy -7
-// (4..7), n -31 (8..13), u 9 (14..17), s -104 (18..25), t 127 (26..33),
-// lt true (34), c6 -2 (35..40).
+// comparisons.  Int slice 2: value casts, saturating.  Results
+// (bytephys_test): v.dx 5 (bits 0..3), v.dy -7 (4..7), n -31 (8..13), u
+// 9 (14..17), s -104 (18..25), t 127 (26..33), lt true (34), c6 -2
+// (35..40), cu 0 (41..44), ci 7 (45..48), cx 255 (49..56), cb 1
+// (57..58).
 quark TIVel {
   Int(4) dx;
   Int(4) dy;
@@ -22,6 +24,10 @@ element TInts {
   Int(8) t;
   Bool lt;
   Int(6) c6;
+  Unsigned(4) cu;
+  Int(4) ci;
+  Unsigned(8) cx;
+  Int(2) cb;
 
   Int(8) twice(Int(8) x) { return x * 2; }
   Void bump(Int(6) & x) { x -= 3; }
@@ -44,5 +50,9 @@ element TInts {
     lt = a < w;                         // signed: -3 < (Int) w (saturated)
     if (-a > 2)                         // 3 > 2
       u = 9;
+    cu = (Unsigned(4)) a;               // a negative cast: 0
+    ci = (Int(4)) w;                    // 0xffffffff saturates: 7
+    cx = (Unsigned(8)) (-((Int) u) + 300);  // 291 saturates: 255
+    cb = (Int(2)) lt;                   // a Bool: 1
   }
 }
