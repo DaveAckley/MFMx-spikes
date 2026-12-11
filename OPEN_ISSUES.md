@@ -40,6 +40,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   (4c2c4d0) was never repeated.  Next (Liv: go): branch
   rerun-4c2c4d0 (in the bundle) reruns 20261211-014826 on its own
   build; near 3606 = the build costs, near 3760 = 3606 was low.
+  Liv 2026-12-11: L1 is banked, with different contenders (NOC traffic,
+  other harts) on different banks, so hot code or data landing at new
+  addresses may shift cycles systematically but opaquely.  If the
+  build costs, layout is a live suspect beside the signed decode; one
+  test: the same build with padding that moves the interpreter, to see
+  how far cycles/event swing with layout alone.
   Fixed on the way: ext ops counted as no instruction (L_EXT's stray
   `--used`), which made that run's sadd and slt rows wrong.
   SLICE 2 BUILT 2026-12-11: value casts `(Int(n)) x`, `(Unsigned(n))
