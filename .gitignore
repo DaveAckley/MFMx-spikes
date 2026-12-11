@@ -3,6 +3,9 @@ build_cross
 srcs/generated_headers
 __pycache__
 
+# the wheel's version, written by build_all.sh (pyproject.toml reads it)
+srcs/host/wheel_version.txt
+
 # Compiled Object files
 *.slo
 *.lo

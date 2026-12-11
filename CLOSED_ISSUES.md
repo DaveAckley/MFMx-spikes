@@ -11,6 +11,19 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-11  The mfmx wheel's version moves again (Liv)
+
+- Every build installed mfmx 226.3327.41370: pyproject.toml took the
+  version by regex from srcs/generated_headers/t6-exports.h, which
+  formatSymbols.pl wrote until e1aa0af (2026-11-24) removed it, so the
+  QB's leftover copy (untracked; `build_all.sh nuke` no longer deletes
+  that directory) kept the 2026-11-24 22:50 stamp, and a fresh clone
+  had no version at all.  Now build_all.sh writes
+  srcs/host/wheel_version.txt (untracked, .gitignore) before pip runs:
+  the build time in the same leximited form as the module's MFMx-...
+  string, so later builds sort higher.  The old srcs/generated_headers
+  directory on the QB can be deleted.
+
 ## 2026-12-10  XULAM REFERENCES, slices 1-3, run on the QB (Liv)
 
 - ulam's references in xulam: refs into self (slice 1, aliases);
