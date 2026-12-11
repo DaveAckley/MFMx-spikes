@@ -554,6 +554,19 @@ test; only then (4) an SFPU kernel behind it, xray/nuke as the first bulk user.
   per report (zhd counters) with and without.  Touches hub, host decoder,
   mock/selftest.
 
+### mfmxctl exit-on-extinction (Liv, 2026-12-11, DEFERRED: "not now")
+
+- Liv: MFMS had an exit-on-extinction SYMBOL CLI option; the grid need
+  not be empty, just have no SYMBOL.  Came up when the bench run
+  20261211-035900 sat at an empty grid after its Bench atoms finished.
+- Claude's sketch: `--exit-on-extinction SYMBOL` and a command
+  `extinction SYMBOL|off` (a script arms it after its seed); SYMBOL a
+  symbol, an element name or a type number (Bench atoms: 31).  Once
+  the type has been seen in a census pass (once a second, already
+  counting every type), the first pass with none of it ends the run
+  as `quit close` would, interrupting a `wait`; a record says which
+  type died out and when, for runsum.
+
 ### Per-phys opcode maps, profile-guided (Liv, 2026-12-11, IDEA)
 
 - Liv: why fix every bytecode ahead of time?  xulam could assign the
