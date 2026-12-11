@@ -289,6 +289,10 @@ sibling of T6Grid (packed rows, orthogonal coords) behind a compile flag.
   members and ref return types, calling another element's methods
   through a reference (bcpasm already calls across files).
   Design: physics/BYTEPHYS.md sec 11 'References'.
+- Liv 2026-12-10: ref return types YES; ref data members NEVER; refs
+  to locals probably (Claude: they need quark locals with bits first,
+  `Hue h;`, which xulam refuses today; a ref to one could use a free
+  site value, 41..63, to mean 'a local slot').  Awaiting a go-ahead.
 
 ### Element-chosen census stats, a getStats-like hook (Liv, 2026-12-10, IDEA)
 

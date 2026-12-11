@@ -1561,7 +1561,8 @@ xulam's; now ColorUtils is the only reserved name.)  Its pure code is
 fine in getColor.
 
 **Not yet:** `as`; calling another element's methods; references to
-locals, as members or as return types; signed Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
+locals or as return types (references as data members: never, Liv
+2026-12-10); signed Int(n); bit ops; arrays over 32 bits, arrays of quarks, arrays
 in quarks' code; making atoms of a declared type; inheritance,
 templates, virtual methods.
 
