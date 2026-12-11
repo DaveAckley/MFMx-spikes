@@ -32,7 +32,12 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   run-to-run spread.  A/B BUILT 2026-12-11 (Liv: go): mix's MixerU
   (type 12) is Mixer with the Unsigned step, run beside it in one
   build (experiment.cmd: 10 seeds of each); runsum's type 11 vs type
-  12 splits the step's own cost from the build's.
+  12 splits the step's own cost from the build's.  RAN 20261211-071015
+  (750d40a): Mixer 3760 cycles/event (1.67G events), MixerU 3756
+  (3.69G), both ~82 insns/event: the Int step costs nothing
+  measurable.  The +150 over 3606 is the build's (the Int machine
+  changes, image layout) or 3606 was a low run; the 3606 build
+  (4c2c4d0) was never repeated.  Open; no step chosen yet.
   Fixed on the way: ext ops counted as no instruction (L_EXT's stray
   `--used`), which made that run's sadd and slt rows wrong.
   SLICE 2 BUILT 2026-12-11: value casts `(Int(n)) x`, `(Unsigned(n))
