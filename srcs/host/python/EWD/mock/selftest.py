@@ -787,6 +787,15 @@ def scenario_abbrev_args():
     rc, out = run("boot\ngrid of\ngrid o\ngrid on\ngrid\nquit\n")
     check("args: grid of -> off, o ambiguous, on -> on",
           "mDrawGrid False" in out and "ambiguous grid 'o'" in out and "mDrawGrid True" in out, out[-600:])
+    rc, out = run("boot\ngrid crosses\ngrid cr ti\ngrid cr d\ngrid cr no\n"
+                  "grid cr f\ngrid cr x\ngrid off\ngrid\nquit\n")
+    check("args: grid crosses full (default), tiny, dot, none, full; junk "
+          "refused; grid shows them",
+          "grid crosses full (at the hub origins" in out and
+          "grid crosses tiny" in out and "grid crosses dot" in out and
+          "grid crosses none" in out and
+          "unknown grid crosses 'x'" in out and
+          "mDrawGrid False, grid crosses full" in out, out[-900:])
     rc, out = run("boot\nbolt di of\nbolt di ON\nbolt di x\nquit\n")
     check("args: bolt diagnose on|off abbreviated, case blind, junk refused",
           "diagnose-on-timeout False" in out and "diagnose-on-timeout True" in out
@@ -1199,6 +1208,7 @@ def scenario_settings():
               "bolt diagnose off\nbolt dump lamers\nzoom 3\nzoom shrink off\n"
               "grid edges on\nnotch hold on\nzhd restart off\nfeed off\n"
               "tick slowscan on\ntick sensors period 120\nboot\ngrid off\n"
+              "grid crosses tiny\n"
               "autonuke on 10 20 50 60\ncycle holdat NEW_LEADER 5\n")
     rc, out = run(change + "settings\n" + f"settings {f}\nquit\n")
     first = out.split("mfmx> settings\n")[1].split("mfmx> ")[0]
@@ -1211,7 +1221,8 @@ def scenario_settings():
               "bolt dump lamers", "zoom 3", "zoom shrink off",
               "grid edges on", "notch hold on", "zhd restart off",
               "feed off", "tick slowscan on", "tick sensors period 120",
-              "grid off", "autonuke on 10 20 50 60")), first)
+              "grid off", "grid crosses tiny",
+              "autonuke on 10 20 50 60")), first)
     check("settings: start-time ones first, state as a comment",
           first.index("physics dreg") < first.index("# any time:")
           < first.index("# after boot:") and

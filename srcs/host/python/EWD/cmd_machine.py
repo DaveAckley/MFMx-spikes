@@ -222,9 +222,32 @@ def c_quit(ctx, a):
     sh.stop()
 
 
+# grid crosses STYLE -> QuietBox.mGridCross, the arm length in pixels (0
+# a single pixel, -1 none; QuietBox.h GRID_CROSS_*)
+GRID_CROSSES = {"full": 10, "tiny": 2, "dot": 0, "none": -1}
+
+
+def grid_crosses_name(arm):
+    """QuietBox.mGridCross -> its style name (or the raw number)."""
+    for name, v in GRID_CROSSES.items():
+        if v == arm:
+            return name
+    return str(arm)
+
+
 def c_grid(ctx, a):
     m = ctx.m
-    if a and kw(a[0], ("on", "off", "edges"), "grid") == "edges":
+    sub = kw(a[0], ("on", "off", "edges", "crosses"), "grid") if a else None
+    if sub == "crosses":
+        # the crosses drawn into the picture at the hub origins (Liv
+        # 2026-12-11): full as always, tiny, a single dot, or none
+        m.need_booted()
+        if len(a) > 1:
+            style = kw(a[1], tuple(GRID_CROSSES), "grid crosses")
+            m.qb.mGridCross = GRID_CROSSES[style]
+        return (f"grid crosses {grid_crosses_name(m.qb.mGridCross)} (at the "
+                f"hub origins, {'light: grid on' if m.qb.mDrawGrid else 'black: grid off'})")
+    if sub == "edges":
         # display overlay only (ewoverlay.py): no chips needed
         if len(a) > 1:
             m.edges.on = kw(a[1], ("on", "off"), "grid edges") == "on"
@@ -236,8 +259,9 @@ def c_grid(ctx, a):
                 f"only)")
     m.need_booted()
     if a:
-        m.qb.mDrawGrid = kw(a[0], ("on", "off"), "grid") == "on"
-    return f"mDrawGrid {m.qb.mDrawGrid}"
+        m.qb.mDrawGrid = sub == "on"
+    return (f"mDrawGrid {m.qb.mDrawGrid}, grid crosses "
+            f"{grid_crosses_name(m.qb.mGridCross)}")
 
 
 def c_colors(ctx, a):
@@ -539,6 +563,10 @@ def register(ctx):
                aliases=("exit",))
     sh.command("grid", partial(c_grid, ctx),
                "grid [on|off]: QuietBox.mDrawGrid (crosses, labels); "
+               "grid crosses [full|tiny|dot|none]: the crosses drawn into "
+               "the picture at every hub origin, light with grid on, black "
+               "with it off (full: arms of 10 pixels, as always; tiny: 2; "
+               "dot: one pixel; none: not drawn); "
                "grid edges [on|off]: white single-pixel hub ownership "
                "edges over the picture (zig-zag under policy ewsnap/ewsnap10)")
     sh.command("colors", partial(c_colors, ctx),

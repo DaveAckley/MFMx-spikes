@@ -33,6 +33,7 @@ policy ewsnap10
 events shortcut
 elide on
 grid off
+grid crosses tiny
 autoseed off
 decay 11
 dwell 2 4

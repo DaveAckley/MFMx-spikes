@@ -255,6 +255,19 @@ namespace MFM {
     
     bool mDrawGrid;
 
+    /* The crosses at the hub origins, drawn INTO the picture every frame
+       (EWControl::renderGraphicsGridWindowToImage): light with grid on,
+       black with it off.  mfmxctl `grid crosses` (Liv 2026-12-11): the
+       arm length in pixels, GRID_CROSS_FULL as always, 0 a single
+       pixel, GRID_CROSS_NONE none at all. */
+    enum : s32 {
+      GRID_CROSS_NONE = -1,
+      GRID_CROSS_DOT = 0,
+      GRID_CROSS_TINY = 2,
+      GRID_CROSS_FULL = 10,
+    };
+    s32 mGridCross = GRID_CROSS_FULL;
+
     /* getColor's selector (HostColors, mfmxctl `colors`): set it and
        repaint the picture from mFullSimGrid; -> pixels repainted. */
     u32 setColorSelector(u32 sel) ;
@@ -313,6 +326,7 @@ namespace MFM {
       qb.def("__str__",&QuietBox::to_string);
       qb.def("__repr__",&QuietBox::to_repr);
       qb.def_readwrite("mDrawGrid",&QuietBox::mDrawGrid);
+      qb.def_readwrite("mGridCross",&QuietBox::mGridCross);
       qb.def("setColorSelector",&QuietBox::setColorSelector,
              py::call_guard<py::gil_scoped_release>());
       qb.def("getColorSelector",&QuietBox::getColorSelector);

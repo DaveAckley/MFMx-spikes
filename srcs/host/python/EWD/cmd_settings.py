@@ -88,8 +88,11 @@ def settings_lines(ctx):
     out.append("# after boot:")
     if m.inited and getattr(m, "qb", None) is not None:
         out.append(f"grid {'on' if m.qb.mDrawGrid else 'off'}")
+        from cmd_machine import grid_crosses_name
+        out.append(f"grid crosses {grid_crosses_name(m.qb.mGridCross)}")
     else:
         out.append("# grid: not booted yet (QuietBox.mDrawGrid)")
+        out.append("# grid crosses: not booted yet (QuietBox.mGridCross)")
     if cyc.auto is not None:
         (dlo, dhi), (rlo, rhi) = cyc.auto["delay"], cyc.auto["radius"]
         out.append(f"autonuke on {dlo:g} {dhi:g} {rlo} {rhi}")

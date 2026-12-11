@@ -314,7 +314,8 @@ tile), `decay TYPE`;
 `events shortcut|honest`; `policy`; `elide`; `cycle start|stop|hold|
 step|repeat|holdat|waitpause` [CYCLE HOLDAT / WAITPAUSE]; `zoom
 auto|off|SCALE|region|specks|map`, `zoom shrink on` [ZOOM]; `grid
-on|off|edges`; `feed on`; `zhd [all|restart|break]`; `notch ...`;
+on|off|edges`, `grid crosses full|tiny|dot|none` (the hub-origin
+crosses drawn into the picture); `feed on`; `zhd [all|restart|break]`; `notch ...`;
 `status`; `clock [busy|idle]`; `hbmarks [on|off all|FILE...]`;
 `colors [N]` (getColor's selector; HostColors.h);
 `census [on|off|show|hide|sort KEY [ORDER]|max N]` (on|off: the

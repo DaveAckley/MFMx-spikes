@@ -414,22 +414,18 @@ namespace MFM {
     QuietBox & qb = QuietBox::get();
     BGRImageHD & bgr = QuietBox::getT6GridImage();
 
-#if 1
+    // a cross at each hub origin (rings cropped), mfmxctl `grid crosses`
+    // (QuietBox::mGridCross): its arm length, 0 a single pixel, < 0 none
+    const s32 arm = qb.mGridCross;
+    if (arm < 0) return bgr;
     U16C size = bgr.gridSize();
     U16C idx;
     RGBPix c,t;
     c.set(235u,245u,255u);
     t.set(0u,0u,0u);
-    for (idx.y = 0u; idx.y < size.y; ++idx.y) {
-      for (idx.x = 0u; idx.x < size.x; ++idx.x) {
-        if (false && idx.x % 100 == 0 && idx.y % 100 == 0)
-          bgr.setPixel(idx, c);
-        if (idx.x % DG::T6GRID_BASE_WIDTH == 0 &&
-            idx.y % DG::T6GRID_BASE_HEIGHT == 0)  // hub origins (rings cropped)
-          bgr.drawCross(idx, 10, qb.mDrawGrid ? c : t);
-      }
-    }
-#endif
+    for (idx.y = 0u; idx.y < size.y; idx.y += DG::T6GRID_BASE_HEIGHT)
+      for (idx.x = 0u; idx.x < size.x; idx.x += DG::T6GRID_BASE_WIDTH)
+        bgr.drawCross(idx, (u8) arm, qb.mDrawGrid ? c : t);
     return bgr;
   }  
 
