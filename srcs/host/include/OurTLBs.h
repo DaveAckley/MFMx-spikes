@@ -108,6 +108,7 @@ namespace MFM {
     }
     void writeToWords(u32 tlbi, u32 destByteAddr, u32 * words, u32 wordCount) ;
     void writeToWordsOrdered(u32 tlbi, u32 destByteAddr, u32 * words, u32 wordCount) ;
+    void writePhaserBlock() ; //< mShadowPHASER to every T6, body first
 
     //    bool writeP4Atom(U16C gridAddress,const P4Atom atom) ;
 

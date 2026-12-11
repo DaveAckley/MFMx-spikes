@@ -897,6 +897,19 @@ namespace MFM {
     std::atomic_thread_fence(std::memory_order_seq_cst);
   }
 
+  // The PHASER block's multicast write, body before markers.  A plain
+  // writeToWords could land in any order, and the T6 checks only the
+  // markers (header, ankle, footer), so it could take a new command with
+  // the last bolt's args: 20261211-115313, three bh1 hubs read NEW_LEADER
+  // with RUN_EVENTS(473, 1)'s args, saved for corner 473 and never acked.
+  // writeToWordsOrdered issues payload and ankle, fences, then footer and
+  // header; flushPhaserWrite then pushes those out at once.
+  void OurTLBs::writePhaserBlock() {
+    writeToWordsOrdered(OurTLBs::AHAX_TLBI_L1_MULTI, T6_PHASER_ADDR,
+                        (u32*) &mShadowPHASER, sizeof(mShadowPHASER)/4);
+    flushPhaserWrite();
+  }
+
   void OurTLBs::shootPHASER(PhaserBolt::Cmd c, std::vector<s32> args) {
     BHTag tag(TagType::HOSTCT,mDevChipNum);
     HTprintf("%s OurTLBs::shootPHASER %u=%s+%u #%u\n",
@@ -940,8 +953,7 @@ namespace MFM {
              PhaserBolt::phaserCmdName(pb.getCmd())
              );
     pb.reinit(c);
-    writeToWords(OurTLBs::AHAX_TLBI_L1_MULTI, T6_PHASER_ADDR, (u32*) &mShadowPHASER, sizeof(mShadowPHASER)/4);
-    flushPhaserWrite();
+    writePhaserBlock();
     resetOnPhase(mShadowPHASER.getHeader().getPacketNonce());
     spin = 0;
     u32 nowOnPhase;
@@ -1010,8 +1022,7 @@ namespace MFM {
              pb.getCmd(),
              PhaserBolt::phaserCmdName(pb.getCmd()));
     pb.reinit(c);
-    writeToWords(OurTLBs::AHAX_TLBI_L1_MULTI, T6_PHASER_ADDR, (u32*) &mShadowPHASER, sizeof(mShadowPHASER)/4);
-    flushPhaserWrite();
+    writePhaserBlock();
     resetOnPhase(mShadowPHASER.getHeader().getPacketNonce());
     // No spin loop: caller polls onPhases() / getOnPhase()
   }

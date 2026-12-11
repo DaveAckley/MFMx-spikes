@@ -13,9 +13,12 @@
 # `seeded 10/10 type 11` and `seeded 10/10 type 12`; runsum physics
 # failures none; 0 bolt timeouts (T0 keeps the tile's millis and ticks,
 # so a mistake there could show up as timing trouble).
+# Also new in this build (host only): the PHASER bolt is written body
+# first, then its markers (OPEN_ISSUES 'BOLT TIMEOUT 20261211-115313');
+# 0 bolt timeouts expected.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh (FastT0.cpp, in every T6 image).
+# Needs build_all.sh (FastT0.cpp, in every T6 image; OurTLBs.cpp).
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy ewsnap10

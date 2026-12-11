@@ -31,9 +31,14 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   block when header, ankle and footer (words 0, 11, 15) match, but the
   args between are not checked, and shootPHASER writes all 16 words in
   one write-combined burst with the sfence only after it, so they land
-  in any order.  A TORN BODY UNDER COMPLETE MARKERS.  Fix proposed (not
-  begun): the host writes the body, sfences, then the markers; and/or
-  the T6 checks a body checksum carried in a spare word.  Also: the
+  in any order.  A TORN BODY UNDER COMPLETE MARKERS.  FIX BUILT
+  2026-12-11 (Liv: host order only): shootPHASER and firePHASER write
+  through OurTLBs::writePhaserBlock, i.e. writeToWordsOrdered (payload
+  and ankle, sfence, then footer and header, as the cache cars have
+  done since 4573687) and flushPhaserWrite.  It relies on the
+  multicast keeping the two batches in order; a T6 body checksum stays
+  the fallback if a torn body shows up again.  Watch: bolt timeouts,
+  and any `.sc` off by a bolt in the tile logs.  Also: the
   entering side does not check the leader arg (< 4) as the exiting side
   does, so a bad one hangs silently instead of FAILing.
 - XULAM INT, slice 1 (Liv 2026-12-11: "we need Int", go): Int and
