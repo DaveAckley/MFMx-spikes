@@ -14,6 +14,15 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Current work
 
+- BOLT TIMEOUT 20261211-115313 (4c2c4d0; T6 code as on develop but
+  for the EWP's BytePhys.h): bolt #947 NEW_LEADER(1,474) timed out at
+  1618 s, bh1 137/140, lamers tlbi 23, 77, 129 (at1c3, at1a7, at14b);
+  the cycle froze, the rest of the run was dead air.  The lamers' host
+  PHASER slots still held their complete ack for 181 (seen 181 want
+  182): they never acked 182, whether they missed the bolt or stalled.
+  No slowscan evidence in all.mfmk; tile logs and the bh1 dumpl1
+  (QB /tmp/MFMX-20261211-115313/dumps/10) not sent.  The first timeout
+  since the lost-acks fix (2026-12-05; a dozen-plus clean runs since).
 - XULAM INT, slice 1 (Liv 2026-12-11: "we need Int", go): Int and
   Int(n) as ulam has them, saturating; signed wins; unary minus.
   Machine: `fit` and `ext` (the EXT page, with sadd ssub smul sdiv smod
@@ -53,7 +62,13 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   hb.mAIClockFrequency (L1) at the top of every spin, before its
   "don't hit L1 til new milli" test (not volatile, but with calls in
   the loop probably one load a spin; the disassembly is not checked);
-  NC's runHTFuncsNC not yet read.  BUILT 2026-12-11 (Liv: try it):
+  NC's runHTFuncsNC not yet read.
+  THE BUILD COSTS: the rerun on 4c2c4d0 (20261211-115313) ran at 3606
+  again (4.45G events, 82.4 insns/event), so 3606 vs ~3760 is the
+  build, repeatably: of the EWP changes since, only c6daaff (Int slice
+  1: the signed decode in getr/setr/addr, fit, ext) touches the
+  machine.  Suspects: the decode itself (bench: ~30-40), and code
+  layout (banks, icache).  BUILT 2026-12-11 (Liv: try it):
   T0 keeps the clock in fast local RAM (fT0.mAIFreq) and reads hb once
   a milli; experiment.cmd reruns the A/B mix to compare with
   20261211-071015 (3760 / 3756).
