@@ -825,7 +825,19 @@ records, 0 bolt timeouts, no `.pf` in the log tail.  Stack high-water
   blend gave both atoms the rounded-down mean, losing 1 on every odd
   sum, and colony interiors blend nearly every event.  Now self gets
   the half rounded up and the neighbor the half rounded down, so a
-  pair's total never changes (testMix checks odd sums).
+  pair's total never changes (testMix checks odd sums).  With the fix
+  (20261210-191139, 12fd5c8, 32 min at 1350 MHz, 20 seeds, a radius
+  400 nuke at 15 min; Liv: no black centers, colors slowly fuzzier,
+  fresh ones after the nuke): 5.2G Mixer events on 420 tiles, 3641
+  cycles and 82.3 bytecode insns per event, 1.50 sAER_HD; the grid
+  100% Mixer by 710 s and again by ~1376 s after the nuke; no physics
+  failures (runsum `.pf`), 0 bolt timeouts, 0 trouble; hart B stack
+  high water 816 bytes; code cache 0.41 misses per million events.
+  Host getColor: 1.21G calls, 94.4% hits, 67.4M runs (67.2M of them
+  collisions), 0.86 us a run, 58 s in all (~3% of a core): nearly
+  every Mixer's hue differs, so ~2M distinct atoms meet a 256K-atom
+  table (Grass, a few distinct atoms: < 0.001% misses).  Milestone:
+  'First use of xulam references (physics mix) runs on QB'.
 - **xulam references, slice 3 (2026-12-10, Liv):** reference
   parameters (`Aging & a`, `Unsigned(4) & n`, `ARGB & c`, `Self &
   s`) and quark methods, whose self is a reference (the hidden first

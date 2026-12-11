@@ -15,6 +15,7 @@ Add a line when something important works for the first time
 
 ## 2026-12
 
+- 2026-12-10  First use of xulam references (physics mix) runs on QB (20261210-191139)
 - 2026-12-08  First shared lock-free getColor table: cache misses < 0.001% over 1.3G calls (Grass, 20261208-171730)
 - 2026-12-08  First atoms colored by their own xulam getColor (Grass, 20261208-031527)
 - 2026-12-07  First xulam project built and run out-of-tree (test10, 20261207-002824)

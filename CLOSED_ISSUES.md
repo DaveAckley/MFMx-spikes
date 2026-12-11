@@ -11,6 +11,23 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-10  XULAM REFERENCES, slices 1-3, run on the QB (Liv)
+
+- ulam's references in xulam: refs into self (slice 1, aliases);
+  runtime refs into other atoms through the checked cast `(T &)
+  ew[i]` with the new opcodes bind/getr/setr/addr (slice 2; every
+  member access now compiles to them); ref parameters and quark
+  methods, ColorUtils a built-in quark (slice 3).  BYTEPHYS.md secs
+  5.4, 11, 13.
+- QB 20261210-153315 (bench): getr ~79 cycles net vs getm ~128, setr
+  ~125 vs setm ~178; FB1 1371 cycles/event (2.90x native, was ~3.7x),
+  FB4 9309 (2.84x).
+- QB 20261210-191139 (physics mix, Mixer + quark Hue, after the blend
+  fix 8c03ccf): 5.2G events, 3641 cycles/event, 1.50 sAER_HD, no
+  physics failures, 0 bolt timeouts.  Milestone: 'First use of xulam
+  references (physics mix) runs on QB'.  What is left is parked
+  (DEFERRED_ISSUES 'xulam references: what is left').
+
 ## 2026-12-10  Auto zoom judges occupancy by atom type (Liv)
 
 - In the first mix run the grid was 99% Mixer, yet auto zoom sat

@@ -260,8 +260,8 @@ sibling of T6Grid (packed rows, orthogonal coords) behind a compile flag.
 - Why it is tractable: getColor sees only the atom itself (no event
   window), so its answer depends only on some of the atom's bits and
   the selector.  xulam knows every member's bit offset and width and
-  the whole call graph (no quark methods, no inheritance: the
-  element's own methods and ColorUtils only).
+  the whole call graph (no inheritance; since references' slice 3 it
+  includes quark methods, Program.calls, and ColorUtils is one).
 - Sketch (Claude): xulam collects every member read reachable from
   getColor and emits a per-type mask (type bits always in); anything
   it cannot see through (self used whole, a quark passed wholesale)
@@ -275,6 +275,20 @@ sibling of T6Grid (packed rows, orthogonal coords) behind a compile flag.
   low bit); member granularity likely gets most of the win.
 - When: once a phys with complex atoms makes getColor show in a run's
   COLORS record; so far it costs under ~0.4% of a core.
+- Mix (20261210-191139) is the other kind of miss, which masks cannot
+  help: a Mixer's hue is its whole state and nearly every one
+  differs, so ~2M distinct atoms meet the 256K-atom table (94.4% hits,
+  67.2M collision runs, 58 s in runs, ~3% of a core).  Remedy if that
+  ever matters: a bigger table (HostColors::TABLE_SETS; 2M atoms =
+  64 MB).
+
+### xulam references: what is left (2026-12-10, after the milestone)
+
+- Parked when slices 1-3 closed (CLOSED_ISSUES 2026-12-10): `as`
+  (with `is`, on top of the checked cast), refs to locals, ref data
+  members and ref return types, calling another element's methods
+  through a reference (bcpasm already calls across files).
+  Design: physics/BYTEPHYS.md sec 11 'References'.
 
 ### Element-chosen census stats, a getStats-like hook (Liv, 2026-12-10, IDEA)
 

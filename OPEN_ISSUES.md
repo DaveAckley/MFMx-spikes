@@ -14,68 +14,8 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Current work
 
-- XULAM REFERENCES (Liv 2026-12-10: the current issue).  ulam's
-  `Aging & rage = self.a; rage.fuse++;`, and through refs the members
-  of OTHER atoms, which xulam cannot reach today.  Design in
-  physics/BYTEPHYS.md sec 11 'References'; in short:
-  * A ref is one u32 on the operand stack: the type it was bound
-    against in the low bits, then an invalid bit, the window site and
-    the first state bit (BYTEPHYS.md sec 5.4; the type went lowest in
-    slice 2 so self's ref is a push8).  A sub-ref is `push OFF<<16
-    add`.
-  * Opcodes: `bind path ( sn -- ref )` does the Layout lookup getm
-    does, ONCE; `getr off w`, `setr off w` and `addr off w s8`
-    (saturating add of a small signed constant: ++, --, += k in one
-    instruction) check the atom's type still matches the ref's
-    (BF_TYPE if not, getm's guarantee kept) and touch the bits.
-  * Self is no special case (Liv): its ref is a compile-time constant,
-    `push TYPE`, the same size as getm's `push 0`.  A spare width bit
-    could later mean 'self, no ref on the stack', only if the
-    microbenchmark says the push matters.
-  * Checked cast first, `(BFB4 &) ew[sn]` faults BF_TYPE (Liv: with
-    `is` it can implement `as`); `as` later.
-  Slices, each useful alone:
-  1. Refs into self, resolved by the compiler (aliases), no new
-     opcodes: syntax and ulam's rules (initialized, never rebound,
-     never returned pointing at a local); a TRefs test element.
-     BUILT 2026-12-10 (BYTEPHYS.md sec 13 'References'): the same
-     code as the member written out (xulam_test compares it); also
-     `self.MEMBER` everywhere.  Host-tested only; nothing changes on
-     the QB until a phys uses one.
-  2. Runtime refs: bind/getr/setr/addr, the checked cast, ref locals:
-     other atoms' members.  Then self accesses switch from getm/setm
-     to refs, and the bench measures getr/setr/addr against getm1.
-     BUILT 2026-12-10 (BYTEPHYS.md sec 5.4, sec 13 'Runtime
-     references'): `T & t = (T &) ew[i];` then t.m; every compiled
-     member access is getr/setr/addr (no phys uses getm now); x++,
-     x += k one addr.  Host-tested (bytephys_test testRefs, TCasts,
-     TCastFail; xulam_test 157).  QB 20261210-153315: getr ~79 cycles
-     net vs getm ~128, setr ~125 vs setm ~178; FB1 1371 cycles/event
-     (2.90x native; was ~3.7x), FB4 9309 (2.84x; was 9442); 0 trouble
-     (BYTEPHYS.md sec 10 'References timed').  Casts have run only on
-     the host: no in-tree phys uses one yet.
-  3. Ref parameters, so quark methods (self is a ref); ColorUtils
-     becomes a real quark.  BUILT 2026-12-10 (BYTEPHYS.md sec 13
-     'Reference parameters and quark methods'): `TYPE & p` params
-     (quark, element/Self, Unsigned(n), Bool, ARGB), q.m() with q its
-     self, overloads by argument count, quark code once in its own
-     .bcpasm (bcpasm `call FILE.LABEL`), ColorUtils a built-in quark.
-     Host-tested (TQuarks; xulam_test 165).  No new opcode.
-  LEFT: refs on the QB in a phys that uses them.  Liv 2026-12-10: the
-  milestone waits for that ("make it about refs").  BUILT 2026-12-10:
-  physics/phys/mix, Mixer (type 11) with quark Hue: casts into
-  neighbors, quark methods, a reference parameter writing both atoms;
-  host-tested (bytephys_test testMix).  First QB run (2026-12-10,
-  eb38808, Liv: "pretty!"): colony centers went black, blend's
-  rounding drained color (fixed: the pair's total is kept).  WAITING
-  ON THE QB: the same experiment.cmd with the fix; runsum now has a
-  'physics failures' section (none = no tile logs needed).  Then
-  suggest the milestone line.  Not yet: `as`,
-  refs to locals, ref members and return types, other elements'
-  methods.
-  Absorbs 'getm/setm with member pos/len resolved at compile time'
-  (Next work); feeds the getColor key mask and census stats
-  (DEFERRED_ISSUES: both want member offsets the compiler knows).
+- None: XULAM REFERENCES closed 2026-12-10 (CLOSED_ISSUES; what is
+  left of it is parked in DEFERRED_ISSUES).  Next work waits on Liv.
 
 ## Waiting on a QB run
 
@@ -684,9 +624,6 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
   1b19246; bcpasm calls across files since references' slice 3,
   2026-12-10, which xulam uses for quark methods; calling another
   element's methods through a reference is not built).
-- getm/setm with member pos/len resolved at compile time (~120 / ~160
-  cycles net): done by XULAM REFERENCES slice 2 (getr/setr carry pos
-  and len in the instruction; Current work), cost awaiting the QB.
 - Code cache: packed 64-byte units if small functions waste whole
   256-byte slots (allocator only: chunks stay up to 256 bytes, one
   takes as many contiguous units as it needs, so no extra cross-chunk
