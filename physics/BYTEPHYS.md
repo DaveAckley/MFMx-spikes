@@ -724,8 +724,10 @@ Loop optimization (run 20261127-094705, 7e10820, events shortcut): FB4
 
 **Microbenchmark (2026-11-27, run 20261127-110936).**  `seed N 31` puts down
 Bench atoms (type 31, PHY_BENCH).  Each event on one runs the next of
-31 programs (26 until 2026-12-10, when getr1, getr2, setr1, addr1 and
-bind came) written by physics/bcpasm/benchgen.py (the bench phys ->
+38 programs (26 until 2026-12-10, when getr1, getr2, setr1, addr1 and
+bind came; 31 until 2026-12-11, when Int slice 1's sadd, slt, fit,
+fitss, getrs, setrs and addrs came, the last three on Bench.s, an
+Int(8) in what was padding) written by physics/bcpasm/benchgen.py (the bench phys ->
 ByteBench.h, BytePhys::Bench): open a frame, push
 two dummies, then 50 passes of a body of 8 copies of one opcode
 pattern, counter on the operand stack.  `base` has an empty body, so
