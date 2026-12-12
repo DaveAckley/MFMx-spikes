@@ -373,7 +373,7 @@ contention are suspects), and the PHASER write-order fix for
 API but firePHASER, and the old numbered probes, and split OurTLBs
 into three files.  Every experiment: config/experiment.cmd, `events
 shortcut` unless AER is the subject, `policy ewsnap10`, `elide on`,
-`dwell 2 4`.  Health (20261211-135207): 0 bolt timeouts, consensus
-~0.13 s, 140 report streams with 0 desynced, feed 150 frames per
-30 s, 0 uncorrected FEC errors.  What first worked when:
+`dwell 2 4`.  Health (20261211-225443, after the cleanup): 0 bolt
+timeouts, consensus ~0.12 s, 140 report streams, 0 desynced, feed
+150 frames per 30 s, 0 uncorrected FEC errors.  What first worked when:
 MILESTONES.md.  Proven history in detail: CLAUDE_ARCHIVE.md section 4.

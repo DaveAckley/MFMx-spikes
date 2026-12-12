@@ -26,9 +26,10 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   order only): the bolt goes through writeToWordsOrdered (body and
   ankle, sfence, footer and header).  It relies on the multicast
   keeping the two batches in order; the body check is the fallback
-  (DEFERRED_ISSUES 'Cleanup leftovers').  Run 1: 20261211-135207
-  (1132 bolts, 0 timeouts, no torn bolts).  One clean run proves
-  little against one timeout in a dozen-plus runs: watch a few more
+  (DEFERRED_ISSUES 'Cleanup leftovers').  Clean runs: 20261211-135207
+  (1132 bolts, 0 timeouts, no torn bolts), 20261211-225443 (1130, 0,
+  none).  Two clean runs prove little against one timeout in a
+  dozen-plus runs: watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
@@ -46,21 +47,13 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   systematically but opaquely (ERISC_NOTES 9.25: hart B shares L1
   port #2 with NC and T0).  TRIED: T0 off port #2 (f812d64, T0 reads
   the AI clock once a milli): 20261211-135207 Mixer 3791, MixerU 3780,
-  a touch slower, so T0's spin load was not it.  Next ideas (Liv's
+  a touch slower, so T0's spin load was not it (20261211-225443,
+  after the cleanup round: 3792, 3779).  Next ideas (Liv's
   go-ahead): read NC's runHTFuncsNC loop; the padding test (the same
   build with the interpreter moved by several sizes, 16 B .. a few KiB,
   to see how far cycles/event swing with layout alone).
 
 ## Waiting on a QB run
-
-- THE 2026-12-11 CLEANUP ROUND, first QB run (needs build_all.sh:
-  PHASER.h is shared): host only in effect (the T6 images compile the
-  same).  Expect a run like 20261211-135207 with no `QB::IHHThread`
-  or `HUBVALUE` console lines and the boot banner 'non-blocking
-  firePHASER: start() will pre-settle HOLD_AT_BIRTH'.  One behavior
-  change: the log cars go back to the tiles through
-  writeToWordsOrdered (CLOSED_ISSUES 'OurTLBs cleaned up'); watch that
-  tile logs keep arriving (560 in tiles/) and the feed's AER.
 
 - XULAM IN THE WHEEL (2026-12-06): `xulam --help` in the venv and an
   out-of-tree build.args work on the QB (03bd9fb).  Still to see:

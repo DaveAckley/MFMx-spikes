@@ -11,6 +11,17 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-11  The cleanup round ran clean on the QB
+
+- 20261211-225443 (f371dcb: the whole 2026-12-11 cleanup round and
+  the xulam split): 1130 bolts, 0 timeouts, no torn bolts; boot banner
+  'non-blocking firePHASER ...', no IHHThread or HUBVALUE lines, 0
+  trouble records.  The log cars, now ordered, still delivered: 560
+  tile logs, `.cp`/`.ck` from all 140 hubs, live AER on all 140 from
+  120 s on (the 60 s sample had 23: link bring-up took 3 rounds that
+  boot, so the hubs started late).  Mixer 3792, MixerU 3779
+  cycles/event, as 20261211-135207 (3791, 3780).
+
 ## 2026-12-11  xulam.py is now physics/xulam/xulam (Liv)
 
 - Liv: "can we rename xulam.py to just xulam, if it's the top-level
