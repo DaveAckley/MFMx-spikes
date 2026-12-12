@@ -4,20 +4,10 @@
 Purpose: develop and test the Python side (REPL, bolt sequencing, timeouts)
 with no Blackhole hardware and no tt-kmd.  Nothing here touches a device.
 
-QuietBox flavours, chosen at import time by env var MFMX_MOCK_API:
-
-  fire              what the REAL module binds (QuietBox.h): legacy's
-                    blocking shootPHASER plus the non-blocking
-                    firePHASER(cmd, args) and onPhases(); no phaserStatus().
-                    The selftest's default (selftest.DEFAULT_API).
-  async  (default here)  PROPOSED interface, never built in C++:
-                      shootPHASER(cmd, args) -> nonce     (returns immediately)
-                      phaserStatus() -> [(chip, nonce, onPhase, [lamer tlbis])]
-                      shutdown()
-  legacy            the real module before firePHASER (branch terminate-
-                    textual-with-prejudice): shootPHASER(cmd, args) -> None and BLOCKS per
-                    chip until all tiles ack or legacy_timeout elapses; no
-                    phaserStatus(), no shutdown().
+Bolts as the real module binds them (QuietBox.h): firePHASER(cmd, args)
+writes and returns, onPhases() counts the acks.  (Until 2026-12-11 an env
+var MFMX_MOCK_API also chose an `async` (phaserStatus, never built in
+C++) or `legacy` (blocking shootPHASER) QuietBox; both are gone.)
 
 Simulated tiles: each chip has NTILES (140) T6s.  A bolt makes every tile ack
 after a random per-command delay, except 'lamers' which never ack.  Tiles only
@@ -62,7 +52,6 @@ class _Mock:
         self.lamers = {}                # chip -> set(tlbi) that never ack
         self.cmd_lamers = {}            # (cmd name, chip) -> set(tlbi): never ack THAT command
         self.slow = {}                  # chip -> {tlbi: extra seconds before acking}
-        self.legacy_timeout = 2.0       # real C++ is ~40s/chip; scaled down
         self.step_delay = 0.0     # seconds per phase step in changeStep
         self.simdir = None
 
@@ -97,15 +86,12 @@ class _Mock:
         return (f"ntiles={self.ntiles} delays={self.delays} "
                 f"lamers={ {c: sorted(s) for c, s in self.lamers.items()} } "
                 f"cmd_lamers={ {k: sorted(s) for k, s in self.cmd_lamers.items()} } "
-                f"slow={self.slow} legacy_timeout={self.legacy_timeout} api={API} "
+                f"slow={self.slow} "
                 f"policy={self.last_policy} every_event={self.last_every_event} elide={self.last_elide} "
                 f"decay={self.last_decay} bolt_args={self.last_args}")
 
 
 _mock = _Mock()
-API = os.environ.get("MFMX_MOCK_API", "async").lower()
-if API not in ("async", "legacy", "fire"):
-    raise RuntimeError(f"MFMX_MOCK_API must be async, legacy or fire, not {API!r}")
 
 
 # ---------------------------------------------------------------- module funcs
@@ -797,14 +783,14 @@ class _QBCore:
 
     def _check_args(self, cmd, args):
         if not isinstance(cmd, PhaserBolt.Cmd):
-            raise TypeError("shootPHASER(): cmd must be a PhaserBolt.Cmd")
+            raise TypeError("firePHASER(): cmd must be a PhaserBolt.Cmd")
         args = list(args)
         if not all(isinstance(a, int) for a in args):
-            raise TypeError("shootPHASER(): args must be ints")
+            raise TypeError("firePHASER(): args must be ints")
         if len(args) > 9:               # PhaserBolt::BOLT_DATA_WORDS
-            raise ValueError(f"shootPHASER(): {len(args)} args, a bolt holds 9")
+            raise ValueError(f"firePHASER(): {len(args)} args, a bolt holds 9")
         if not all(-2**31 <= a < 2**31 for a in args):
-            raise ValueError("shootPHASER(): args must fit an s32")
+            raise ValueError("firePHASER(): args must fit an s32")
         _mock.last_args[cmd.name] = args
         if self._closed:
             raise RuntimeError("QuietBox shut down")
@@ -815,39 +801,8 @@ class _QBCore:
             raise RuntimeError(f"chip {c} has no configured TLBs")
         self.phasers.setdefault(c, _ChipPhaser()).fire(bh, cmd.name)
 
-
-class _QBAsync(_QBCore):
-    def shootPHASER(self, cmd, args=()):
-        self._check_args(cmd, args)
-        for c in sorted(self.chips):
-            self._fire_chip(c, cmd)
-        return max((self.phasers[c].nonce for c in self.chips), default=0)
-
-    def phaserStatus(self):
-        return [self._row(c) for c in sorted(self.chips)]
-
-    def shutdown(self):
-        self._closed = True
-
-
-class _QBLegacy(_QBCore):
-    def shootPHASER(self, cmd, args=()):
-        self._check_args(cmd, args)
-        order = sorted(self.chips)
-        _mock.rng.shuffle(order)
-        for c in order:
-            self._fire_chip(c, cmd)
-            deadline = _mock.clock() + _mock.legacy_timeout
-            while self._row(c)[2] < _mock.ntiles and _mock.clock() < deadline:
-                _mock.sleep(0.02)
-        return None
-
-
-class _QBFire(_QBLegacy):
-    """What the real QuietBox binds (QuietBox.h pybindings): the blocking
-    shootPHASER, the non-blocking firePHASER and onPhases, and NO
-    phaserStatus, so mfmxctl takes its firePHASER path for every bolt,
-    and start's deploy / fire HOLD_AT_BIRTH / release path."""
+    # -- bolts, as the real QuietBox binds them (QuietBox.h pybindings):
+    # the non-blocking firePHASER and onPhases above; nothing else
     def firePHASER(self, cmd, args=()):
         self._check_args(cmd, args)
         for c in sorted(self.chips):
@@ -858,7 +813,7 @@ class _QBFire(_QBLegacy):
         self._closed = True
 
 
-_QB = {"async": _QBAsync, "fire": _QBFire, "legacy": _QBLegacy}[API]()
+_QB = _QBCore()
 
 
 class QuietBox:

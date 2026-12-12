@@ -168,10 +168,11 @@ and ETH-tile destination in shipTCTo are the next steps.
 - **HOLD_AT_BIRTH**: ONE-TIME birth event per T6 image start.  T6s check PHASER
   once during birth, ack, and block until ANY next bolt.  NOT part of supercycle.
 - **Supercycle**: NEW_LEADER -> RUN_EVENTS -> NEW_LEADER -> RUN_EVENTS -> ...
-- **firePHASER**: non-blocking -- writes bolt to L1, calls `resetOnPhase`, returns.
-  Used for HOLD_AT_BIRTH (must arrive before T6 release).
-- **shootPHASER**: blocking -- fires and spins until all ack or timeout.
-  Used for supercycle bolts (NEW_LEADER, RUN_EVENTS).
+- **firePHASER**: non-blocking -- writes bolt to L1, calls `resetOnPhase`, returns;
+  Python polls `onPhases` for the acks (machine_bolts.py).  The ONLY bolt API
+  (2026-12-11: the blocking shootPHASER and the never-built async
+  phaserStatus are gone).  HOLD_AT_BIRTH goes this way before T6 release, then
+  every supercycle bolt (NEW_LEADER, RUN_EVENTS).
 
 ## BH init steps (Blackhole::Step order)
 `UNINITTED` -> `HAS_CHIP_NUM` -> `HAS_OPEN_DEVICE` -> `HAS_ALLOCATED_TLBS` ->
@@ -284,7 +285,7 @@ cross build (srcs/cross/codes/e1fwd.cmake runs cross/images/e1fwd/build.sh) and
 lands in build_cross/bin next to hub.bin and ewp.bin; `e1image` is searched in
 the same bindirs as the T6 images (a path with a slash is used as given).  To
 add an image, put <name>.c in cross/images/e1fwd and list it in e1fwd.cmake.
-Test without hardware: `MFMX_MOCK_API=fire` mock plus
+Test without hardware: the mock plus
 `python3 mock/selftest.py ethseams ethseams_parse`.  The T6s are idle across
 the seam for now (cache loaders and supercell parity are still per card).
 

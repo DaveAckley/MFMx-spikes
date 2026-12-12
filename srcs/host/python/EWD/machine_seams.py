@@ -61,11 +61,7 @@ class SeamMixin:
     def _declare_seams(self):
         """Before ANY chip deploys its T6 images: CodeManager copies each
         chip's seam mask into the HostBlocks at deploy."""
-        if not self.has_fire_phaser:
-            raise RuntimeError(
-                "ethseams need the firePHASER start path (the E1 links must come up "
-                "between T6 code deploy and T6 release); this MFMx build lacks it")
-        h = self.M.EthSeamHost.get()
+        h =self.M.EthSeamHost.get()
         h.clearSeams()
         for a, d4, b, xs in self.seams:
             err = h.declareSeam(a, d4, b, xs)

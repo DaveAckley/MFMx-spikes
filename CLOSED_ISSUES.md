@@ -11,6 +11,18 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-11  One bolt API: firePHASER (Liv: "tear out unused bolt firing logic")
+
+- Every QB bolt already went through firePHASER + onPhases.  Removed:
+  the blocking C++ shootPHASER (OurTLBs, QuietBox, its binding) and
+  QuietBox's unused mPhaserBlock; Python's legacy and async paths
+  (machine_bolts, machine_boot's banners and branches, machine_seams'
+  check, sequencer's late check, cmd_bolts' nonce line); the mock's
+  MFMX_MOCK_API flavors and legacy_timeout; 3 selftest scenarios and
+  the api= arguments.  A module without firePHASER is refused at boot.
+  PHASER.h: the ALL_PHASER_COMMANDS_OLD/_OLDER lists (SUSPEND_EWPS,
+  LOAD_CACHE, ... lived only there; unused).  COMPAT.md 'Removed'.
+
 ## 2026-12-11  The old C++ supercycle is gone (Liv: "Remove old supercycle")
 
 - sequencer.py has driven the cycle for months, but QuietBox::init

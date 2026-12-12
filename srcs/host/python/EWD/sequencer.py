@@ -310,7 +310,7 @@ class SuperCycle:
         self.active = dict(step=step, since=now, bolt=bolt, end=end)
         self.m.rec("CYCLE", "CYCLE", ("event", "begin"), ("step", step),
                    ("scy", self.scy), ("leader", self.leader))
-        self._progress()            # e.g. legacy blocking bolts are already settled
+        self._progress()            # e.g. a DWELL of 0 is done already
 
     def _progress(self):
         a = self.active
@@ -369,14 +369,9 @@ class SuperCycle:
                 or now - self._late_at < self.late_poll):
             return
         self._late_at = now
-        if self.m.async_api:
-            done = all(not r[3] for r in self.m.qb.phaserStatus())
-        elif self.m.has_fire_phaser:          # the QB: onPhases, as poll_bolt
-            counts = self.m._parse_on_phases()
-            done = bool(counts) and all(n >= self.m.t6s
-                                        for n in counts.values())
-        else:
-            return                  # legacy: a blocking bolt never comes late
+        counts = self.m._parse_on_phases()      # as poll_bolt
+        done = bool(counts) and all(n >= self.m.t6s
+                                    for n in counts.values())
         if done:
             self.late = True
             self.say(f"[cycle] frozen bolt #{b.seq} {b.cmd} reached consensus LATE "

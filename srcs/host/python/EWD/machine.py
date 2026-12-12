@@ -5,13 +5,12 @@ Ports what the old Textual apps (nu1010-nu1012, removed; see git history)
 did in EWD.configureImageManager/run/start/stop/slowScan, minus Textual,
 and adds bolt tracking.
 
-BOLTS.  Two QuietBox flavours exist (see mock/mfmx/MFMx.py):
-  async API   shootPHASER() returns a nonce at once; phaserStatus() reports
-              per-chip acks.  We poll it from a tick and own the timeouts.
-  legacy API  shootPHASER() blocks (currently up to ~40s per chip, GIL held,
-              no ticks, no Ctrl-C).  We still work, but loudly say so.
-Per-command timeouts are DEFAULT GUESSES (HOLD/NEW_LEADER slow, RUN_EVENTS
-fast); tune with the 'bolt timeout' command.
+BOLTS.  QuietBox.firePHASER() writes a bolt and returns; onPhases() says
+how many tiles of each chip have acked.  We poll it from a tick and own
+the timeouts (machine_bolts.py).  The async (phaserStatus) and legacy
+(blocking shootPHASER) APIs went 2026-12-11.  Per-command timeouts are
+DEFAULT GUESSES (HOLD/NEW_LEADER slow, RUN_EVENTS fast); tune with the
+'bolt timeout' command.
 """
 import collections
 import os
@@ -89,8 +88,6 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         self.seams = []                      # parsed ethseams of the active layout
         self.e1image = ""                    # E1 router image for the seams
         self.configured = self.inited = False
-        self.async_api = False
-        self.has_fire_phaser = False   # True when qb.firePHASER() is available
         self.hold_settled = False      # True when start() pre-settled HOLD_AT_BIRTH
         self.feed = None
         self.zoom = ZoomView()
@@ -193,7 +190,7 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         lines.append(f"physics: {self.physics_report()}")
         lines.append(f"AI clock: {self.clock_report()}")
         lines.append(f"booted: configured={self.configured} inited={self.inited} "
-                     f"api={'async' if self.async_api else 'firePHASER' if self.has_fire_phaser else 'legacy' if self.inited else '-'}")
+                     f"api={'firePHASER' if self.inited else '-'}")
         if self.bhs:
             lines.append("steps: " + "  ".join(f"bh{c}={self.pname(p)}" for c, p in self.steps()))
         if self.inited:

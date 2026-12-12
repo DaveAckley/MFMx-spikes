@@ -911,96 +911,13 @@ namespace MFM {
     flushPhaserWrite();
   }
 
-  void OurTLBs::shootPHASER(PhaserBolt::Cmd c, std::vector<s32> args) {
-    BHTag tag(TagType::HOSTCT,mDevChipNum);
-    HTprintf("%s OurTLBs::shootPHASER %u=%s+%u #%u\n",
-             tag.to_string().c_str(),
-             c,PhaserBolt::phaserCmdName(c),
-             args.size(),
-             mShadowPHASER.getHeader().getPacketNonce());
-    u32 spin = 0;
-#if 0
-    if (false) {
-      // wait for previous shot consensus
-      while (mOnPhase < 140) {
-        if (++spin > 1'000) {
-          HTprintf("%s PHASE-IN AFTER %u WITH ONLY %u ONPHASE #%u tid%u\n",
-                   tag.to_string().c_str(),
-                   spin,
-                   mOnPhase,
-                   mShadowPHASER.getHeader().getPacketNonce(),
-                   gettid());
-          break;
-        }
-        sleepMsec(10);
-      }
-    }
-#endif    
-    PhaserBolt & pb = mShadowPHASER.payload();
-    for (u32 i = 0; i < args.size(); ++i) {
-      if (!pb.setBoltDataWordIfAny(i,args[i])) break; // too many args?
-      HTprintf("%s stored PHASER arg %u 0x%08x\n",
-               tag.to_string().c_str(),
-               i,args[i]);
-    }
-    u32 oldnonce = mShadowPHASER.getHeader().getPacketNonce();
-    mShadowPHASER.closeTC(PhaserBolt::MAX_BOLT_SIZE); // BANG THE PHASER DRUM (incrs nonce)
-    HTprintf("PHASERBOLT <%u:%u=%s+%u> (was <%u:%u=%s>)\n",
-             mShadowPHASER.getHeader().getPacketNonce(),
-             c,PhaserBolt::phaserCmdName(c),
-             args.size(),
-             oldnonce,
-             pb.getCmd(), // not updated til reinit
-             PhaserBolt::phaserCmdName(pb.getCmd())
-             );
-    pb.reinit(c);
-    writePhaserBlock();
-    resetOnPhase(mShadowPHASER.getHeader().getPacketNonce());
-    spin = 0;
-    u32 nowOnPhase;
-
-    while ((nowOnPhase = getOnPhase()) < 140) {
-      if (++spin > 2'000) {
-        HTprintf("%s PHASE-OUT AFTER %u WITH ONLY %u ONPHASE #%u\n",
-                 tag.to_string().c_str(),
-                 spin,
-                 nowOnPhase,
-                 mShadowPHASER.getHeader().getPacketNonce());
-        break;
-      }
-      sleepMsec(20);
-    }
-    bool consensus = nowOnPhase == 140;
-    HTprintf("%s shotshottie %s %u (%u) %u=%s+%u\n",
-             tag.to_string().c_str(),
-             consensus ? "  <<CONSENSUS!>>  " : "onPhase",
-             nowOnPhase,
-             updateOnPhaseCount(),
-             c,
-             PhaserBolt::phaserCmdName(c),
-             args.size());
-    if (!consensus) {
-      HTprintf("%s LAMERS:%s\n",
-               tag.to_string().c_str(),
-               getNonPhaseTLBIs().c_str());
-    }
-    /*
-    if (mOnPhase != 140) {
-      HTprintf("%s %u BAD TLBIs:%s\n",
-               tag.to_string().c_str(),
-               mOnPhase,
-               mOurTLBIs.c_str());
-    }
-    */
-  }
-
   void OurTLBs::firePHASER(PhaserBolt::Cmd c, std::vector<s32> args) {
-    // Non-blocking version of shootPHASER: write the PHASER block to L1 and
-    // return immediately.  The transport thread keeps calling updateOnPhase(),
-    // so the caller can poll onPhases() / getOnPhase() to track T6 acks without
-    // blocking this thread.
-    // Intended use: call before releasing T6s (before HAS_T6_CODE_RUNNING);
-    // T6s read the HOLD_AT_BIRTH phase data as they init and ack it on their own.
+    // The only way to fire a bolt (the blocking shootPHASER went
+    // 2026-12-11): write the PHASER block to L1 and return at once.  The
+    // transport thread keeps calling updateOnPhase(), so the caller polls
+    // onPhases() / getOnPhase() for the T6 acks.  HOLD_AT_BIRTH goes out
+    // this way before the T6s are released (before HAS_T6_CODE_RUNNING);
+    // they read it as they init and ack it on their own.
     BHTag tag(TagType::HOSTCT,mDevChipNum);
     HTprintf("%s OurTLBs::firePHASER %u=%s+%u #%u\n",
              tag.to_string().c_str(),

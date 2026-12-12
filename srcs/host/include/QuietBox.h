@@ -229,10 +229,8 @@ namespace MFM {
     std::string getConstants() { return DG::dumpConstants(); }
     std::string getRanges() { return NgbCacheMgr::dumpAllRanges(); }
 
-    void shootPHASER(PhaserBolt::Cmd cmd, std::vector<s32> args) ;
     void firePHASER(PhaserBolt::Cmd cmd, std::vector<s32> args) ;  // non-blocking: write to L1 and return; poll onPhases()
     std::array<u8,4> mBHNumbers = {0,1,2,3};
-    PhaserBlock mPhaserBlock;
 
     bool mDrawGrid;
 
@@ -313,7 +311,6 @@ namespace MFM {
       qb.def("occupiedBox",&QuietBox::occupiedBox);
       qb.def("init",&QuietBox::init);
       qb.def("shutdown",&QuietBox::shutdown,py::call_guard<py::gil_scoped_release>());
-      qb.def("shootPHASER",&QuietBox::shootPHASER);
       qb.def("firePHASER",&QuietBox::firePHASER);
       qb.def("getConstants",&QuietBox::getConstants);
       qb.def("getRanges",&QuietBox::getRanges);
@@ -322,7 +319,7 @@ namespace MFM {
       qb.def("loggingSummary",&QuietBox::loggingSummary);
 
 
-      // Expose Cmd for 1st arg to shootPHASER
+      // Expose Cmd for 1st arg to firePHASER
       py::class_<PhaserBolt> ph(m,"PhaserBolt");
       py::native_enum<PhaserBolt::Cmd>(ph,"Cmd","enum.Enum")
 #define XX(name,argc) .value("" #name, PhaserBolt::Cmd::name)

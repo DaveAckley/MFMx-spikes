@@ -40,19 +40,14 @@ def check(name, cond, detail=""):
         fails.append(name)
 
 
-# The bolt API a scenario runs unless it names one: "fire", the path the
-# real module takes (firePHASER + onPhases; it has no phaserStatus).
-DEFAULT_API = "fire"
-# Under fire (as on the QB) 'start' fires HOLD_AT_BIRTH before releasing
-# the T6s and settles it there (machine_boot.start), so it is not in
-# 'bolt hist' and the cycle begins at NEW_LEADER; the async mock's cycle
-# fires it as its first bolt.
-HOLD_BOLTS = 0 if DEFAULT_API == "fire" else 1
+# Bolts go as on the QB (firePHASER + onPhases, the only API since
+# 2026-12-11): 'start' fires HOLD_AT_BIRTH before releasing the T6s and
+# settles it there (machine_boot.start), so it is not in 'bolt hist' and
+# the cycle begins at NEW_LEADER.
 
 
-def run(script, api=DEFAULT_API, extra_args=(), timeout=90, env_extra=None,
-        cwd=None):
-    env = dict(os.environ, MFMX_MOCK_API=api, MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"),
+def run(script, extra_args=(), timeout=90, env_extra=None, cwd=None):
+    env = dict(os.environ, MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"),
                **(env_extra or {}))
     p = subprocess.run([sys.executable, CTL, *MOCK, *extra_args], input=script,
                        capture_output=True, text=True, timeout=timeout, env=env,
@@ -85,9 +80,8 @@ def scenario_normal_cycle():
         check(f"normal: {cmd} reaches CONSENSUS", f"{cmd} CONSENSUS" in out, out[-600:])
     check("normal: orderly teardown", "stop events: bh0 -> HAS_T6_CODE_RUNNING" in out
           and "quietbox shutdown: ok" in out)
-    want = {"fire": "non-blocking firePHASER available",
-            "async": "async bolt API"}[DEFAULT_API]
-    check(f"normal: {DEFAULT_API} bolt API detected", want in out, out[:800])
+    check("normal: firePHASER bolt API said",
+          "non-blocking firePHASER: start() will pre-settle" in out, out[:800])
     # 'start' says each step as it happens (Liv 2026-12-07: its report
     # came all at once at the end, after the hubs' init lines), so the
     # deploy and seeding lines come BEFORE the HOLD_AT_BIRTH firing,
@@ -152,12 +146,6 @@ def scenario_bolt_dump():
     rc, out = run("boot\nstart\n" + FAST + "shoot RUN_EVENTS 0\nwait 0.5\nquit\n")
     check("bolt dump: no dump without a timeout",
           "CONSENSUS" in out and "dumping on timeout" not in out, out[-600:])
-    # legacy (blocking) API reaches the same hook
-    rc, out = run("boot\nstart\nmock lamers 0 5\nshoot RUN_EVENTS 0\nquit\n",
-                  api="legacy")
-    check("bolt dump: legacy API dumps too",
-          "dumping on timeout (chip): dumpl1: 140 tile L1s written" in out,
-          out[-900:])
 
 
 def scenario_ticks_during_pending_bolt():
@@ -175,16 +163,6 @@ def scenario_superseded():
                   "shoot RUN_EVENTS 0\nwait 1.5\nquit\n")
     check("superseded: first bolt marked superseded", "NEW_LEADER superseded" in out, out[-500:])
     check("superseded: second bolt reaches consensus", "RUN_EVENTS(0) CONSENSUS" in out)
-
-
-def scenario_legacy_blocking():
-    rc, out = run("boot\nstart\nshoot RUN_EVENTS 0\nmock lamers 0 5\nshoot RUN_EVENTS 0\nstatus\nquit\n",
-                  api="legacy")
-    check("legacy: banner warns about blocking", "LEGACY blocking shootPHASER" in out, out[:600])
-    check("legacy: clean bolt -> CONSENSUS", "RUN_EVENTS(0) CONSENSUS" in out, out[-600:])
-    check("legacy: lamer bolt -> TIMEOUT", "RUN_EVENTS(0) TIMEOUT" in out, out[-600:])
-    check("legacy: timeout also triggers the auto-diagnosis slowscan", "diagnosing: slowscan" in out, out[-600:])
-    check("legacy: exit 0, no QuietBox.shutdown needed", rc == 0 and "quietbox shutdown" not in out)
 
 
 def scenario_guards_and_errors():
@@ -213,7 +191,7 @@ def seam_config(ethseams):
 def scenario_ethseams():
     cfg = seam_config('[ "0:E:1:6,7,10,11" ]')
     rc, out = run("boot\nstart\nseams\nstatus\nstop\nseams\nquit\n",
-                  api="fire", extra_args=("--config", cfg))
+                  extra_args=("--config", cfg))
     check("seams: exit 0", rc == 0, f"rc={rc}\n{out[-800:]}")
     check("seams: declared from the layout",
           "eth-seams declared: bh0-E->bh1 eth6,7,10,11" in out, out[-800:])
@@ -239,7 +217,7 @@ def scenario_ethseams():
 
     cfg = seam_config('[ "0:E:1:6" ]')
     rc, out = run("boot\nstart\nstatus\nstop\nquit\n",
-                  api="fire", extra_args=("--config", cfg))
+                  extra_args=("--config", cfg))
     check("seams-fail: bring-up failure is reported",
           "eth-seam bring-up failed" in out and "NCH_MAX" in out, out[-800:])
     check("seams-fail: T6s not released", "HAS_T6_EVENT_WINDOWS" not in out
@@ -249,7 +227,7 @@ def scenario_ethseams():
     # a link that came up only on its one smoke retry (2026-12-07): said
     # under 'eth-seams up:', and a TROUBLE what=link record
     cfg = seam_config('[ "0:E:1:6,7,10,11" ]')
-    rc, out = run("boot\nstart\nquit\n", api="fire",
+    rc, out = run("boot\nstart\nquit\n",
                   extra_args=("--config", cfg),
                   env_extra={"MFMX_MOCK_SMOKE_RETRY": "bh0 <-> bh1 eth7"})
     check("seams-retry: the retry is said with the links",
@@ -271,7 +249,7 @@ def scenario_ethseams():
 
     # a sick link (as bh2:eth11 in 20261211-041235): LINKFEC records at
     # bring-up and before the down; runsum names the end and its counts
-    rc, out = run("boot\nstart\nstop\nquit\n", api="fire",
+    rc, out = run("boot\nstart\nstop\nquit\n",
                   extra_args=("--config", cfg),
                   env_extra={"MFMX_MOCK_FECU": "0:7:101"})
     m = re.search(r"run summary: (\S+/runsum\.txt)", out)
@@ -281,11 +259,8 @@ def scenario_ethseams():
           "uncorrected" in rs and "bh0:eth7 (link to bh1): uncorrected 101 "
           "-> 108" in rs, rs[-1500:] + out[-500:])
 
-    rc, out = run("boot\nstart\nquit\n", api="async", extra_args=("--config", cfg))
-    check("seams-nofire: refused without firePHASER", "need the firePHASER start path" in out, out[-500:])
-
     # a layout without ethseams is untouched: no seam output at all
-    rc, out = run("boot\nstart\nseams\nquit\n", api="fire")
+    rc, out = run("boot\nstart\nseams\nquit\n")
     check("seams-none: layout without ethseams unchanged",
           "no ethseams in the active layout" in out
           and not any(t in out for t in ("eth-seams declared:", "eth-seams up:",
@@ -297,7 +272,7 @@ def scenario_link_preflight():
     cfg = seam_config('[ "0:E:1:6,7" ]')
     base = ("--config", cfg, "--link-wait", "0.3")
 
-    rc, out = run("boot\nquit\n", api="fire", extra_args=base)
+    rc, out = run("boot\nquit\n", extra_args=base)
     check("preflight: all Up passes quietly",
           "link preflight: all 4 link ends Up" in out
           and "chip reset 1" not in out, out[-600:])
@@ -307,7 +282,7 @@ def scenario_link_preflight():
     env = dict(os.environ, MFMX_MOCK_LINK_DOWN_POLLS="8")
     os.environ.update(env)
     try:
-        rc, out = run("boot\nquit\n", api="fire",
+        rc, out = run("boot\nquit\n",
                       extra_args=base + ("--tt-smi", "/bin/true"))
     finally:
         os.environ.pop("MFMX_MOCK_LINK_DOWN_POLLS")
@@ -319,7 +294,7 @@ def scenario_link_preflight():
 
     os.environ["MFMX_MOCK_LINK_DOWN_POLLS"] = "100000"
     try:
-        rc, out = run("boot\nquit\n", api="fire",
+        rc, out = run("boot\nquit\n",
                       extra_args=base + ("--tt-smi", "/bin/true",
                                          "--link-resets", "2"))
     finally:
@@ -331,14 +306,14 @@ def scenario_link_preflight():
 
     os.environ["MFMX_MOCK_LINK_DOWN_POLLS"] = "100000"
     try:
-        rc, out = run("boot\nquit\n", api="fire", extra_args=base)
+        rc, out = run("boot\nquit\n", extra_args=base)
     finally:
         os.environ.pop("MFMX_MOCK_LINK_DOWN_POLLS")
     check("preflight: no reset available -> waits once then fails",
           "chip reset 1" not in out and "still not Up after 0 extra" in out,
           out[-900:])
 
-    rc, out = run("boot\nquit\n", api="fire")
+    rc, out = run("boot\nquit\n")
     check("preflight: layouts without seams do not preflight",
           "link preflight:" not in out, out[-400:])
 
@@ -371,8 +346,7 @@ def run_pty(steps, timeout=60):
     person types).  steps: [(delay_secs, text_to_type), ...].  Returns
     (rc, output, elapsed)."""
     import pty
-    env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API,
-               MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
+    env = dict(os.environ,                MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
     mfd, sfd = pty.openpty()
     t0 = time.monotonic()
     p = subprocess.Popen([sys.executable, CTL, *MOCK], stdin=sfd,
@@ -425,7 +399,7 @@ def scenario_wait_typed_input():
 
 
 def scenario_ethseams_layout_option():
-    rc, out = run("quit\n", api="fire",
+    rc, out = run("quit\n",
                   extra_args=("--layout", "seamtest", "--boot", "-s",
                               os.path.join(EWD, "config", "seamtest.cmd"), "--script-exit"),
                   timeout=150)
@@ -433,7 +407,7 @@ def scenario_ethseams_layout_option():
     check("layout opt: --layout selects seamtest", "layout 'seamtest', chips [0, 1]" in out, out[:600])
     check("layout opt: links up after start", "eth-seams up:" in out, out[-800:])
     check("layout opt: stop tears down", "eth-seams down" in out and "bh0 eth6: no link" in out, out[-600:])
-    rc, out = run("quit\n", api="fire", extra_args=("--layout", "nope", "--boot"))
+    rc, out = run("quit\n", extra_args=("--layout", "nope", "--boot"))
     check("layout opt: unknown layout is a clear error",
           "unknown layout 'nope'" in out and "seamtest" in out, out[-500:])
 
@@ -444,7 +418,7 @@ def scenario_ethseams_ns():
     with open(f, "w") as fh:
         fh.write(FAST + "dwell 0.2 0.3\nstart\nseams\ncycle start\nwait 4\nseams\n"
                  "cycle stop\nwait 2\nstop\nseams\nquit close\n")
-    rc, out = run("quit\n", api="fire",
+    rc, out = run("quit\n",
                   extra_args=("--layout", "seamns", "--boot", "-s", f, "--script-exit"),
                   timeout=150)
     check("ns: script exits 0", rc == 0, f"rc={rc}\n{out[-600:]}")
@@ -460,7 +434,7 @@ def scenario_ethseams_four():
     with open(f, "w") as fh:
         fh.write(FAST + "dwell 0.2 0.3\nstart\nseams\ncycle start\nwait 4\nseams\n"
                  "cycle stop\nwait 2\nstop\nseams\nquit close\n")
-    rc, out = run("quit\n", api="fire",
+    rc, out = run("quit\n",
                   extra_args=("--layout", "seam4", "--boot", "-s", f, "--script-exit"),
                   timeout=200)
     check("four: script exits 0", rc == 0, f"rc={rc}\n{out[-600:]}")
@@ -487,7 +461,7 @@ def scenario_ethseams_counters():
     with open(f, "w") as fh:
         fh.write(FAST + "dwell 0.2 0.3\nstart\nseams\ncycle start\nwait 4\nseams\n"
                  "cycle stop\nwait 2\nstop\nquit close\n")
-    rc, out = run("quit\n", api="fire",
+    rc, out = run("quit\n",
                   extra_args=("--layout", "seamtest", "--boot", "-s", f, "--script-exit"),
                   timeout=150)
     check("counters: script exits 0", rc == 0, f"rc={rc}\n{out[-600:]}")
@@ -519,7 +493,7 @@ def scenario_ethseams_parse():
 
 
 def scenario_sigterm():
-    env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API, MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
+    env = dict(os.environ, MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
     p = subprocess.Popen([sys.executable, CTL, *MOCK], stdin=subprocess.PIPE,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
     p.stdin.write("boot\nstart\n")
@@ -539,8 +513,7 @@ def scenario_sigterm():
 
 def _listen_start(stdin_text, *extra):
     """mfmxctl --mock --listen 0 ...: (process, port, lines read so far)."""
-    env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API,
-               MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
+    env = dict(os.environ,                MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
     p = subprocess.Popen([sys.executable, CTL, *MOCK, "--listen", "0", *extra],
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True, env=env)
@@ -685,12 +658,9 @@ def scenario_cycle_run():
     rc, out = run("boot\nstart\n" + CYC.replace("dwell 0.2", "dwell 0.3") +
                   "cycle start\nwait 3.0\ncycle stop\nbolt hist\nquit\n")
     h = hist(out)
-    if HOLD_BOLTS:
-        check("cycle: HOLD_AT_BIRTH fires first", bool(h) and h[0][0] == "HOLD_AT_BIRTH", str(h[:2]))
-    else:
-        check("cycle: start settled HOLD_AT_BIRTH, cycle begins at NEW_LEADER",
-              "HOLD_AT_BIRTH phase pre-settled" in out and bool(h)
-              and h[0][0] == "NEW_LEADER", str(h[:2]))
+    check("cycle: start settled HOLD_AT_BIRTH, cycle begins at NEW_LEADER",
+          "HOLD_AT_BIRTH phase pre-settled" in out and bool(h)
+          and h[0][0] == "NEW_LEADER", str(h[:2]))
     nl = [a for c, a, s in h if c == "NEW_LEADER"]
     re_ = [a for c, a, s in h if c == "RUN_EVENTS"]
     check("cycle: at least 2 full cycles", len(nl) >= 2 and len(re_) >= 2, f"nl={nl} re={re_}")
@@ -701,7 +671,7 @@ def scenario_cycle_run():
     check("cycle: RUN_EVENTS carries its cycle's scy", all(re_[i] == [nl[i][1]] for i in range(len(re_))),
           f"nl={nl} re={re_}")
     check("cycle: order is NL,RE,NL,RE...",
-          [c for c, a, s in h][HOLD_BOLTS:HOLD_BOLTS + 4] == ["NEW_LEADER", "RUN_EVENTS"] * 2,
+          [c for c, a, s in h][:4] == ["NEW_LEADER", "RUN_EVENTS"] * 2,
           str([c for c, a, s in h]))
 
 
@@ -727,13 +697,13 @@ def scenario_cycle_freeze_retry():
     check("freeze: cycle FROZEN at the failing step, lamers named",
           "FROZEN at scy 1, step RUN_EVENTS" in out and "lamers 5-6" in out, out[-900:])
     check("freeze: stops firing bolts while frozen",
-          len(hist(s.get("A", ""))) == 2 + HOLD_BOLTS
-          and len(hist(s.get("B", ""))) == 2 + HOLD_BOLTS,
+          len(hist(s.get("A", ""))) == 2
+          and len(hist(s.get("B", ""))) == 2,
           f"A={hist(s.get('A',''))} B={hist(s.get('B',''))}")
     check("freeze: status shows FROZEN", "cycle: frozen" in s.get("B", ""))
     check("freeze: retry re-fires with the SAME args", "re-firing RUN_EVENTS(1)" in out)
     check("freeze: retry then holds", "cycle: paused" in s.get("C", "")
-          and len(hist(s.get("C", ""))) == 3 + HOLD_BOLTS,
+          and len(hist(s.get("C", ""))) == 3,
           s.get("C", ""))
     check("freeze: 'cycle start' continues with the next cycle (scy 2)",
           any(c == "NEW_LEADER" and a[1] == 2 for c, a, st in hist(s.get("D", ""))), s.get("D", ""))
@@ -747,8 +717,8 @@ def scenario_cycle_step_and_hold():
     rc, out = run(script)
     s = sections(out)
     counts = [len(hist(s.get(f"S{i}", ""))) for i in range(1, 6)]
-    # async: HOLD, NL, RE, DWELL, NL; fire: NL, RE, DWELL, NL, RE
-    want = [1, 2, 3, 3, 4] if HOLD_BOLTS else [1, 2, 2, 3, 4]
+    # NL, RE, DWELL, NL, RE
+    want = [1, 2, 2, 3, 4]
     check("step: each 'cycle step' runs exactly one step",
           counts == want, f"{counts} (want {want})")
     check("hold: stops after the current step and stays stopped",
@@ -762,13 +732,6 @@ def scenario_cycle_late_consensus():
     check("late: cycle freezes on the slow NEW_LEADER", "FROZEN at scy 1, step NEW_LEADER" in out, out[-700:])
     check("late: reports the frozen bolt reached consensus LATE", "reached consensus LATE" in out, out[-700:])
     check("late: stays frozen (does not resume by itself)", "cycle: frozen" in out)
-
-
-def scenario_cycle_legacy_freeze():
-    rc, out = run("boot\nstart\n" + CYC + "mock lamers 0 5 cmd NEW_LEADER\ncycle start\nwait 5.0\nstatus\nquit\n",
-                  api="legacy", timeout=120)
-    check("legacy cycle: freezes when the blocking bolt times out",
-          "FROZEN at scy 1, step NEW_LEADER" in out and "cycle: frozen" in out, out[-700:])
 
 
 def scenario_cycle_guards():
@@ -1117,8 +1080,7 @@ def scenario_defaults():
 
     # the default config (default10.dtoml): only seam4, all four cards
     def bare(script, *a):
-        env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API,
-                   MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
+        env = dict(os.environ,                    MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
         p = subprocess.run([sys.executable, CTL, "--mock", *a], input=script,
                            capture_output=True, text=True, timeout=90, env=env)
         return p.returncode, p.stdout + p.stderr
@@ -2043,7 +2005,7 @@ def scenario_clock():
 
     with open(f, "w") as fh:
         fh.write("clock busy\nwait 60\n")
-    env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API, PYTHONUNBUFFERED="1",
+    env = dict(os.environ, PYTHONUNBUFFERED="1",
                MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"))
     p = subprocess.Popen([sys.executable, CTL, *MOCK, "--boot", "-s", f,
                           "--script-exit"], stdin=subprocess.DEVNULL,
@@ -2157,8 +2119,7 @@ def scenario_installed_command():
                     f"sys.path.insert(0, {os.path.join(d, 'site')!r})\n"
                     f"from mfmx.{mod} import main\n"
                     "sys.exit(main())\n")
-        env = dict(os.environ, MFMX_MOCK_API=DEFAULT_API,
-                   MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"),
+        env = dict(os.environ,                    MFMX_MOCK_SIMDIR=tempfile.mkdtemp(prefix="selftest-"),
                    PYTHONPATH=os.path.join(d, "site"))
         p = subprocess.run([sys.executable, "-I", bin_, *a], cwd=work,
                            input="", capture_output=True, text=True,

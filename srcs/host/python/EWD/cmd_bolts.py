@@ -31,10 +31,8 @@ def c_shoot(ctx, a):
     bargs = [int(x, 0) for x in a[1:]]
     if bolt == "NEW_LEADER":      # always 5 words: words persist from bolt to
         bargs += [0] * (5 - len(bargs))   # bolt on the device, a stale blast must not fire
-    b = m.fire(bolt, bargs)
-    return (f"fired bolt #{b.seq} {b.cmd} nonce={b.nonce}; "
-            f"timeout {b.timeout:g}s (result is reported when it completes)"
-            if m.async_api else None)
+    m.fire(bolt, bargs)       # its result is said when it completes
+    return None
 
 
 def c_bolt(ctx, a):

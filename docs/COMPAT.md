@@ -150,24 +150,17 @@ Rules:
 
 ## Not concessions, but decided-against paths still in the code
 
-Found 2026-12-06 (the selftest's default bolt API is now `fire`, the
-real module's).  What the REAL module binds (QuietBox.h pybindings):
-the blocking shootPHASER, the non-blocking firePHASER, onPhases, and
-no phaserStatus.  So on the QB every bolt goes through firePHASER +
-onPhases (machine_bolts fire / poll_bolt).  The other two paths:
-
-- LEGACY (Python's blocking-shootPHASER path: machine_bolts
-  _settle_legacy, the `legacy` banner, the mock's `legacy` flavour, 3
-  selftest scenarios).  Taken only by a module WITHOUT firePHASER,
-  which no build since firePHASER has been.  The C++ shootPHASER has
-  had no C++ caller since 2026-12-11, when the inter-hub-hack thread
-  and its QuietBox::doASuperCycle went; it is still bound.  A candidate
-  for removal, Liv's call.
-- ASYNC (shootPHASER returns a nonce, phaserStatus reports acks):
-  a PROPOSED API the C++ never had; only the mock (`async`, still the
-  mock's own default) and Python's async_api branches have it.  Keep
-  only if it is still the plan.
+(none now)
 
 ## Removed
 
-(none yet)
+- The LEGACY and ASYNC bolt APIs (2026-12-11, Liv: "tear out unused
+  bolt firing logic").  Every bolt went through firePHASER + onPhases
+  on the QB already; LEGACY was the blocking C++ shootPHASER (and
+  Python's _settle_legacy, the `legacy` mock and banner, 3 selftest
+  scenarios), taken only by a module without firePHASER; ASYNC
+  (shootPHASER returning a nonce, phaserStatus) was a proposed API the
+  C++ never had, kept alive only by the mock.  Gone from C++ (OurTLBs,
+  QuietBox and the binding), Python (machine_bolts, machine_boot,
+  machine_seams, sequencer, cmd_bolts), the mock (MFMX_MOCK_API) and
+  the selftest.  A module without firePHASER is now refused at boot.

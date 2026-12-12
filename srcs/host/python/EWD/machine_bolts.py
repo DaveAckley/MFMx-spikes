@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """machine_bolts.py -- the Bolt record and the Machine methods that fire a
-PHASER bolt, poll its acks and own its timeouts (see machine.py for the
-async/legacy API notes)."""
+PHASER bolt, poll its acks and own its timeouts.  One API (since
+2026-12-11; the async and legacy blocking ones went): qb.firePHASER
+writes the bolt and returns, and qb.onPhases says how many tiles acked."""
 import time
 
 from machine_util import b36, fmt_ints
@@ -74,32 +75,12 @@ class BoltMixin:
         # HOLD_AT_BIRTH and RUN_EVENTS also carry the HB mark mute table
         # (hbmute.py); b.args stay the command's own, as said and logged
         words = list(b.args) + self.hbmute.bolt_words(cmd_name)
-        if self.async_api:
-            b.nonce = self.qb.shootPHASER(cmd, words)
-            self.poll_bolt()                 # may already be done (e.g. no chips)
-        elif self.has_fire_phaser:
-            self.qb.firePHASER(cmd, words)  # non-blocking L1 write
-            # bolt stays "pending"; tick_bolts() settles via poll_bolt() -> onPhases()
-        else:
-            self.qb.shootPHASER(cmd, words)    # BLOCKS
-            self._settle_legacy(b)
+        self.qb.firePHASER(cmd, words)      # non-blocking L1 write
+        # the bolt stays "pending"; tick_bolts() settles it (poll_bolt)
         return b
 
     def cmd_names(self):
         return [n for n in self.M.PhaserBolt.Cmd.__members__]
-
-    def _settle_legacy(self, b):
-        counts = self._parse_on_phases()
-        bh_by_chip = {bh.getChipNumber(): bh for bh in self.bhs}
-        b.rows = [(c, None, n,
-                   None if n >= self.t6s
-                   else list(bh_by_chip[c].getNonPhaseTLBIs()) if c in bh_by_chip
-                   else ["?"])
-                  for c, n in counts.items()]
-        b.done = time.monotonic()
-        b.state = "consensus" if all(n >= self.t6s for n in counts.values()) else "timeout"
-        self._report(b)
-        self._diagnose_if_timeout(b)
 
     def _parse_on_phases(self):
         out = {}
@@ -109,42 +90,28 @@ class BoltMixin:
         return out
 
     def poll_bolt(self):
-        """Advance the pending bolt's state.  Returns True when it just finished.
-        Supports three bolt modes:
-          async_api      -- uses phaserStatus() (async C++ API)
-          has_fire_phaser -- uses onPhases() polled by the transport thread
-          legacy          -- bolt is already settled synchronously; no-op here"""
+        """Advance the pending bolt's state from onPhases (the transport
+        thread keeps each chip's count current).  Returns True when it
+        just finished."""
         b = self.bolt
         if b is None or b.state != "pending":
             return False
         now = time.monotonic()
-        if self.async_api:
-            b.rows = [tuple(r) for r in self.qb.phaserStatus()]
-            if all(not l for (_c, _n, _o, l) in b.rows):
-                b.state, b.done = "consensus", now
-            elif now - b.fired > b.timeout:
-                b.state, b.done = "timeout", now
-            else:
-                return False
-        elif self.has_fire_phaser:
-            # Transport thread keeps mOnPhase current; read it here.
-            counts = self._parse_on_phases()
-            if counts and all(n >= self.t6s for n in counts.values()):
-                b.rows = [(c, None, n, []) for c, n in counts.items()]
-                b.state, b.done = "consensus", now
-            elif now - b.fired > b.timeout:
-                counts = self._parse_on_phases()
-                bh_by_chip = {bh.getChipNumber(): bh for bh in self.bhs}
-                b.rows = [(c, None, n,
-                           None if n >= self.t6s
-                           else list(bh_by_chip[c].getNonPhaseTLBIs()) if c in bh_by_chip
-                           else ["?"])
-                          for c, n in counts.items()]
-                b.state, b.done = "timeout", now
-            else:
-                return False
+        counts = self._parse_on_phases()
+        if counts and all(n >= self.t6s for n in counts.values()):
+            b.rows = [(c, None, n, []) for c, n in counts.items()]
+            b.state, b.done = "consensus", now
+        elif now - b.fired > b.timeout:
+            bh_by_chip = {bh.getChipNumber(): bh for bh in self.bhs}
+            b.rows = [(c, None, n,
+                       None if n >= self.t6s
+                       else list(bh_by_chip[c].getNonPhaseTLBIs())
+                       if c in bh_by_chip
+                       else ["?"])
+                      for c, n in counts.items()]
+            b.state, b.done = "timeout", now
         else:
-            return False   # legacy: bolt was settled synchronously by fire()
+            return False
         self._report(b)
         self._diagnose_if_timeout(b)
         return True

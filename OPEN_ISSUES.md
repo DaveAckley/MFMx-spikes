@@ -17,14 +17,24 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 - CLEANUP CANDIDATES (Liv 2026-12-11 asked for the top three ugliest
   parts; 1 picked first):
   1. The fossil host supercycle.  REMOVED 2026-12-11 (CLOSED_ISSUES):
-     the C++ thread, doASuperCycle and the cache writes.  Left of it:
-     PHASER.h's SUSPEND_EWPS (a shared header: needs build_all and a
-     look at the T6 side), deploy's three 'XXX TRY' host flags (live:
-     they set T6 logging, so a behavior change), the unused QB_UNI_UC
-     TLB window (goes with 3), and machine.py and the mock's three
-     bolt APIs (async phaserStatus, firePHASER, legacy blocking;
-     COMPAT.md 'decided-against paths') though the real module has
-     only firePHASER.
+     the C++ thread, doASuperCycle and the cache writes; then the
+     blocking shootPHASER, the async and legacy bolt APIs, and
+     PHASER.h's dead _OLD/_OLDER command lists (SUSPEND_EWPS lived only
+     there: nothing has sent or handled it for months).  Left: deploy's
+     three 'XXX TRY' host flags (live: they set T6 logging, so a
+     behavior change), the unused QB_UNI_UC TLB window (goes with 3).
+     Also seen (Liv asked 2026-12-11): the EWP's LiveB.cpp initB has
+     had no caller since bb5c983 (StandardLife sets LIVING, the PRNG
+     task preloads T2's mailbox, the bytecode state relies on zeroed
+     fast RAM; CLOSED_ISSUES 2026-11-28), and beside it a demo T0 task
+     (demoT0, `ewpdemo` mark every ~33 s per EWP) and an empty
+     TaskEpochFunction_EWPT.  All three could go (EWP image change).
+     2x2: the CELL LAB (GEOMETRY.md sec 9) found the 2x2 CELL the only
+     cell that fits HD with an obvious tile map; GEOMETRY sec 8 lists
+     where it is hard-wired, beside a little unused generality (a 3X3
+     hub-count pair, CellBlock's stride).  The SUPERCELL (2x2 hubs) is
+     a different thing, now used only by the supercell caching policy
+     and the parity code.
   2. The PHASER bolt has no integrity check.  The T6 takes a block on
      its markers (words 0, 11, 15) and trusts the body; correctness
      rests on the host's write order and the multicast keeping it

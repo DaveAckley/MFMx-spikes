@@ -416,17 +416,13 @@ class BootMixin:
         self.qb.mDrawGrid = True             # the old app's default checkbox value
         if hasattr(self.qb, "setColorSelector"):   # `colors N` before boot
             self.qb.setColorSelector(getattr(self, "color_selector", 0))
-        self.async_api = hasattr(self.qb, "phaserStatus")
-        self.has_fire_phaser = hasattr(self.qb, "firePHASER")
+        if not hasattr(self.qb, "firePHASER"):
+            raise RuntimeError("this MFMx module has no QuietBox.firePHASER "
+                               "(the only bolt API since 2026-12-11); "
+                               "rebuild the host")
         self.inited = True
-        if self.async_api:
-            return "async bolt API (phaserStatus available)"
-        elif self.has_fire_phaser:
-            return ("non-blocking firePHASER available: bolts are non-blocking; "
-                    "start() will pre-settle HOLD_AT_BIRTH")
-        else:
-            return ("LEGACY blocking shootPHASER: bolts freeze this shell (and its ticks) "
-                    "until consensus or the C++ timeout")
+        return ("non-blocking firePHASER: start() will pre-settle "
+                "HOLD_AT_BIRTH")
 
     def boot(self):
         out = [self.configure(), self.reset_chips()]
@@ -449,8 +445,8 @@ class BootMixin:
 
     def start(self):
         """old start(): startEWProcessing on every chip (walks all BH init steps).
-        When firePHASER is available, fires HOLD_AT_BIRTH to L1 first so T6s
-        pick it up during their init (between CODE_RUNNING and EVENT_WINDOWS).
+        Fires HOLD_AT_BIRTH to L1 first (firePHASER) so T6s pick it up
+        during their init (between CODE_RUNNING and EVENT_WINDOWS).
         On return, hold_settled=True means the sequencer can skip the cycle's
         HOLD_AT_BIRTH phase and go straight to NEW_LEADER."""
         self.need_booted()
@@ -498,63 +494,58 @@ class BootMixin:
                 raise RuntimeError(f"this MFMx module cannot set the cache policy "
                                    f"(wanted {self.policy}); rebuild the host")
             t = time.monotonic()
-            if self.has_fire_phaser:
-                # Advance to HAS_T6_CODE_DEPLOYED: TLBs are now configured and
-                # T6 code is in L1, but T6 cores are still in reset.
-                # firePHASER needs the multicast TLB (AHAX_TLBI_L1_MULTI) set up;
-                # calling it earlier (before HAS_CONFIGURED_TLBS) segfaults.
-                bh.setStep(self.M.Step.HAS_T6_CODE_DEPLOYED)
-            else:
-                bh.startEWProcessing()
+            # Advance to HAS_T6_CODE_DEPLOYED: TLBs are now configured and
+            # T6 code is in L1, but T6 cores are still in reset.
+            # firePHASER needs the multicast TLB (AHAX_TLBI_L1_MULTI) set up;
+            # calling it earlier (before HAS_CONFIGURED_TLBS) segfaults.
+            bh.setStep(self.M.Step.HAS_T6_CODE_DEPLOYED)
             out.append(f"bh{bh.getChipNumber()} -> {self.pname(bh.getStep())} "
                        f"({time.monotonic() - t:.1f}s)")
         if self.seams:
             # every chip is deployed, no T6 is released yet
             out.append(self._bring_up_seams())
-        if self.has_fire_phaser:
-            # T6 cores are in reset: safe to write HOLD_AT_BIRTH to L1 now.
-            # T6s will see it the moment they're released by startEWProcessing.
-            self.say("start: firing HOLD_AT_BIRTH phase to L1 before T6 release")
-            # with the whole HB mark mute table (hbmute.py): it holds
-            # from the T6s' first instruction, so init marks obey it
-            self.hbmute.reset()
-            self.qb.firePHASER(self.M.PhaserBolt.Cmd.HOLD_AT_BIRTH,
-                               [0] + self.hbmute.bolt_words("HOLD_AT_BIRTH"))
-            if self.hbmute.muted:
-                out.append(self.hbmute.report())
-            for bh in self.bhs:
-                t = time.monotonic()
-                bh.startEWProcessing()   # starts transport thread, releases T6s
-                out.append(f"bh{bh.getChipNumber()} -> {self.pname(bh.getStep())} "
-                           f"({time.monotonic() - t:.1f}s)")
-            # Poll for acks: T6s run birth code, see HOLD_AT_BIRTH, ack, and HOLD.
-            # A re-fire is NOT harmless: a hub that already took the first
-            # HOLD_AT_BIRTH asserts ILLEGAL_STATE (_switchToExiting, same cmd)
-            # and wedges.  Hub init grows with the grid (5 s was too tight at
-            # OW=20: one hub late -> re-fire -> every hub wedged), so wait long.
-            t0 = time.monotonic()
-            deadline = t0 + 60.0
-            counts = {}
-            while time.monotonic() < deadline:
-                counts = self._parse_on_phases()
-                if counts and all(n >= self.t6s for n in counts.values()):
-                    break
-                time.sleep(0.1)
-            out.append(f"HOLD_AT_BIRTH ack wait: {time.monotonic() - t0:.1f}s")
-            all_acked = bool(counts) and all(n >= self.t6s for n in counts.values())
-            if all_acked:
-                self.hold_settled = True
-                out.append(f"HOLD_AT_BIRTH phase pre-settled: "
-                           f"{'/'.join(str(n) for n in counts.values())} acked; "
-                           "cycle will begin at NEW_LEADER")
-            else:
-                # Do NOT re-fire: tiles that already hold it assert
-                # ILLEGAL_STATE and wedge.  Stragglers show up as lamers of
-                # the first NEW_LEADER instead.
-                self.hold_settled = True
-                out.append(f"HOLD_AT_BIRTH phase: only {counts} acked "
-                           f"(expected {self.t6s}/chip); NOT re-firing it, "
-                           "cycle will begin at NEW_LEADER and name any laggards")
+        # T6 cores are in reset: safe to write HOLD_AT_BIRTH to L1 now.
+        # T6s will see it the moment they're released by startEWProcessing.
+        self.say("start: firing HOLD_AT_BIRTH phase to L1 before T6 release")
+        # with the whole HB mark mute table (hbmute.py): it holds
+        # from the T6s' first instruction, so init marks obey it
+        self.hbmute.reset()
+        self.qb.firePHASER(self.M.PhaserBolt.Cmd.HOLD_AT_BIRTH,
+                           [0] + self.hbmute.bolt_words("HOLD_AT_BIRTH"))
+        if self.hbmute.muted:
+            out.append(self.hbmute.report())
+        for bh in self.bhs:
+            t = time.monotonic()
+            bh.startEWProcessing()   # starts transport thread, releases T6s
+            out.append(f"bh{bh.getChipNumber()} -> {self.pname(bh.getStep())} "
+                       f"({time.monotonic() - t:.1f}s)")
+        # Poll for acks: T6s run birth code, see HOLD_AT_BIRTH, ack, and HOLD.
+        # A re-fire is NOT harmless: a hub that already took the first
+        # HOLD_AT_BIRTH asserts ILLEGAL_STATE (_switchToExiting, same cmd)
+        # and wedges.  Hub init grows with the grid (5 s was too tight at
+        # OW=20: one hub late -> re-fire -> every hub wedged), so wait long.
+        t0 = time.monotonic()
+        deadline = t0 + 60.0
+        counts = {}
+        while time.monotonic() < deadline:
+            counts = self._parse_on_phases()
+            if counts and all(n >= self.t6s for n in counts.values()):
+                break
+            time.sleep(0.1)
+        out.append(f"HOLD_AT_BIRTH ack wait: {time.monotonic() - t0:.1f}s")
+        all_acked = bool(counts) and all(n >= self.t6s for n in counts.values())
+        # Either way the cycle begins at NEW_LEADER: do NOT re-fire, since
+        # tiles that already hold it assert ILLEGAL_STATE and wedge;
+        # stragglers show up as lamers of the first NEW_LEADER instead.
+        self.hold_settled = True
+        if all_acked:
+            out.append(f"HOLD_AT_BIRTH phase pre-settled: "
+                       f"{'/'.join(str(n) for n in counts.values())} acked; "
+                       "cycle will begin at NEW_LEADER")
+        else:
+            out.append(f"HOLD_AT_BIRTH phase: only {counts} acked "
+                       f"(expected {self.t6s}/chip); NOT re-firing it, "
+                       "cycle will begin at NEW_LEADER and name any laggards")
         out.append(self.write_pkts())
         return ""                          # all of it said already
 

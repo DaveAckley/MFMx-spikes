@@ -272,18 +272,6 @@ namespace MFM {
     return size4(count);
   }
 
-  void QuietBox::shootPHASER(PhaserBolt::Cmd cmd, std::vector<s32> args) {
-    HTprintf("%u QuBo::shootPHASER %s \n",gettid(),PhaserBolt::phaserCmdName(cmd));
-    std::shuffle(mBHNumbers.begin(),mBHNumbers.end(),hostPRNG);
-    for (u32 i = 0; i < mBHNumbers.size(); ++i) {
-      u32 chip = mBHNumbers[i];
-      Blackhole *bhp = getBlackholeIfPresent(chip);
-      if (!bhp) continue;
-      Blackhole & bh = *bhp;
-      bh.getOurTLBs().shootPHASER(cmd,args);
-    }
-  }
-
   void QuietBox::firePHASER(PhaserBolt::Cmd cmd, std::vector<s32> args) {
     HTprintf("%u QuBo::firePHASER %s \n",gettid(),PhaserBolt::phaserCmdName(cmd));
     std::shuffle(mBHNumbers.begin(),mBHNumbers.end(),hostPRNG);
