@@ -50,17 +50,15 @@ namespace MFM {
     static QuietBox & get() ;   // MAX_QUIETBOX = 1
 
     QuietBox() ;
-    // We do not own the BHs, but we do own the InterHub hack thread, and
-    // destroying a joinable std::thread calls std::terminate.
-    ~QuietBox() { _stopInterHubHackThread(); }
 
-    /** Stop and join the InterHub hack thread.  Safe to call more than
-        once; init() can start a new one afterwards. */
-    void shutdown() { _stopInterHubHackThread(); }
+    /* The supercycle is sequencer.py's (mfmxctl `cycle`); the C++
+       InterHubHack thread that once drove it, doASuperCycle and the
+       host's cache-site writes went 2026-12-11.  Nothing to stop now;
+       shutdown stays for mfmxctl's shutdown steps. */
+    void shutdown() { }
 
     void init() {
       initSimGrid();
-      setupInterHubHackThread();
     }
 
     static ImageBlockAddr * findBCInCell(ImageManager & im,
@@ -68,24 +66,9 @@ namespace MFM {
                                          const CellBlock cb,
                                          U8C & cellp) ;
 
+    // Fill the T6GridInfo map for chip bhc's hubs at boot (one
+    // getT6GridInfoFor per hub), so later lookups find it filled.
     void loadMaps(ImageManager& im, u32 bhc) ;
-
-    void writeCacheSites(u32 currentLeader, bool tofollowers) ;
-
-    void _stopInterHubHackThread();
-    std::unique_ptr<std::thread> mInterHubHackThreadPtr;
-    std::atomic<bool> mQuitInterHubHackThread;
-    std::atomic<bool> mSuspendInterHubHacks;
-    AtomicLock mInterHubHackThreadMutex;
-    void suspendInterHubHacks(bool suspend) {
-      mSuspendInterHubHacks.store(suspend);
-    }
-
-    void setupInterHubHackThread();
-    //    void doAnIHHHack() ; // runs on IHHThread
-    void doASuperCycle(u32 nextLeader) ; // runs on IHHThread
-
-    u32 mSuperCycleCount;
 
     static BGRImageHD t6gridRenderBlock;
 
@@ -251,8 +234,6 @@ namespace MFM {
     std::array<u8,4> mBHNumbers = {0,1,2,3};
     PhaserBlock mPhaserBlock;
 
-    std::array<u8,4> mBHNumbersForIHH = {0,1,2,3};
-    
     bool mDrawGrid;
 
     /* The crosses at the hub origins, drawn INTO the picture every frame
@@ -308,11 +289,6 @@ namespace MFM {
        the sites since the 2026-11-19 ring crop). */
     P4Atom mFullSimGrid[DG::ACTIVE_GRID_WIDTH][DG::ACTIVE_GRID_HEIGHT];
     void initSimGrid() ;
-    P4Atom & getSimAtomOrDie(U16C gridc) {
-      U16C site;
-      MFM_API_ASSERT(DG::gridCoordToSite(gridc, site), ILLEGAL_ARGUMENT);
-      return mFullSimGrid[site.x][site.y];
-    }
     bool setSimAtom(U16C gridc, const P4Atom newa) {
       U16C site;
       if (!DG::gridCoordToSite(gridc, site)) return false;  // a ring no hub owns
@@ -337,7 +313,6 @@ namespace MFM {
       qb.def("occupiedBox",&QuietBox::occupiedBox);
       qb.def("init",&QuietBox::init);
       qb.def("shutdown",&QuietBox::shutdown,py::call_guard<py::gil_scoped_release>());
-      qb.def("suspendIHH",&QuietBox::suspendInterHubHacks);
       qb.def("shootPHASER",&QuietBox::shootPHASER);
       qb.def("firePHASER",&QuietBox::firePHASER);
       qb.def("getConstants",&QuietBox::getConstants);

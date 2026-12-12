@@ -137,8 +137,6 @@ namespace MFM {
 
     BGRImageHD & renderGraphicsGridWindowToImage() ;
 
-    s32 scanHubGrid(u32 chipnum) ;
-
     bool pickEWCenter(S32C & occupied, EWLocker::Entry & token) ;
 
     void fillEW(S32C center, EventWindow & ew) ;
@@ -222,7 +220,6 @@ namespace MFM {
       ewc.def("__repr__",&EWControl::to_repr);
       ewc.def("getGridSize",&EWControl::getGridSize);
       ewc.def("randomCoordInBounds",&EWControl::randomCoordInBounds);
-      ewc.def("scanHubGrid",&EWControl::scanHubGrid);
       ewc.def("renderGridWindow",&EWControl::renderGridWindow);
       ewc.def("renderGraphicsGridWindowToImage",&EWControl::renderGraphicsGridWindowToImage, py::return_value_policy::reference);
       ewc.def("statsLine",&EWControl::statsLine);

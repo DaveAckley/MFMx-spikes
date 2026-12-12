@@ -11,6 +11,21 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-11  The old C++ supercycle is gone (Liv: "Remove old supercycle")
+
+- sequencer.py has driven the cycle for months, but QuietBox::init
+  still started the InterHubHack thread (suspended, polling once a
+  second); Python's suspendIHH(False) would have set doASuperCycle
+  firing bolts beside the sequencer.  Removed: that thread and its
+  bindings (suspendIHH), doASuperCycle, the #if 0 doAnIHHHack,
+  writeCacheSites (QuietBox, Blackhole, CodeManager) and CodeManager's
+  pushGlobalSitesToIH* pair, scanHubGrid (FAIL DEIMPLEMENTED; also
+  EWControl's binding), getSimAtomOrDie, HubValue's supercell fields
+  and their hardcoded 2x2, the mock's suspendIHH.  QuietBox::init now
+  only clears the grid copy; shutdown is a no-op kept for mfmxctl.
+  Kept: loadMaps (fills the T6GridInfo map at boot).  What is left is
+  in OPEN_ISSUES 'CLEANUP CANDIDATES' 1.
+
 ## 2026-12-11  XULAM REFERENCES slice 4 runs on the QB (Liv)
 
 - Local quarks (`Hue h;`, one slot), references to locals (refl, site

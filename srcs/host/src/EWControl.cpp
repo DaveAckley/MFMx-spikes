@@ -79,16 +79,6 @@ namespace MFM {
     return { x, y };
   }
 
-  s32 EWControl::scanHubGrid(u32 cn) {
-    s32 ret = 0;
-
-    QuietBox & qb = QuietBox::get();
-    Blackhole * bh = qb.getBlackholeIfPresent(cn);
-    if (bh) ret += bh->scanHubGrid();
-
-    return ret;
-  }
-
   std::string EWControl::doSeed(u32 atomType) {
     // only sites that some chip covers (not the blank display columns)
     U16C activeGridSize = DG::getActiveGridSize();

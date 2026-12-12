@@ -15,20 +15,16 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 ## Current work
 
 - CLEANUP CANDIDATES (Liv 2026-12-11 asked for the top three ugliest
-  parts; awaiting a pick, nothing started):
-  1. The fossil host supercycle.  sequencer.py drives the cycle now,
-     but QuietBox::init still starts the InterHubHack thread (it polls
-     once a second, suspended), and suspendIHH(False) from Python
-     would start doASuperCycle firing bolts beside the sequencer.  Its
-     tail is dead too: CodeManager writeCacheSites and the
-     pushGlobalSitesToIH* pair ('if (false)', 'or bc? or whotfk?'),
-     scanHubGrid (FAIL DEIMPLEMENTED, still bound in EWControl),
-     QuietBox::loadMaps ('XXX WRITE ME'), the #if 0 doAnIHHHack,
-     PHASER's SUSPEND_EWPS and SUPERCELL_LEADER.  Same era: deploy
-     forces three 'XXX TRY' host flags on, HubValue hardcodes a 2x2
-     supercell, and machine.py and the mock keep three bolt APIs
-     (async phaserStatus, firePHASER, legacy blocking) though the real
-     module has only firePHASER.
+  parts; 1 picked first):
+  1. The fossil host supercycle.  REMOVED 2026-12-11 (CLOSED_ISSUES):
+     the C++ thread, doASuperCycle and the cache writes.  Left of it:
+     PHASER.h's SUSPEND_EWPS (a shared header: needs build_all and a
+     look at the T6 side), deploy's three 'XXX TRY' host flags (live:
+     they set T6 logging, so a behavior change), the unused QB_UNI_UC
+     TLB window (goes with 3), and machine.py and the mock's three
+     bolt APIs (async phaserStatus, firePHASER, legacy blocking;
+     COMPAT.md 'decided-against paths') though the real module has
+     only firePHASER.
   2. The PHASER bolt has no integrity check.  The T6 takes a block on
      its markers (words 0, 11, 15) and trusts the body; correctness
      rests on the host's write order and the multicast keeping it

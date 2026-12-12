@@ -711,7 +711,6 @@ class _QBCore:
         self.mDrawGrid = False
         self.mGridCross = 10            # QuietBox.h GRID_CROSS_FULL (not drawn here)
         self._inited = False
-        self._ihh_suspended = True
         self._closed = False
 
     def get(self):
@@ -763,12 +762,9 @@ class _QBCore:
         return [1] + [int(v) for v in spec.split(",")]
 
     def init(self):
-        if self._inited:
-            raise RuntimeError("QB::IHHThread already running")
+        """QuietBox::init: clears the host's grid copy (no thread since
+        2026-12-11), so a second call is harmless."""
         self._inited = True
-
-    def suspendIHH(self, suspend):
-        self._ihh_suspended = bool(suspend)
 
     def getConstants(self):
         return "(mock constants)"

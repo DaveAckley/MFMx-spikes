@@ -319,8 +319,9 @@ namespace MFM {
     }
     {
       // 2M window with range to be set per-use, with UC uncombining
-      // order and addressing L1 [0..2M), intended for atom cache
-      // readbacks during QuietBox-level InterHubHack sequences
+      // order and addressing L1 [0..2M), meant for the old host-side
+      // cache writes (gone 2026-12-11); unused now, left for the
+      // OurTLBs cleanup (OPEN_ISSUES 'CLEANUP CANDIDATES' 3)
       U16CRange r;
       r.init({0,0},{1,1});
       void * ptr = configureL1Window(AHAX_TLBI_QB_UNI_UC,r,/* wc = */ false);

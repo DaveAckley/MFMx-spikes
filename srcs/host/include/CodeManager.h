@@ -52,7 +52,6 @@ namespace MFM {
                             const std::string & text) ;
     s32 awaitResults() ;
 
-    s32 scanHubGrid() ;
     BGRImageHD & clearT6GridImage() ;
     BGRImageHD & renderT6GridToImage(const T6Grid& t6g, const T6GridInfo & t6i) ;
 
@@ -80,13 +79,7 @@ namespace MFM {
       ChangeCount mChangeCount;
       HubTLBI mTLBI;
       u32 mChipNum;
-      U8C mHubInGridCoord;
-      U8C mSuperCellCoord;
     };
-
-    void writeCacheSites(QuietBox& qb, u32 currentLeader, bool tofollowers) ;
-    void pushGlobalSitesToIHLeaderCaches(HubValue & hv) ;
-    void pushGlobalSitesToIHFollowerSites(HubValue & hv) ;
 
     void addHub(u32 tlbi,u32 chipNum) {
       MFM_API_ASSERT(!definedHubTLBI(tlbi),DUPLICATE_ENTRY);

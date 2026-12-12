@@ -20,11 +20,6 @@ namespace MFM {
   }
 
   s32 Blackhole::runSlowScans(u32 count) { //< return something after count HostBlock scans
-    if (false) {
-      s32 hackret = mCodeManager.scanHubGrid();
-      if (hackret != 0)
-        Eprintf("BH%d DISPLAYED SOMETHING?! (%d)\n",mChipNum,hackret);
-    }
     if (mCurrentStep < Step::HAS_T6_CODE_DEPLOYED)
       return U32_MAX;
     s32 tot = 0;

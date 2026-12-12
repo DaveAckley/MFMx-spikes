@@ -513,7 +513,7 @@ def register(ctx):
                "boot: configure + chip reset + QuietBox init (as the old Textual app did at startup)")
     sh.command("configure", lambda a: m.configure(), "configure: build layout/images/Blackholes from the dtoml")
     sh.command("chipreset", lambda a: m.reset_chips(), "chipreset: run 'tt-smi -r'")
-    sh.command("init", lambda a: m.init_box(), "init: QuietBox.init() (starts the IHH/SuperCycle thread suspended)")
+    sh.command("init", lambda a: m.init_box(), "init: QuietBox.init() (clears the host's grid copy)")
     sh.command("start", lambda a: m.start(), "start: startEWProcessing on every chip (walks all phases; can be slow)")
     sh.command("seams", lambda a: m.seams_report(),
                "seams: eth-seam declarations, link status and health counters")

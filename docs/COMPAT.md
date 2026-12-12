@@ -159,10 +159,10 @@ onPhases (machine_bolts fire / poll_bolt).  The other two paths:
 - LEGACY (Python's blocking-shootPHASER path: machine_bolts
   _settle_legacy, the `legacy` banner, the mock's `legacy` flavour, 3
   selftest scenarios).  Taken only by a module WITHOUT firePHASER,
-  which no build since firePHASER has been.  The C++ shootPHASER itself
-  is still called by QuietBox::doASuperCycle, on the inter-hub-hack
-  thread, which starts suspended and nothing un-suspends.  A candidate
-  for removal (with that thread), Liv's call.
+  which no build since firePHASER has been.  The C++ shootPHASER has
+  had no C++ caller since 2026-12-11, when the inter-hub-hack thread
+  and its QuietBox::doASuperCycle went; it is still bound.  A candidate
+  for removal, Liv's call.
 - ASYNC (shootPHASER returns a nonce, phaserStatus reports acks):
   a PROPOSED API the C++ never had; only the mock (`async`, still the
   mock's own default) and Python's async_api branches have it.  Keep
