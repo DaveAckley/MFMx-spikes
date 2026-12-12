@@ -34,24 +34,8 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
 
-- MIX BUILD COST (from XULAM INT, CLOSED_ISSUES 2026-12-11): mix runs
-  ~150 cycles/event slower on every build since c6daaff (Int slice 1)
-  than on 4c2c4d0, at the same ~82 bytecode insns/event: 3606 on
-  4c2c4d0 (20261211-014826, rerun 20261211-115313: 3606 again), ~3760
-  after (20261211-031939, -041502, -071015), and the Int step itself
-  costs nothing (MixerU 3756 vs Mixer 3760 in one build).  Only
-  c6daaff touched the machine (the signed decode in getr/setr/addr,
-  fit, ext); the microbenchmark puts the decode at ~30-40 of the 150.
-  Liv: L1 is banked, with other contenders (NoC, other harts) on the
-  banks, so hot code landing at new addresses may shift cycles
-  systematically but opaquely (ERISC_NOTES 9.25: hart B shares L1
-  port #2 with NC and T0).  TRIED: T0 off port #2 (f812d64, T0 reads
-  the AI clock once a milli): 20261211-135207 Mixer 3791, MixerU 3780,
-  a touch slower, so T0's spin load was not it (20261211-225443,
-  after the cleanup round: 3792, 3779).  Next ideas (Liv's
-  go-ahead): read NC's runHTFuncsNC loop; the padding test (the same
-  build with the interpreter moved by several sizes, 16 B .. a few KiB,
-  to see how far cycles/event swing with layout alone).
+- MIX BUILD COST: parked 2026-12-11 (Liv: cycle-squeezing waits);
+  DEFERRED_ISSUES 'Parked bugs and puzzles'.
 
 ## Waiting on a QB run
 

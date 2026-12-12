@@ -169,6 +169,21 @@ t6arc4, the t6pp ping-pong images 1-3 and their hosttests: `git show
 
 ## Parked bugs and puzzles
 
+- MIX BUILD COST (parked 2026-12-11, Liv: "let further
+  cycle-squeezing wait for now"; was OPEN_ISSUES, from XULAM INT):
+  mix runs ~150 cycles/event slower on every build since c6daaff (Int
+  slice 1) than on 4c2c4d0, at the same ~82 bytecode insns/event: 3606
+  on 4c2c4d0 (20261211-014826, rerun 20261211-115313), ~3760 after
+  (20261211-031939, -041502, -071015); the Int step itself costs
+  nothing.  Only c6daaff touched the machine (signed decode in
+  getr/setr/addr, fit, ext; ~30-40 of the 150 by microbenchmark).
+  Liv: banked L1 with other contenders may shift cycles with code
+  layout (ERISC_NOTES 9.25).  TRIED: T0 off L1 port #2 (f812d64):
+  20261211-135207 3791/3780, 20261211-225443 3792/3779, no gain.
+  Next ideas: read NC's runHTFuncsNC loop; the padding test (the
+  interpreter moved by 16 B .. a few KiB, to see how far cycles/event
+  swing with layout alone).
+
 ### AER 0.04-0.05 below the 11-19 soak (PARKED by Liv)
 
 - AER 0.04-0.05 below the 11-19 soak (2026-11-25, PARKED by the user).  Honest
