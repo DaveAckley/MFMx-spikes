@@ -29,18 +29,18 @@ namespace MFM {
     std::atomic_thread_fence(std::memory_order_seq_cst);
   }
 
-  // The PHASER block's multicast write, body before markers.  A plain
-  // writeToWords could land in any order, and the T6 checks only the
-  // markers (header, ankle, footer), so it could take a new command with
-  // the last bolt's args: 20261211-115313, three bh1 hubs read NEW_LEADER
-  // with RUN_EVENTS(473, 1)'s args, saved for corner 473 and never acked.
-  // writeToWordsOrdered issues payload and ankle, fences, then footer and
-  // header; flushPhaserWrite then pushes those out at once.  That order
-  // did not hold to L1 (20261212-011521), so the T6 also checks the
-  // body's checksum (PhaserBlock::isIntact, set in firePHASER).
+  // The PHASER block's multicast write: one plain burst, then
+  // flushPhaserWrite.  Its words may land in L1 in any order, so the T6
+  // takes a bolt only when its markers match AND its body's checksum does
+  // (PhaserBlock::isIntact, set in firePHASER; BOLTR_BADSUM marks a wait).
+  // History: a torn body under complete markers made a new command run
+  // with the last bolt's args (20261211-115313); writing body, fence,
+  // markers (writeToWordsOrdered, d49d4a8) did not prevent it
+  // (20261212-011521), so the order is dropped (Liv 2026-12-12) and the
+  // BADSUM counts now measure how often a plain write tears.
   void OurTLBs::writePhaserBlock() {
-    writeToWordsOrdered(TLBI_L1_MULTICAST, T6_PHASER_ADDR,
-                        (u32*) &mShadowPHASER, sizeof(mShadowPHASER)/4);
+    writeToWords(TLBI_L1_MULTICAST, T6_PHASER_ADDR,
+                 (u32*) &mShadowPHASER, sizeof(mShadowPHASER)/4);
     flushPhaserWrite();
   }
 

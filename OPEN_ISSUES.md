@@ -43,7 +43,9 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   (PhaserBlock::setCheck/isIntact, PHASER.h), set by the host, checked
   by the T6 once per new arrival; while it fails the T6 waits, marking
   BOLTR_BADSUM:SEQ (LOG and HB) and BOLTR_SUMOK:SEQ:FAILS when it
-  passes; runsum 'torn bolts' counts both.  Needs build_all.sh.
+  passes; runsum 'torn bolts' counts both.  The bolt write is plain
+  again (writeToWords, then the sfence; Liv 2026-12-12), so the BADSUM
+  counts measure how often a plain write tears.  Needs build_all.sh.
   Expect 0 timeouts and, now and then, a few BADSUM waits that
   resolve.  Then watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering

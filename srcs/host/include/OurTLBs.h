@@ -123,11 +123,14 @@ namespace MFM {
        - writeToWordsOrdered: for a TC block (header, payload, ankle,
          footer) that a T6 polls for completeness: payload and ankle,
          a store fence, then footer and header, so the block cannot look
-         complete before its body has left.  The PHASER bolt and every
-         car sent back go this way. */
+         complete before its body has LEFT THE CPU.  That is all it
+         promises: arrival in L1 can still reorder (20261212-011521), so
+         a receiver that needs the body must check it (the PHASER bolt's
+         checksum, which goes out with plain writeToWords since
+         2026-12-12).  Every car sent back still goes this way. */
     void writeToWords(u32 tlbi, u32 destByteAddr, u32 * words, u32 wordCount) ;
     void writeToWordsOrdered(u32 tlbi, u32 destByteAddr, u32 * words, u32 wordCount) ;
-    void writePhaserBlock() ; //< mShadowPHASER to every T6, body first
+    void writePhaserBlock() ; //< mShadowPHASER to every T6, then sfence
 
     u32 read32(u32 tlbi, u32 addr) {
       u32 ret;
