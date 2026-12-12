@@ -130,8 +130,8 @@ namespace MFM {
 
     u32 tot = 0u;
     u32 overrides = 0u;
-    for (u32 tlbi = OurTLBs::AHAX_TLBI_L1_FIRST_UNI;
-         tlbi <= OurTLBs::AHAX_TLBI_L1_LAST_UNI;
+    for (u32 tlbi = OurTLBs::TLBI_FIRST_TILE;
+         tlbi <= OurTLBs::TLBI_LAST_TILE;
          ++tlbi) {
       ++tot;
       U8C c = U8C::makeCT6CoordFromTLBI(tlbi);

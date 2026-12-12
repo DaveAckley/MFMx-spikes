@@ -496,7 +496,7 @@ class BootMixin:
             t = time.monotonic()
             # Advance to HAS_T6_CODE_DEPLOYED: TLBs are now configured and
             # T6 code is in L1, but T6 cores are still in reset.
-            # firePHASER needs the multicast TLB (AHAX_TLBI_L1_MULTI) set up;
+            # firePHASER needs the multicast TLB (OurTLBs::TLBI_L1_MULTICAST) set up;
             # calling it earlier (before HAS_CONFIGURED_TLBS) segfaults.
             bh.setStep(self.M.Step.HAS_T6_CODE_DEPLOYED)
             out.append(f"bh{bh.getChipNumber()} -> {self.pname(bh.getStep())} "

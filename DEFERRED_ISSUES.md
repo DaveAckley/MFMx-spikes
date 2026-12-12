@@ -11,7 +11,161 @@ REMOVED FILES (2026-11-28 cleanup, phase 1): older numbered tools and
 configs named below (ethfwd1-21, ethprobe/11, ethlinktest-13, e1fwd1/11/13-15
 and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
-read any with `git show pre-cleanup:PATH`.
+read any with `git show pre-cleanup:PATH`.  Phase 2 (2026-12-11):
+ethfwd22, ethlinktest14, ethprobe12, e1order14, expts16, t6arcrun4 /
+t6arc4, the t6pp ping-pong images 1-3 and their hosttests: `git show
+83539ab:PATH`.
+
+## Moved from OPEN_ISSUES 2026-12-11 (cleanup round; text as it stood)
+
+### Cleanup leftovers (Liv's 2026-12-11 round)
+
+- Deploy (CodeManager::deployRISCVCodeFromImage) forces three host
+  flags on, each still marked 'XXX TRY': HBF_ASSERT_STOP_LOG,
+  HBF_NO_UTAG, HBF_STAG_PTRACE.  Live (they set T6 logging), so
+  making them settings or dropping them is a behavior change.
+- The EWP's LiveB.cpp initB has had no caller since bb5c983
+  (StandardLife sets LIVING, the PRNG task preloads T2's mailbox, the
+  bytecode state relies on zeroed fast RAM; CLOSED_ISSUES 2026-11-28).
+  Beside it a demo T0 task (demoT0: an `ewpdemo` mark every ~33 s per
+  EWP, called once a milli) and an empty TaskEpochFunction_EWPT.  All
+  three could go (an EWP image change).
+- OurTLBs is still one class (split into three files 2026-12-11:
+  windows, transports, PHASER).  A class split (the PHASER and its ack
+  counting as their own type) would change Blackhole's and QuietBox's
+  calls; not worth it alone.
+- PHASER body check (from 'CLEANUP CANDIDATES' 2): the T6 takes a bolt
+  on its markers (words 0, 11, 15) and trusts the body; the host's
+  ordered write (d49d4a8) is the fix.  If a torn body ever shows again:
+  a checksum over the 12 body words, read ONCE when the markers say
+  complete (the T6 reads the args then anyway), so the polling cost
+  stays 3 words.  Also the entering side's leader-arg check (< 4), so a
+  bad bolt FAILs instead of hanging (OPEN_ISSUES 'BOLT TIMEOUT').
+
+### BUSY CARDS DRAW MORE IDLE THAN RUNNING
+
+- BUSY CARDS DRAW MORE IDLE THAN RUNNING (2026-12-06, ERISC_NOTES
+  9.23 POWER PUZZLE): at 1350 with no code loaded each card reads
+  68-72 W (steady over arcclk's 2 s settle), but 57-62 W at start+30s
+  with the grid running, and 68-73 W again once shutdown stops the
+  code (20261206-122213).  Telemetry and hwmon agree; no firmware
+  release through 19.15 fixes power reporting, so it looks like real
+  draw.  Suspect: idle Tensix clock gating (19.15 fixes an inverted
+  clock-gate enable; unknown whether 18.8 has it).  Not urgent (no
+  limit is near).  To settle it: a wall meter reading idle-busy vs
+  running (Liv's call), or a firmware upgrade someday.  Until then the
+  ~75 uJ/event figure is card telemetry, unverified at the wall.
+
+### Small open puzzles
+
+- FLAKY native test ethlinks_test (2026-12-05, Claude's machine): one
+  full run_native_tests.sh failed it (lines 381 'no longer Up', 386
+  and 429 bringUpSeams not empty, 430 releaseIdlePorts), the next run
+  passed with no change; nothing it tests had changed (aed3cd1 touched
+  only BytePhys.h and xulam.py).  Probably timing in its mock links
+  under load; not investigated.  Not seen again through 2026-12-11.
+- Single unexplained hang, fastframe10-12 (2026-11-25): at scy 3621,
+  3.1 h in, the leader (bh2) went mostly silent; not investigated.  The
+  `.sc` mark (scy at NEW_LEADER entry) is now in every run for next time.
+- LOST SEED BATCHES (run 20261126-183231, not explained): in 3 rounds a
+  whole `seed 3 N` batch never grew though the host said `seeded 3/3`
+  (12 of 54 seeds, always a whole batch: a timing race, not a bad site).
+  doSeed (EWControl.cpp) writes the atom straight into a hub's T6 grid
+  in L1 at any moment of the cycle, so a SAVE/LOAD may overwrite it.
+  The four-corners multi-borrower SAVE race (CLOSED 2026-11-27, corner
+  notches) could have eaten seeds in corner squares; not rechecked since
+  that fix.  To test: read seeded sites back a cycle or two later and
+  note the cycle phase at the write.
+- A FROZEN cycle is not an error to --abort-on-error: run 122216 kept
+  waiting 30 min after the first NEW_LEADER timed out.  Ideas: end the
+  run when the cycle freezes; a hub should ack a repeat of the command
+  it already occupies; the stuck report printed no fail file/line for
+  that wedge.
+- runsum says `decay: NOT SET (the default autoseed type applies, not
+  4)` for a run with no `seeding type:` line (20261207-095627: `start`
+  failed before it printed one).  Since 7a0b1fa there is no default
+  autoseed type; the fallback (COMPAT(no-seeding-line)) should say
+  only that the run printed no seeding line.
+
+### STREAM BITRATE (steps 1 and 2 built; no cap needed so far)
+
+- STREAM BITRATE (Liv 2026-12-09: the viewer fell a few frames further
+  behind late in a big Grass run; 'a generous but real cap on frame
+  size could help').  BUILT: FEEDSTAT kbps / kbpsmax (the local .flv's
+  growth) and sendq / sendqmax (the RTMP socket's send queue, tcpq.py),
+  runsum's by-sixths trend of owed, maxwrite, kbit/s and sendq
+  (feed_bitrate_test, feed_sendq_test).  FOUND: ffmpeg 6.1+ refuses the
+  feed's '-vsync 2' with '-r' ('contradictory'; the output will not
+  open), so an ffmpeg upgrade on the QB would stop the stream at its
+  start.  RUNS 2026-12-08..10: the host never fell behind (real ~140 a
+  window, owed mean ~0.25..0.8); the stream grew to 6..27 Mbit/s with
+  the grid; the send queue stayed ~0 with short bursts of 0.3..2.8 MB
+  (~0.3..1.7 s of stream), each gone by the next window, and they
+  follow the network's moods more than the bitrate (20261209-150216:
+  21 Mbit/s, largest 1180 KB).  So far no reason to cap
+  (-maxrate/-bufsize, commented out in RTMPFeed13's ffmpeg arguments).
+  The late lag Liv saw (20261208-203204) is past the host: the tee's
+  RTMP leg (use_fifo=1, drop_pkts_on_overflow, ~12 s queue) or the
+  player's buffer.  Full history: `git show 83539ab:OPEN_ISSUES.md`.
+
+### Ideas waiting for a go-ahead
+
+- ATOM SYMBOLS, NEXT USES (built 2026-12-06, BYTEPHYS.md sec 3 and
+  13): `seed ... DR` by symbol DONE 2026-12-07 (also `decay`, --decay,
+  element names); still ideas: a PHYSTYPES record at `start` (runsum
+  could then name types), EWP code looking types up by symbol
+  (typeOfSymbol), color from the appendix for the host's drawing,
+  symbols for the native types 0-6 (only useful if commands take them).
+- getColor gaps: the repaint paints from the host's last-known atoms
+  (QuietBox mFullSimGrid); getColor faults are counted but not a
+  TROUBLE record.  Casts: Liv 2026-12-07 'keep it loose for now' (a
+  Bool counts as 0 or 1 outside == != and ++ +=; an Unsigned goes into
+  an array).  If a phys ever makes the color runs cost, a bigger table
+  or a key of only what getColor reads (xulam knows which members) are
+  the levers.
+- WOW NUMBERS (Liv 2026-12-06): a runsum 'totals' section for
+  semicasual observers: total EWs committed (sum of each hub's last
+  `.es`/`.ev`), EW books (`.eo`), sites reported (`.dl` POPPED),
+  exchange packets (`.xe`), eth-seam traffic (seam counters), and NoC
+  bytes: first ESTIMATED (counts x message sizes, labeled so), later
+  MEASURED from the NIU hardware counters read by the host at the end
+  of a run (register map to look up).  LOCALITY (Liv): split bytes and
+  byte-hops (bytes x NoC hops, the standard measure) by class: local
+  (hub <-> its EWPs), on-chip long (hub <-> hub exchanges), chip to
+  chip (eth seams), host (PCIe); headline 'N% of bytes moved at most K
+  hops'.  Hops from both ends' NoC coords (dimension-order routing;
+  check whether the BH NoC wraps).  TABLE 1 of 'Bespoke physics for
+  living technology' (Ackley 2013; PCD instr/s/g, PPE PCD/W, PCV
+  pitch/hosted-bit latency, AER).  STRICT tile = the whole QB (Liv: a
+  p150c cannot tile space alone), 36 kg, 4 chips x 140 x 5 harts:
+  PCD ~62 millistross at 800, ~105 at 1350 (IXM 4.4); PPE needs wall
+  power (cards alone ~280 W: eta_s <= ~3.8e5); PCV = 0 today (no
+  QB-to-QB link, like the paper's HP65).  Per-card numbers may be
+  quoted too, labeled as cheating (card mass unknown).  AER is tile-
+  free: AERse 1.44 for DReg at 800 is past the paper's hoped-for
+  'alpha_s = 1 for DReg' (AERre to compare).  FRAMING (Liv): indefinite
+  scalability is an admissibility test (grow arbitrarily large with
+  no significant reengineering, given only space, power, cooling and
+  tiles); Table 1 numbers are 'ilities' of an admissible machine.  One
+  QB is not yet admissible (no QB-to-QB link: PCV 0), so quote its
+  numbers as what a QB tiling would score; wall power for PPE then
+  includes the cooling (fans, PSU) that card telemetry misses.
+- Loadable physics: choosing among several physics at start (Liv
+  wants the option kept; one loads today, CLOSED_ISSUES 2026-11-28).
+- Cross-element calls in xulam (the whole-physics image is built,
+  1b19246; bcpasm calls across files since references' slice 3,
+  2026-12-10, which xulam uses for quark methods; calling another
+  element's methods through a reference is not built).
+- Code cache: packed 64-byte units if small functions waste whole
+  256-byte slots (allocator only: chunks stay up to 256 bytes, one
+  takes as many contiguous units as it needs, so no extra cross-chunk
+  jumps; the cost is fragmentation in the allocator).  Likely after
+  references' slice 3 (quark methods, many small functions), when
+  `.bc` misses climb; Liv 2026-12-10: it can wait.  If deep call
+  chains ever show `.bc` scans, have CALL save the caller's slot for
+  RET.
+- xulam Int, later slices: arrays of Int (a sign-extending getel),
+  casts to typedef'd types.
 
 ## Parked bugs and puzzles
 

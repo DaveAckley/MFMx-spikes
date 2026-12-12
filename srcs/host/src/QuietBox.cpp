@@ -99,8 +99,8 @@ namespace MFM {
     Blackhole & bh = *bhp;
     OurTLBs & tlbs = bh.getOurTLBs();
 
-    for (u32 tlbi = OurTLBs::AHAX_TLBI_L1_FIRST_UNI;
-         tlbi <= OurTLBs::AHAX_TLBI_L1_LAST_UNI;
+    for (u32 tlbi = OurTLBs::TLBI_FIRST_TILE;
+         tlbi <= OurTLBs::TLBI_LAST_TILE;
          ++tlbi) {
       OurTLBs::TLBInfo & info = tlbs.getTLBInfo(tlbi);
       const T6Image & image = info.getDeployedImageOrDie();

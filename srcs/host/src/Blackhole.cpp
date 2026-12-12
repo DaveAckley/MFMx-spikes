@@ -344,7 +344,7 @@ namespace MFM {
                         (MFM::u32) (i/aMILLION),
                         &this->mOurTLBs);
         }
-        this->mOurTLBs.updateTransports(getStep() >= Step::HAS_T6_EVENT_WINDOWS);
+        this->mOurTLBs.updateTransports();
         if ((i & 0xff)==0)
           this->mOurTLBs.updateOnPhase();
       }

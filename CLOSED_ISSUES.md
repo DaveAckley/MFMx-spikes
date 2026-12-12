@@ -11,6 +11,71 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-11  OurTLBs cleaned up; the old numbered probes gone (Liv)
+
+- OurTLBs (Liv: "clean up OurTLBs, but keep both the write methods"):
+  the AHAX_* constants are TLB_WINDOW_SIZE/_MASK, TLBI_FIRST_TILE,
+  TLBI_LAST_TILE, TILE_COUNT, TLBI_L1_MULTICAST, TLBI_DEBUG_MULTICAST,
+  TLBI_DEBUG_UNICAST (and private TLB_COUNT, MMAP_SIZE); the unused
+  QB_UNI_UC window is gone (143 TLBs a chip, was 144); five #if 0
+  blocks, the `if (false)` prints, dead fields (mEW*, the duplicate
+  getOnPhase, isPHASERReady, applyACacheBlock) went; the file is three
+  (OurTLBs.cpp: windows, reads and writes, host RAM, fleet reset;
+  OurTLBsTransports.cpp; OurTLBsPhaser.cpp).  The header says which
+  write to use when.  BEHAVIOR CHANGE: the log cars now go back
+  through writeToWordsOrdered too (shipCarToT6), as the acache cars
+  have since 4573687 and the PHASER since d49d4a8: every TC block the
+  host writes is now body first, markers last.
+- Probes (Liv: "kill the old numbered probes"): ethfwd22,
+  ethlinktest14, ethprobe12, e1order14, expts16, t6arcrun4 and t6arc4
+  (+ hosttest_arc4), the t6pp ping-pong images t6pp/t6pp2/t6pp3 and
+  their hosttests: `git show 83539ab:PATH`.  Kept: t6l1rd/t6l1rdrun
+  and t6sjlj/t6sjrun (unnumbered, with mock tests).  Native tests 33
+  (were 38: 5 probe tests gone).
+
+## 2026-12-11  Moved here from OPEN_ISSUES (docs cleanup round)
+
+- XULAM INT slices 1-2 (Liv: "we need Int"): Int and Int(n) as ulam has
+  them, saturating, unary minus; machine `fit`, `ext` (sadd ssub smul
+  sdiv smod slt), Int fields by getr/setr/addr's OFF top bit; value
+  casts (Int(n)) x, (Unsigned(n)) x, (Bool) b.  QB 20261211-031939
+  (60d4f3f): 5.46G events, no physics failures; the A/B
+  20261211-071015: the Int step costs nothing measurable (Mixer 3760,
+  MixerU 3756 cycles/event).  The build's +150 cycles/event stays open
+  (OPEN_ISSUES 'MIX BUILD COST').  Fixed on the way: ext ops counted as
+  no instruction (L_EXT's stray `--used`).
+- LOST-ACKS FIX PROVEN (built 2026-12-05): the T6 acts on a PHASER bolt
+  only when the block is complete, and the host fences its multicast
+  write.  Six watched runs (20261205-141809 .. 20261206-035735, up to
+  3.36 h, ~7000+ bolts) and every run since: 0 whole-chip freezes
+  (was 4 in 12) and runsum's 'torn bolts' none.  The next freeze
+  (20261211-115313) was a different hole, a torn BODY under complete
+  markers (OPEN_ISSUES 'BOLT TIMEOUT').
+- WHOLE-CHIP EWP ACKS LOST, all four cases (20261128-111403,
+  20261130-003637, 20261205-032013, 20261205-122746): one chip's 105
+  EWPs never acked while its 35 hubs did.  The fourth case caught it:
+  every lamer's host slot held words 0-14 of the new bolt and the OLD
+  footer, i.e. the EWPs echoed a block still arriving (one multicast
+  per chip, no fence, and the EWP did not check completeness).  Closed
+  by the lost-acks fix above.  `cycle retry` never recovered one (Liv):
+  a lamer stays a lamer.  Full record: `git show 83539ab:OPEN_ISSUES.md`.
+- HOLD_AT_BIRTH LAGGARD, init race fix (built 2026-11-27,
+  HartTaskerPrivate::run tests 'already done' before the out-hart
+  assert): 18 clean boots by 20261128-145139 and every boot since.
+- CENSUS (2026-12-09): the once-a-second scan of the host's grid copy,
+  drawn above the logo, CENSUS records, runsum's 'census'; the binding
+  releases the GIL and the scan has its own thread (Scanner), so it
+  costs the feed nothing measurable (20261209-114634: real ~141 a
+  window, as the census-off control); the hub line 'hubs 37/140' above
+  LIVE.  The scan itself is ~30-75 ms on the QB (2.3 ms on the dev box);
+  not chased.
+- XULAM ARRAYS, ARGB, getColor (2026-12-08) and the shared lock-free
+  color table (SharedColorTable.h): Grass greens by its own getColor;
+  20261208-171730: 1.376G calls, 8192 runs (each mAge once), 99.9994%
+  hits, 0.03 s in runs (was 43.7 s); BFB1's getColor (20261209-172149,
+  20261210-024308): 99.7% hits, the 262144-entry table full, ~15 s of
+  runs an hour.  Gaps: DEFERRED_ISSUES 'getColor gaps'.
+
 ## 2026-12-11  One bolt API: firePHASER (Liv: "tear out unused bolt firing logic")
 
 - Every QB bolt already went through firePHASER + onPhases.  Removed:

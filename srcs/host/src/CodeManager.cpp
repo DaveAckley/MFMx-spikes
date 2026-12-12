@@ -211,10 +211,10 @@ namespace MFM {
       // "Multicast all the code to the entire fleet"
       LOGprintf(mChipNum," Multicasting image '%s' to the fleet\n",
                 image.getName().c_str());
-      mOurTLBs.writeToWords(OurTLBs::AHAX_TLBI_L1_MULTI, 0u, codewords, wordcount);
-      deployPhysics(image, OurTLBs::AHAX_TLBI_L1_MULTI);
-      for (u32 i = OurTLBs::AHAX_TLBI_L1_FIRST_UNI;
-           i <= OurTLBs::AHAX_TLBI_L1_LAST_UNI; ++i) 
+      mOurTLBs.writeToWords(OurTLBs::TLBI_L1_MULTICAST, 0u, codewords, wordcount);
+      deployPhysics(image, OurTLBs::TLBI_L1_MULTICAST);
+      for (u32 i = OurTLBs::TLBI_FIRST_TILE;
+           i <= OurTLBs::TLBI_LAST_TILE; ++i) 
         mOurTLBs.getTLBInfo(i).setDeployedImage(image);
     } else {
       U8C c = U8C::makeCT6CoordFromTLBI(toTLBI);
@@ -261,8 +261,8 @@ namespace MFM {
     u32 hits = 0u, misses = 0u;
     u32 first, last, stride = 1u;
     if (toTLBI == U8_MAX) {
-      first = OurTLBs::AHAX_TLBI_L1_FIRST_UNI;
-      last = OurTLBs::AHAX_TLBI_L1_LAST_UNI;
+      first = OurTLBs::TLBI_FIRST_TILE;
+      last = OurTLBs::TLBI_LAST_TILE;
     } else {
       first = last = toTLBI;
     }
@@ -331,7 +331,7 @@ namespace MFM {
 
   void CodeManager::releaseTheHounds() {
     LOGprintf(mChipNum,"PHASE-------RELEASE THE HOUNDS\n");
-    mOurTLBs.write32(MFM::OurTLBs::AHAX_TLBI_DEBUG_MULTI,
+    mOurTLBs.write32(MFM::OurTLBs::TLBI_DEBUG_MULTICAST,
                      RISCV_DEBUG_REG_SOFT_RESET_0,
                      SOFT_RESET_ALL_RISCV_EXCEPT_B);
     sleepUsec(1'000'000);
@@ -347,8 +347,8 @@ namespace MFM {
     u32 ret = 0u;
 #if 0
 XXX    u32 hostblockaddr = mRVCodeSiez - sizeof(HostBlock);
-    for (u32 tlbi = OurTLBs::AHAX_TLBI_L1_FIRST_UNI;
-         tlbi <= OurTLBs::AHAX_TLBI_L1_LAST_UNI;
+    for (u32 tlbi = OurTLBs::TLBI_FIRST_TILE;
+         tlbi <= OurTLBs::TLBI_LAST_TILE;
          tlbi++) {
       u32 failsOffset = offsetof(HostBlock,mFails)/4u*4u; 
       HostBlock hb;
@@ -375,8 +375,8 @@ XXX    u32 hostblockaddr = mRVCodeSiez - sizeof(HostBlock);
   void CodeManager::assertGoodMagic() {
     sleepUsec(1'000'000);
     u32 tiles = 0u, chars = 0u;       // rings written to tiles/ (below)
-    for (u32 tlbi = OurTLBs::AHAX_TLBI_L1_FIRST_UNI;
-         tlbi <= OurTLBs::AHAX_TLBI_L1_LAST_UNI; ++tlbi) {
+    for (u32 tlbi = OurTLBs::TLBI_FIRST_TILE;
+         tlbi <= OurTLBs::TLBI_LAST_TILE; ++tlbi) {
       OurTLBs::TLBInfo & tinfo = mOurTLBs.getTLBInfo(tlbi);
       const T6Image * t6ip = tinfo.getDeployedImageIfAny();
       if (!t6ip) {
@@ -475,8 +475,8 @@ XXX    u32 hostblockaddr = mRVCodeSize - sizeof(HostBlock);
       u32 living[140] = { 0u };
       u32 allDone = 0u;
       LOGprintf(mChipNum,"PASS %d ",tries);
-      for (u32 tlbi = OurTLBs::AHAX_TLBI_L1_FIRST_UNI;
-           tlbi <= OurTLBs::AHAX_TLBI_L1_LAST_UNI; ++tlbi) {
+      for (u32 tlbi = OurTLBs::TLBI_FIRST_TILE;
+           tlbi <= OurTLBs::TLBI_LAST_TILE; ++tlbi) {
         HostBlock hb;
         memset_s(&hb,0,sizeof(hb));
         mOurTLBs.readFromBytes(tlbi, hostblockaddr, (u8*) &hb, sizeof(hb));
@@ -669,8 +669,8 @@ XXX    u32 hostblockaddr = mRVCodeSize - sizeof(HostBlock);
   }
 
   s32 CodeManager::slowScanHostBlocks() {
-    if (mLastTLBISlowScanned >= OurTLBs::AHAX_TLBI_L1_LAST_UNI)
-      mLastTLBISlowScanned = OurTLBs::AHAX_TLBI_L1_FIRST_UNI;
+    if (mLastTLBISlowScanned >= OurTLBs::TLBI_LAST_TILE)
+      mLastTLBISlowScanned = OurTLBs::TLBI_FIRST_TILE;
     else
       ++mLastTLBISlowScanned;
 

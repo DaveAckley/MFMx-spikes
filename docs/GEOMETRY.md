@@ -294,8 +294,13 @@ The 2x2 CELL is hard-wired here (grep `CELL_C2X2`, `uct6_per_ureg`,
 The image already carries CellBlock mCellSize / mCellStride /
 mLayoutOffset, from which the hub code's constants could be derived.
 
-The 2x2 SUPERCELL of hubs: DG::getHubSuperCellCoord, the supercell
-policy, HubValue parity in CodeManager.  Four corners does not need it.
+The 2x2 SUPERCELL of hubs: DG::getHubSuperCellCoord and the supercell
+policy (CodeManager's HubValue copy went with the old C++ supercycle,
+2026-12-11).  Four corners does not need it.
+
+The 2x2 CELL is a choice that stays: the CELL LAB (sec 9) found no
+bigger cell fits HD with an obvious tile map (only 1x2, 2x1, 2x2, 1x3
+fit), so the hard-wiring above is by design, not a shortcut.
 
 Other limits that a bigger or different hub grid would hit:
 

@@ -22,27 +22,39 @@
 namespace MFM {
 
   class Blackhole; // FORWARD
-  
+
+  /* One chip's host-side windows onto its T6s, and what goes through
+     them.  The code is in three files, one per job:
+
+     - OurTLBs.cpp: the 2 MB TLB windows (one per tile, the L1 and
+       debug multicasts, the debug unicast), word reads and writes
+       through them, the pinned host RAM the T6s write into, and the
+       fleet reset.
+     - OurTLBsTransports.cpp: the T6 -> host transports (log cars and
+       acache cars) and the empty cars sent back.
+     - OurTLBsPhaser.cpp: the PHASER bolt (firePHASER) and its acks.
+
+     (Names: AHAX_* until 2026-12-11.) */
   class OurTLBs {
   public:
 
-    // constants
-    static constexpr u32 AHAX_CONSTANT2M = (1u<<21);
-    static constexpr u32 AHAX_CONSTANT2M_MASK = AHAX_CONSTANT2M-1u;
-    static constexpr u32 AHAX_TLBI_L1_FIRST_UNI = 0;
-    static constexpr u32 AHAX_TLBI_L1_LAST_UNI = 139;
-    static constexpr u32 AHAX_TLBI_L1_MULTI = (AHAX_TLBI_L1_LAST_UNI + 1);
-    static constexpr u32 AHAX_TLBI_DEBUG_MULTI = (AHAX_TLBI_L1_MULTI + 1);
-    static constexpr u32 AHAX_TLBI_DEBUG_UNI = (AHAX_TLBI_DEBUG_MULTI + 1);
-    static constexpr u32 AHAX_TLBI_QB_UNI_UC = (AHAX_TLBI_DEBUG_UNI + 1);
+    // A TLB window is 2 MB of NoC address space at one tile (or a
+    // multicast rectangle)
+    static constexpr u32 TLB_WINDOW_SIZE = (1u<<21);
+    static constexpr u32 TLB_WINDOW_MASK = TLB_WINDOW_SIZE-1u;
 
-    static constexpr u32 AHAX_LAST_TLBI_IN_USE = AHAX_TLBI_QB_UNI_UC;
+    // The TLB indices (tlbi): one L1 window per tile, then the shared ones
+    static constexpr u32 TLBI_FIRST_TILE = 0;
+    static constexpr u32 TLBI_LAST_TILE = 139;
+    static constexpr u32 TILE_COUNT = TLBI_LAST_TILE + 1u;
+    static constexpr u32 TLBI_L1_MULTICAST = TLBI_LAST_TILE + 1u;
+    static constexpr u32 TLBI_DEBUG_MULTICAST = TLBI_L1_MULTICAST + 1u;
+    static constexpr u32 TLBI_DEBUG_UNICAST = TLBI_DEBUG_MULTICAST + 1u;
+    static constexpr u32 TLBI_LAST_IN_USE = TLBI_DEBUG_UNICAST;
 
     OurTLBs(Blackhole & bh) ;
 
     u8 phaseIndex() const ;
-    u32 getOnPhase() const { return mOnPhase; }
-    bool isPHASERReady() const { return mOnPhase == 140; }
     void firePHASER(PhaserBolt::Cmd c, std::vector<s32> args) ;  // non-blocking: write to L1 and return; poll onPhases()
 
     // ACCESS REAL HOST MEMORY (FOR INCOMING FROM T6s)
@@ -55,13 +67,10 @@ namespace MFM {
     // ACCESS FAKE MMAP'D ADDRS (TO R/W REMOTE T6s)
     char * getL1HostAddressForTLBI(u32 tlbi) ; //< host-mapped address of L1 addr 0 for T6 tlbi
 
-    //    u32 getLogCarT6L1(u32 tlbi, u32 carnum) ;
-
-    bool updateTransports(bool includeEWs) ;
-    void updateLogBlocks(unsigned tlbi) ;
-
-    void updateACacheBlocks(unsigned tlbi) ;
-    void applyACacheBlock(ACacheBlockPayload& acbp, u32 tlbi) ;
+    // Every tile's log and acache cars, once (the transport thread)
+    void updateTransports() ;
+    void updateLogBlocks(u32 tlbi) ;
+    void updateACacheBlocks(u32 tlbi) ;
 
     void setDeviceInfo(u32 chipNum, s32 devfd) {
       mDevChipNum = chipNum;
@@ -80,7 +89,7 @@ namespace MFM {
       MFM_API_ASSERT_NONNULL(base);
       mHostCommsMap.setHostMemoryBaseAddress(base);
     }
-    
+
     void allocateHostRAM(size_t bufferSize) ;  // also setHostMemoryBaseAddress
     void doHostRAMAllocation(size_t sizePerT6) ;
 
@@ -105,11 +114,20 @@ namespace MFM {
         HOST_FATAL(BAD_ALIGNMENT,"BAD WRITE ALIGNMENT\n");
       writeToWords(tlbi, destByteAddr, (u32 *) bytes, byteCount/4u);
     }
+
+    /* The two ways to write words to a tile (or a multicast).  Both are
+       CPU stores into a write-combining window, so the CPU may send the
+       words in any order and in any grouping.
+       - writeToWords: no order at all.  For code, physics and anything
+         nobody reads until it is all there.
+       - writeToWordsOrdered: for a TC block (header, payload, ankle,
+         footer) that a T6 polls for completeness: payload and ankle,
+         a store fence, then footer and header, so the block cannot look
+         complete before its body has left.  The PHASER bolt and every
+         car sent back go this way. */
     void writeToWords(u32 tlbi, u32 destByteAddr, u32 * words, u32 wordCount) ;
     void writeToWordsOrdered(u32 tlbi, u32 destByteAddr, u32 * words, u32 wordCount) ;
     void writePhaserBlock() ; //< mShadowPHASER to every T6, body first
-
-    //    bool writeP4Atom(U16C gridAddress,const P4Atom atom) ;
 
     u32 read32(u32 tlbi, u32 addr) {
       u32 ret;
@@ -139,7 +157,7 @@ namespace MFM {
 
     void * hostRAMPtrForTLBI(u32 tlbi) const {
       char * all = (char*) hostRAMPtr();
-      if (!all || tlbi > AHAX_TLBI_L1_LAST_UNI) return 0;
+      if (!all || tlbi > TLBI_LAST_TILE) return 0;
       return (void*) (all + tlbi * hostRAMSizePerT6());
     }
 
@@ -155,7 +173,6 @@ namespace MFM {
       u32 mT6GridStart;         //< if image has a T6Grid block
       u32 mACacheTransportBlockStart;
       u32 mLogTransportBlockStart;
-      u32 mEWTransportBlockStart;
       u32 mRemoteBaseAddress;
       u8 mFailStatus;
       u8 mNextLogBlockIndex;
@@ -171,8 +188,6 @@ namespace MFM {
       // returns refused because the car was not out (duplicates).
       u32 mCarsOutMask;
       u32 mDupReturns;
-
-      //Moved to HubValue: ZHostDecompressor mZHD; // everybody gets one, at least for now..
 
       void setDeployedImage(const T6Image & img) ;
 
@@ -207,7 +222,7 @@ namespace MFM {
     bool configureT6ImageForHostComms(T6Image & t6i) {
       return mHostCommsMap.configureT6ImageForHostComms(t6i);
     }
-    
+
     u32 resetOnPhase(u8 seqnoToMatch) ;
 
     u32 updateOnPhase() ;
@@ -228,27 +243,29 @@ namespace MFM {
     std::string describePhaserSlot(u32 tlbi) ;
 
   private:
-    static const u32 AHAX_TLB2M_COUNT = (AHAX_LAST_TLBI_IN_USE + 1);
-    static const u32 AHAX_MMAP_SIZE = (AHAX_CONSTANT2M * AHAX_TLB2M_COUNT);
+    static constexpr u32 TLB_COUNT = TLBI_LAST_IN_USE + 1u;
+    static constexpr u32 MMAP_SIZE = TLB_WINDOW_SIZE * TLB_COUNT;
 
     // methods
-    void * configureMulticastWindow(unsigned tlbi, u32 address, bool wc) ;
-    void * configureL1Window(unsigned tlbi, U16CRange range, bool wc) ;
-    void * configureWindow(unsigned tlbi, U16CRange range, u32 address, bool wc) ;
-    void * configureDebugWindow(unsigned tlbi) ;
+    void * configureMulticastWindow(u32 tlbi, u32 address, bool wc) ;
+    void * configureL1Window(u32 tlbi, U16CRange range, bool wc) ;
+    void * configureWindow(u32 tlbi, U16CRange range, u32 address, bool wc) ;
+    void * configureDebugWindow(u32 tlbi) ;
     void * configureDebugNoCOnly(U8C forNoC0) ;
 
+    // An emptied car back to its tile: ordered, like every TC block
+    void shipCarToT6(u32 tlbi, u32 destByteAddr, void * car, u32 bytes) ;
+
     // data
-    TLBInfo mTLBInfos[AHAX_TLB2M_COUNT];
-    pinned_host_buffer_t mPinnedHostBuf; 
+    TLBInfo mTLBInfos[TLB_COUNT];
+    pinned_host_buffer_t mPinnedHostBuf;
     u32 mDevChipNum;
     s32 mDevFD;
     Blackhole * mBlackholePtr;
     HostCommsMap mHostCommsMap;
-    void * mMapAllT6;         //< start of ~140*2M addrs for host to R/W T6 (usually L1)
-    size_t mT6HostBufferSize;   //< size of ~140*8K pinned host RAM for T6s to (R/)W 
+    void * mMapAllT6;         //< start of TLB_COUNT x 2M addrs for host to R/W T6 (usually L1)
+    size_t mT6HostBufferSize;   //< size of ~140*8K pinned host RAM for T6s to (R/)W
     bool mDMABufferPretendDeleted;
-    u64 mEWsShipped, mEWsReturned, mEWsCommitted;
     u32 mOnPhase;               // #TLBs matching mPhaseSeqnoToMatch
     u32 mUpdateOnPhaseCount;    // #calls since resetOnPhase
     AtomicLock mPhaseLock; // hold to read/modify mOnPhase or mOffTLBIs
@@ -256,4 +273,3 @@ namespace MFM {
     PhaserBlock mShadowPHASER;
   };
 } // namespace MFM
-

@@ -356,19 +356,21 @@ Hub diagnostics and analysis scripts:
 - Claude's own memory notes live outside the repo
   (~/.claude/projects/.../memory/); the repo docs are the durable record.
 
-## 4. WHERE THINGS STAND (2026-12-06)
+## 4. WHERE THINGS STAND (2026-12-11)
 
-The work is the BytePhys bytecode physics on the EWPs
-(physics/BYTEPHYS.md): `physics dreg` loads DReg and Res (xulam) at
-start.  Runs go at 1350 MHz by DEFAULT since 2026-12-06 (Liv): `start`
-does `clock busy` (GO_BUSY) unless `clock idle` or `--clock idle` came
-first (--mock defaults to idle); the shutdown idles.  DReg reaches 1.54
-AER_HD (honest) and 2.45 sAER_HD vs 0.915 / 1.44 at 800, the clock
-ratio.  The lost-acks freeze fix (T6 waits for a complete PHASER block,
-host sfence) has six clean runs and no torn bolts so far.  Every experiment:
-config/experiment.cmd, `events shortcut` unless AER is the subject,
-`policy ewsnap10` (fourcorners otherwise), `elide on`, `dwell 2 4`.
-Health: 0 bolt timeouts, consensus ~0.14 s, 140 report streams with 0
-desynced, feed 150 frames per 30 s.  runsum reports torn bolts, hub
-clocks and card temp/power.  What first worked when: MILESTONES.md.
-Proven history in detail: CLAUDE_ARCHIVE.md section 4.
+The work is xulam physics on the EWPs (physics/BYTEPHYS.md): every
+run loads a phys (`default` unless `physics NAME`), and xulam has
+references, quark locals, arrays, ARGB/getColor and Int.  Runs go at
+1350 MHz by default (`start` does `clock busy`; the shutdown idles).
+Open now (OPEN_ISSUES): mix runs ~150 cycles/event slower since
+c6daaff (the Int slice) for reasons not yet found (L1 layout and port
+contention are suspects), and the PHASER write-order fix for
+20261211-115313's torn bolt needs a few more clean runs.  The
+2026-12-11 cleanup round removed the old C++ supercycle, every bolt
+API but firePHASER, and the old numbered probes, and split OurTLBs
+into three files.  Every experiment: config/experiment.cmd, `events
+shortcut` unless AER is the subject, `policy ewsnap10`, `elide on`,
+`dwell 2 4`.  Health (20261211-135207): 0 bolt timeouts, consensus
+~0.13 s, 140 report streams with 0 desynced, feed 150 frames per
+30 s, 0 uncorrected FEC errors.  What first worked when:
+MILESTONES.md.  Proven history in detail: CLAUDE_ARCHIVE.md section 4.

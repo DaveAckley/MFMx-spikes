@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "HostCommsMap.h"
 #include "SimConstants.h" // for MIN_GTEED_HOST_RAM_PER_BH
-#include "OurTLBs.h" // for AHAX_TLBI_L1_LAST_UNI
+#include "OurTLBs.h" // for TLBI_LAST_TILE
 
 namespace MFM {
   void HostCommsMap::requireCommBlockForBlockCode(BlockCode b) {
@@ -78,7 +78,7 @@ namespace MFM {
       return pert6base + offset
     or something like that.                                               
     */    
-    MFM_API_ASSERT(tlbi <= OurTLBs::AHAX_TLBI_L1_LAST_UNI, ILLEGAL_ARGUMENT);
+    MFM_API_ASSERT(tlbi <= OurTLBs::TLBI_LAST_TILE, ILLEGAL_ARGUMENT);
     MFM_API_ASSERT(b < BlockCode::BC_BLOCKCODE_COUNT, ILLEGAL_ARGUMENT);
     MFM_API_ASSERT(mHostMemoryBaseAddress != 0u, ILLEGAL_STATE);
 
