@@ -3,7 +3,7 @@
 (driver.py and initfiles.py share them)."""
 import os
 
-import bcpasm   # (xulam.py put its directory on sys.path)
+import bcpasm   # (__init__.py put its directory on sys.path)
 
 SRC_EXT = ".xulam"              # xulam source
 ASM_EXT = bcpasm.SRC_EXT        # bcp assembly, xulam's output and bcpasm's input

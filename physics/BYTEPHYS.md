@@ -21,7 +21,7 @@ Where things live:
 | The machine (opcodes, fields, layouts, faults, interpreter) | srcs/shared/include/BytePhys.h |
 | How to add an opcode | section 4.1 |
 | The phys: sources + build.args, one dir each (bfb, dreg, tests, bench) | physics/phys/NAME/ |
-| xulam compiler (sources -> NAME.phys + C++ header; README.md "Building") | physics/xulam/xulam.py (the command), physics/xulam/xulamc/ (the passes) |
+| xulam compiler (sources -> NAME.phys + C++ header; README.md "Building") | physics/xulam/xulam (the command), physics/xulam/xulamc/ (the passes) |
 | bcpasm assembler (.bcpasm -> .phys + C++ header), benchgen | physics/bcpasm/ |
 | The hand-written version 1 programs (reference, not built) | physics/bcpasm/hand/*.bcpasm |
 | Builds the in-tree phys with xulam (CMake; the native tests likewise) | physics/physics.cmake |
@@ -346,7 +346,7 @@ Then:
    the list, if one can run in a loop without wrecking the window
    (`empty` and `new` have none).
 5. **Rebuild the phys**: the cross build does it (BytePhys.h is a
-   dependency of every phys); by hand, xulam.py @build.args in each
+   dependency of every phys); by hand, xulam @build.args in each
    phys directory (README.md "Building").  The
    blob header records OP_COUNT, so every old .phys is refused from now
    on (nothing generated is committed, so there is nothing stale to
@@ -577,7 +577,7 @@ Syntax:
   (name the member through the element instead).
 
 Commands (from the repo root):
-- `physics/xulam/xulam.py [options] SOURCE...`: build a phys
+- `physics/xulam/xulam [options] SOURCE...`: build a phys
   (physics/README.md "Building"); the cross build and
   run_native_tests.sh run it for the in-tree phys themselves.
 - `physics/bcpasm/bcpasm.py --list DIR`: the image listing of the
@@ -1430,11 +1430,12 @@ About 50 runs per program, 38 programs.  L / F cycles per instruction:
 ## 13. xulam: compiling ulam-like source to bcp assembly
 
 xulam ("MFMx's ulam"; ulam-lite until 2026-11-28) is the language and
-`physics/xulam/xulam.py` its compiler.  A phys (physics/phys/NAME/,
+`physics/xulam/xulam` its compiler (xulam.py until 2026-12-11; the
+passes are in physics/xulam/xulamc/).  A phys (physics/phys/NAME/,
 physics/README.md) is compiled as a whole: its *.xulam become GENERATED
 .bcpasm files (one per quark, one per element, named after it in lower
 case), which bcpasm then assembles into the phys's .phys and C++
-header.  xulam.py (installed: `xulam`) is the one command for both:
+header.  xulam (in the tree and installed alike) is the one command for both:
 sources on the command line like any compiler, shared ones found
 through -I DIR and the stdlib (physics/README.md "Building"); the cross
 build and the native tests run it with each phys's build.args.  The
@@ -1443,7 +1444,7 @@ phys today: bfb (BFB1, BFB4; compiled into the EWP), tests
 default (all four, no start element; loaded unless a run chooses
 another, `physics none` for the compiled-in bfb; was bfbdreg until
 2026-12-09).  Nothing
-generated is committed, so nothing can go stale; `xulam.py --print
+generated is committed, so nothing can go stale; `xulam --print
 FILE.xulam` shows the assembly.  The extensions (since 2026-12-07,
 .ulam and .bp before: xulam has left ulam behind) name the tool that
 reads the file: `.xulam` for xulam, `.bcpasm` for bcpasm; xulam
@@ -1717,7 +1718,7 @@ addr, setm before 2026-12-10; locals and arguments by compiled code), Bool store
 matches native C++.  A call's arguments are evaluated left to right,
 every call, built-ins too (Liv 2026-12-08).
 
-**Type rules (since 2026-12-07; xulam.py's Check pass, before any
+**Type rules (since 2026-12-07; xulam's Check pass, xulamc/check.py, before any
 code):** every expression has a type: Unsigned(n), or Bool for
 comparisons, `!`, `&&`, `||`, `is`, `ew[i].isAccessible()`,
 `random.oneIn(n)`, `true` and `false`.  As in ulam, `==` and `!=`

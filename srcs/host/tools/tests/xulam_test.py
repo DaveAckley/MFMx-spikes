@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """xulam_test.py -- native test of the xulam driver (physics/xulam/
-xulam.py) as a command, the way a user or the build runs it: sources
+xulam) as a command, the way a user or the build runs it: sources
 on the command line relative to the current directory (files,
 directories, .bcpasm), @FILE arguments, the outputs and their names,
 --outputs, --depfile, --print, the old extensions (.ulam, .bp:
@@ -15,7 +15,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
-XULAM = os.path.join(ROOT, "physics", "xulam", "xulam.py")
+XULAM = os.path.join(ROOT, "physics", "xulam", "xulam")
 BENCHGEN = os.path.join(ROOT, "physics", "bcpasm", "benchgen.py")
 PHYS = os.path.join(ROOT, "physics", "phys")
 sys.path.insert(0, os.path.join(ROOT, "srcs", "host", "python", "EWD"))
@@ -163,15 +163,15 @@ def main():
         check(rc == 0 and "==== aging.bcpasm" in text and
               "==== bfb1.bcpasm" in text, "--print")
 
-        # installed as the wheel does it (physics/install.cmake): three
-        # files and the xulamc/ package in mfmx/xulam/, run through the
-        # entry point (pyproject.toml: xulam = "mfmx.xulam.xulam:main"),
-        # far from the tree; the BytePhys.h beside it is the one it reads
+        # installed as the wheel does it (physics/install.cmake): the
+        # xulamc/ package, bcpasm.py and BytePhys.h in mfmx/xulam/, run
+        # through the entry point (pyproject.toml: xulam =
+        # "mfmx.xulam.xulamc.driver:main"), far from the tree; the
+        # BytePhys.h beside it is the one it reads
         site = os.path.join(tmp, "site", "mfmx", "xulam")
         os.makedirs(os.path.join(site, "xulamc"))
         pkg = os.path.join(ROOT, "physics", "xulam", "xulamc")
-        for src in (XULAM, os.path.join(ROOT, "physics", "bcpasm",
-                                        "bcpasm.py"),
+        for src in (os.path.join(ROOT, "physics", "bcpasm", "bcpasm.py"),
                     os.path.join(ROOT, "srcs", "shared", "include",
                                  "BytePhys.h")):
             with open(os.path.join(site, os.path.basename(src)), "w") as f:
@@ -185,7 +185,7 @@ def main():
         with open(launcher, "w") as f:
             f.write("import sys\n"
                     f"sys.path.insert(0, {os.path.join(tmp, 'site')!r})\n"
-                    "from mfmx.xulam.xulam import main\n"
+                    "from mfmx.xulam.xulamc.driver import main\n"
                     "sys.exit(main())\n")
         work = os.path.join(tmp, "elsewhere")
         os.makedirs(work)

@@ -2,7 +2,7 @@
 # Aging.  The EWP compiles this phys in (BytePrograms.h) and runs it
 # unless the host loads another one (mfmxctl `physics NAME`).
 # xulam arguments, read from this directory (physics/README.md):
-#   cd physics/phys/bfb && xulam.py @build.args -o OUTDIR
+#   cd physics/phys/bfb && xulam @build.args -o OUTDIR
 --name bfb
 --first-type 7
 --start BFB1    # what a run seeds unless decay says (experiments: decay 7)

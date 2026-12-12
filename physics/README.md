@@ -16,7 +16,7 @@ srcs/.
   means physics/phys/dreg/, which builds to **dreg.phys**: the phys's
   file, a BCP blob (and its appendix).
 - **xulam** ("MFMx's ulam"; ulam-lite until 2026-11-28): the small
-  ulam-like language and its compiler, physics/xulam/xulam.py, which
+  ulam-like language and its compiler, physics/xulam/xulam, which
   takes sources on the command line like any compiler and writes
   NAME.phys (section "Building" below).  BYTEPHYS.md section 13.
 - **bcpasm**: the bcp assembler, physics/bcpasm/bcpasm.py: .bcpasm
@@ -34,8 +34,8 @@ srcs/.
       BYTEPHYS.md      the manual (machine, assembly, xulam, results)
       physics.cmake    the cross build's hook (srcs/cross/CMakeLists.txt)
       install.cmake    puts xulam into the mfmx wheel (the `xulam` command)
-      xulam/xulam.py   the compiler's command: .xulam (and .bcpasm) ->
-                       NAME.phys, header
+      xulam/xulam      the compiler's command: .xulam (and .bcpasm) ->
+                       NAME.phys, header (xulam.py until 2026-12-11)
       xulam/xulamc/    the compiler (lexer, parser, check, gen, driver
                        ...; its __init__.py lists them; was all in
                        xulam.py until 2026-12-11)
@@ -74,7 +74,7 @@ srcs/.
 
 xulam is a compiler like any other: sources on the command line,
 relative to the current directory, outputs into -o DIR (default `.`).
-In the tree it is physics/xulam/xulam.py; `pip install .` (build_all.sh
+In the tree it is physics/xulam/xulam; `pip install .` (build_all.sh
 does it) also installs it as the command `xulam`, with its stdlib and
 the instruction set it was built for, for xulam code developed outside
 the MFMx tree.
@@ -134,12 +134,12 @@ unless `xulam --init --first-type N` asked for one.
   -S DIR keeps the .bcpasm assembly; --depfile FILE writes a make-style
   dependency file (every file read); --outputs lists the output paths;
   --print shows the generated assembly instead.  Options never
-  abbreviate.  `xulam.py --help` has them all.
+  abbreviate.  `xulam --help` has them all.
 - @FILE reads more arguments from FILE: shell-like words, `#` comments.
   Each in-tree phys keeps its arguments in phys/NAME/build.args, run
-  from that directory: `cd physics/phys/dreg && xulam.py @build.args -o
+  from that directory: `cd physics/phys/dreg && xulam @build.args -o
   OUT`.  The bench phys's sources are generated: `benchgen.py GENDIR`
-  (which also removes its own stale files there), then `xulam.py
+  (which also removes its own stale files there), then `xulam
   @build.args -o OUT GENDIR` in phys/bench.
 - The cross build runs it per phys (physics.cmake, target `physics`):
   headers in build_cross/physics/include/, .phys files in
@@ -149,8 +149,8 @@ unless `xulam --init --first-type N` asked for one.
   read; only that phys rebuilds.  The EWP gets the include directory and
   depends on the target.
 - The installed `xulam` (physics/install.cmake; pyproject.toml
-  [project.scripts]) is mfmx/xulam/{xulam.py, xulamc/, bcpasm.py,
-  BytePhys.h, stdlib/}: bcpasm reads the opcode numbers from the BytePhys.h beside
+  [project.scripts]: mfmx.xulam.xulamc.driver:main) is
+  mfmx/xulam/{xulamc/, bcpasm.py, BytePhys.h, stdlib/}: bcpasm reads the opcode numbers from the BytePhys.h beside
   it, so a .phys matches the build it came from; one built by an old
   wheel for a newer EWP is refused at `start` (verifyBCP).
 - srcs/host/tools/tests/run_native_tests.sh builds the five in its

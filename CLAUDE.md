@@ -266,10 +266,11 @@ Physics on the EWP (physics/BYTEPHYS.md, physics/README.md):
   references, 12 = MixerU, its Unsigned-step A/B twin; tests; bench).  .xulam -> xulam ->
   .bcpasm -> bcpasm -> NAME.phys (a BCP blob) + a C++ header (bfb:
   BytePrograms.h, BP_BCP); .ulam, .bp and .bcp until 2026-12-07.
-  physics/xulam/xulam.py does it, a compiler taking sources on the
-  command line, its passes in physics/xulam/xulamc/ (lexer, parser,
-  check, gen ...; tables in common.py, xtypes.py, ops.py; split
-  2026-12-11) (physics/README.md "Building"; the wheel installs it
+  physics/xulam/xulam does it (xulam.py until 2026-12-11), a compiler
+  taking sources on the command line, its passes in
+  physics/xulam/xulamc/ (lexer, parser, check, gen ...; tables in
+  common.py, xtypes.py, ops.py) (physics/README.md "Building"; the
+  wheel installs it
   as `xulam`, with physics/stdlib, found via -I then the stdlib); each
   in-tree phys keeps its arguments in phys/NAME/build.args.  default
   = bfb + dreg in one phys (types 7..10, no start element; bfbdreg

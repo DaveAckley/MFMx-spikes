@@ -184,7 +184,7 @@ def setup_paths(args):
         physics = os.path.join(HERE, "..", "..", "..", "..", "physics")
         for name in ("bfb", "dreg", "mix", "default"):
             subprocess.run([sys.executable, "-I",
-                            os.path.join(physics, "xulam", "xulam.py"),
+                            os.path.join(physics, "xulam", "xulam"),
                             "@build.args", "-o", os.path.join(d, "physics"),
                             "--phys-dir", d],
                            cwd=os.path.join(physics, "phys", name),

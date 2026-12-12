@@ -1,27 +1,29 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""xulam.py -- the xulam compiler ("MFMx's ulam", a small ulam-like
+"""xulam -- the xulam compiler ("MFMx's ulam", a small ulam-like
 language; it was called ulam-lite until 2026-11-28): .xulam and
 .bcpasm sources in, one phys out (NAME.phys, and a C++ header if asked).
 (Until 2026-12-07 they were .ulam and .bp, and the phys NAME.bcp; xulam
 has left ulam behind, a source's extension names the tool that reads
 it, and NAME.phys is the phys itself, a BCP blob inside.)
 
-This file is the command; the compiler is the package beside it,
+This file is the command (xulam.py until 2026-12-11; the same name as
+the installed command now); the compiler is the package beside it,
 xulamc/ (its __init__.py lists the modules: lexer, parser, check, gen,
-driver ...; split out of this file 2026-12-11).  What others import
-from here (compile_all, sources, CompileError, SRC_EXT, main) is
-re-exported below.
+driver ...; split out of this file 2026-12-11).  Code that wants the
+compiler imports xulamc (xulamc.driver: compile_all, sources, main),
+not this file, which has no .py.
 
 A phys (physics/README.md) is compiled as a whole, like any compiler's
 program: the .xulam sources given become one GENERATED .bcpasm per
 quark and per element (aging.bcpasm, bfb1.bcpasm, ...), and bcpasm
 assembles those, with any .bcpasm sources given, into NAME.phys.
-Manual: physics/BYTEPHYS.md section 13.  `xulam.py --help` lists the options; @FILE reads more
-arguments from FILE (the in-tree phys keep theirs in build.args).  A
-relative source not in the current directory is looked for in each
--I DIR, then in the stdlib (common.STDLIB).  The mfmx wheel installs
-this file and xulamc/ as the command `xulam` (physics/install.cmake).
+Manual: physics/BYTEPHYS.md section 13.  `xulam --help` lists the
+options; @FILE reads more arguments from FILE (the in-tree phys keep
+theirs in build.args).  A relative source not in the current directory
+is looked for in each -I DIR, then in the stdlib (common.STDLIB).  The
+mfmx wheel installs xulamc/ and makes the command `xulam` from its
+driver.main (pyproject.toml; physics/install.cmake).
 
 The language (milestone 1):
 
@@ -94,25 +96,20 @@ native types for those numbers, never the phys's code); -Werror makes
 that, and any other warning, an error.
 
 Usage:
-  xulam.py [options] SOURCE...   (xulam.py --help)
-  e.g.  xulam.py -o out --first-type 9 dreg.xulam res.xulam  -> out/dreg.phys
+  xulam [options] SOURCE...   (xulam --help)
+  e.g.  xulam -o out --first-type 9 dreg.xulam res.xulam  -> out/dreg.phys
 """
 
 import os
 import sys
 
-# The package xulamc/ beside this file, and bcpasm (physics/bcpasm in
-# the tree; beside this file when installed, physics/install.cmake).
-# Put on sys.path here: python -I (the build's way) adds neither.
+# The package xulamc/ beside this file (python -I, the build's way, does
+# not put this directory on sys.path); it puts bcpasm's there itself.
 HERE = os.path.dirname(os.path.abspath(__file__))
-_TREE_BCPASM = os.path.join(HERE, "..", "bcpasm")
-for _d in (_TREE_BCPASM if os.path.isdir(_TREE_BCPASM) else HERE, HERE):
-    if _d not in sys.path:
-        sys.path.insert(0, _d)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
 
-from xulamc.common import CompileError, FIRST_TYPE, STDLIB  # noqa: E402,F401
-from xulamc.driver import compile_all, main, sources  # noqa: E402,F401
-from xulamc.files import ASM_EXT, PHYS_EXT, SRC_EXT  # noqa: E402,F401
+from xulamc.driver import main  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

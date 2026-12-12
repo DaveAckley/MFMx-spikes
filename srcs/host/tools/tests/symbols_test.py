@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(ROOT, "physics", "xulam"))
 sys.path.insert(0, os.path.join(ROOT, "physics", "bcpasm"))
 sys.path.insert(0, EWD)
 sys.path.insert(0, os.path.join(EWD, "mock"))
-import xulam      # noqa: E402
+from xulamc import driver as xulam  # noqa: E402  (compile_all, sources)
 import bcpasm     # noqa: E402
 import bcpfile    # noqa: E402
 from mfmx.MFMx import T6Image  # noqa: E402

@@ -26,7 +26,7 @@ namespace MFM {
   static constexpr u32 PHY_BFB1 = 7u;
   static constexpr u32 PHY_BFB4 = 8u;
   static constexpr u32 BP_FUEL = 10'000u; // instructions per event
-  // xulam.py numbers compiled elements from BP_FIRST_TYPE, sorted by
+  // xulam numbers compiled elements from BP_FIRST_TYPE, sorted by
   // name; these two are still seeded and timed by number, so check them
   static_assert(BytePhys::BP_FIRST_TYPE > PHY_BOOM, "compiled types "
                 "must not collide with the native ones");

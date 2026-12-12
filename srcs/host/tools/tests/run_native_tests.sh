@@ -82,7 +82,7 @@ cd "$HERE"
 # physics/physics.cmake does): bytephys_test includes their generated
 # headers, which are never in the tree.
 PHYS_OUT="$OUT/physics"
-XULAM="$ROOT/physics/xulam/xulam.py"
+XULAM="$ROOT/physics/xulam/xulam"
 build_phys() {      # NAME [EXTRA SOURCE...]
   n=$1
   shift

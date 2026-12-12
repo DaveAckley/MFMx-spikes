@@ -142,7 +142,7 @@ Rules:
 - Why: @annotations (Liv 2026-12-10) replaced it, a token of its own
   that cannot collide with array suffixes; .xulam files outside the
   tree may still use the old form.
-- Sites: xulam.py Parser.element (the `if self.at("[")`) and
+- Sites: physics/xulam/xulamc/parser.py Parser.element (the `if self.at("[")`) and
   Parser.meta_block.
 - Can go: when Liv says no .xulam of theirs uses it any more.
 - Tests: symbols_test (old form compiles, keeps its checks, refused

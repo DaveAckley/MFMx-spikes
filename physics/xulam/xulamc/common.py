@@ -4,17 +4,17 @@ shares."""
 import os
 import re
 
-# xulam.py's directory: physics/xulam in the tree, mfmx/xulam in the
-# wheel (physics/install.cmake)
+# this package's parent: physics/xulam in the tree (beside the xulam
+# command), mfmx/xulam in the wheel (physics/install.cmake)
 XDIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.normpath(os.path.join(XDIR, "..", ".."))
-# bcpasm: physics/bcpasm in the tree; beside xulam.py when installed
+# bcpasm: physics/bcpasm in the tree; beside this package when installed
 TREE_BCPASM = os.path.join(XDIR, "..", "bcpasm")
 INSTALLED = not os.path.isdir(TREE_BCPASM)
-BCPASM_DIR = XDIR if INSTALLED else TREE_BCPASM
+BCPASM_DIR = os.path.normpath(XDIR if INSTALLED else TREE_BCPASM)
 # the xulam stdlib: shared .xulam sources, searched last for a relative
 # SOURCE (-I DIR before it); physics/stdlib in the tree, stdlib/ beside
-# xulam.py when installed
+# this package when installed
 STDLIB = os.path.normpath(os.path.join(XDIR, "stdlib") if INSTALLED
                           else os.path.join(XDIR, "..", "stdlib"))
 

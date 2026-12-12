@@ -1018,7 +1018,7 @@ def scenario_physics_cmd():
     proj = tempfile.mkdtemp(prefix="selftest-proj-")
     physics = os.path.join(EWD, "..", "..", "..", "..", "physics")
     subprocess.run([sys.executable, "-I",
-                    os.path.join(physics, "xulam", "xulam.py"),
+                    os.path.join(physics, "xulam", "xulam"),
                     "@build.args", "--name", "MyProj",
                     "-o", os.path.join(proj, "gen"), "--phys-dir", proj],
                    cwd=os.path.join(physics, "phys", "dreg"),

@@ -6,7 +6,7 @@ The bench phys (physics/phys/bench): benchgen.py DIR writes its .bcpasm
 files (GENERATED, in a build directory; DIR ends up holding just the
 current set: a stale generated file is removed, so a dropped pattern
 never runs), and the xulam driver assembles
-them (`xulam.py @physics/phys/bench/build.args DIR`) into ByteBench.h,
+them (`xulam @physics/phys/bench/build.args DIR`) into ByteBench.h,
 namespace BytePhys::Bench.  The
 EWP runs them when an event lands on a Bench atom (type 31, `seed 3
 31`): ewp/src/Physics.cpp runBench, `.pb` marks, runsum.py's

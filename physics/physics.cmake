@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # physics.cmake -- build the in-tree phys (physics/README.md) as part of
-# the cross build, with the xulam compiler (physics/xulam/xulam.py;
+# the cross build, with the xulam compiler (physics/xulam/xulam;
 # shared sources from physics/stdlib, its search path).  Each
 # phys keeps its xulam arguments in physics/phys/NAME/build.args, read
 # from that directory.  The C++ headers go to ${CMAKE_BINARY_DIR}/physics/
@@ -17,17 +17,17 @@ include_guard()
 
 find_program(PHYSICS_PYTHON NAMES python3 python NO_CMAKE_FIND_ROOT_PATH)
 if(NOT PHYSICS_PYTHON)
-  message(FATAL_ERROR "physics: no python3 to run physics/xulam/xulam.py")
+  message(FATAL_ERROR "physics: no python3 to run physics/xulam/xulam")
 endif()
 
 set(PHYSICS_DIR ${CMAKE_SOURCE_DIR}/physics)
 set(PHYSICS_OUT ${CMAKE_BINARY_DIR}/physics)
 set(PHYSICS_INCLUDE_DIR ${PHYSICS_OUT}/include)
 set(PHYSICS_BCP_DIR ${CMAKE_BINARY_DIR}/bin)
-set(PHYSICS_XULAM ${PHYSICS_DIR}/xulam/xulam.py)
+set(PHYSICS_XULAM ${PHYSICS_DIR}/xulam/xulam)
 
 file(GLOB PHYSICS_TOOLS CONFIGURE_DEPENDS
-  ${PHYSICS_DIR}/xulam/*.py
+  ${PHYSICS_XULAM}
   ${PHYSICS_DIR}/xulam/xulamc/*.py
   ${PHYSICS_DIR}/bcpasm/*.py
   ${PHYSICS_DIR}/stdlib/*.xulam)

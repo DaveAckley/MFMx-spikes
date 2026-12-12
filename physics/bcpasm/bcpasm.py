@@ -12,7 +12,7 @@ blob (BP_BCP), the type numbers and the entry functions (fb1.bcpasm ->
 BP_FUNC_FB1, ...).  The
 opcode and field numbers are parsed from BytePhys.h itself, so that
 header stays the one source of truth.  The xulam driver
-(physics/xulam/xulam.py) runs it.
+(physics/xulam/xulam) runs it.
 
 Source syntax: one instruction per line, `;` starts a comment, `NAME:`
 defines a label.  Instructions are the Op names without OP_, lower case
@@ -98,7 +98,7 @@ smod slt are the signed, saturating ops, each `ext K` (two bytes).
 Usage:
   bcpasm.py --list DIR     print the image listing of the .bcpasm files
                            in DIR
-  (to build a phys: physics/xulam/xulam.py, which takes .bcpasm files too)
+  (to build a phys: physics/xulam/xulam, which takes .bcpasm files too)
 """
 
 import os
@@ -967,7 +967,7 @@ def render(progs, decls, header, phys, inner=None, image=None, start=None,
         refs.append((len(ats), len(per)))
         ats += list(per)
     # type number -> entry function: an element's program is the .bcpasm
-    # file named after it in lower case (xulam.py writes them that way)
+    # file named after it in lower case (xulam writes them that way)
     entry = {n.lower(): f for n, f in progs}
     types = {t: n for n, (t, _) in decls.elements.items()}
     first = min(types) if types else 0

@@ -11,6 +11,19 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-11  xulam.py is now physics/xulam/xulam (Liv)
+
+- Liv: "can we rename xulam.py to just xulam, if it's the top-level
+  driver?"  Done: the command is physics/xulam/xulam (executable, the
+  same name as the installed command), callers updated (physics.cmake,
+  run_native_tests.sh, mfmxctl --mock, the selftest, xulam_test).  A
+  file with no .py cannot be imported, so code imports xulamc.driver
+  (symbols_test), the wheel's entry point is
+  mfmx.xulam.xulamc.driver:main (pyproject.toml), and the wheel no
+  longer installs the command file; xulamc/__init__.py now puts
+  bcpasm's directory on sys.path itself.  Every in-tree phys still
+  builds byte-identical.
+
 ## 2026-12-11  xulam.py split into the xulamc package (Liv)
 
 - Liv: "break xulam.py down to smaller units and give it a lick and a
