@@ -11,7 +11,25 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
-## 2026-12-11  OurTLBs cleaned up; the old numbered probes gone (Liv)
+## 2026-12-11  xulam.py split into the xulamc package (Liv)
+
+- Liv: "break xulam.py down to smaller units and give it a lick and a
+  polish ... Anything that can be systematized; built into tables".
+  xulam.py (3523 lines) is now the command only (its language overview,
+  the sys.path setup, re-exports for symbols_test and the wheel's entry
+  point); the compiler is physics/xulam/xulamc/: common (paths, limits,
+  source-level tables: RESERVED names, REF_TAKEN, RANDOM_ARGS, LEVELS),
+  xtypes (types, SIZED_TYPES / PLAIN_TYPES, show), lexer, nodes (every
+  statement and expression has a kind), parser (type and statement
+  keywords by table), stdquarks (ColorUtils), program, check
+  (expressions typed by t_KIND), ops (EFFECT, ARITHMETIC, SIGNED, the
+  CMP table for all six comparisons, RANDOM), gen (expressions by
+  v_KIND, MEMBER_WORDS), files, driver, initfiles.
+- PROVEN no change: every in-tree phys (bfb, dreg, mix, tests,
+  default) builds byte-identical .phys, headers and .bcpasm (timestamp
+  lines aside) before and after.  install.cmake installs xulamc/ into
+  the wheel; physics.cmake watches it; xulam_test's simulated wheel
+  copies it; --depfile lists every package file.
 
 - OurTLBs (Liv: "clean up OurTLBs, but keep both the write methods"):
   the AHAX_* constants are TLB_WINDOW_SIZE/_MASK, TLBI_FIRST_TILE,

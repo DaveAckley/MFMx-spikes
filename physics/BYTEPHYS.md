@@ -21,7 +21,7 @@ Where things live:
 | The machine (opcodes, fields, layouts, faults, interpreter) | srcs/shared/include/BytePhys.h |
 | How to add an opcode | section 4.1 |
 | The phys: sources + build.args, one dir each (bfb, dreg, tests, bench) | physics/phys/NAME/ |
-| xulam compiler (sources -> NAME.phys + C++ header; README.md "Building") | physics/xulam/xulam.py |
+| xulam compiler (sources -> NAME.phys + C++ header; README.md "Building") | physics/xulam/xulam.py (the command), physics/xulam/xulamc/ (the passes) |
 | bcpasm assembler (.bcpasm -> .phys + C++ header), benchgen | physics/bcpasm/ |
 | The hand-written version 1 programs (reference, not built) | physics/bcpasm/hand/*.bcpasm |
 | Builds the in-tree phys with xulam (CMake; the native tests likewise) | physics/physics.cmake |
@@ -338,9 +338,10 @@ Then:
 2. **physics/bcpasm/bcpasm.py**: the opcode numbers are read from the
    enum, so a plain opcode needs nothing.  One with immediates needs a
    case in `insn_size()` and in `encode()`.
-3. **physics/xulam/xulam.py**: its operand stack effect in
-   `EFFECT`, and whatever syntax emits it (for `new`: `ew[n] =
-   ELEMENT;` in s_assign).
+3. **physics/xulam/xulamc/**: its operand stack effect in ops.py
+   `EFFECT` (and, for an operator, its row in ops.py's tables), and
+   whatever syntax emits it in gen.py (for `new`: `ew[n] =
+   ELEMENT.instanceof;` in s_assign).
 4. **physics/bcpasm/benchgen.py** (optional): a timing pattern in
    the list, if one can run in a loop without wrecking the window
    (`empty` and `new` have none).
@@ -1502,7 +1503,7 @@ abbreviation is for mfmxctl words, not source, Liv 2026-12-06).  The
 old form, `element DReg [symbol=DR, color=.., doc=".."] {`, still
 compiles with the same checks (docs/COMPAT.md xulam-bracket-meta), but
 not both forms on one element.
-New keys go in META_KINDS (xulam.py) and META_KEYS (bcpasm.py), which
+New keys go in META_KINDS (xulamc/common.py) and META_KEYS (bcpasm.py), which
 writes them to the .bcpasm as `meta KEY VALUE` lines after the element
 line.  Today: dreg's DReg and Res are DR and Re; bfb's BFB1 and BFB4 are
 BF1 and BF4.  `elements` heads its columns `type sym element
@@ -1816,7 +1817,7 @@ a's), `cu.modify(c, pct)` (pct of the way to white), `cu.brighter(c)`
 (x 100/70, saturating; black becomes 0xff030303) and `cu.dimmer(c)`
 (x 70/100); brighter and dimmer set alpha 0xff.  Integer division
 truncates, as in ColorUtils.ulam.  Since references' slice 3
-(2026-12-10) it is a real quark of no bits, written in xulam (xulam.py
+(2026-12-10) it is a real quark of no bits, written in xulam (xulamc/stdquarks.py
 COLORUTILS_SRC) and compiled like any other into colorutils.bcpasm,
 with only the methods a phys calls; a local `ColorUtils cu;` is a
 reference nothing reads.  (Until then each call was rewritten into a

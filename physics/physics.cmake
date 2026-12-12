@@ -28,6 +28,7 @@ set(PHYSICS_XULAM ${PHYSICS_DIR}/xulam/xulam.py)
 
 file(GLOB PHYSICS_TOOLS CONFIGURE_DEPENDS
   ${PHYSICS_DIR}/xulam/*.py
+  ${PHYSICS_DIR}/xulam/xulamc/*.py
   ${PHYSICS_DIR}/bcpasm/*.py
   ${PHYSICS_DIR}/stdlib/*.xulam)
 list(APPEND PHYSICS_TOOLS ${CMAKE_SOURCE_DIR}/srcs/shared/include/BytePhys.h)

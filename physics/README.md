@@ -34,8 +34,11 @@ srcs/.
       BYTEPHYS.md      the manual (machine, assembly, xulam, results)
       physics.cmake    the cross build's hook (srcs/cross/CMakeLists.txt)
       install.cmake    puts xulam into the mfmx wheel (the `xulam` command)
-      xulam/xulam.py   the compiler: .xulam (and .bcpasm) -> NAME.phys,
-                       header
+      xulam/xulam.py   the compiler's command: .xulam (and .bcpasm) ->
+                       NAME.phys, header
+      xulam/xulamc/    the compiler (lexer, parser, check, gen, driver
+                       ...; its __init__.py lists them; was all in
+                       xulam.py until 2026-12-11)
       stdlib/          shared .xulam (aging.xulam), xulam's last search dir
       bcpasm/          bcpasm.py (.bcpasm -> .phys + header; xulam runs
                        it), benchgen.py (writes the bench phys's
@@ -146,8 +149,8 @@ unless `xulam --init --first-type N` asked for one.
   read; only that phys rebuilds.  The EWP gets the include directory and
   depends on the target.
 - The installed `xulam` (physics/install.cmake; pyproject.toml
-  [project.scripts]) is mfmx/xulam/{xulam.py, bcpasm.py, BytePhys.h,
-  stdlib/}: bcpasm reads the opcode numbers from the BytePhys.h beside
+  [project.scripts]) is mfmx/xulam/{xulam.py, xulamc/, bcpasm.py,
+  BytePhys.h, stdlib/}: bcpasm reads the opcode numbers from the BytePhys.h beside
   it, so a .phys matches the build it came from; one built by an old
   wheel for a newer EWP is refused at `start` (verifyBCP).
 - srcs/host/tools/tests/run_native_tests.sh builds the five in its

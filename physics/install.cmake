@@ -2,8 +2,8 @@
 # install.cmake -- put the xulam compiler into the mfmx wheel, so that
 # `pip install .` gives a `xulam` command (pyproject.toml
 # [project.scripts]: mfmx.xulam.xulam:main) usable from any directory,
-# outside the MFMx tree.  Installed in mfmx/xulam/: the compiler, the
-# assembler, the stdlib (stdlib/*.xulam, xulam's last search directory),
+# outside the MFMx tree.  Installed in mfmx/xulam/: the compiler (the
+# xulam.py command and its package xulamc/), the assembler, the stdlib (stdlib/*.xulam, xulam's last search directory),
 # and a copy of BytePhys.h, the machine's spec, which bcpasm
 # reads the opcode and field numbers from (it looks beside itself
 # first, then in the tree).  A .phys made by a wheel that does not match
@@ -16,6 +16,11 @@ install(FILES
   ${CMAKE_SOURCE_DIR}/physics/bcpasm/bcpasm.py
   ${CMAKE_SOURCE_DIR}/srcs/shared/include/BytePhys.h
   DESTINATION mfmx/xulam)
+
+# the compiler itself, xulamc/ beside xulam.py (since 2026-12-11)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/physics/xulam/xulamc/
+  DESTINATION mfmx/xulam/xulamc
+  FILES_MATCHING PATTERN "*.py")
 
 # the xulam stdlib (physics/stdlib), searched last for a source
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/physics/stdlib/

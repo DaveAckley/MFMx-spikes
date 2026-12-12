@@ -164,17 +164,22 @@ def main():
               "==== bfb1.bcpasm" in text, "--print")
 
         # installed as the wheel does it (physics/install.cmake): three
-        # files in mfmx/xulam/, run through the entry point
-        # (pyproject.toml: xulam = "mfmx.xulam.xulam:main"), far from
-        # the tree; the BytePhys.h beside it is the one it reads
+        # files and the xulamc/ package in mfmx/xulam/, run through the
+        # entry point (pyproject.toml: xulam = "mfmx.xulam.xulam:main"),
+        # far from the tree; the BytePhys.h beside it is the one it reads
         site = os.path.join(tmp, "site", "mfmx", "xulam")
-        os.makedirs(site)
+        os.makedirs(os.path.join(site, "xulamc"))
+        pkg = os.path.join(ROOT, "physics", "xulam", "xulamc")
         for src in (XULAM, os.path.join(ROOT, "physics", "bcpasm",
                                         "bcpasm.py"),
                     os.path.join(ROOT, "srcs", "shared", "include",
                                  "BytePhys.h")):
             with open(os.path.join(site, os.path.basename(src)), "w") as f:
                 f.write(read(src, "r"))
+        for n in sorted(os.listdir(pkg)):
+            if n.endswith(".py"):
+                with open(os.path.join(site, "xulamc", n), "w") as f:
+                    f.write(read(os.path.join(pkg, n), "r"))
         launcher = os.path.join(tmp, "bin", "xulam")
         os.makedirs(os.path.dirname(launcher))
         with open(launcher, "w") as f:
@@ -215,7 +220,7 @@ def main():
 
         # --init (Liv 2026-12-07, after ulam's -i): a new phys from a
         # standing start, through the installed entry point (its texts
-        # live in xulam.py, all the wheel has): init, make, make again,
+        # live in xulamc/initfiles.py, in the wheel): init, make, make again,
         # init again refused
         blinky = os.path.join(tmp, "blinky")
         os.makedirs(blinky)
