@@ -1596,7 +1596,21 @@ def scenario_runsum():
         f.write("{13:146 1 0 10,6 hb .sw:340:b60.}\n")
     torn = "\n".join(runsum.torn_bolts(runsum.scan_tiles(d)))
     check("runsum: says so when no bolt was torn",
-          "none in 2 tile logs" in torn, torn)
+          "none in 2 tile logs" in torn
+          and "no waits in 2 tile logs" in torn, torn)
+
+    # body checksum waits (2026-12-12): BOLTR_BADSUM:SEQ, then
+    # BOLTR_SUMOK:SEQ:FAILS when it passed; one tile never passed
+    with open(os.path.join(d, "tiles", "at0a6.mfmk"), "w") as f:
+        f.write("{63:270 5 0 10,6 hb BOLTR_BADSUM:9d.}\n"
+                "{63:281 5 0 10,6 hb BOLTR_SUMOK:9d:3.}\n")
+    with open(os.path.join(d, "tiles", "at0a8.mfmk"), "w") as f:
+        f.write("{63:270 5 0 12,6 hb BOLTR_BADSUM:9d.}\n")
+    torn = "\n".join(runsum.torn_bolts(runsum.scan_tiles(d)))
+    check("runsum: counts body checksum waits and their failed checks",
+          "2 waits on 2 tiles, 1 distinct seq" in torn
+          and "9d x2" in torn and "resolved 1 (failed checks max 3" in torn
+          and "1 never passed" in torn, torn)
 
     # physics failures (Liv 2026-12-10): `.pf`/`.pw` marks, decoded with
     # FailCodes.h, the run's build/FileIDs.py and the tree's source line

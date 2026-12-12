@@ -183,7 +183,8 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   send-MFMX-<date>-<time>.tgz (runsum.txt + console + misc/*.txt and
   *.mfmk (logs with records, docs/MARKS.md) + all-tail.mfmk, the tail of
   all.mfmk); it lands in /data/claude/CLAUDES_PLACE/.
-  runsum.txt sections: bolts, torn bolts (T6 BOLTR_TORN marks), feed,
+  runsum.txt sections: bolts, torn bolts (T6 BOLTR_TORN marks; BOLTR_BADSUM
+  body checksum waits, PHASER.h), feed,
   AER, cards (clock, temp, power, VCORE every 5 min), eth links
   (LINKFEC: each link end's FEC counts at bring-up and before the
   shutdown; a sick link by name), nukes/seeds, hub marks (.cp .ct .ck, with the hubs' AI clock), physics

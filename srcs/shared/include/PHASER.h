@@ -241,6 +241,50 @@ namespace MFM {
       FAIL(INCOMPLETE_CODE);
     }
     PhaserBolt & payload() { return *(PhaserBolt*) getDataStart(); }
+
+    // BODY CHECKSUM (Liv 2026-12-12).  The host's write order does not
+    // hold all the way to L1 (20261212-011521: all of bh1's hubs read
+    // bolt #922's args under #923's markers, though the host fenced the
+    // body before the markers), so complete markers do not prove a
+    // complete body.  The bolt's 40 B fill the TC payload, so the sum
+    // lives in the TC's padding: word CHECK_WORD, between the ankle and
+    // the footer, which isComplete() never reads.  It covers the whole
+    // PhaserBolt (its header word with seq and cmd, and its args), so an
+    // all-old body passes (the T6 sees an old seq and ignores it), an
+    // all-new one passes, and a mix fails.  Host: setCheck() after the
+    // payload is final.  T6: isIntact() once per new arrival.
+    static constexpr u32 BODY_FIRST_WORD = 1u;    //< PhaserBolt's first word
+    static constexpr u32 BODY_WORDS = PhaserBolt::MAX_BOLT_SIZE / 4u;
+    static constexpr u32 CHECK_WORD = BODY_FIRST_WORD + BODY_WORDS + 1u;
+
+    static_assert(TCMarker::getAnkleWordIndex(2u) == CHECK_WORD - 1u,
+                  "the check word must follow the ankle");
+    static_assert(TCMarker::getFooterWordIndex(2u) > CHECK_WORD,
+                  "the check word must precede the footer");
+
+    // Rotate, xor, multiply over the body: order matters, so a word moved
+    // or swapped changes the sum.  Same code on host and T6.
+    static u32 bodySum(const u32 * body) {
+      u32 h = 0x9e3779b9u;
+      for (u32 i = 0; i < BODY_WORDS; ++i) {
+        h = (h << 5) | (h >> 27);
+        h ^= body[i];
+        h *= 0x01000193u;
+      }
+      return h;
+    }
+
+    const u32 * words() const { return (const u32 *) this; }
+    u32 * words() { return (u32 *) this; }
+
+    void setCheck() {
+      words()[CHECK_WORD] = bodySum(words() + BODY_FIRST_WORD);
+    }
+
+    bool isIntact() const {
+      return words()[CHECK_WORD] == bodySum(words() + BODY_FIRST_WORD);
+    }
+
     void init() {
       TC::reset(); // sets state 0==UNUSED
       openTC();    // set state open

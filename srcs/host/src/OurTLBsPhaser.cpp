@@ -35,7 +35,9 @@ namespace MFM {
   // the last bolt's args: 20261211-115313, three bh1 hubs read NEW_LEADER
   // with RUN_EVENTS(473, 1)'s args, saved for corner 473 and never acked.
   // writeToWordsOrdered issues payload and ankle, fences, then footer and
-  // header; flushPhaserWrite then pushes those out at once.
+  // header; flushPhaserWrite then pushes those out at once.  That order
+  // did not hold to L1 (20261212-011521), so the T6 also checks the
+  // body's checksum (PhaserBlock::isIntact, set in firePHASER).
   void OurTLBs::writePhaserBlock() {
     writeToWordsOrdered(TLBI_L1_MULTICAST, T6_PHASER_ADDR,
                         (u32*) &mShadowPHASER, sizeof(mShadowPHASER)/4);
@@ -71,6 +73,7 @@ namespace MFM {
              pb.getCmd(),
              PhaserBolt::phaserCmdName(pb.getCmd()));
     pb.reinit(c);
+    mShadowPHASER.setCheck();     // last: the sum covers the final body
     writePhaserBlock();
     resetOnPhase(mShadowPHASER.getHeader().getPacketNonce());
     // No spin loop: caller polls onPhases() / getOnPhase()

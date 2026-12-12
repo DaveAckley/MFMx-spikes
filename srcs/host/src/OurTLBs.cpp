@@ -39,6 +39,7 @@ namespace MFM {
     // Set up mShadowPHASER to use as init for T6Image PHASER block
     mShadowPHASER.init();
     mShadowPHASER.payload().reinit(PhaserBolt::Cmd::HOLD_AT_BIRTH);
+    mShadowPHASER.setCheck();      // the T6 checks every bolt's sum
   }
 
   ////////////////////////////////////////////////////////////////

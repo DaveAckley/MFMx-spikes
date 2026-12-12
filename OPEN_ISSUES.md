@@ -38,9 +38,14 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   between them.  The EWP slots show bolt #922's markers and body with
   #923's bolt header word.  So host write order is not kept all the
   way to L1 (the PCIe-to-NoC path or the multicast), and only a
-  T6-side check of the body can be trusted: the body checksum (DEFERRED
-  'Cleanup leftovers'), checked once when the markers say complete;
-  awaiting Liv's go-ahead.  Before that: watch a few more
+  T6-side check of the body can be trusted.  FIX BUILT (Liv
+  2026-12-12): a body checksum in the block's padding word 12
+  (PhaserBlock::setCheck/isIntact, PHASER.h), set by the host, checked
+  by the T6 once per new arrival; while it fails the T6 waits, marking
+  BOLTR_BADSUM:SEQ (LOG and HB) and BOLTR_SUMOK:SEQ:FAILS when it
+  passes; runsum 'torn bolts' counts both.  Needs build_all.sh.
+  Expect 0 timeouts and, now and then, a few BADSUM waits that
+  resolve.  Then watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.

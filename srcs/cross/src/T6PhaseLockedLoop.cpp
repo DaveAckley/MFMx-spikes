@@ -256,6 +256,32 @@ namespace MFM {
 
     EACH(1'000'000,LOGPTAG(BOLTR_SEQ,__EACHNUM__));
     if (pseq != mLastSeqnoArrived) { // new arrival
+      // Complete markers do not prove a complete body (20261212-011521:
+      // bh1's hubs took bolt #922's args under #923's markers): check the
+      // body's sum (PHASER.h, PhaserBlock) once per arrival, and wait
+      // while it fails.  BOLTR_BADSUM:SEQ marks the first failure of a
+      // bolt (LOG and HB, so a hang shows it); BOLTR_SUMOK:SEQ:FAILS
+      // when it passes after FAILS failed checks (hex).  runsum counts
+      // both ('torn bolts').
+      static u8 sBadSumSeq = 0;
+      static u32 sBadSumFails = 0;     //< failed checks of sBadSumSeq
+      if (!pb.isIntact()) {
+        if (sBadSumFails == 0u || sBadSumSeq != pseq) {
+          sBadSumSeq = pseq;
+          sBadSumFails = 0u;
+          LOGPTAG(BOLTR_BADSUM,pseq);
+          HBPTAG(BOLTR_BADSUM,pseq);
+        }
+        ++sBadSumFails;
+        return;
+      }
+      if (sBadSumFails != 0u) {
+        char b[24];
+        snprintf(b,sizeof(b),"%x:%x",(u32) sBadSumSeq,sBadSumFails);
+        LOGPTAG(BOLTR_SUMOK,b);
+        sBadSumFails = 0u;
+      }
+
       LOGPTAG(CONN;SONAR,pay.formatPhaserBolt());
       loadHBMute(pay);          // HB mark mute table, if it carries one
 

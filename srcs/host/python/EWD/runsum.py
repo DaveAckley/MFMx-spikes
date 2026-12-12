@@ -522,7 +522,11 @@ def grep(outpath, rundir, pat, mx):
 # BOLTR_TORN:SEQ (T6PhaseLockedLoop.cpp, since 28fd6dc) is the one
 # undotted tag: a T6 saw a PHASER bolt whose block was not yet complete
 # and waited for the rest (OPEN_ISSUES lost-acks, FOURTH CASE).
-TILE_TAG = re.compile(r" (?:\.(pt|bc|sw|bv|pb|cp|ct|ck|pf|pw)|(BOLTR_TORN)):")
+# BOLTR_BADSUM:SEQ and BOLTR_SUMOK:SEQ:FAILS (hex, since 2026-12-12):
+# the markers were complete but the body's checksum failed, so the T6
+# waited; SUMOK when it passed after FAILS failed checks (PHASER.h).
+TILE_TAG = re.compile(r" (?:\.(pt|bc|sw|bv|pb|cp|ct|ck|pf|pw)|"
+                      r"(BOLTR_TORN|BOLTR_BADSUM|BOLTR_SUMOK)):")
 PT_WINDOW_SECS = 300            # the physics timing table's time step
 
 
@@ -549,6 +553,11 @@ class TileScan:
         self.torn = 0                           # BOLTR_TORN marks
         self.torn_tiles = set()
         self.torn_seqs = {}                     # seq value -> marks
+        self.badsum = 0                         # BOLTR_BADSUM marks
+        self.badsum_tiles = set()
+        self.badsum_seqs = {}                   # seq value -> marks
+        self.sumok = 0                          # BOLTR_SUMOK marks
+        self.sumok_fails = []                   # failed checks per SUMOK
         self.pf = {}                            # `.pf:` value -> marks
         self.pw = {}                            # `.pw:` value -> marks
         self.pf_tiles = set()
@@ -576,6 +585,20 @@ def scan_tiles(rundir, window=PT_WINDOW_SECS):
                         continue
                     tag = m.group(1)
                     v = l[m.end():].strip().rstrip("}")
+                    if m.group(2) == "BOLTR_BADSUM":
+                        v = v.rstrip(".")
+                        s.badsum += 1
+                        s.badsum_tiles.add(path)
+                        s.badsum_seqs[v] = s.badsum_seqs.get(v, 0) + 1
+                        continue
+                    if m.group(2) == "BOLTR_SUMOK":
+                        s.sumok += 1
+                        try:
+                            s.sumok_fails.append(
+                                int(v.rstrip(".").split(":")[1], 16))
+                        except (IndexError, ValueError):
+                            pass        # torn mark
+                        continue
                     if tag is None:
                         v = v.rstrip(".")
                         s.torn += 1
@@ -660,14 +683,34 @@ def torn_bolts(s):
     zero is the news; runs before 28fd6dc never log it."""
     if not s.files:
         return []
-    r = section("torn bolts (T6 BOLTR_TORN marks, tiles/*.mfmk)")
+    r = section("torn bolts (T6 BOLTR_TORN and BOLTR_BADSUM marks, "
+                "tiles/*.mfmk)")
     if not s.torn:
-        return r + [f"none in {s.files} tile logs (logged since 28fd6dc)"]
-    top = sorted(s.torn_seqs.items(), key=lambda kv: -kv[1])[:8]
-    r.append(f"{s.torn} marks on {len(s.torn_tiles)} tiles, "
-             f"{len(s.torn_seqs)} distinct seq values (u8, wraps)")
-    r.append("most tiles per seq: " +
-             ", ".join(f"{v} x{n}" for v, n in top))
+        r.append(f"markers: none in {s.files} tile logs "
+                 "(logged since 28fd6dc)")
+    else:
+        top = sorted(s.torn_seqs.items(), key=lambda kv: -kv[1])[:8]
+        r.append(f"markers: {s.torn} marks on {len(s.torn_tiles)} tiles, "
+                 f"{len(s.torn_seqs)} distinct seq values (u8, wraps)")
+        r.append("  most tiles per seq: " +
+                 ", ".join(f"{v} x{n}" for v, n in top))
+    if not s.badsum:
+        r.append(f"body checksum: no waits in {s.files} tile logs "
+                 "(checked since 2026-12-12)")
+    else:
+        top = sorted(s.badsum_seqs.items(), key=lambda kv: -kv[1])[:8]
+        r.append(f"body checksum: {s.badsum} waits on "
+                 f"{len(s.badsum_tiles)} tiles, {len(s.badsum_seqs)} "
+                 f"distinct seq values (hex, wraps)")
+        r.append("  most tiles per seq: " +
+                 ", ".join(f"{v} x{n}" for v, n in top))
+        fails = s.sumok_fails
+        unresolved = s.badsum - s.sumok
+        r.append(f"  resolved {s.sumok}"
+                 + (f" (failed checks max {max(fails)}, "
+                    f"mean {sum(fails) / len(fails):.0f})" if fails else "")
+                 + (f"; {unresolved} never passed in the log"
+                    if unresolved > 0 else ""))
     return r
 
 

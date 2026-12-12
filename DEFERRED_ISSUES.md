@@ -34,13 +34,11 @@ t6arc4, the t6pp ping-pong images 1-3 and their hosttests: `git show
   windows, transports, PHASER).  A class split (the PHASER and its ack
   counting as their own type) would change Blackhole's and QuietBox's
   calls; not worth it alone.
-- PHASER body check (from 'CLEANUP CANDIDATES' 2): the T6 takes a bolt
-  on its markers (words 0, 11, 15) and trusts the body; the host's
-  ordered write (d49d4a8) is the fix.  If a torn body ever shows again:
-  a checksum over the 12 body words, read ONCE when the markers say
-  complete (the T6 reads the args then anyway), so the polling cost
-  stays 3 words.  Also the entering side's leader-arg check (< 4), so a
-  bad bolt FAILs instead of hanging (OPEN_ISSUES 'BOLT TIMEOUT').
+- PHASER body check: BUILT 2026-12-12 after 20261212-011521 (OPEN_ISSUES
+  'BOLT TIMEOUT').  Still parked: the entering side's leader-arg check
+  (< 4), so a bad bolt FAILs instead of hanging; and a checksum for other
+  packets (Liv 2026-12-12: today only bolts carry host-to-T6 data; T6 to
+  T6 shows no tearing; a general TCBase option if that changes).
 
 ### BUSY CARDS DRAW MORE IDLE THAN RUNNING
 
