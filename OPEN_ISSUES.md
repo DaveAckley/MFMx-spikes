@@ -28,8 +28,19 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   keeping the two batches in order; the body check is the fallback
   (DEFERRED_ISSUES 'Cleanup leftovers').  Clean runs: 20261211-135207
   (1132 bolts, 0 timeouts, no torn bolts), 20261211-225443 (1130, 0,
-  none).  Two clean runs prove little against one timeout in a
-  dozen-plus runs: watch a few more
+  none).  THE ORDERED WRITE DID NOT FIX IT: 20261212-011521 (f371dcb;
+  Liv's new Flash element, not involved) bolt #923 NEW_LEADER(3,462)
+  timed out at 1626 s on bh1 only, 105 lamers (every EWP), all 35
+  hubs acked.  All 35 bh1 hubs logged `.sc:1` (the others `.sc:462`):
+  they read bolt #922 RUN_EVENTS(461)'s body (461, mute word 1) under
+  #923's markers, while their ack echoes show #923 whole, so the body
+  landed in L1 AFTER the footer and header despite the host's sfence
+  between them.  The EWP slots show bolt #922's markers and body with
+  #923's bolt header word.  So host write order is not kept all the
+  way to L1 (the PCIe-to-NoC path or the multicast), and only a
+  T6-side check of the body can be trusted: the body checksum (DEFERRED
+  'Cleanup leftovers'), checked once when the markers say complete;
+  awaiting Liv's go-ahead.  Before that: watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
