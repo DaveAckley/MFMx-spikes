@@ -38,7 +38,15 @@ t6arc4, the t6pp ping-pong images 1-3 and their hosttests: `git show
   'BOLT TIMEOUT').  Still parked: the entering side's leader-arg check
   (< 4), so a bad bolt FAILs instead of hanging; and a checksum for other
   packets (Liv 2026-12-12: today only bolts carry host-to-T6 data; T6 to
-  T6 shows no tearing; a general TCBase option if that changes).
+  T6 shows no tearing; a general TCBase option if that changes).  One
+  exception found: a returned acache car is not just empty.  The hub's
+  latchHostFeedback reads its payload (mFlagsAndLen's restart and
+  epoch flags, refresh slots, feedback) BEFORE wiping it, and the L1
+  under a torn return still holds the car's outbound data, so a tear
+  could fake a restart request or refresh slots.  No sign yet (0
+  restarts requested in recent runs); a candidate for the same check.
+  Log cars are safe: the T6 wipes their payload and trusts only the
+  markers.
 
 ### BUSY CARDS DRAW MORE IDLE THAN RUNNING
 
