@@ -14,6 +14,36 @@ DEFERRED_ISSUES.md, CLOSED_ISSUES.md (2026-11-28 block) or
 
 ## Current work
 
+- CLEANUP CANDIDATES (Liv 2026-12-11 asked for the top three ugliest
+  parts; awaiting a pick, nothing started):
+  1. The fossil host supercycle.  sequencer.py drives the cycle now,
+     but QuietBox::init still starts the InterHubHack thread (it polls
+     once a second, suspended), and suspendIHH(False) from Python
+     would start doASuperCycle firing bolts beside the sequencer.  Its
+     tail is dead too: CodeManager writeCacheSites and the
+     pushGlobalSitesToIH* pair ('if (false)', 'or bc? or whotfk?'),
+     scanHubGrid (FAIL DEIMPLEMENTED, still bound in EWControl),
+     QuietBox::loadMaps ('XXX WRITE ME'), the #if 0 doAnIHHHack,
+     PHASER's SUSPEND_EWPS and SUPERCELL_LEADER.  Same era: deploy
+     forces three 'XXX TRY' host flags on, HubValue hardcodes a 2x2
+     supercell, and machine.py and the mock keep three bolt APIs
+     (async phaserStatus, firePHASER, legacy blocking) though the real
+     module has only firePHASER.
+  2. The PHASER bolt has no integrity check.  The T6 takes a block on
+     its markers (words 0, 11, 15) and trusts the body; correctness
+     rests on the host's write order and the multicast keeping it
+     (d49d4a8).  Two freezes came from this protocol (lost acks, then
+     20261211-115313's torn body).  A body checksum (or the nonce in
+     the ankle covering the args) plus the entering side's leader-arg
+     check would make a bad bolt FAIL loudly, not hang.
+  3. OurTLBs is a grab bag: TLB windows, pinned host RAM, the log and
+     acache transports, the PHASER and fleet reset in one 1166-line
+     class, with 'AHAX_' names (109 uses) for its basic constants and
+     5 #if 0 blocks.  Its two writers, writeToWords and
+     writeToWordsOrdered, leave the caller to pick; the bolt bug was a
+     caller picking the plain one.  Split it, and make a marker-bearing
+     block's ordered write the type's job.
+
 - BOLT TIMEOUT 20261211-115313 (4c2c4d0; T6 code as on develop but
   for the EWP's BytePhys.h): bolt #947 NEW_LEADER(1,474) timed out at
   1618 s, bh1 137/140, lamers tlbi 23, 77, 129 (at1c3, at1a7, at14b);
