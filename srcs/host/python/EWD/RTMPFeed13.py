@@ -240,6 +240,7 @@ class RTMPFeed:
         self.lastWriteT = 0.0          #< monotonic time of last write
         self.lastRealT = 0.0           #< ... of last real frame
         self.keepThread = None         #< the pacer thread
+        self.stopping = False          #< stop() was called: pacer exits
         self.pendLock = threading.Lock()
         self.pendBytes = None          #< newest real frame not yet written
         self.statDrops = 0             #< real frames superseded unwritten
@@ -379,6 +380,31 @@ class RTMPFeed:
     def logFF(self, num, text):
         self.ewd.logkt("FFMPEG", f"#{num} {self.redact(text)}")
 
+    def stop(self, wait=5.0):
+        """End the stream at shutdown: stop the pacer (no more frames,
+        NO DATA ones included), close ffmpeg's input so it finishes the
+        file and the RTMP stream, and wait for it.  Before 2026-12-13 the
+        pacer kept sending NO DATA frames through the whole run summary
+        (OPEN_ISSUES 'HOST CPU BURN').  Returns a line for the console."""
+        self.stopping = True
+        t = self.keepThread
+        if t is not None:
+            t.join(timeout=2.0)
+        p = getattr(self, "subproc", None)
+        if p is None:
+            return "feed: no stream to end"
+        with self.writeLock:
+            try:
+                p.stdin.close()
+            except Exception:
+                pass
+        try:
+            rc = p.wait(timeout=wait)
+        except subprocess.TimeoutExpired:
+            p.terminate()
+            rc = "terminated"
+        return f"feed: stream ended (ffmpeg {rc})"
+
     def writeFrame(self, data, real):
         """Write one raw frame (bytes) to ffmpeg.  Also used by the
         pacer thread; the lock is a leftover guard."""
@@ -489,7 +515,7 @@ class RTMPFeed:
         sent = 0                        #< frames written since t0
         due = t0
         bannerT = 0.0                   #< when we last re-rendered a repeat
-        while True:
+        while not self.stopping:
             now = time.monotonic()
             if now < due:
                 time.sleep(min(due - now, 0.05))

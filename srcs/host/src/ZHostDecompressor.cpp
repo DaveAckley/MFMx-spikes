@@ -34,6 +34,21 @@ namespace MFM {
     return false;
   }
   
+  u32 ZHostDecompressor::stopChip(u32 chip) {
+    std::vector<ZHostDecompressor*> mine;
+    {                           // no lock while joining: just collect
+      std::lock_guard<std::mutex> lock(theZHDRegistryLock);
+      for (ZHostDecompressor * z : theZHDRegistry)
+        if (chip == U32_MAX || z->mChipNum == chip) mine.push_back(z);
+    }
+    u32 running = 0u;
+    for (ZHostDecompressor * z : mine) {
+      if (z->mDecompressorThreadPtr) ++running;
+      z->stopThread();
+    }
+    return running;
+  }
+
   std::atomic<u64> ZHostDecompressor::sRefreshAsked{0u};
   std::atomic<u64> ZHostDecompressor::sRefreshAnswered{0u};
   std::atomic<u64> ZHostDecompressor::sRefreshCaught{0u};

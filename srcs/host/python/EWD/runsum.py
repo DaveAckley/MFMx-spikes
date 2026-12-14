@@ -563,10 +563,90 @@ class TileScan:
         self.pf_tiles = set()
 
 
-def scan_tiles(rundir, window=PT_WINDOW_SECS):
+# The tile logs are read in parallel worker processes when there are many
+# (20261212-164059, a 25 h run: one core at ~9 MB/s took most of an hour).
+# Each worker scans a run of files into its own TileScan; they are merged
+# in file order, so the result is the same as one serial pass (selftest
+# checks it).
+SCAN_WORKERS_MAX = 16
+SCAN_PARALLEL_MIN = 16          #< fewer files than this: scan serially
+
+
+def scan_tiles(rundir, window=PT_WINDOW_SECS, workers=None):
     import glob
-    s = TileScan(window)
     files = sorted(glob.glob(os.path.join(rundir, "tiles", "*.mfmk")))
+    if workers is None:
+        workers = min(SCAN_WORKERS_MAX, os.cpu_count() or 1)
+    if workers > 1 and len(files) >= SCAN_PARALLEL_MIN:
+        try:
+            return _scan_parallel(files, window, workers)
+        except Exception:
+            pass                # no pool here: the serial pass below
+    return _scan_files(files, window)
+
+
+def _scan_parallel(files, window, workers):
+    import concurrent.futures
+    import multiprocessing
+    n = workers * 4                     # runs of files, for load balance
+    size = -(-len(files) // n)          # ceil: consecutive runs
+    runs = [files[i:i + size] for i in range(0, len(files), size)]
+    # spawn, not fork: mfmxctl calls this from a threaded process
+    ctx = multiprocessing.get_context("spawn")
+    with concurrent.futures.ProcessPoolExecutor(
+            max_workers=workers, mp_context=ctx) as pool:
+        parts = list(pool.map(_scan_files, runs, [window] * len(runs)))
+    s = TileScan(window)                # map keeps order: as one pass
+    for part in parts:
+        _merge(s, part)
+    return s
+
+
+def _merge(s, t):
+    """Add TileScan t into s (both from disjoint sets of files)."""
+    s.files += t.files
+    for k in s.hub:
+        s.hub[k].extend(t.hub[k])
+    for k, v in t.pt_tot.items():
+        e = s.pt_tot.setdefault(k, [0, 0, 0])
+        for i in range(3):
+            e[i] += v[i]
+    for k, v in t.pt_tiles.items():
+        s.pt_tiles.setdefault(k, set()).update(v)
+    for w, d in t.pt_per.items():
+        sd = s.pt_per.setdefault(w, {})
+        for k, v in d.items():
+            sd[k] = sd.get(k, 0) + v
+    s.bc = [a + b for a, b in zip(s.bc, t.bc)]
+    s.bctiles |= t.bctiles
+    s.bc4 = [a + b for a, b in zip(s.bc4, t.bc4)]
+    s.bc4marks += t.bc4marks
+    s.bc4tiles |= t.bc4tiles
+    s.used.extend(t.used)
+    s.head.extend(t.head)
+    for name in t.pb_order:
+        if name not in s.pb_order:
+            s.pb_order.append(name)
+    for k, v in t.pb_runs.items():
+        e = s.pb_runs.setdefault(k, [0, 0, 0])
+        for i in range(3):
+            e[i] += v[i]
+    for a, b in ((s.bv, t.bv), (s.torn_seqs, t.torn_seqs),
+                 (s.badsum_seqs, t.badsum_seqs), (s.pf, t.pf),
+                 (s.pw, t.pw)):
+        for k, v in b.items():
+            a[k] = a.get(k, 0) + v
+    s.torn += t.torn
+    s.torn_tiles |= t.torn_tiles
+    s.badsum += t.badsum
+    s.badsum_tiles |= t.badsum_tiles
+    s.sumok += t.sumok
+    s.sumok_fails.extend(t.sumok_fails)
+    s.pf_tiles |= t.pf_tiles
+
+
+def _scan_files(files, window):
+    s = TileScan(window)
     s.files = len(files)
     for path in files:
         first = {}

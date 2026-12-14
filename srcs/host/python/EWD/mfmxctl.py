@@ -233,6 +233,19 @@ def add_ticks(sh, m, cyc, args):
                 "'start' (cycles on a still empty grid)")
 
 
+def stop_feed(sh, m):
+    """End the video stream before the run summary, so viewers do not
+    watch NO DATA while it runs (20261212-164059: 30+ min).  Never fails
+    the shutdown."""
+    stop = getattr(getattr(m, "feed", None), "stop", None)
+    if not callable(stop):
+        return
+    try:
+        sh.say(stop())
+    except Exception as e:
+        sh.say(f"feed stop failed: {type(e).__name__}: {e}")
+
+
 def write_run_summary(sh, m, t_start):
     """Leave runsum.txt and send-<RUNDIR>.tgz (a few hundred KB) in the run directory,
     so only that need be copied off the machine.  Never fails the shutdown."""
@@ -375,6 +388,7 @@ def main(argv=None):
             listener.close()
         sh.say("shutting down...")
         sh.say(m.shutdown(close=state["close"]) or "nothing to shut down")
+        stop_feed(sh, m)
         write_run_summary(sh, m, t_start)
     return 1 if sh.aborted else 0
 

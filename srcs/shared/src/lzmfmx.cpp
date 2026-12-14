@@ -62,6 +62,7 @@ namespace MFM {
     do {
       if (beatTheStandardHeartbeat(theHostBlock)) EACH(100,LOGPX(mBytesIn));
     } while ((v = mInPtr(false,mInCtxt)) == -2 && waitALittle()); // -2: blocked
+    doneWaiting();
 
     if (v < 0) return v;        // -1: the source ended the stream (EOF)
     EACH(1'000'000,LOGPTAG(>xLZI,formatCountedByte(__EACHNUM__,v)));
@@ -73,6 +74,7 @@ namespace MFM {
     do {
       if (beatTheStandardHeartbeat(theHostBlock)) LOGPX(mBytesOut);
     } while (!mOutPtr(byte,mOutCtxt) && waitALittle());
+    doneWaiting();
     return (s32) byte;
   }
 

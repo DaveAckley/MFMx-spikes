@@ -1612,6 +1612,23 @@ def scenario_runsum():
           and "9d x2" in torn and "resolved 1 (failed checks max 3" in torn
           and "1 never passed" in torn, torn)
 
+    # the parallel tile scan (2026-12-13) equals the serial one
+    d2 = tempfile.mkdtemp(prefix="runsum-par-")
+    os.mkdir(os.path.join(d2, "tiles"))
+    for i in range(20):
+        with open(os.path.join(d2, "tiles", f"at0{i:02x}.mfmk"), "w") as f:
+            f.write(f"{{13:146 1 0 10,6 hb .sw:{300 + i:x}:b60.}}\n"
+                    f"{{32:1 2 0 10,6 hb .cp:{i % 3}.}}\n"
+                    "---12.5---\n"
+                    f"{{13:119 3 0 10,6 hb .pt:7:1000:{i + 1:x}:55.}}\n"
+                    + ("{63:270 5 0 10,6 hb BOLTR_BADSUM:9d.}\n"
+                       if i % 7 == 0 else ""))
+    ser = vars(runsum.scan_tiles(d2, workers=1))
+    par = vars(runsum.scan_tiles(d2, workers=3))
+    check("runsum: the parallel tile scan equals the serial one",
+          ser == par and ser["files"] == 20 and ser["badsum"] == 3,
+          {k: (ser[k], par[k]) for k in ser if ser[k] != par[k]})
+
     # physics failures (Liv 2026-12-10): `.pf`/`.pw` marks, decoded with
     # FailCodes.h, the run's build/FileIDs.py and the tree's source line
     # (here a bytecode BF_TYPE in a type 11 atom: BAD_CAST is FailCodes'

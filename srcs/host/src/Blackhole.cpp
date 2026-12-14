@@ -8,6 +8,7 @@
 #include "FailStrings.h" // for sleepUsec
 #include "BlockCode.h"
 #include "EthSeamHost.h" // chipClosing before the fd goes
+#include "ZHostDecompressor.h" // stopChip with the transport thread
 
 namespace MFM {
 
@@ -359,6 +360,11 @@ namespace MFM {
 
   bool Blackhole::stopTransportThread() {
     _stopTransportThread();
+    // No more cars will come: stop this chip's report decompressors too,
+    // or they wait (and spun, before 2026-12-13) until the process exits.
+    u32 n = ZHostDecompressor::stopChip(mChipNum);
+    BHLOGprintf("<Blackhole:%u> stopped %u report decompressor threads\n",
+                mChipNum, n);
     return true;
   }
 

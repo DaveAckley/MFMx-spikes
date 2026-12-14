@@ -9,8 +9,25 @@
 #ifndef BUILD_HOST
 #include "FastLocal.h"
 inline bool waitALittle() { MFM::sleepCycles(500); return true; }
+inline void doneWaiting() { }
 #else
-inline bool waitALittle() { return true; }
+#include <chrono>
+#include <thread>
+/* The host's report decompressors (one thread per hub stream) wait here
+   when their stream has no new car.  This was `return true`, a pure
+   spin: ~140 threads saturated the QB's cores all run and starved the
+   run summary after it (20261212-164059, OPEN_ISSUES 'HOST CPU BURN').
+   Now: yield for the first tries (a car is often moments away), then
+   sleep 1 ms at a time; doneWaiting() resets it once the wait ends.  A
+   car that arrives during a sleep waits at most 1 ms, and a stream with
+   cars queued never sleeps. */
+inline thread_local MFM::u32 theLZWaits = 0u;
+inline bool waitALittle() {
+  if (++theLZWaits <= 64u) std::this_thread::yield();
+  else std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  return true;
+}
+inline void doneWaiting() { theLZWaits = 0u; }
 #endif
 
 namespace MFM {

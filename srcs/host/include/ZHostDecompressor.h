@@ -68,6 +68,13 @@ namespace MFM {
     static bool requestRefresh(u32 chip, u32 tlbi, u32 x, u32 y) ;
     static void refreshStats(u64 & asked, u64 & answered, u64 & caught) ;
 
+    /* Stop and join the decompressor threads of one chip (all chips if
+       chip is U32_MAX); returns how many were running.  Blackhole calls
+       it when its transport thread stops: before 2026-12-13 they ran
+       until the process exited, spinning through the shutdown and the
+       run summary (OPEN_ISSUES 'HOST CPU BURN'). */
+    static u32 stopChip(u32 chip) ;
+
     /* The color atom a is drawn in: the phys's (HostColors: getColor,
        or its appendix color), else the renderer's own. */
     static RGBPix atomColor(const P4Atom & a) ;
