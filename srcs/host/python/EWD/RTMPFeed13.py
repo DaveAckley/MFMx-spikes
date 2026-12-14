@@ -731,7 +731,7 @@ class RTMPFeed:
         between the info line below and the LIVE line above.  census:
         the census's lines (census.py), stacked above the LIVE line, the
         first at the top, in the same pink (Liv 2026-12-09).  hubs, if
-        not empty, is the hub line ('hubs 37/140'), the column's bottom
+        not empty, is the hub line ('hub 37/140 ewc 271G'), the column's bottom
         line just above LIVE, under the census (Liv, same day)."""
         with self.overlayLock:
             self.renderOverlayLocked(bgrimage,simnanos,info,stale,extra,

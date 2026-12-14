@@ -278,30 +278,30 @@ class LiveAER:
 
     def status_text(self, label, total):
         """Status, the console and /state (Liv 2026-12-09: match the
-        overlay): 'hubs 37/140  sAER_HD: 1.52, 1.50, 1.49', the hub line
-        and the AER line without its bracket; '' until any hub has
-        reported."""
+        overlay): 'hub 37/140 ewc 271G  sAER_HD: 1.52, 1.50, 1.49', the
+        hub line and the AER line without its bracket; '' until any hub
+        has reported."""
         hubs = self.hub_line(total)
         return f"{hubs}  {self.text(label, counts=False)}" if hubs else ""
 
     def hub_line(self, total):
         """The overlay's hub line, just above LIVE (Liv 2026-12-09):
-        'hubs 37/140' = occupied hubs / the layout's hubs, then ', 2 quiet'
-        if fewer than total are reporting, then the running total of
-        committed events in the census's four characters (Liv 2026-12-13:
-        '  271G events', committed_total, census.fmt_count); 'hubs ?/140'
-        and no total without committed
-        counts; '' until any hub has reported.  total None or 0: the
-        reporting hubs stand in."""
+        'hub 37/140' = occupied hubs / the layout's hubs, then ', 2 quiet'
+        if fewer than total are reporting, then 'ewc 271G': event windows
+        committed, the running total (committed_total) in the census's
+        four characters (census.fmt_count; Liv 2026-12-13, kept narrow for
+        the logo block); 'hub ?/140' and no ewc without committed counts;
+        '' until any hub has reported.  total None or 0: the reporting
+        hubs stand in."""
         n = self.hubs()
         if n == 0:
             return ""
         total = total or n
         occ = self.occupied_hubs()
-        s = "hubs %s/%d" % ("?" if occ is None else occ, total)
+        s = "hub %s/%d" % ("?" if occ is None else occ, total)
         if n < total:
             s += ", %d quiet" % (total - n)
         ev = self.committed_total()
         if ev is not None:
-            s += "  %s events" % fmt_count(ev)
+            s += " ewc %s" % fmt_count(ev)
         return s

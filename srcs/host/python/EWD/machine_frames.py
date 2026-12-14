@@ -33,7 +33,7 @@ class FrameMixin:
         return chips * ACTIVE_HUB_WIDTH * ACTIVE_HUB_HEIGHT
 
     def _hub_line(self):
-        """The overlay's hub line ('hubs 37/140', LiveAER.hub_line; '' until
+        """The overlay's hub line ('hub 37/140 ewc 271G', LiveAER.hub_line; '' until
         any hub has reported).  Never raises."""
         if self.liveaer is None:
             return ""
