@@ -11,6 +11,26 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-14  HOST CPU BURN fixed: the report decompressors spun
+
+- 20261212-164059 (a 27.5 h run) sat 68 min in the run summary after
+  `quit close` (runsum 4086 s): ~140 threads at ~24% each (~3400%).
+  They were the host's ZHostDecompressor threads, one per hub report
+  stream: lzmfmx's host waitALittle() was `return true`, so every idle
+  decoder spun flat out, all run, every run, and nothing stopped them
+  before exit.  Fixed in 5e2eedf: yield, then sleep 1 ms at a time;
+  each chip stops its decompressors with its transport thread; the feed
+  ends before the summary; runsum scans tile logs in parallel.
+- Checked on the QB, 20261214-000019 (13 min, Flash) against
+  20261212-164059: bolt consensus mean 0.036 s (was 0.144), census scan
+  12 ms (106), feed repeats 0.0 per 30 s window (9.0) and max write
+  0.01 s (0.61), getColor 0.19 us per run (0.46), runsum 0.4 s; quick
+  exit, the stream ended cleanly (ffmpeg 0).  Every report stream kept
+  flowing (feed all real frames, 0 trouble).  Liv: "mfmxctl exits are
+  soooo much faster!"
+- The new ewc total (56c1ed9) agrees with the EWPs' `.pt` count:
+  1.950G vs 1.969G (the hubs' marks lag about a cycle).
+
 ## 2026-12-11  The cleanup round ran clean on the QB
 
 - 20261211-225443 (f371dcb: the whole 2026-12-11 cleanup round and

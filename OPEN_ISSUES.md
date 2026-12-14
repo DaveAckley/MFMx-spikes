@@ -71,27 +71,6 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Bugs
 
-- HOST CPU BURN + SLOW SUMMARY ('HOST CPU BURN'; 20261212-164059, a ~25 h run, Liv
-  2026-12-13): after `quit close` finished (AI clock idle), mfmxctl sat
-  in write_run_summary for 30+ min, NO DATA on the feed, no runsum.txt
-  yet.  `top -H`: ~140 identical threads, ~368 CPU-min each, ~24% each,
-  ~3400% in all, so runsum's one Python thread got ~24% of a core.
-  Its runsum finally took 4086 s (tile logs 4027 s).
-  CAUSE (ours, not a library): the 140 ZHostDecompressor threads, one
-  per hub report stream.  On the host lzmfmx's waitALittle() was
-  `return true`, so a decoder with no new car spun flat out, all run,
-  every run; and nothing stopped them at shutdown (only their
-  destructors, at exit).  FIX BUILT 2026-12-13: waitALittle yields for
-  64 tries, then sleeps 1 ms at a time (doneWaiting resets it); each
-  Blackhole stops its chip's decompressors with its transport thread
-  (ZHostDecompressor::stopChip, logged 'stopped N report decompressor
-  threads'); mfmxctl ends the feed (RTMPFeed13.stop) before the
-  summary; runsum scans tile logs in parallel processes (identical
-  result: 560 tile logs 9.2 s serial, 2.2 s with 8 workers here).
-  Needs build_all.sh.  Check on the QB: `top` during a run (mfmxctl
-  should no longer sit at thousands of %), the feed's frames and zhd
-  health unchanged (a car now waits up to 1 ms), and a quick exit.
-
 - SEAM SMOKE TEST FAILS, bh2 -> bh3 only (20261207-095627 and
   -163934: bh2:eth7 -> bh3:eth7; 20261211-041235: bh2:eth11 ->
   bh3:eth11).  The preflight has every link Up, then `start`'s
