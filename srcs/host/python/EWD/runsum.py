@@ -301,14 +301,17 @@ def aer(misc):
 
 
 def liveaer_line(a):
-    """'LIVEAER:114s [140/2] sAER_HD: 14.8, 17.7, 18.5' from a record."""
+    """'LIVEAER:114s [140/2] sAER_HD: 14.8, 17.7, 18.5' from a record,
+    then '  events 271428685824' when it has the committed total
+    (since 2026-12-13)."""
     keys = [k for k in a.fields if k.startswith("avg_")] + ["start"]
     figs = [a.get(k) for k in keys]
     hubs = a.get("hubs") + (f"/{a.get('occupied')}"
                             if a.has("occupied") else "")
     return (f"LIVEAER:{a.get('t')} "
             + ("FINAL " if a.get("tag", "") == "final" else "")
-            + f"[{hubs}] {a.get('name')}: " + ", ".join(figs))
+            + f"[{hubs}] {a.get('name')}: " + ", ".join(figs)
+            + (f"  events {a.get('events')}" if a.has("events") else ""))
 
 
 HOST_AICLK = re.compile(r" AICLK (\d+) MHz from (\S+)")

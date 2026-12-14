@@ -870,7 +870,8 @@ def scenario_feed_command():
     # as on the overlay (2026-12-09): 'hubs OCCUPIED/LAYOUT' first; the
     # mock's 2 reporting hubs of a one-chip layout's 35 leave 33 quiet
     import re as _re
-    hub_re = r"hubs \d+/35, 33 quiet  sAER_518K: "
+    # then the running events total (2026-12-13)
+    hub_re = r"hubs \d+/35, 33 quiet  [0-9.]+[KMGTPE]? events  sAER_518K: "
     check("live: status shows the AER line, named for the grid",
           _re.search(r"live: " + hub_re, lout) is not None, lout[-600:])
     check("live: hubs counted, occupied over the layout's",
@@ -881,8 +882,7 @@ def scenario_feed_command():
           lout[-600:])
     # occupied-hub figures (4-field snapshot) and 'since cycle start'
     _rc, cout = run("boot\nstart\ncycle start\nwait 3.0\nstatus\ncycle stop\nquit\n")
-    mm = _re.search(r"live: hubs \d+/35, 33 quiet  sAER_518K: "
-                    r"(\S+), (\S+), (\S+)", cout)
+    mm = _re.search(r"live: " + hub_re + r"(\S+), (\S+), (\S+)", cout)
     check("live: occupied figures shown, 'since cycle start' filled",
           mm is not None and mm.group(3) != "--",
           cout[-700:])

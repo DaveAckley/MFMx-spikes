@@ -183,16 +183,38 @@ check('occupied: text is the occupied figures, [hubs/occupied]',
 txt = aer.text('sAER_HD', counts=False)
 check('occupied: the overlay text leaves the bracket out',
       txt == 'sAER_HD: 1.50, 1.50, 1.50', txt)
-check('hub line: occupied over the layout, the quiet ones said',
-      aer.hub_line(140) == 'hubs 30/140, 100 quiet', aer.hub_line(140))
+evtot = sum(com.values())
+check('events: the running total is every hub\'s latest committed count',
+      aer.committed_total() == evtot, (aer.committed_total(), evtot))
+ev = '  %s events' % L.LiveAER.fmt_count(evtot)
+check('hub line: occupied over the layout, the quiet ones said, events',
+      aer.hub_line(140) == 'hubs 30/140, 100 quiet' + ev, aer.hub_line(140))
 txt = aer.status_text('sAER_HD', 40)
 check('status: the hub line, then the AER line without its bracket',
-      txt == 'hubs 30/40  sAER_HD: 1.50, 1.50, 1.50', txt)
+      txt == 'hubs 30/40' + ev + '  sAER_HD: 1.50, 1.50, 1.50', txt)
 check('hub line: every hub reporting, nothing quiet',
-      aer.hub_line(40) == 'hubs 30/40', aer.hub_line(40))
+      aer.hub_line(40) == 'hubs 30/40' + ev, aer.hub_line(40))
 check('hub line: no layout total, the reporting hubs stand in',
-      aer.hub_line(0) == 'hubs 30/40' and aer.hub_line(None) == 'hubs 30/40',
+      aer.hub_line(0) == 'hubs 30/40' + ev
+      and aer.hub_line(None) == 'hubs 30/40' + ev,
       (aer.hub_line(0), aer.hub_line(None)))
+check('LIVEAER fields end with the exact events total',
+      aer.fields('sAER_HD')[-1] == ('events', evtot), aer.fields('sAER_HD'))
+fc = L.LiveAER.fmt_count
+check('counts: four significant digits and a unit',
+      [fc(x) for x in (999, 1234, 12345678, 271428685824, 1234567890123)]
+      == ['999', '1.234K', '12.35M', '271.4G', '1.235T'],
+      [fc(x) for x in (999, 1234, 12345678, 271428685824, 1234567890123)])
+
+# a hub restart: its counters start over, the total keeps what it had
+before = aer.committed_total()
+t[0] += 6
+snap = [(k, 10, 600, 7 if k >= 10 else 0) for k in range(40)]
+state['hubs'] = snap
+aer.update()
+check('events: a restart carries the old counts, the total never drops',
+      aer.committed_total() == before + 30 * 7,
+      (aer.committed_total(), before))
 
 # a big nuke (Liv 2026-12-06): 40 hubs at 1.5 AER, all committing; then 10
 # of them are emptied for a while (free empty draws at 60 AER, nothing

@@ -108,6 +108,7 @@ class LiveAER:
         self.occ_t = {}                   # key -> host time of its last occupied interval
         self.com = set()                  # keys that give committed counts
         self.bad = {}                     # key -> backwards samples in a row
+        self.carried = {}                 # key -> committed before a restart
         self.last = None
 
     def update(self):
@@ -128,7 +129,8 @@ class LiveAER:
             if prev is not None and ms == prev[1]:
                 continue                  # no new mark from this hub
             if prev is not None and ms < prev[1]:
-                prev = None               # hub restarted: its clock went back
+                self._carry(key, prev)    # hub restarted: its clock went back
+                prev = None
                 self.bad[key] = 0
             elif prev is not None and ev < prev[0]:
                 # counters only grow: a torn mark.  Skip it, unless the next
@@ -136,6 +138,7 @@ class LiveAER:
                 self.bad[key] = self.bad.get(key, 0) + 1
                 if self.bad[key] < BAD_RUN:
                     continue
+                self._carry(key, prev)    # believed: the counters restarted
                 prev = None
                 self.bad[key] = 0
             else:
@@ -150,6 +153,41 @@ class LiveAER:
             self.start_pending = False
             self.start = Pool()
         return True
+
+    def _carry(self, key, prev):
+        """A hub's counters started over (its tiles were restarted within
+        this mfmxctl, or a backwards run was believed): keep what it had
+        committed, so the running total never goes back."""
+        if prev[3] is not None:
+            self.carried[key] = self.carried.get(key, 0) + prev[3]
+
+    def committed_total(self):
+        """Events committed (at occupied centers: the physics events) by
+        every hub heard from, since its tiles booted: the sum of each hub's
+        latest cumulative count (64-bit on the hub) plus what it carried
+        over restarts.  Stale hubs keep their last count.  None without
+        committed counts (an older host).  Lags by about one cycle; a
+        dropped mark only delays it, the counts being cumulative."""
+        if not self.com:
+            return None
+        return (sum(h[3] for h in self.hub.values() if h[3] is not None)
+                + sum(self.carried.values()))
+
+    @staticmethod
+    def fmt_count(n):
+        """A big count in four significant digits: 999, 1.234K, 12.34M,
+        271.4G, 1.234T."""
+        if n < 1000:
+            return "%d" % n
+        for unit in "KMGTPE":
+            n /= 1000.0
+            if n < 1000 or unit == "E":
+                break
+        if n >= 100:
+            return "%.1f%s" % (n, unit)
+        if n >= 10:
+            return "%.2f%s" % (n, unit)
+        return "%.3f%s" % (n, unit)
 
     def _add(self, key, a, b, now):
         """One hub's interval between marks a and b into every pool.  A
@@ -224,7 +262,8 @@ class LiveAER:
         """The live line's numbers as LIVEAER record fields (docs/MARKS.md):
         hubs, occupied (left out without committed counts), name, pool
         (occupied|all), one avg_<tau>s per time constant and start, as on
-        the live line ('--' = no data yet).  [] until any hub has
+        the live line ('--' = no data yet), then events (committed_total,
+        exact; left out without committed counts).  [] until any hub has
         reported."""
         n = self.hubs()
         if n == 0:
@@ -235,7 +274,11 @@ class LiveAER:
                ("pool", "occupied" if o else "all")]
         figs = [(f"avg_{t}s", self.avg_maer(t, o)) for t in self.taus]
         figs.append(("start", self.start_maer(o)))
-        return out + [(k, self.fmt_aer(v)) for k, v in figs]
+        out += [(k, self.fmt_aer(v)) for k, v in figs]
+        ev = self.committed_total()
+        if ev is not None:
+            out.append(("events", ev))    # committed, exact (2026-12-13)
+        return out
 
     def text(self, label="AER", counts=True):
         """The live AER line, '' until any hub has reported:
@@ -269,7 +312,9 @@ class LiveAER:
     def hub_line(self, total):
         """The overlay's hub line, just above LIVE (Liv 2026-12-09):
         'hubs 37/140' = occupied hubs / the layout's hubs, then ', 2 quiet'
-        if fewer than total are reporting; 'hubs ?/140' without committed
+        if fewer than total are reporting, then the running total of
+        committed events (Liv 2026-12-13: '  271.4G events',
+        committed_total); 'hubs ?/140' and no total without committed
         counts; '' until any hub has reported.  total None or 0: the
         reporting hubs stand in."""
         n = self.hubs()
@@ -280,4 +325,7 @@ class LiveAER:
         s = "hubs %s/%d" % ("?" if occ is None else occ, total)
         if n < total:
             s += ", %d quiet" % (total - n)
+        ev = self.committed_total()
+        if ev is not None:
+            s += "  %s events" % self.fmt_count(ev)
         return s

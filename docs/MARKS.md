@@ -180,8 +180,10 @@ records and still reads the old `KEY:text` lines of runs made before
     NUKE      event=shoot scy x y r2   (the sequencer, as fired)
     SEED      type ok [x y] [why]    (why: the refusal, e.g. BadSeed@..)
     LIVEAER   t [tag=final] hubs [occupied] name pool avg_60s avg_300s
-              start   (figures as on the live line; `--` = no data
-              yet; one avg_<tau>s per LiveAER.TAUS entry)
+              start [events]   (figures as on the live line; `--` = no
+              data yet; one avg_<tau>s per LiveAER.TAUS entry; events
+              = committed events of every hub since boot, exact,
+              decimal, since 2026-12-13)
     FEEDSTAT  window real dup maxgap(s) maxwrite(s) drop resync owed
               [kbps kbpsmax] [sendq(B) sendqmax(B)]   (owed in
               frames; kbps the encoded stream's mean over the window
