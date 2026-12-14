@@ -68,6 +68,18 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Bugs
 
+- HOST CPU BURN + SLOW SUMMARY (20261212-164059, a ~25 h run, Liv
+  2026-12-13): after `quit close` finished (AI clock idle), mfmxctl sat
+  in write_run_summary for 30+ min, NO DATA on the feed, no runsum.txt
+  yet.  `top -H`: ~140 identical worker threads (a library pool:
+  OpenCV / OpenMP / BLAS, ~368 CPU-min each, ~24% each, ~3400% in
+  all), so the machine's cores are saturated and runsum's one Python
+  thread gets ~24% of a core.  The pool has likely spun all run, every
+  run (the feed renders 5 frames a second).  Fixes to make: cap the
+  pool (cv2.setNumThreads, OMP_WAIT_POLICY=PASSIVE, OMP_NUM_THREADS)
+  and find which call owns it; stop the feed before the summary; make
+  scan_tiles faster for long runs (files in parallel; ~9 MB/s now).
+
 - SEAM SMOKE TEST FAILS, bh2 -> bh3 only (20261207-095627 and
   -163934: bh2:eth7 -> bh3:eth7; 20261211-041235: bh2:eth11 ->
   bh3:eth11).  The preflight has every link Up, then `start`'s
