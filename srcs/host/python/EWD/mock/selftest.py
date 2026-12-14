@@ -1831,8 +1831,8 @@ def scenario_records():
           "usage: census show" in out
           and "ambiguous census option 's': show, sort" in out
           and "\ncensus on\ncensus hide\n" in out, out[-3000:])
-    check("records: overlay dim (default 50, set, refusals, settings)",
-          "overlay dim 50\n" in out
+    check("records: overlay dim (default 60, set, refusals, settings)",
+          "overlay dim 60\n" in out
           and "overlay dim 70 (the picture behind the logo block's text "
           "at 30% brightness)" in out
           and "overlay dim: 0 .. 100" in out

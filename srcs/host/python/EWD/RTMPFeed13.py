@@ -15,6 +15,7 @@ import tcpq
 import socket
 import errno
 import threading
+from machine_util import OVERLAY_DIM_DEFAULT
 
 # 'overlay_transparent'
 # Source - https://stackoverflow.com/a
@@ -163,10 +164,11 @@ class RTMPFeed:
                                                        (0xef,0xbf,0x04), (0x12,0x14,0x12), preload=False)
         # logo block stats (LIVE, AER, run name): pink, brighter and less
         # saturated than the NO DATA red (0xef,0x2f,0x04); Liv 2026-11-27: was
-        # 0xff,0x8c,0xa8, then a step redder
+        # 0xff,0x8c,0xa8, then a step redder (0xff,0x70,0x88); Liv
+        # 2026-12-14: one notch back toward white
         self.fontCodeLive = self.fontCache.getFontCode(f"{basedir}/fonts/NK57Monospace/NK57 Monospace Cd Rg.otf",
                                                        self.fontCodeLiveSize,
-                                                       (0xff,0x70,0x88), (0x12,0x14,0x12), preload=False)
+                                                       (0xff,0x8c,0xa8), (0x12,0x14,0x12), preload=False)
 
         # NO DATA banner: big, centred; font as 11 chars over 3 grid tiles.  A tile of the
         # rendered grid is a hub base size in px (the cross marks in EWControl.cpp).
@@ -559,13 +561,13 @@ class RTMPFeed:
                 self.ewd.logkt("FEEDSTAT", f"pacer: {e}")
                 time.sleep(1.0)
 
-    DIM_DEFAULT = 50    #< % the logo block's backing darkens the picture
+    DIM_DEFAULT = OVERLAY_DIM_DEFAULT   #< machine_util: the one default
     DIM_MARGIN = 6      #< px of backing around the text (glyph halos are 2)
 
     def dimBehind(self, img, base, liveY, column):
         """Darken the picture behind the logo block by dimPct %, in an L
-        (Liv 2026-12-09): a bar under the bottom lines (info, AER, LIVE,
-        logo, date and clock) as wide as the widest of them, and above it
+        (Liv 2026-12-09): a bar under the bottom lines (info, AER, hub,
+        LIVE, logo, date and clock) as wide as the widest of them, and above it
         a column as wide as the census lines, so nothing is darkened
         beside the census.  Each line is (text, x, y, font); the fonts
         are fixed-width, so a line is len(text) cells.  img is the frame
@@ -731,8 +733,9 @@ class RTMPFeed:
         between the info line below and the LIVE line above.  census:
         the census's lines (census.py), stacked above the LIVE line, the
         first at the top, in the same pink (Liv 2026-12-09).  hubs, if
-        not empty, is the hub line ('hub 37/140 ewc 271G'), the column's bottom
-        line just above LIVE, under the census (Liv, same day)."""
+        not empty, is the hub line ('hub 37/140 ewc 271G'), a bottom line
+        of its own between the AER line and LIVE (Liv 2026-12-14; it was
+        the census column's bottom line, and widened its backing)."""
         with self.overlayLock:
             self.renderOverlayLocked(bgrimage,simnanos,info,stale,extra,
                                      census,hubs)
@@ -779,6 +782,11 @@ class RTMPFeed:
         if extra:
             lines.append((extra, dickWidth, liveY, live))
             liveY -= lineh
+        # the hub line ('hub 140/140 ewc 271G') between AER and LIVE (Liv
+        # 2026-12-14): above the census it widened the census's backing
+        if hubs:
+            lines.append((hubs, dickWidth, liveY, live))
+            liveY -= lineh
 
         if simmsec%13579 > 1234:
             self.magicNum = random.randint(0,50)
@@ -799,15 +807,12 @@ class RTMPFeed:
             man = mantras[self.magicNum]
             lines.append((man, dickWidth, liveY, live))
 
-        # the column above LIVE: the hub line at its bottom, the census
-        # above it, as many lines as fit (census max caps the census at
-        # census.MAX_LINES; the hub line always shows, the census's top
-        # lines give way to it)
+        # the column above LIVE: the census, as many lines as fit (census
+        # max caps it at census.MAX_LINES)
         column = []
-        tail = [hubs] if hubs else []
-        if census or tail:
+        if census:
             room = max(0, (liveY - 4) // lineh)
-            shown = list(census)[:max(0, room - len(tail))] + tail
+            shown = list(census)[:room]
             for i, line in enumerate(shown):
                 y = liveY - (len(shown) - i) * lineh
                 column.append((line, dickWidth, y, live))

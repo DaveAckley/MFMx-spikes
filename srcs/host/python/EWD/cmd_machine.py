@@ -10,7 +10,7 @@ from functools import partial
 import bcpfile
 from cmdutil import kw
 from machine_boot import COMPILED_IN_PHYS, PHYS_EXT
-from machine_util import EW_TILE_RADIUS
+from machine_util import EW_TILE_RADIUS, OVERLAY_DIM_DEFAULT
 
 
 def c_step(ctx, a):
@@ -584,7 +584,8 @@ def register(ctx):
     sh.command("overlay", partial(c_overlay, ctx),
                "overlay dim [N]: darken the picture N% behind the logo "
                "block's text (an L: a bar under the bottom lines, a "
-               "column under the census), 0 = none; default 50")
+               "column under the census), 0 = none; default "
+               f"{OVERLAY_DIM_DEFAULT}")
     sh.command("scan", partial(c_scan, ctx), "scan [N]: run slowscans now")
     sh.command("dumpl1", partial(c_dumpl1, ctx),
                "dumpl1 TAG[,TAG..] | TAGLO-TAGHI: whole L1 (1.5MB) of each Tensix tile to dumps/N/TAG.l1")

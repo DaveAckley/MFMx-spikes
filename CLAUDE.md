@@ -247,13 +247,13 @@ Builds and tests:
   The feed's overlay into a PNG: scripts/overlay/render_overlay.py
   (needs OpenCV, Pillow; --dim N, --hubs TEXT).  The logo block's text
   sits on a dimmed L (RTMPFeed13 dimBehind: a bar under the bottom
-  lines, a column under the census), `overlay dim N`, default 50
-  (2026-12-09).  The column's bottom line, just above LIVE, is the hub
-  line 'hub 37/140[, N quiet] ewc 271G' (LiveAER.hub_line: occupied /
-  the layout's hubs, then ewc = event windows committed, the running
-  total from the hubs' `.ev` marks in the census's four characters,
-  2026-12-13); the overlay's AER
-  line drops the [140/37] bracket.
+  lines, a column under the census), `overlay dim N`, default 60
+  (2026-12-14; 50 from 2026-12-09).  Between the AER line and LIVE (2026-12-14; it was the
+  census column's bottom line) is the hub line 'hub 37/140[, N quiet]
+  ewc 271G' (LiveAER.hub_line: occupied / the layout's hubs, then ewc =
+  event windows committed, the running total from the hubs' `.ev`
+  marks in the census's four characters, 2026-12-13); the overlay's
+  AER line drops the [140/37] bracket.
   Status, the console's 'live AER final' and /state match it
   (LiveAER.status_text: 'hub 37/140 ewc 271G  sAER_HD: ...'); only the LIVEAER
   records (hubs=, occupied=) and runsum's AER section, which prints

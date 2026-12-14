@@ -45,7 +45,7 @@ def main():
     ap.add_argument("--dim", type=int, default=None,
                     help="overlay dim %% behind the logo block (default: "
                          "the feed's, RTMPFeed.DIM_DEFAULT)")
-    ap.add_argument("--hubs", default="hubs 140/140",
+    ap.add_argument("--hubs", default="hub 140/140 ewc 271G",
                     help="the hub line above LIVE (default 'hubs 140/140'; "
                          "'' for none; e.g. 'hubs 37/140, 2 quiet')")
     a = ap.parse_args()

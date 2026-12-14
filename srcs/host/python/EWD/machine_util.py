@@ -154,6 +154,12 @@ EVENT_MODES = ("shortcut", "honest")
 # free events; was "AERse").
 AER_PREFIXES = {"shortcut": "s", "honest": ""}
 
+# The one default for how much the picture is darkened behind the logo
+# block's text, in % (`overlay dim N`; RTMPFeed13 dimBehind).  Machine
+# starts its overlay_dim here and the feed its dimPct (Liv 2026-12-14:
+# one place; 50 until then).
+OVERLAY_DIM_DEFAULT = 60
+
 
 def aer_grid_tag(sites):
     """HD for the full 1920x1080, else the site count: 518K, 1.04M."""

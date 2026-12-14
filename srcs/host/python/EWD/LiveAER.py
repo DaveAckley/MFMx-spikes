@@ -285,7 +285,8 @@ class LiveAER:
         return f"{hubs}  {self.text(label, counts=False)}" if hubs else ""
 
     def hub_line(self, total):
-        """The overlay's hub line, just above LIVE (Liv 2026-12-09):
+        """The overlay's hub line, between the AER line and LIVE (Liv
+        2026-12-09; moved there 2026-12-14):
         'hub 37/140' = occupied hubs / the layout's hubs, then ', 2 quiet'
         if fewer than total are reporting, then 'ewc 271G': event windows
         committed, the running total (committed_total) in the census's

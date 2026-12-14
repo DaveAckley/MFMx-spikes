@@ -24,7 +24,8 @@ from zoomview import ZoomView
 # Re-exported here: the commands, the sequencer and the selftest take these
 # from `machine`, wherever they now live.
 from machine_util import (AER_PREFIXES, CACHE_POLICIES, DEFAULT_E1IMAGE,
-                          ETH_DIRS, EVENT_MODES, NullFeed, b36, fmt_ints,
+                          ETH_DIRS, EVENT_MODES, NullFeed,
+                          OVERLAY_DIM_DEFAULT, b36, fmt_ints,
                           leximit, parse_ethseams, parse_events, parse_policy,
                           parse_tile_range, parse_tile_tag)
 from machine_bolts import (Bolt, BoltMixin, DEFAULT_TIMEOUTS,
@@ -97,8 +98,8 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         self.notch = NotchWatch()       # `notch on`: corner notch detector
         from census import Census
         self.census = Census()          # `census`: the live census (census.py)
-        self.overlay_dim = 50           # `overlay dim N`: % the logo block's
-                                        # backing darkens (RTMPFeed13 dimBehind)
+        self.overlay_dim = OVERLAY_DIM_DEFAULT  # `overlay dim N`: % the
+                                        # logo block's backing darkens
         self.notch_hold_fn = None       # callback: pause the cycle (mfmxctl)
         self.frames_real = self.frames_idle = 0
         self.t0_ns = time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
