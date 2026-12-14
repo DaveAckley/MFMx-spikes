@@ -47,7 +47,10 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   again (writeToWords, then the sfence; Liv 2026-12-12), so the BADSUM
   counts measure how often a plain write tears.  Needs build_all.sh.
   Expect 0 timeouts and, now and then, a few BADSUM waits that
-  resolve.  Then watch a few more
+  resolve.  First run: 20261212-164059 (c756503, plain write +
+  checksum, Liv's Flash, 27.5 h): 60,066 bolts, 0 timeouts, 0 torn
+  markers, 0 BADSUM waits in 560 tile logs, 0 physics failures, 0
+  uncorrected FEC.  Then watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
@@ -73,6 +76,7 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   in write_run_summary for 30+ min, NO DATA on the feed, no runsum.txt
   yet.  `top -H`: ~140 identical threads, ~368 CPU-min each, ~24% each,
   ~3400% in all, so runsum's one Python thread got ~24% of a core.
+  Its runsum finally took 4086 s (tile logs 4027 s).
   CAUSE (ours, not a library): the 140 ZHostDecompressor threads, one
   per hub report stream.  On the host lzmfmx's waitALittle() was
   `return true`, so a decoder with no new car spun flat out, all run,
