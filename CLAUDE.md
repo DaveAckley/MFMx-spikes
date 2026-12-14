@@ -249,9 +249,10 @@ Builds and tests:
   sits on a dimmed L (RTMPFeed13 dimBehind: a bar under the bottom
   lines, a column under the census), `overlay dim N`, default 50
   (2026-12-09).  The column's bottom line, just above LIVE, is the hub
-  line 'hubs 37/140[, N quiet]  271.4G events' (LiveAER.hub_line:
+  line 'hubs 37/140[, N quiet]  271G events' (LiveAER.hub_line:
   occupied / the layout's hubs, then the running total of committed
-  events from the hubs' `.ev` marks, 2026-12-13); the overlay's AER
+  events from the hubs' `.ev` marks in the census's four characters,
+  2026-12-13); the overlay's AER
   line drops the [140/37] bracket.
   Status, the console's 'live AER final' and /state match it
   (LiveAER.status_text: 'hubs 37/140  sAER_HD: ...'); only the LIVEAER
