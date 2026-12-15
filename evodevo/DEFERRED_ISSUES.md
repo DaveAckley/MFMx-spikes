@@ -627,6 +627,29 @@ not):
   call; event storage lives for the event).  getColor purity: kept by
   the per-call zeroing.
 
+### EW spacing in the hub, STVL-like (Liv 2026-12-15, IDEA; not measured)
+
+- Liv: could srcs/host/include/STVL.h (the old host EW lock table:
+  refuse a center within Manhattan 2R = 8 of a live lock, 2R buckets,
+  mutex, 1 s timeout) spread the hub's EWs and raise the commit ratio?
+- Now (GridManager::applyEWT): optimistic; a returned EWT commits if
+  matchesEW(old), else OBSOLETED; then seekRandomNonEmptySite ships a
+  new one.  Measured obsolete fraction in past runs: 0.0 to 0.8%
+  (CLAUDE_ARCHIVE, aer.py), as expected with ~3 EWs in flight per hub
+  over ~137 x 108 sites.  So today's ceiling is ~1% of AER.  Measure a
+  bigsnap run first (aer.py on its hub `.ev`/`.eo` marks): its center
+  tables may concentrate EWs.
+- Worth it when EWs in flight per hub grow (more EWPs per hub, EWTs
+  queued per EWP, clumpy physics): optimistic conflicts grow about as
+  the square of that.
+- A hub version is far simpler than STVL: one outstanding center per
+  EWP slot (ngbidx), set when shipped, cleared on return (the books
+  say each returns once) and at an epoch change; seekRandomNonEmptySite
+  redraws a center within 8 of one.  No buckets, mutex or clock (one
+  hart).  Liv to decide: does a refused draw count as an event in
+  honest AER?  Within one hub only (cross-hub stays with the caching
+  policies).  Hub change: `make` on the QB; compare obsolete % and AER.
+
 ### Element-chosen census stats, a getStats-like hook (Liv, 2026-12-10, IDEA)
 
 - Liv, after 20261209-235110: "some kind of hook like getColor -
