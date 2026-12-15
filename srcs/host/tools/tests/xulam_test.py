@@ -473,6 +473,17 @@ def main():
         refused("Unsigned(4) d[8]; c = d;", "Unsigned(4)[8] does not go into "
             "ARGB", "one array into another")
         refused("Unsigned i = 0; c[i++] += 1;", "plain index", "c[i++] += 1")
+        # = and op= as values (2026-12-15; tests/assignx.xulam runs them)
+        refused("Unsigned i = 0; n = (c[i++] = 1);", "plain index",
+                "(c[i++] = 1) as a value")
+        refused("n = (ew[1] = self);", "a site assignment is not a value",
+                "(ew[1] = self) as a value")
+        refused("Bool b; n = (b += 1);", "+= needs an Unsigned",
+                "(Bool += 1) as a value")
+        rc, text = compile1("element A { Unsigned n; Void behave() { "
+                            "Unsigned s = 0; if (random.oddsOf(1, s += 2)) "
+                            "n = s; } }\n")
+        check(rc == 0, f"oddsOf(w, sum += w) compiles: {text}")
         # *= /= %= (2026-12-08; tests/compound.xulam runs them)
         refused("n /= 0;", "/= by 0", "a constant /= 0")
         refused("n %= 0;", "%= by 0", "a constant %= 0")

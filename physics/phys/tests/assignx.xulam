@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// assignx.xulam -- TEST ONLY: = and op= as values (since 2026-12-15,
+// Liv: "if (random.oddsOf(weight, sum += weight))"), as in ulam.  An
+// assignment's value is what its target then holds (clamped to its
+// bits, like ++x); assignments chain right to left; arguments and
+// operands are evaluated left to right.
+// Results: loc 0..7 = 56, chain 8..15 = 14, comp 16..23 = 96,
+// nv 24..27 = 15, nar 28..31 = 15, arr 32..39 = 255, mq 40..47 = 125,
+// odds 48..55 = 9; exactly one random draw.
+element TAssignX {
+  Unsigned(8) loc;
+  Unsigned(8) chain;
+  Unsigned(8) comp;
+  Unsigned(4) nv;
+  Unsigned(4) nar;
+  Unsigned(8) arr;
+  Unsigned(8) mq;
+  Unsigned(8) odds;
+
+  Void behave() {
+    Unsigned x;
+    Unsigned y = (x = 5) + 1;               // x 5, y 6
+    loc = x * 10 + y;                       // 56
+
+    Unsigned a;
+    Unsigned b;
+    a = b = 7;                              // right to left: both 7
+    chain = a + b;                          // 14
+
+    Unsigned sum = 0;
+    Unsigned w = 3;
+    Unsigned t = (sum += w) + (sum += w);   // 3 + 6, left to right
+    comp = t * 10 + sum;                    // 9 * 10 + 6 = 96
+
+    Unsigned big = 20;
+    nv = (nar = big);                       // nar clamps to 15: nv 15
+
+    ARGB c = 0;
+    Unsigned i = 2;
+    arr = (c[i] = 300);                     // the element holds 255
+
+    mq = (mq = 50) + (mq += 25);            // 50 + 75 = 125
+
+    Bool hit = random.oddsOf(w, sum += w);  // sum 9, one draw
+    odds = sum;
+  }
+}

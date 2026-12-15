@@ -768,6 +768,12 @@ class Gen:
     def v_incdec(self, e):
         self.incdec(e)
 
+    def v_assignx(self, e):
+        """x = v, x op= v as a value (Check.t_assignx): the assignment,
+        then x read back (what x now holds, as for ++x)."""
+        self.s_assign(e.stmt)
+        self.value(e.target)
+
     def v_index(self, e):               # a[i] (Check: an array)
         self.value(e.base)
         self.value(e.index)

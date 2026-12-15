@@ -6,7 +6,8 @@ from .common import (COMPARISONS, CompileError, RANDOM_ARGS, REF_TAKEN,
                      SITES)
 from .nodes import (Block, Break, Call, Cast, Continue, Dot, ExprStmt, For,
                     If, IncDec, Index, Local, Name, Neg, Node, Not, Num,
-                    Quark, Return, Assign, VCast, Bin, Is, While)
+                    Quark, Return, Assign, AssignExpr, VCast, Bin, Is,
+                    While)
 from .xtypes import (ARGB, BOOL, I32, INT_MAX, U32, VOID, is_bool, is_int,
                      show)
 
@@ -253,6 +254,9 @@ class Check:
             e.expr = self.ref_expr(e.expr)
         elif isinstance(e, IncDec):
             e.target = self.ref_expr(e.target)
+        elif isinstance(e, AssignExpr):
+            e.target = self.ref_expr(e.target)
+            e.value = self.ref_expr(e.value)
         elif isinstance(e, Index):
             e.base = self.ref_expr(e.base)
             e.index = self.ref_expr(e.index)
@@ -874,6 +878,32 @@ class Check:
             typ = self.member_type(x, e.line)
         if typ[0] not in ("u", "i"):
             self.err(e.line, f"{op} needs an Unsigned or an Int")
+        return typ
+
+    def t_assignx(self, e):
+        """x = v, x op= v as a value (ulam; Liv 2026-12-15).  Checked as
+        the statement would be (s_assign), kept as e.stmt for Gen, which
+        runs it and then reads x back: the value is what x now holds
+        (after saturating and clamping to x's bits, like ++x).  x is read
+        twice, so it must read the same both times: a local, a member,
+        or an array element with a plain index (a number or a name)."""
+        x = e.target
+        if isinstance(x, Index):
+            if isinstance(x.base, Name) and x.base.name == "ew":
+                self.err(e.line, "a site assignment is not a value (make "
+                         "it a statement)")
+            if not isinstance(x.index, (Num, Name)):
+                self.err(e.line, f"{e.op} as a value on an array element "
+                         "takes a plain index (a number or a name)")
+        elif not isinstance(x, (Name, Dot)):
+            self.err(e.line, f"{e.op} needs a local, a member or an array "
+                     "element")
+        e.stmt = Assign(e.line, e.op, x, e.value)
+        self.s_assign(e.stmt)
+        typ = x.typ
+        if typ[0] in ("quark", "array"):
+            self.err(e.line, f"a whole {show(typ)} assignment is not a "
+                     "value (make it a statement)")
         return typ
 
     def t_index(self, e):

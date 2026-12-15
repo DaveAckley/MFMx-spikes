@@ -982,6 +982,22 @@ void testCompiler() {
     check(e.mDraws.empty(), "compound: no random draws");
   }
   {
+    // = and op= as values (2026-12-15): what the target then holds,
+    // right to left chains, left to right operands
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    const P4Atom a = runTest(testProg(BP_FUNC_TASSIGNX), BP_TYPE_TASSIGNX, e);
+    check(getBits(a, 0u, 8u) == 56u, "assignx: (x = 5) + 1");
+    check(getBits(a, 8u, 8u) == 14u, "assignx: a = b = 7");
+    check(getBits(a, 16u, 8u) == 96u, "assignx: (sum += w) twice, in order");
+    check(getBits(a, 24u, 4u) == 15u && getBits(a, 28u, 4u) == 15u,
+          "assignx: the value is the clamped member");
+    check(getBits(a, 32u, 8u) == 255u, "assignx: an array element's value");
+    check(getBits(a, 40u, 8u) == 125u, "assignx: (mq = 50) + (mq += 25)");
+    check(getBits(a, 48u, 8u) == 9u, "assignx: oddsOf(w, sum += w)");
+    check(e.mDraws.size() == 1u, "assignx: exactly one random draw");
+  }
+  {
     // ulam's ColorUtils, built in (2026-12-08): a local in behave, a
     // member in getColor; values worked by hand from ColorUtils.ulam
     Env e(1u, 0);

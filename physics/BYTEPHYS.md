@@ -910,6 +910,16 @@ About 50 runs per program, 38 programs.  L / F cycles per instruction:
 
 ## 12. Change log
 
+- **Assignments as values (2026-12-15, Liv: "I wanted to do 'if
+  (random.oddsOf(weight, sum += weight))'"):** `=` and `op=` are
+  expressions, as in ulam (Parser.expr; AssignExpr, Check.t_assignx,
+  Gen.v_assignx): the store, then the target read back, so the value
+  is what it now holds; chains run right to left.  A statement keeps
+  its old path, so every in-tree phys builds byte-identical (the tests
+  phys shifts its type numbers: TAssignX sorts first).  Refused as a
+  value: a site (`ew[i] = ...`), a whole quark or array, an array
+  element with a computed index.  tests/assignx.xulam, bytephys_test.
+
 - **Mix's color step in Int (2026-12-11, Liv: an Int experiment):**
   `Hue.step` is `Int d = (Int) random.between(0, 8) - 4; return
   (Unsigned(8)) ((Int) v + d);` (was Unsigned arithmetic with a test for
@@ -1536,7 +1546,11 @@ Void, Unsigned(n), Bool, an array or a reference (slice 4); they compile to
 **Statements:** blocks; locals (`Unsigned x = e;`, `Unsigned(4) n;`,
 `Bool b;` -- zero if not initialized); `=`, `+=`, `-=`, `*=`, `/=`,
 `%=` (the last three since 2026-12-08; x op= v is x = x op v) on
-locals and self's members; `ew[e] = self;`, `ew[e] = ew[f];`,
+locals and self's members, also as VALUES since 2026-12-15 (as in
+ulam: `random.oddsOf(w, sum += w)`, `a = b = 0`; the value is what x
+then holds, clamped to its bits like `++x`; right to left; x is a
+local, a member or an array element with a plain index, read back
+after the store; tests/assignx.xulam); `ew[e] = self;`, `ew[e] = ew[f];`,
 `ew[e] = TYPE.instanceof;` (a new atom of that type, OP_NEW, or an
 erase for `Empty.instanceof`; as in ulam -- the bare `ew[e] = Empty;`
 and `ew[e] = ELEMENT;` are refused since 2026-12-07, the message

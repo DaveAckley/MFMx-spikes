@@ -186,6 +186,14 @@ class IncDec(Node):             # ++x --x (when "pre"), x++ x-- ("post")
 
 
 @dataclass
+class AssignExpr(Node):         # x = v, x op= v used as a value (as in
+    kind: ClassVar[str] = "assignx"     # ulam; Liv 2026-12-15): its
+    op: str                     # value is what x then holds.  A statement
+    target: Node                # x = v; stays an Assign (Parser.simple)
+    value: Node
+
+
+@dataclass
 class Dot(Node):                # obj.name
     kind: ClassVar[str] = "dot"
     obj: Node

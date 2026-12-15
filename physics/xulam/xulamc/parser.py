@@ -3,7 +3,8 @@
 per construct; binary operators by precedence table (common.LEVELS)."""
 from .common import (ANNOT_VALUES, COMPOUND, CompileError, EMPTY_SYMBOL,
                      LEVELS, META_KINDS, SYMBOL_RE)
-from .nodes import (Assign, Bin, Block, Break, Call, Cast, Continue, Dot,
+from .nodes import (Assign, AssignExpr, Bin, Block, Break, Call, Cast,
+                    Continue, Dot,
                     Element, ExprStmt, For, If, IncDec, Index, Is, Local,
                     Member, Method, Name, Neg, Not, Num, Param, Quark,
                     Return, Typedef, VCast, While)
@@ -377,9 +378,8 @@ class Parser:
             init = self.expr() if self.maybe("=") else None
             return Local(line, name, typ, init)
         e = self.expr()
-        for op in ("=",) + COMPOUND:
-            if self.maybe(op):
-                return Assign(line, op, e, self.expr())
+        if isinstance(e, AssignExpr):   # x = v; x op= v; a statement:
+            return Assign(line, e.op, e.target, e.value)  # no value kept
         if isinstance(e, IncDec):   # x++; ++x; whose value goes unused
             return Assign(line, "+=" if e.op == "++" else "-=", e.target,
                           Num(line, 1), e.op)
@@ -388,7 +388,15 @@ class Parser:
     # -- expressions, loosest first
 
     def expr(self):
-        return self.binary(0)
+        """An expression, loosest first: an assignment (x = v, x op= v:
+        a value too, as in ulam; right to left, so a = b = 0 sets both;
+        Liv 2026-12-15), else the binary operators."""
+        left = self.binary(0)
+        for op in ("=",) + COMPOUND:
+            if self.at(op):
+                line = self.take().line
+                return AssignExpr(line, op, left, self.expr())
+        return left
 
     def binary(self, level):
         if level == len(LEVELS):
