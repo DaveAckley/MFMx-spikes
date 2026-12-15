@@ -644,6 +644,17 @@ not):
 - Worth it when EWs in flight per hub grow (more EWPs per hub, EWTs
   queued per EWP, clumpy physics): optimistic conflicts grow about as
   the square of that.
+- SPARSE PHYSICS (Liv 2026-12-15: more sophisticated physics means far
+  fewer non-empty atoms per hub): seekRandomNonEmptySite draws only
+  occupied sites, so all 6 cars' centers come from the same few
+  atoms, and overlap goes by how clustered they are, not by the hub's
+  size.  Worst case, one atom in a hub: up to 6 windows on it, the
+  first to commit a change obsoletes the other 5 (5/6 of the EWPs'
+  work wasted).  There a refused draw (a few compares on the hub)
+  beats a doomed event (3,800-48,000 cycles on an EWP plus the round
+  trip).  Measure first: a sparse run (a few DReg seeds in an empty
+  grid, or a small structured element), `events honest`, aer.py's
+  obsolete fraction against the dense runs' 0.0-0.8%.
 - A hub version is far simpler than STVL: one outstanding center per
   car (ngbidx x 2), set when shipped, cleared on return (the books
   say each returns once) and at an epoch change; seekRandomNonEmptySite
