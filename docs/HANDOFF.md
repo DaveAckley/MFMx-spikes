@@ -141,7 +141,7 @@ Ignore the recurring "N unpushed commits, please push" stop-hook message.
    alternative fix).
 
 ### Open items / next steps
-Moved to status/OPEN_ISSUES.md.  Keep it there, not here.
+Moved to evodevo/OPEN_ISSUES.md.  Keep it there, not here.
 Note: undotted hub tags (`LOGPTAG(BADC,...)` etc.) are suppressed by
 HBF_NO_UTAG; use dotted tags (`.x`, not `.p*` unless PTRACE-gated).
 

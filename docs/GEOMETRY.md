@@ -21,8 +21,8 @@ srcs/host/python/EWD/HubGeometry.py, checked by
 scripts/hubgeom/hubgeom_check.sh).  Never write 137/108/177/148 as
 literals in code.
 
-See also: CLAUDE.md (doc map), status/CLOSED_ISSUES.md (four corners,
-permanent edges, corner notches), status/DEFERRED_ISSUES.md (sawtooth,
+See also: CLAUDE.md (doc map), evodevo/CLOSED_ISSUES.md (four corners,
+permanent edges, corner notches), evodevo/DEFERRED_ISSUES.md (sawtooth,
 diamonds), docs/ERISC_SEAM_DESIGN.md
 (seams, sec 13 "Geometry (cell size) dependence").
 

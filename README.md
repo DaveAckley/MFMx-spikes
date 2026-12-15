@@ -18,15 +18,16 @@ and REPRESENTS that This Is Bad Code.
 - `make`: the whole build (scripts/build_all.sh); `make help` lists the
   rest (nuke, test ...).
 - MILESTONES.md: what first worked, and when.
-- status/: OPEN_ISSUES.md / DEFERRED_ISSUES.md / CLOSED_ISSUES.md, what
-  needs work now, what is parked, what got done; CLAUDE_ARCHIVE.md.
+- evodevo/: how the work evolves and develops: OPEN_ISSUES.md /
+  DEFERRED_ISSUES.md / CLOSED_ISSUES.md, what needs work now, what is
+  parked, what got done; CLAUDE_ARCHIVE.md; notes/, old dated working
+  notes (text dumps), kept for the record; nothing reads them.
 - srcs/: the C++ (cross = T6 images, host = the host library and
   tools, shared = both); srcs/host/python/EWD: mfmxctl.
 - physics/: the bytecode physics toolchain and the phys
   (physics/README.md); xulam, the physics compiler, is physics/xulam/.
 - docs/: reference docs (geometry, mfmxctl hand-off, eth-seam notes and
-  design); docs/notes/: old dated working notes (text dumps), kept for
-  the record; nothing reads them.
+  design).
 - scripts/: the build (build_all.sh), analysis and one-off helpers.
 
 ## Notes

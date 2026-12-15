@@ -139,21 +139,23 @@ unless the user asks for a rename.
 ## 3. DOCUMENT AND TOOL MAP
 
 Details of every feature below (how it works, marks, run records) are
-in status/CLAUDE_ARCHIVE.md under the CAPITALIZED name given in
+in evodevo/CLAUDE_ARCHIVE.md under the CAPITALIZED name given in
 brackets.
 
 Top level (kept short on purpose, 2026-12-15): README, LICENSE,
 MILESTONES.md, this file, the Makefile (`make` = scripts/build_all.sh;
 `make nuke`, `make test`, `make help`), CMakeLists.txt, pyproject.toml;
-directories cmake/ docs/ physics/ scripts/ srcs/ status/.  Nothing
-else belongs up there.  Old dated
-working notes: docs/notes/.
+directories cmake/ docs/ evodevo/ physics/ scripts/ srcs/.  Nothing
+else belongs up there.  evodevo/ (Liv's name: how the work evolves and
+develops) holds the issue lists, the archive and evodevo/notes/, the
+old dated working notes.
 
-Issue lists (status/; a bare OPEN_ISSUES.md etc. anywhere means these):
-- status/OPEN_ISSUES.md  what needs work NOW (open bugs, runs awaited,
-  next work awaiting a go-ahead).  Short on purpose.
-- status/DEFERRED_ISSUES.md  parked bugs, design explorations, ideas.
-- status/CLOSED_ISSUES.md  what got done, newest first.
+Issue lists (evodevo/; a bare OPEN_ISSUES.md etc. anywhere means
+these; status/ for a moment on 2026-12-15, before that the top level):
+- evodevo/OPEN_ISSUES.md  what needs work NOW (open bugs, runs
+  awaited, next work awaiting a go-ahead).  Short on purpose.
+- evodevo/DEFERRED_ISSUES.md  parked bugs, design explorations, ideas.
+- evodevo/CLOSED_ISSUES.md  what got done, newest first.
 - MILESTONES.md (top level)  one line per thing that first WORKED, dated, newest
   first; add a line when something works for the first time.
 
@@ -181,7 +183,7 @@ Reference docs:
   NOTCH TROUBLE ELEMENT COLORS CENSUS, keys in MARKS.md sec 5; new trouble goes through
   Machine.trouble, which runsum lists).  Every run
   keeps the build's file ids in build/FileIDs.py (sent in the tgz).
-- status/CLAUDE_ARCHIVE.md  the old long CLAUDE.md sections 3 and 4.
+- evodevo/CLAUDE_ARCHIVE.md  the old long CLAUDE.md sections 3 and 4.
 
 Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
 - Every experiment, from srcs/host/python/EWD:

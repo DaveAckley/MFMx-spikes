@@ -5,8 +5,8 @@ Only the important firsts, newest first, one line each in the form
 QuietBox unless it says otherwise), not when the code was written.
 Runs are named by their full YYYYMMDD-HHMMSS id (the MFMX-<id>
 directory); never by the time alone, which is not unique.  Fixes, tunings, soaks and
-tool features do not go here: they live in status/CLOSED_ISSUES.md, the git
-log, status/CLAUDE_ARCHIVE.md section 4, docs/ERISC_NOTES.md section 9 and
+tool features do not go here: they live in evodevo/CLOSED_ISSUES.md, the git
+log, evodevo/CLAUDE_ARCHIVE.md section 4, docs/ERISC_NOTES.md section 9 and
 physics/BYTEPHYS.md.  Before 2026-11-13 the only source is the git
 log, so that part is thin.
 
