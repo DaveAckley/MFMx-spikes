@@ -218,7 +218,8 @@ int main() {
           "host flag round trip %d", pol);
   CHECK(cachePolicyFromHostFlags(0x0f) == CP_SUPERCELL, "default is supercell");
   // two flag bits, four policies since ewsnap10: every id is known
-  CHECK(cachePolicyFromHostFlags(0x30) == CP_EWSNAP10, "id 3 is ewsnap10");
+  CHECK(cachePolicyFromHostFlags(0x30) == CP_EWSNAP10,
+        "id 3 is bigsnap (CP_EWSNAP10; ewsnap10 until 2026-12-15)");
   printf(fails ? "FAILURES: %d\n" : "PASS (all invariants)\n", fails);
   return fails != 0;
 }

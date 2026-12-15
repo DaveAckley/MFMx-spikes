@@ -1132,6 +1132,26 @@ def scenario_args_and_c():
                                               "--script-exit"))
     check("-c: --script-exit quits when they are used up",
           rc == 0 and "ONLY" in out and "NEVER" not in out, out[-500:])
+    # several commands in one -c, split at ';' outside quotes (2026-12-15)
+    rc, out = run("echo NEVER\n",
+                  extra_args=("-c", "echo ONE; echo 'TW;O' ;; echo THREE",
+                              "--script-exit"))
+    i = [out.find(t) for t in ("ONE", "TW;O", "THREE")]
+    check("-c: 'A; B' is two commands; a quoted ';' and empty pieces are "
+          "not", rc == 0 and all(x >= 0 for x in i) and i == sorted(i)
+          and "NEVER" not in out, out[-500:])
+    # ...on any line: typed, a piece after ';' may be a comment, \; is
+    # text, a failing piece stops the rest
+    rc, out = run("echo AA; echo BB  ; # a comment\necho CC\\;DD\n"
+                  "nosuchcmd; echo SKIPPED\ndwell 0.25 0.75; dwell\nquit\n")
+    said = out.splitlines()             # (the typed lines are echoed)
+    check("';' splits typed lines too: comments, \\;, stop at a failure",
+          "AA" in said and "BB" in said and "CC;DD" in said
+          and "unknown command '#'" not in out
+          and "unknown command 'nosuchcmd'; try 'help'" in said
+          and "SKIPPED" not in said, out[-800:])
+    check("dwell takes fractions of a second",
+          "dwell 0.25-0.75s" in out, out[-800:])
 
 
 def scenario_start_element():
@@ -1184,7 +1204,7 @@ def scenario_settings():
     d = tempfile.mkdtemp(prefix="selftest-settings-")
     f = os.path.join(d, "mine.cmd")
     change = ("physics dreg\ndecay DR\nautoseed off\nevents honest\n"
-              "elide off\npolicy ewsnap10\nclock busy\ndwell 1 5\n"
+              "elide off\npolicy bigsnap\nclock busy\ndwell 1 5\n"
               "cycle repeat on\ncycle first 3\nbolt timeout RUN_EVENTS 7\n"
               "bolt diagnose off\nbolt dump lamers\nzoom 3\nzoom shrink off\n"
               "grid edges on\nnotch hold on\nzhd restart off\nfeed off\n"
@@ -1196,7 +1216,7 @@ def scenario_settings():
     check("settings: every changed value is listed as its command",
           all(l in first.splitlines() for l in (
               "physics dreg", "decay DR", "autoseed off", "events honest",
-              "elide off", "policy ewsnap10", "clock busy", "dwell 1 5",
+              "elide off", "policy bigsnap", "clock busy", "dwell 1 5",
               "cycle repeat on", "cycle first 3",
               "bolt timeout RUN_EVENTS 7", "bolt diagnose off",
               "bolt dump lamers", "zoom 3", "zoom shrink off",
@@ -1264,15 +1284,18 @@ def scenario_cache_policy():
           "grid edges on (zig-zag T=4 hub boundaries" in out
           and "grid edges off (zig-zag" in out, out[-600:])
     rc, out = run("policy ewsnap\nboot\nstart\nmock\nstatus\nquit\n")
-    check("policy: ewsnap (exact name, also a prefix of ewsnap10) reaches "
-          "the chips as policy=2",
+    check("policy: ewsnap reaches the chips as policy=2",
           "cache policy: ewsnap (applied" in out and "policy=2" in out,
           out[-900:])
-    rc, out = run("policy ewsnap10\ngrid edges on\nboot\nstart\nmock\n"
+    rc, out = run("policy b\ngrid edges on\nboot\nstart\nmock\n"
                   "quit\n")
-    check("policy: ewsnap10 reaches the chips as policy=3, edges T=10",
-          "cache policy: ewsnap10 (applied" in out and "policy=3" in out
+    check("policy: b (bigsnap, was ewsnap10) reaches the chips as policy=3, "
+          "edges T=10",
+          "cache policy: bigsnap (applied" in out and "policy=3" in out
           and "zig-zag T=10" in out, out[-900:])
+    rc, out = run("policy ewsnap10\npolicy\nquit\n")
+    check("policy: the old name ewsnap10 is still bigsnap (COMPAT)",
+          "cache policy: bigsnap (applied" in out, out[-600:])
     rc, out = run("boot\nstart\nmock\nquit\n")
     check("policy: default run tells chips policy=1", "policy=1" in out, out[-500:])
     rc, out = run("policy supercell\nboot\nstart\nmock\nquit\n")

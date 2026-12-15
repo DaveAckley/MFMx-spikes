@@ -21,8 +21,21 @@ there take effect at once, as before; --config, -s files and other paths
 are relative to the current directory (--config also next to the
 script).  Moving or deleting that checkout means rebuilding the wheel.
 
+COMMAND LINES (typed, in command files, `-c`, `source`, remote): a line
+is split at each `;` into commands, run in order, stopping at the
+first that fails (since 2026-12-15); then each command is split into
+words as a POSIX shell would (Python shlex): whitespace separates,
+'...' quotes literally, "..." quotes with backslash escapes, a
+backslash escapes one character (`\;` is a plain `;`); an unbalanced
+quote is a parse error.  `#` starts a comment only as the first word
+of a command (a whole line, or a piece after `;`): `echo a # b` prints
+`a # b`.  Command names and keyword arguments (subcommands, options)
+take any unique prefix, case ignored; values (numbers, names, files)
+never abbreviate.
+
 Commands can come from the command line too: `-c CMD` (repeatable)
-runs CMD as if typed, and `-s FILE` a command file; together they are
+runs CMD as if typed (several in one: `-c 'start; wait 45; cycle
+start'`), and `-s FILE` a command file; together they are
 one script in the order given (then stdin, or quit with
 --script-exit; --abort-on-error stops at a failing line):
 

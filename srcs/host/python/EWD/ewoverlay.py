@@ -8,7 +8,7 @@ pixel lines along every hub boundary.
 
 Ownership follows the cache policy:
   fourcorners, supercell  the SELF rectangles (straight lines)
-  ewsnap, ewsnap10        every tile of the perfect lattice (radius T = 4
+  ewsnap, bigsnap         every tile of the perfect lattice (radius T = 4
                           or 10) belongs to the hub whose rectangle holds
                           its center (srcs/shared/include/EWLattice.h):
                           zig-zag lines
@@ -25,7 +25,8 @@ import numpy as np
 
 import HubGeometry as HG
 
-EW_TILE_RADIUS = {"ewsnap": 4, "ewsnap10": 10}   # EWLattice.h RADIUS
+EW_TILE_RADIUS = {"ewsnap": 4, "bigsnap": 10,   # EWLattice.h RADIUS
+                  "ewsnap10": 10}               # COMPAT(ewsnap10)
 EW_C0 = 0                       # EWLattice.h C0
 
 HUBS_X = HG.ACTIVE_HUB_WIDTH * HG.CHIP_ARRAY_WIDTH

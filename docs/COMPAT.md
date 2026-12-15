@@ -148,6 +148,18 @@ Rules:
 - Tests: symbols_test (old form compiles, keeps its checks, refused
   alongside @).
 
+### COMPAT(ewsnap10)  the cache policy's old name
+- Accepts: `policy ewsnap10` and `--policy ewsnap10` (exact name only,
+  no prefixes) as `bigsnap`, its name since 2026-12-15.
+- Why: Liv renamed it so it abbreviates (`ewsnap` was a prefix of
+  `ewsnap10`, which needed `ewsnap1`; now `b` will do); old command
+  files and habits still say ewsnap10.  The C++ identifiers
+  (CP_EWSNAP10, EWLattice10) keep the old name.
+- Sites: srcs/host/python/EWD/machine_util.py (OLD_POLICY_NAMES,
+  parse_policy), srcs/host/python/EWD/ewoverlay.py (EW_TILE_RADIUS).
+- Can go: when Liv's command files and scripts say bigsnap.
+- Tests: selftest 'policy: the old name ewsnap10 is still bigsnap'.
+
 ## Not concessions, but decided-against paths still in the code
 
 (none now)

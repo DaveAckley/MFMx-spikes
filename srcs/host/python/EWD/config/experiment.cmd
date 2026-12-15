@@ -21,7 +21,7 @@
 # Needs build_all.sh (FastT0.cpp, in every T6 image; OurTLBs.cpp).
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
-policy ewsnap10
+policy bigsnap
 events shortcut
 elide on
 grid off

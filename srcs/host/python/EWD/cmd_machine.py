@@ -554,8 +554,9 @@ def register(ctx):
         "elide [on|off]: keep bands shared by consecutive corners (before "
         "'start')")
     sh.command("policy", partial(c_policy, ctx),
-        "policy [fourcorners|supercell|ewsnap|ewsnap10]: show/set the cache policy (before "
-        "'start')")
+        "policy [fourcorners|supercell|ewsnap|bigsnap]: show/set the "
+        "cache policy (before 'start'; any unique prefix; bigsnap was "
+        "ewsnap10, still taken)")
     sh.command("status", lambda a: m.status() + "\n" + cyc.status(),
                "status: phases, quietbox, bolt, timeouts, scans, cycle")
     sh.command("where", partial(c_where, ctx), "where: sim dir and log file locations")
@@ -568,7 +569,7 @@ def register(ctx):
                "with it off (full: arms of 10 pixels, as always; tiny: 2; "
                "dot: one pixel; none: not drawn); "
                "grid edges [on|off]: white single-pixel hub ownership "
-               "edges over the picture (zig-zag under policy ewsnap/ewsnap10)")
+               "edges over the picture (zig-zag under policy ewsnap/bigsnap)")
     sh.command("colors", partial(c_colors, ctx),
                "colors [N]: show the phys's colors (getColor, appendix "
                "color=) and getColor's selector; N sets the selector "

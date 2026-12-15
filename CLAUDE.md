@@ -296,7 +296,8 @@ Physics on the EWP (physics/BYTEPHYS.md, physics/README.md):
 
 Grid, caching and display:
 - srcs/shared/include/CachingPolicy.h  caching policies: fourcorners
-  (default) [FOUR-CORNERS TRIMMED BANDS], supercell, ewsnap/ewsnap10
+  (default) [FOUR-CORNERS TRIMMED BANDS], supercell, ewsnap/bigsnap
+  (bigsnap was ewsnap10 until 2026-12-15)
   (branch work) [POLICY EWSNAP]; `policy ...` before `start`.
   `elide on` keeps bands on a repeated corner [CACHE ELISION].
   scripts/cachepolicy/cachepolicy_test.cpp checks the invariants.
@@ -337,7 +338,8 @@ names; was `physics types`); `settings [FILE]` (every setting as the
 commands that set it, for `source`/-s; a NEW setting goes into
 cmd_settings.settings_lines, and selftest `settings` round-trips them
 all); `quit close`.  From the command line: `-c CMD` (repeatable, in
-order with -s FILE).  A NEW command declares its most arguments (the
+order with -s FILE).  Any command line splits at `;` outside quotes
+(stopping at a failure); quoting as shlex (HANDOFF.md 'COMMAND LINES').  A NEW command declares its most arguments (the
 MAXARGS table of its cmd_*.py, or sh.command(..., maxargs=N); None =
 any): a line with more is refused, and mfmxctl will not start while a
 command has none.  Commands live in srcs/host/python/EWD/cmd_*.py
@@ -376,7 +378,7 @@ contention are suspects), and the PHASER write-order fix for
 2026-12-11 cleanup round removed the old C++ supercycle, every bolt
 API but firePHASER, and the old numbered probes, and split OurTLBs
 into three files.  Every experiment: config/experiment.cmd, `events
-shortcut` unless AER is the subject, `policy ewsnap10`, `elide on`,
+shortcut` unless AER is the subject, `policy bigsnap`, `elide on`,
 `dwell 2 4`.  Health: 20261212-164059 ran 27.5 h with 0 bolt
 timeouts and 0 torn bolts; since the decompressor fix (5e2eedf,
 20261214-000019) consensus ~0.04 s (was ~0.13), feed 150 real frames

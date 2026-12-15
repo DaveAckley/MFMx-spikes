@@ -69,7 +69,7 @@ namespace MFM {
   inline const char * cachePolicyName(CachePolicyId id) {
     return id == CP_FOURCORNERS ? "fourcorners"
          : id == CP_EWSNAP ? "ewsnap"
-         : id == CP_EWSNAP10 ? "ewsnap10"
+         : id == CP_EWSNAP10 ? "bigsnap"    // ewsnap10 until 2026-12-15
          : "supercell";
   }
 

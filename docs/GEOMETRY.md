@@ -10,7 +10,7 @@ BRANCH diagonal-tiles: the ring is 28 since 2026-11-26 (EWLattice10
 STORE_MARGIN = SHIFT 18 + T 10; it was 22 = 18 + 4 for the step 4 runs
 and the 3 h soak), so the T6Grid is 193 x 164 (379,828 bytes) for every
 policy there; the numbers below were written for OW = OH = 20 (177 x
-148) unless they say SHIFT 18, ewsnap or ewsnap10.
+148) unless they say SHIFT 18, ewsnap or ewsnap10 (now bigsnap).
 
 DRAFT 2026-11-25, written from the code at b6aca6f (DemoGlobal.h,
 NgbCacheMgr.h, CachingPolicy.h, HubEdges.h, EwpBlock.cpp, nu1012.dtoml)
@@ -561,8 +561,10 @@ zig-zag edges visible at times.
 
 ### EWSNAP10: radius-10 tiles in the hub (2026-11-26; BUILT, NOT RUN)
 
-`policy ewsnap10` (CachePolicyId 3, the last id the two HostFlags bits
-allow) is ewsnap on radius-10 tiles (221 sites, lattice (10,11),
+`policy bigsnap` (named ewsnap10 until 2026-12-15, which is still
+taken; the older text below and elsewhere in this file keeps that
+name; CachePolicyId 3, the last id the two HostFlags bits allow) is
+ewsnap on radius-10 tiles (221 sites, lattice (10,11),
 (-11,10)).  EWLattice.h is now a template on the tile radius,
 EWLatticeT<T>: EWLattice = <4>, EWLattice10 = <10>; what does not
 depend on T (Pt, Rect, shifts, accessibleRect, CenterTable, the radius-4

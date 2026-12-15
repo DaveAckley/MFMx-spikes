@@ -36,6 +36,32 @@ class AbbrevError(ValueError):
     pass
 
 
+def split_commands(line):
+    """'start; wait 45; cycle start' -> ['start', 'wait 45', 'cycle
+    start']: a line's commands, split at each ';' that shlex would see
+    as plain text (Liv 2026-12-15): not inside '...' or "...", and not
+    escaped as \\;.  Pieces are stripped; blank ones dropped."""
+    parts, cur = [], []
+    quote, esc = None, False
+    for ch in line:
+        if esc:                         # the char after a backslash
+            esc = False
+        elif ch == "\\" and quote != "'":
+            esc = True                  # (shlex keeps it as an escape)
+        elif quote:
+            if ch == quote:
+                quote = None
+        elif ch in "'\"":
+            quote = ch
+        elif ch == ";":
+            parts.append("".join(cur))
+            cur = []
+            continue
+        cur.append(ch)
+    parts.append("".join(cur))
+    return [p.strip() for p in parts if p.strip()]
+
+
 class Transcript:
     """The console as said or echoed, for the run summary: the FIRST
     head lines (the build, the commands, the boot) and the LAST tail
@@ -378,8 +404,24 @@ class Shell:
                           f"{', '.join(choices)}")
 
     def dispatch(self, line):
-        """Run one command line.  Returns False if it failed (parse error,
-        unknown or ambiguous command, or an exception); True otherwise."""
+        """Run one command line: its commands, split at ';' outside
+        quotes (split_commands; Liv 2026-12-15), in order, stopping at
+        the first that fails.  A line that starts with '#' is a comment,
+        and so is a piece after a ';' (`status  ; # why`).  Returns
+        False if a command failed (parse error, unknown or ambiguous
+        command, or an exception); True otherwise."""
+        line = line.strip()
+        if not line or line.startswith("#"):
+            return True
+        if ";" in line:
+            for piece in split_commands(line):
+                if not self.dispatch_one(piece):
+                    return False
+            return True
+        return self.dispatch_one(line)
+
+    def dispatch_one(self, line):
+        """Run one command (no ';' splitting: dispatch did that)."""
         line = line.strip()
         if not line or line.startswith("#"):
             return True

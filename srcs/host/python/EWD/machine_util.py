@@ -79,11 +79,16 @@ def parse_ethseams(specs, chips):
     return seams
 
 
+# bigsnap was ewsnap10 until 2026-12-15 (Liv: a name that abbreviates;
+# ewsnap is a prefix of ewsnap10, so it needed 'ewsnap1')
 CACHE_POLICIES = ("supercell", "fourcorners", "ewsnap",
-                  "ewsnap10")       # CachePolicyId 0..3 (CachingPolicy.h)
+                  "bigsnap")        # CachePolicyId 0..3 (CachingPolicy.h)
 CORNER_POLICIES = ("fourcorners", "ewsnap",
-                   "ewsnap10")      # NEW_LEADER argument is a Corner4
-EW_TILE_RADIUS = {"ewsnap": 4, "ewsnap10": 10}   # EWLattice.h tile radius
+                   "bigsnap")       # NEW_LEADER argument is a Corner4
+EW_TILE_RADIUS = {"ewsnap": 4, "bigsnap": 10}    # EWLattice.h tile radius
+# COMPAT(ewsnap10): the old name, exact only, for old command files and
+# habits (docs/COMPAT.md)
+OLD_POLICY_NAMES = {"ewsnap10": "bigsnap"}
 
 
 def leximit(n):
@@ -132,11 +137,14 @@ def parse_tile_range(text):
 
 
 def parse_policy(text):
-    """'supercell' | 'fourcorners' | 'ewsnap' | 'ewsnap10' (an exact name, or
-    any unique prefix, nothing else) -> name.  Raises ValueError."""
+    """'supercell' | 'fourcorners' | 'ewsnap' | 'bigsnap' (an exact name,
+    or any unique prefix, nothing else; the old 'ewsnap10', exact, is
+    bigsnap) -> name.  Raises ValueError."""
     t = str(text).strip().lower()
     if t in CACHE_POLICIES:
         return t
+    if t in OLD_POLICY_NAMES:           # COMPAT(ewsnap10)
+        return OLD_POLICY_NAMES[t]
     hits = [p for p in CACHE_POLICIES if t and p.startswith(t)]
     if len(hits) != 1:
         raise ValueError(f"cache policy '{text}': want one of "

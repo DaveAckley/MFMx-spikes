@@ -46,7 +46,9 @@ def _git_version():
 
 class Queued(argparse.Action):
     """-s FILE and -c CMD: appended to their own list and, in the order
-    given, to args.queue as (kind, value), the script mfmxctl runs."""
+    given, to args.queue as (kind, value), the script mfmxctl runs.  A
+    -c value may hold several commands separated by ';': the shell
+    splits every line that way (shell.split_commands)."""
 
     def __call__(self, parser, ns, value, option_string=None):
         getattr(ns, self.dest).append(value)
@@ -98,7 +100,7 @@ def parse_args(argv):
     ap.add_argument("--policy", default="fourcorners",
                     help="cache policy: fourcorners (default), supercell, "
                          "ewsnap (EW lattice, branch diagonal-tiles) or "
-                         "ewsnap10 (radius-10 tiles)")
+                         "bigsnap (radius-10 tiles; was ewsnap10)")
     ap.add_argument("--link-wait", type=float, default=6.0,
                     help="boot preflight: seconds to wait for every declared "
                          "eth-seam link to report Up after a chip reset")
@@ -135,7 +137,10 @@ def parse_args(argv):
     ap.add_argument("-c", "--command", action=Queued, default=[],
                     metavar="CMD",
                     help="run CMD as if typed at the prompt (after --boot), "
-                         "e.g. -c 'physics dreg' -c start -c 'cycle start'; "
+                         "e.g. -c 'physics dreg' -c start -c 'cycle start', "
+                         "or several in one: -c 'start; wait 45; cycle "
+                         "start' (';' outside quotes splits, as on any "
+                         "command line); "
                          "may be repeated; -s files and -c commands run in "
                          "the order given, as one script (--script-exit, "
                          "--abort-on-error)")
