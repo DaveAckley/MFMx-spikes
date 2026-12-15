@@ -910,6 +910,12 @@ About 50 runs per program, 38 programs.  L / F cycles per instruction:
 
 ## 12. Change log
 
+- **Atom & with a constant site takes no slot (2026-12-15):** `Atom &
+  g = ew[8];` (a number or a named constant) is resolved in Check's
+  reference pass: every use compiles as `ew[8]`, no storel or loadl;
+  a site past 40 is refused.  In-tree phys byte-identical;
+  tests/atomref.xulam's frame drops from 9 slots to 4.
+
 - **Atom & (2026-12-15, S0 of the event storage plan):** `Atom & a =
   ew[i];` as in ulam, a site fixed at the binding: Check's reference
   pass lowers it to `Unsigned a = i;` and every use to `ew[a]`, so `a
@@ -1574,7 +1580,9 @@ holding the site number, and its uses compile to the whole-site ops:
 `a is T`, `(T &) a` (the checked cast, so `T & t = (T &) a;`),
 `ew[j] = a` (copy from a's site), `a = ew[k]`, `a = self`, `a =
 T.instanceof` (writes a's site: copy, new, empty), `a.isAccessible()`.
-No new opcode.  Refused: any other use of a (a number, `a++`, `ew[a]`,
+No new opcode.  With a constant site (`Atom & g = ew[8];`, or a
+named constant) there is no slot: every use is `ew[8]` written out,
+as a reference to a member costs nothing.  Refused: any other use of a (a number, `a++`, `ew[a]`,
 `a += ...`), an Atom parameter, and `Atom x = ...;`, an Atom as a VALUE
 (a copy of an atom), which needs event storage (S1 on).
 tests/atomref.xulam.

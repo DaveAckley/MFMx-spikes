@@ -11,7 +11,8 @@ from .nodes import (Block, Break, Call, Cast, Continue, Dot, ExprStmt, For,
 from .xtypes import (ARGB, BOOL, I32, INT_MAX, U32, VOID, is_bool, is_int,
                      show)
 
-ATOM_REF = ("atom",)        # Check.refs: a name bound by Atom & (a site)
+ATOM_REF = ("atom",)        # Check.refs: a name bound by Atom & (a site
+                            # in a slot); ("atom", N): the constant site N
 
 
 class Check:
@@ -250,7 +251,7 @@ class Check:
         reference, held in a local, stays a name)."""
         if isinstance(e, Name):
             _, target = self.ref_find(e.name)
-            if target == ATOM_REF:
+            if self.atom_ref(e.name) is not None:
                 self.err(e.line, f"{e.name} is an Atom & (a site): use it as "
                          f"{e.name} is TYPE, (TYPE &) {e.name}, ew[j] = "
                          f"{e.name}, {e.name} = ew[k] / self / "
@@ -292,16 +293,24 @@ class Check:
     # the existing whole-site ops compile it.  Anything else naming a is
     # refused: a is no value.  Atom as a value needs event storage (S1+).
 
+    def atom_ref(self, name):
+        """The Check.refs entry of an Atom & named name, else None."""
+        t = self.ref_find(name)[1]
+        return t if isinstance(t, tuple) and t[0] == "atom" else None
+
     def ref_site(self, e):
         """e, or ew[a] for a name a bound by Atom & (not walked again: its
-        index names the site slot)."""
-        if isinstance(e, Name) and self.ref_find(e.name)[1] == ATOM_REF:
-            return Index(e.line, Name(e.line, "ew"), Name(e.line, e.name))
-        return self.ref_expr(e)
+        index names the site slot), or ew[N] for a constant site N."""
+        t = self.atom_ref(e.name) if isinstance(e, Name) else None
+        if t is None:
+            return self.ref_expr(e)
+        index = Num(e.line, t[1]) if len(t) > 1 else Name(e.line, e.name)
+        return Index(e.line, Name(e.line, "ew"), index)
 
     def atom_declare(self, s):
         """Atom & a = ew[i]; (or = b, b another Atom &) -> Unsigned a = i;
-        Atom x; (a value) is refused."""
+        with a constant i, no slot: a's uses become ew[i] (as a resolved
+        reference costs nothing).  Atom x; (a value) is refused."""
         name, line = s.name, s.line
         if not s.ref:
             self.err(line, f"Atom {name}: an Atom as a value (a copy of an "
@@ -315,12 +324,21 @@ class Check:
             self.err(line, f"reference {name} hides a member or constant")
         self.ref_hides(name, line)
         init = s.init
-        if isinstance(init, Name) and \
-                self.ref_find(init.name)[1] == ATOM_REF:
-            site = Name(init.line, init.name)       # b's site number
+        other = self.atom_ref(init.name) if isinstance(init, Name) else None
+        if other is not None:
+            if len(other) > 1:                  # b's constant site
+                self.refs[-1][name] = other
+                return Block(line, [])
+            site = Name(init.line, init.name)   # b's site number
         elif isinstance(init, Index) and isinstance(init.base, Name) and \
                 init.base.name == "ew":
             site = self.ref_expr(init.index)
+            n = self.lit_value(site)
+            if n is not None:                   # a constant: no slot
+                if not 0 <= n < SITES:
+                    self.err(line, f"site {n} is not 0..{SITES - 1}")
+                self.refs[-1][name] = ("atom", n)
+                return Block(line, [])
         else:
             self.err(line, f"Atom & {name} names a site: Atom & {name} = "
                      "ew[i]; (or another Atom &)")

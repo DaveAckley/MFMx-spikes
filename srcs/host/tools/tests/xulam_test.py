@@ -507,6 +507,14 @@ def main():
                             "Atom & a = ew[1]; if (a is Empty) a = self; "
                             "ew[2] = a; } }\n")
         check(rc == 0, f"Atom & a: is, a = self, ew[2] = a: {text}")
+        # a constant site takes no slot: its uses are ew[N] written out
+        rc, text = compile1("element A { Unsigned n; Void behave() { "
+                            "Atom & a = ew[3]; Atom & b = a; "
+                            "if (b is Empty) a = self; ew[2] = b; } }\n")
+        check(rc == 0 and "storel" not in text and "loadl" not in text,
+              f"Atom & a = ew[3]: no slot: {text}")
+        refused("Atom & a = ew[41];", "site 41 is not 0..40",
+                "Atom & a = ew[41]")
         # *= /= %= (2026-12-08; tests/compound.xulam runs them)
         refused("n /= 0;", "/= by 0", "a constant /= 0")
         refused("n %= 0;", "%= by 0", "a constant %= 0")
