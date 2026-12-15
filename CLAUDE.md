@@ -150,8 +150,8 @@ else belongs up there.  evodevo/ (Liv's name: how the work evolves and
 develops) holds the issue lists, the archive and evodevo/notes/, the
 old dated working notes.
 
-Issue lists (evodevo/; a bare OPEN_ISSUES.md etc. anywhere means
-these; status/ for a moment on 2026-12-15, before that the top level):
+Issue lists (evodevo/ since 2026-12-15, the top level before; a bare
+OPEN_ISSUES.md etc. anywhere means these):
 - evodevo/OPEN_ISSUES.md  what needs work NOW (open bugs, runs
   awaited, next work awaiting a go-ahead).  Short on purpose.
 - evodevo/DEFERRED_ISSUES.md  parked bugs, design explorations, ideas.
