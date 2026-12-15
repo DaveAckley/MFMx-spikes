@@ -564,6 +564,37 @@ not):
   (e.g. 62, beside 63 = a local slot): ref offset = bit in the arena,
   bounds pos + w <= 8N else BF_REF.  GETR/SETR/ADDR then work on arena
   bits unchanged in kind (one more storage branch in BP_REF_AT).
+  S1 DECISIONS FOR LIV (Claude 2026-12-15; nothing built; Claude's
+  lean after each):
+  1. Where: a `u32 mArena[32]` in the Machine (beside mLocals, itself
+     32 words = 128 B), so the EWP's lives in hart B fast RAM with the
+     rest and the host's getColor Machine gets its own for free.  The
+     Machine doubles its local storage; hart B's ~1 KB 'other' budget
+     takes it (CLAUDE.md), but measure _BUD's stack margin after.
+     Lean: yes, in the Machine.
+  2. How the .phys says N: the header's reserved word (BCPH_RESERVED,
+     offset 60, 'must be 0') becomes BCPH_ARENA (u16 bytes, rounded up
+     to words) and BCP_VERSION 3 -> 4.  An old phys has 0 there: no
+     arena, nothing zeroed.  Lean: this, and verify refuses N > 128.
+  3. Zeroing: N bytes (<= 32 word stores) at each event's start and
+     each getColor call, in run() before the first opcode.  Lean: yes;
+     the alternative (zero on commit) leaves getColor impure.
+  4. Ref site code for the arena: 62 (beside 63 = a local slot), first
+     bit = the arena bit 0..1023; BP_REF_AT's `site >= SITES` branch
+     gains one compare.  Lean: 62.
+  5. The ref layout while BP_REF_AT is open (the top-site idea, S3
+     note): local refs already need first bit up to 1023 (slot x 32)
+     and the arena too, i.e. 10 bits, 16..25.  So the site can only go
+     to bits 26..31 (site = ref >> 26, no mask), not 24..29 as first
+     written.  It saves one AND per getr/setr/addr and changes the
+     format again (every phys rebuilt).  Lean: do it in S1 only if a
+     measured win shows up in the `.pb` microbenchmark; else leave.
+  6. Tests: bytephys_test runs a hand-written .bcpasm arena program
+     (S1 has no xulam syntax yet: S2 brings `event`); the native
+     getColor purity check (same atom, same color, twice) covers the
+     zeroing.  Lean: as said.
+  7. S2's keyword (decide before S2, not S1): `event Unsigned(8) n;`
+     or `global ...`.  Lean: `event` (says when it lives).
 - S2, event primitives (xulam): `event Unsigned(8) count;` (or
   `global`; Liv to pick) in an element or quark: zero at each event's
   start, read and written from any of the element's methods, packed
@@ -583,9 +614,10 @@ not):
   ops and BP_REF_AT accept those sites; commits never touch them.
   `(T &) a` into an arena atom needs the ref layout decision above
   (staleness check, class ids).  Ref layout tidy-up to weigh while
-  BP_REF_AT is open (Liv 2026-12-15): the site in the top byte (bits
-  24..29, first bit stays 16..22, type 0..8): site = ref >> 24 with no
-  mask, self's ref still its type number.  S0's Atom & slot holds the
+  BP_REF_AT is open (Liv 2026-12-15): the site at the top (bits
+  26..31; first bit 16..25, as local refs and the arena need 0..1023;
+  type 0..8): site = ref >> 26 with no mask, self's ref still its type
+  number (S1 decision 5).  S0's Atom & slot holds the
   bare site number, needing no shift either way.
 - S4, Atom locals by call-graph overlay or an atom stack (above).
 - Conflicts checked 2026-12-15: none blocking.  Ref layout: 22 free site
