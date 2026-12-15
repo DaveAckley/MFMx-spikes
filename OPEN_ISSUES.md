@@ -57,9 +57,6 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
 
-- MIX BUILD COST: parked 2026-12-11 (Liv: cycle-squeezing waits);
-  DEFERRED_ISSUES 'Parked bugs and puzzles'.
-
 ## Waiting on a QB run
 
 - XULAM IN THE WHEEL (2026-12-06): `xulam --help` in the venv and an
@@ -110,6 +107,10 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   all 32 link ends.
 
 ## Next work (needs Liv's go-ahead)
+
+- EVENT STORAGE S1 (the 128-byte arena; VM, .phys format,
+  build_all.sh): S0, Atom &, built 2026-12-15 (51aea24); the plan is
+  DEFERRED_ISSUES 'EVENT STORAGE, a staged plan'.
 
 The ideas list is DEFERRED_ISSUES.md, 'Moved from OPEN_ISSUES
 2026-12-11' first (cleanup leftovers, stream bitrate, atom symbols,

@@ -49,7 +49,7 @@ unless the user asks for a rename.
   of `latest`).  `latest` follows it for now so old habits still work;
   `diagonal-tiles` and tag `pre-cleanup` are frozen.  After each
   commit:  git branch -f latest HEAD,  then
-  sg claude -c 'git bundle create /data/claude/CLAUDES_PLACE/claude.bundle HEAD develop latest diagonal-tiles pre-cleanup'
+  sg claude -c 'git bundle create /data/claude/CLAUDES_PLACE/claude.bundle HEAD develop latest diagonal-tiles pre-cleanup rerun-4c2c4d0'
   and ALWAYS check  git bundle list-heads <bundle>  equals
   `git rev-parse HEAD` (a silent failure once left it stale).  Never
   push: Liv pushes.
@@ -365,16 +365,17 @@ Hub diagnostics and analysis scripts:
 - Claude's own memory notes live outside the repo
   (~/.claude/projects/.../memory/); the repo docs are the durable record.
 
-## 4. WHERE THINGS STAND (2026-12-11)
+## 4. WHERE THINGS STAND (2026-12-15)
 
 The work is xulam physics on the EWPs (physics/BYTEPHYS.md): every
 run loads a phys (`default` unless `physics NAME`), and xulam has
-references, quark locals, arrays, ARGB/getColor and Int.  Runs go at
-1350 MHz by default (`start` does `clock busy`; the shutdown idles).
-Open now (OPEN_ISSUES): mix runs ~150 cycles/event slower since
-c6daaff (the Int slice) for reasons not yet found (L1 layout and port
-contention are suspects), and the PHASER write-order fix for
-20261211-115313's torn bolt needs a few more clean runs.  The
+references, quark locals, arrays, ARGB/getColor, Int, assignments as
+values and (S0 of the event storage plan, DEFERRED_ISSUES) `Atom &`;
+S1, a 128-byte event arena in the VM, awaits Liv's go-ahead.  Runs go
+at 1350 MHz by default (`start` does `clock busy`; the shutdown
+idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
+20261211-115313's torn bolt has two clean day-long runs and wants a
+few more.  Parked: mix's ~150 cycles/event since c6daaff.  The
 2026-12-11 cleanup round removed the old C++ supercycle, every bolt
 API but firePHASER, and the old numbered probes, and split OurTLBs
 into three files.  Every experiment: config/experiment.cmd, `events
