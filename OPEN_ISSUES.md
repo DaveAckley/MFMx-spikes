@@ -50,7 +50,9 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   resolve.  First run: 20261212-164059 (c756503, plain write +
   checksum, Liv's Flash, 27.5 h): 60,066 bolts, 0 timeouts, 0 torn
   markers, 0 BADSUM waits in 560 tile logs, 0 physics failures, 0
-  uncorrected FEC.  Then watch a few more
+  uncorrected FEC.  Second: 20261214-001859 (Flash, 25.1 h): 158,678
+  bolts, 0 timeouts, consensus mean 0.045 s, max 0.124, 0 torn, 0
+  BADSUM waits.  Then watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
@@ -70,6 +72,17 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   directory, then a real run started that way.
 
 ## Bugs
+
+- CONSOLE HEAD LOST ON LONG RUNS (20261214-001859, 25.1 h): mfmxctl's
+  console transcript is a deque of 200,000 lines (shell.py), so a long
+  run's console.txt starts mid-run (there: at bolt #26496).  runsum then
+  has no build line and no commands, and wrongly says "decay: NOT SET".
+  Fix idea: keep the first few thousand lines as well as the tail, or
+  write the console to the run directory as it goes.
+
+- ONE UNCORRECTED FEC ERROR, bh0:eth11 (to bh1), 20261214-001859: 0 ->
+  1 in 25.1 h, corrected 20M -> 387M, no retraining, no trouble.  Watch
+  whether that end repeats (SEAM SMOKE below is bh2 -> bh3).
 
 - SEAM SMOKE TEST FAILS, bh2 -> bh3 only (20261207-095627 and
   -163934: bh2:eth7 -> bh3:eth7; 20261211-041235: bh2:eth11 ->
