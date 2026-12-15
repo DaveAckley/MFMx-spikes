@@ -565,10 +565,16 @@ atoms but primitive values as well"; nothing built):
 - S2, event primitives (xulam): `event Unsigned(8) count;` (or
   `global`; Liv to pick) in an element or quark: zero at each event's
   start, read and written from any of the element's methods, packed
-  into the arena by xulam.  Only one element's event runs at a time
-  (the center's), so every element's event variables can start at
-  offset 0: the arena needs the LARGEST element's need, not the sum.
-  Not ulam: mark it so in BYTEPHYS.md.
+  into the arena by xulam.  One copy per declaring class per event
+  (every FOO method the event runs sees the same FOO.count).  NOT
+  overlaid per element: other elements' code runs in an event too
+  (Liv: `FOO & f = (FOO &) ew[3]; f.otherClassesMethod();`), so FOO's
+  variables can be live beside the center's.  First cut: every class
+  gets its own region, the arena is the SUM over the phys (<= 128 B,
+  xulam refuses more).  Later, if 128 B gets tight: xulam sees every
+  (T &) cast and call, so it can work out which classes one event can
+  reach from each element's behave and overlay only classes no event
+  can reach together.  Not ulam: mark it so in BYTEPHYS.md.
 - S3, scratch atoms (VM + xulam): `event Atom a;` (then Atom locals):
   12-byte atom slots in the arena, named by site codes 41.. (a 128 B
   arena holds at most 10, fewer if primitives share it); the whole-site
