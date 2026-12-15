@@ -91,7 +91,12 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 - SEAM SMOKE TEST FAILS, bh2 -> bh3 only (20261207-095627 and
   -163934: bh2:eth7 -> bh3:eth7; 20261211-041235: bh2:eth11 ->
-  bh3:eth11).  The preflight has every link Up, then `start`'s
+  bh3:eth11; a 2026-12-15 run, id not sent: bh2:eth10 -> bh3:eth10,
+  fec uncorrected 11 at bh2, 0 at bh3, the retry failed too).  Three
+  of the seam's ports now, always bh2 sending: bh2's card or its end
+  more than any one cable.  Whether the seam routing could carry a
+  dead link's traffic on a sibling (making it non-fatal): not looked
+  at (Liv 2026-12-15: let it go for now).  The preflight has every link Up, then `start`'s
   queue-2 smoke packet never arrives (peer rx seq 0x00 -> 0x00 after
   500 ms, tx q2 status 0, ports up, retrain 0/0, heartbeats moving;
   in -041235 fec uncorrected 101 -> 125 at bh2, 0 at bh3).  Handled
