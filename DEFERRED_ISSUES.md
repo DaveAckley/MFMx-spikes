@@ -543,6 +543,46 @@ Design notes (Liv and Claude, 2026-12-10; nothing decided):
   virtual methods (class ids at run time).  The arena steps decide
   the ref layout.
 
+EVENT STORAGE, a staged plan (Liv 2026-12-15: "say 128 bytes of 'event
+physics storage', and allow them to be allocated not just to scratch
+atoms but primitive values as well"; nothing built):
+- S0, `Atom &` (xulam only, no storage): `Atom & a = ew[i];` is a
+  local slot holding the SITE NUMBER, fixed at the binding as in ulam;
+  `a is T`, `(T &) a`, `ew[j] = a`, `a = ew[k]` / `a = self` / `a =
+  T.instanceof` (writes a's site) compile to the existing whole-site
+  ops (is, cast, copy, new, empty), which already take a site number.
+  No VM change.  `Atom` (a value) is what needs storage.
+- S1, the arena (VM: BytePhys.h, shared by EWP and host getColor;
+  build_all.sh): ARENA_BYTES = 128 in the Machine (hart B fast RAM on
+  the EWP; the host's getColor Machine has its own).  The .phys says
+  how many bytes it uses (N <= 128; a format change, phys rebuilt);
+  the VM zeroes those N bytes at every event's start and every getColor
+  call (<= 32 word stores: noise beside 3,800-48,000 cycles/event), so
+  getColor stays pure.  Bit refs reach it through one free site code
+  (e.g. 62, beside 63 = a local slot): ref offset = bit in the arena,
+  bounds pos + w <= 8N else BF_REF.  GETR/SETR/ADDR then work on arena
+  bits unchanged in kind (one more storage branch in BP_REF_AT).
+- S2, event primitives (xulam): `event Unsigned(8) count;` (or
+  `global`; Liv to pick) in an element or quark: zero at each event's
+  start, read and written from any of the element's methods, packed
+  into the arena by xulam.  Only one element's event runs at a time
+  (the center's), so every element's event variables can start at
+  offset 0: the arena needs the LARGEST element's need, not the sum.
+  Not ulam: mark it so in BYTEPHYS.md.
+- S3, scratch atoms (VM + xulam): `event Atom a;` (then Atom locals):
+  12-byte atom slots in the arena, named by site codes 41.. (a 128 B
+  arena holds at most 10, fewer if primitives share it); the whole-site
+  ops and BP_REF_AT accept those sites; commits never touch them.
+  `(T &) a` into an arena atom needs the ref layout decision above
+  (staleness check, class ids).
+- S4, Atom locals by call-graph overlay or an atom stack (above).
+- Conflicts checked 2026-12-15: none blocking.  Ref layout: 22 free site
+  codes (41..62).  P4Atom (12 B) and PT_Ewp: untouched, the arena never
+  ships.  Code cache: untouched.  Hart B: 128 B fits the ~1 KB 'other'
+  budget.  Locals stay word slots in frames (they die with their
+  call; event storage lives for the event).  getColor purity: kept by
+  the per-call zeroing.
+
 ### Element-chosen census stats, a getStats-like hook (Liv, 2026-12-10, IDEA)
 
 - Liv, after 20261209-235110: "some kind of hook like getColor -
