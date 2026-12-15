@@ -11,6 +11,8 @@ from .nodes import (Block, Break, Call, Cast, Continue, Dot, ExprStmt, For,
 from .xtypes import (ARGB, BOOL, I32, INT_MAX, U32, VOID, is_bool, is_int,
                      show)
 
+ATOM_REF = ("atom",)        # Check.refs: a name bound by Atom & (a site)
+
 
 class Check:
     """The check pass for one element (restructure steps 2 and 3,
@@ -75,6 +77,13 @@ class Check:
             self.loops = 0
             # a reference parameter is a runtime reference (its type,
             # as ref_declare records one); any other is a local
+            for p in m.params:
+                t = p.typ[1] if p.typ[0] == "ref" else p.typ
+                if t[:2] == ("quark", "Atom"):
+                    self.err(m.line, f"{p.name}: an Atom parameter or "
+                             "return comes later; pass the site number "
+                             "(Unsigned) and bind Atom & a = ew[i]; in the "
+                             "method")
             self.refs = [{p.name: p.typ if p.typ[0] == "ref" else
                           ("local", p.typ) for p in m.params}]
             m.body = self.ref_stmt(m.body)      # (before anything reads it)
@@ -190,6 +199,8 @@ class Check:
             s.body = [self.ref_stmt(x) for x in s.body]
             self.refs.pop()
         elif isinstance(s, Local):
+            if s.typ == ("quark", "Atom"):
+                return self.atom_declare(s)
             if s.init is not None:
                 s.init = self.ref_expr(s.init)
             self.ref_hides(s.name, s.line)
@@ -224,8 +235,12 @@ class Check:
             if s.value is not None:
                 s.value = self.ref_expr(s.value)
         elif isinstance(s, Assign):
-            s.target = self.ref_expr(s.target)
-            s.value = self.ref_expr(s.value)
+            s.target = self.ref_site(s.target)  # a = X writes a's site
+            site = isinstance(s.target, Index) and \
+                isinstance(s.target.base, Name) and \
+                s.target.base.name == "ew"
+            s.value = self.ref_site(s.value) if site else \
+                self.ref_expr(s.value)          # ew[j] = a copies a's site
         elif isinstance(s, ExprStmt):
             s.expr = self.ref_expr(s.expr)
         return s
@@ -235,12 +250,17 @@ class Check:
         reference, held in a local, stays a name)."""
         if isinstance(e, Name):
             _, target = self.ref_find(e.name)
+            if target == ATOM_REF:
+                self.err(e.line, f"{e.name} is an Atom & (a site): use it as "
+                         f"{e.name} is TYPE, (TYPE &) {e.name}, ew[j] = "
+                         f"{e.name}, {e.name} = ew[k] / self / "
+                         f"TYPE.instanceof, or {e.name}.isAccessible()")
             return e if not isinstance(target, Node) else \
                 self.ref_copy(target, e.line)
         if isinstance(e, Cast):
-            e.expr = self.ref_expr(e.expr)
+            e.expr = self.ref_site(e.expr)
         if isinstance(e, Dot):
-            e.obj = self.ref_expr(e.obj)
+            e.obj = self.ref_site(e.obj)
             if isinstance(e.obj, Name) and e.obj.name == "self":
                 return Name(e.line, e.name)         # self.a is a
         elif isinstance(e, Call):
@@ -261,8 +281,51 @@ class Check:
             e.base = self.ref_expr(e.base)
             e.index = self.ref_expr(e.index)
         elif isinstance(e, Is):
-            e.site = self.ref_expr(e.site)
+            e.site = self.ref_site(e.site)
         return e
+
+    # -- Atom & (S0 of DEFERRED 'EVENT STORAGE', 2026-12-15): Atom & a =
+    # ew[i]; is a local slot holding the SITE NUMBER, fixed at the
+    # binding as in ulam.  This pass lowers it: the declaration becomes
+    # Unsigned a = i; and every use of a becomes ew[a] (a is T, (T &) a,
+    # ew[j] = a, a = ew[k] / self / T.instanceof, a.isAccessible()), so
+    # the existing whole-site ops compile it.  Anything else naming a is
+    # refused: a is no value.  Atom as a value needs event storage (S1+).
+
+    def ref_site(self, e):
+        """e, or ew[a] for a name a bound by Atom & (not walked again: its
+        index names the site slot)."""
+        if isinstance(e, Name) and self.ref_find(e.name)[1] == ATOM_REF:
+            return Index(e.line, Name(e.line, "ew"), Name(e.line, e.name))
+        return self.ref_expr(e)
+
+    def atom_declare(self, s):
+        """Atom & a = ew[i]; (or = b, b another Atom &) -> Unsigned a = i;
+        Atom x; (a value) is refused."""
+        name, line = s.name, s.line
+        if not s.ref:
+            self.err(line, f"Atom {name}: an Atom as a value (a copy of an "
+                     "atom) needs event storage, which xulam has not got "
+                     f"yet; Atom & {name} = ew[i]; names a site")
+        if name in REF_TAKEN:
+            self.err(line, f"{name} is taken; choose another name")
+        if name in self.refs[-1]:
+            self.err(line, f"{name} declared twice")
+        if name in self.elem.consts or self.member(name) is not None:
+            self.err(line, f"reference {name} hides a member or constant")
+        self.ref_hides(name, line)
+        init = s.init
+        if isinstance(init, Name) and \
+                self.ref_find(init.name)[1] == ATOM_REF:
+            site = Name(init.line, init.name)       # b's site number
+        elif isinstance(init, Index) and isinstance(init.base, Name) and \
+                init.base.name == "ew":
+            site = self.ref_expr(init.index)
+        else:
+            self.err(line, f"Atom & {name} names a site: Atom & {name} = "
+                     "ew[i]; (or another Atom &)")
+        self.refs[-1][name] = ATOM_REF
+        return Local(line, name, U32, site)
 
     def ref_hides(self, name, line):
         """A new local or reference named name may not hide a local that

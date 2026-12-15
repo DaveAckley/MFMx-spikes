@@ -109,6 +109,11 @@ class Program:
         t = self.resolve(typ[1])
         if t == ("quark", "Self"):
             t = ("quark", owner)
+        if t == ("quark", "Atom"):      # Atom & a = ew[i]; is a local only
+            raise CompileError(f"{path}:{line}: {what}: an Atom & "
+                               "parameter or return comes later; pass the "
+                               "site number (Unsigned) and bind Atom & a = "
+                               "ew[i]; in the method")
         if t[0] == "quark" and t[1] not in self.quarks \
                 and t[1] not in self.elements:
             raise CompileError(f"{path}:{line}: {what}: no element or "

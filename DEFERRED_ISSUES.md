@@ -545,8 +545,10 @@ Design notes (Liv and Claude, 2026-12-10; nothing decided):
 
 EVENT STORAGE, a staged plan (Liv 2026-12-15: "say 128 bytes of 'event
 physics storage', and allow them to be allocated not just to scratch
-atoms but primitive values as well"; nothing built):
-- S0, `Atom &` (xulam only, no storage): `Atom & a = ew[i];` is a
+atoms but primitive values as well"; S0 built 2026-12-15, the rest
+not):
+- S0 (BUILT 2026-12-15; BYTEPHYS.md 'Atom &', tests/atomref.xulam),
+  `Atom &` (xulam only, no storage): `Atom & a = ew[i];` is a
   local slot holding the SITE NUMBER, fixed at the binding as in ulam;
   `a is T`, `(T &) a`, `ew[j] = a`, `a = ew[k]` / `a = self` / `a =
   T.instanceof` (writes a's site) compile to the existing whole-site
@@ -580,7 +582,11 @@ atoms but primitive values as well"; nothing built):
   arena holds at most 10, fewer if primitives share it); the whole-site
   ops and BP_REF_AT accept those sites; commits never touch them.
   `(T &) a` into an arena atom needs the ref layout decision above
-  (staleness check, class ids).
+  (staleness check, class ids).  Ref layout tidy-up to weigh while
+  BP_REF_AT is open (Liv 2026-12-15): the site in the top byte (bits
+  24..29, first bit stays 16..22, type 0..8): site = ref >> 24 with no
+  mask, self's ref still its type number.  S0's Atom & slot holds the
+  bare site number, needing no shift either way.
 - S4, Atom locals by call-graph overlay or an atom stack (above).
 - Conflicts checked 2026-12-15: none blocking.  Ref layout: 22 free site
   codes (41..62).  P4Atom (12 B) and PT_Ewp: untouched, the arena never

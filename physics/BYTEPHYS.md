@@ -910,6 +910,16 @@ About 50 runs per program, 38 programs.  L / F cycles per instruction:
 
 ## 12. Change log
 
+- **Atom & (2026-12-15, S0 of the event storage plan):** `Atom & a =
+  ew[i];` as in ulam, a site fixed at the binding: Check's reference
+  pass lowers it to `Unsigned a = i;` and every use to `ew[a]`, so `a
+  is T`, `(T &) a`, `ew[j] = a`, `a = ew[k] / self / T.instanceof` and
+  `a.isAccessible()` use the existing whole-site ops (no bytecode or VM
+  change).  `Atom` as a value is refused (it needs the arena, S1+).
+  Every in-tree phys builds byte-identical (the tests phys shifts its
+  type numbers: TAtomRef).  tests/atomref.xulam, bytephys_test,
+  xulam_test.
+
 - **Assignments as values (2026-12-15, Liv: "I wanted to do 'if
   (random.oddsOf(weight, sum += weight))'"):** `=` and `op=` are
   expressions, as in ulam (Parser.expr; AssignExpr, Check.t_assignx,
@@ -1556,6 +1566,18 @@ erase for `Empty.instanceof`; as in ulam -- the bare `ew[e] = Empty;`
 and `ew[e] = ELEMENT;` are refused since 2026-12-07, the message
 giving the new form); if/else, while, for, break, continue, return;
 calls; and any `++`/`--` below, whose value then goes unused.
+
+**Atom &** (2026-12-15, S0 of DEFERRED_ISSUES 'EVENT STORAGE'), as in
+ulam: `Atom & a = ew[i];` names a SITE, fixed at the binding (i is
+read once; `Atom & h = a;` names the same site).  It is a local slot
+holding the site number, and its uses compile to the whole-site ops:
+`a is T`, `(T &) a` (the checked cast, so `T & t = (T &) a;`),
+`ew[j] = a` (copy from a's site), `a = ew[k]`, `a = self`, `a =
+T.instanceof` (writes a's site: copy, new, empty), `a.isAccessible()`.
+No new opcode.  Refused: any other use of a (a number, `a++`, `ew[a]`,
+`a += ...`), an Atom parameter, and `Atom x = ...;`, an Atom as a VALUE
+(a copy of an atom), which needs event storage (S1 on).
+tests/atomref.xulam.
 
 **References** (slice 1, 2026-12-10; section 11 has the whole design):
 `Aging & rage = self.a;` then `rage.fuse++;`.  A reference is a local

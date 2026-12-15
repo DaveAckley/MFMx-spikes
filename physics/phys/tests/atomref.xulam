@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// atomref.xulam -- TEST ONLY: Atom & (2026-12-15, S0 of DEFERRED_ISSUES
+// 'EVENT STORAGE'), as in ulam: Atom & a = ew[i]; names a SITE, fixed at
+// the binding; a is T, (T &) a, ew[j] = a, and a = ew[k] / self /
+// T.instanceof (writing a's site) use the whole-site ops.
+// The test window: ew[2] a TLoops, ew[8] a TAtomRef.
+// Results: hits 0..7 = 31; n of ew[8] = 42; ew[5] and ew[3] copies of
+// ew[2]; ew[6] a copy of self; ew[7] Empty; ew[4] a new TAtomRef.
+element TAtomRef {
+  Unsigned(8) hits;
+  Unsigned(8) n;
+
+  Void behave() {
+    Unsigned i = 2;
+    Atom & a = ew[i];
+    i = 9;                                  // a stays ew[2]
+    if (a is TLoops)
+      hits += 1;
+    if (!(a is Empty))
+      hits += 2;
+
+    ew[5] = a;                              // copy from a's site
+    Atom & b = ew[3];
+    b = a;                                  // ew[3] = ew[2]
+    Atom & c = ew[6];
+    c = self;
+    Atom & d = ew[7];
+    d = Empty.instanceof;
+    Atom & f = ew[4];
+    f = Self.instanceof;
+
+    Atom & g = ew[8];
+    if (g is Self) {
+      TAtomRef & r = (TAtomRef &) g;
+      r.n = 42;
+      hits += 4;
+    }
+    if (g.isAccessible())
+      hits += 8;
+    Atom & h = a;                           // another name for ew[2]
+    if (h is TLoops)
+      hits += 16;
+  }
+}

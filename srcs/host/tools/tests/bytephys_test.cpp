@@ -998,6 +998,25 @@ void testCompiler() {
     check(e.mDraws.size() == 1u, "assignx: exactly one random draw");
   }
   {
+    // Atom & (2026-12-15, S0): a site, fixed at the binding
+    Env e(1u, 0);
+    fillWindow(e, 1u);
+    e.mW[2] = P4Atom::makeAtom(BP_TYPE_TLOOPS);
+    e.mW[2].mStg[1] = 0x12345678u;
+    e.mW[8] = P4Atom::makeAtom(BP_TYPE_TATOMREF);
+    const P4Atom two = e.mW[2];
+    const P4Atom a = runTest(testProg(BP_FUNC_TATOMREF), BP_TYPE_TATOMREF, e);
+    check(getBits(a, 0u, 8u) == 31u, "atomref: is, cast, isAccessible");
+    check(getBits(e.mW[8], 8u, 8u) == 42u, "atomref: (T &) a writes ew[8]");
+    check(memcmp(&e.mW[5], &two, sizeof two) == 0, "atomref: ew[5] = a");
+    check(memcmp(&e.mW[3], &two, sizeof two) == 0, "atomref: b = a");
+    check(e.mW[6].getType() == BP_TYPE_TATOMREF, "atomref: c = self");
+    check(e.mW[7].isEmpty(), "atomref: d = Empty.instanceof");
+    check(e.mW[4].getType() == BP_TYPE_TATOMREF,
+          "atomref: f = Self.instanceof");
+    check(e.mDraws.empty(), "atomref: no random draws");
+  }
+  {
     // ulam's ColorUtils, built in (2026-12-08): a local in behave, a
     // member in getColor; values worked by hand from ColorUtils.ulam
     Env e(1u, 0);

@@ -484,6 +484,29 @@ def main():
                             "Unsigned s = 0; if (random.oddsOf(1, s += 2)) "
                             "n = s; } }\n")
         check(rc == 0, f"oddsOf(w, sum += w) compiles: {text}")
+        # Atom & (2026-12-15, S0; tests/atomref.xulam runs it)
+        refused("Atom x = ew[1];", "an Atom as a value", "Atom as a value")
+        refused("Atom x;", "needs event storage", "an Atom local")
+        refused("Atom & a = ew[1]; n = a;", "a is an Atom & (a site)",
+                "an Atom & as a number")
+        refused("Atom & a = ew[1]; a++;", "only = for a whole site",
+                "a++ on an Atom &")
+        refused("Atom & a = ew[1]; n = a++;", "a is an Atom & (a site)",
+                "a++ on an Atom & as a value")
+        refused("Atom & a = ew[1]; n = ew[a] is Empty;",
+                "a is an Atom & (a site)", "ew[a]")
+        refused("Atom & a = n;", "Atom & a names a site", "Atom & a = n")
+        refused("Atom & a = ew[1]; a += ew[2];", "only = for a whole site",
+                "a += ew[2]")
+        refused("Atom & a = ew[1]; Atom & a = ew[2];", "declared twice",
+                "two Atom & a")
+        refused("", "an Atom & parameter or return comes later",
+                "an Atom & parameter",
+                extra="Void f(Atom & p) { }")
+        rc, text = compile1("element A { Unsigned n; Void behave() { "
+                            "Atom & a = ew[1]; if (a is Empty) a = self; "
+                            "ew[2] = a; } }\n")
+        check(rc == 0, f"Atom & a: is, a = self, ew[2] = a: {text}")
         # *= /= %= (2026-12-08; tests/compound.xulam runs them)
         refused("n /= 0;", "/= by 0", "a constant /= 0")
         refused("n %= 0;", "%= by 0", "a constant %= 0")
