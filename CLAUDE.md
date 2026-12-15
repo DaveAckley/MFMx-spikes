@@ -139,14 +139,21 @@ unless the user asks for a rename.
 ## 3. DOCUMENT AND TOOL MAP
 
 Details of every feature below (how it works, marks, run records) are
-in CLAUDE_ARCHIVE.md under the CAPITALIZED name given in brackets.
+in status/CLAUDE_ARCHIVE.md under the CAPITALIZED name given in
+brackets.
 
-Issue lists:
-- OPEN_ISSUES.md  what needs work NOW (open bugs, runs awaited, next
-  work awaiting a go-ahead).  Short on purpose.
-- DEFERRED_ISSUES.md  parked bugs, design explorations, ideas.
-- CLOSED_ISSUES.md  what got done, newest first.
-- MILESTONES.md  one line per thing that first WORKED, dated, newest
+Top level (kept short on purpose, 2026-12-15): README, LICENSE,
+MILESTONES.md, this file, the Makefile (`make` = scripts/build_all.sh;
+`make nuke`, `make test`, `make help`), CMakeLists.txt, pyproject.toml;
+directories cmake/ docs/ physics/ scripts/ srcs/ status/.  Old dated
+working notes: docs/notes/.
+
+Issue lists (status/; a bare OPEN_ISSUES.md etc. anywhere means these):
+- status/OPEN_ISSUES.md  what needs work NOW (open bugs, runs awaited,
+  next work awaiting a go-ahead).  Short on purpose.
+- status/DEFERRED_ISSUES.md  parked bugs, design explorations, ideas.
+- status/CLOSED_ISSUES.md  what got done, newest first.
+- MILESTONES.md (top level)  one line per thing that first WORKED, dated, newest
   first; add a line when something works for the first time.
 
 Reference docs:
@@ -173,7 +180,7 @@ Reference docs:
   NOTCH TROUBLE ELEMENT COLORS CENSUS, keys in MARKS.md sec 5; new trouble goes through
   Machine.trouble, which runsum lists).  Every run
   keeps the build's file ids in build/FileIDs.py (sent in the tgz).
-- CLAUDE_ARCHIVE.md  the old long CLAUDE.md sections 3 and 4.
+- status/CLAUDE_ARCHIVE.md  the old long CLAUDE.md sections 3 and 4.
 
 Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
 - Every experiment, from srcs/host/python/EWD:
@@ -208,8 +215,9 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   a link untrained): `quit close`, or SIGTERM.
 
 Builds and tests:
-- QB builds from GitHub with ./build_all.sh (hub + EWP + host).  Shared
-  header or hub/EWP change => build_all.sh.
+- QB builds from GitHub with `make` at the top (scripts/build_all.sh,
+  hub + EWP + host; was ./build_all.sh at the top until 2026-12-15).
+  Shared header or hub/EWP change => build_all.sh.
 - T6/E1 images cross-build here: rsync the tree to a scratch dir and
   `make` in its build_cross (or, 2026-12-09, cmake -S TREE -B SCRATCH
   -DPRIMARY_CMAKE_RUNNING=1 -DCMAKE_TOOLCHAIN_FILE=TREE/srcs/cross/

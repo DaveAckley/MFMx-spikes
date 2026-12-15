@@ -15,17 +15,19 @@ and REPRESENTS that This Is Bad Code.
 ## Where things are
 
 - CLAUDE.md: start here (rules, doc map, where things stand).
-- OPEN_ISSUES.md / DEFERRED_ISSUES.md / CLOSED_ISSUES.md: what needs
-  work now, what is parked, what got done.
+- `make`: the whole build (scripts/build_all.sh); `make help` lists the
+  rest (nuke, test ...).
+- MILESTONES.md: what first worked, and when.
+- status/: OPEN_ISSUES.md / DEFERRED_ISSUES.md / CLOSED_ISSUES.md, what
+  needs work now, what is parked, what got done; CLAUDE_ARCHIVE.md.
 - srcs/: the C++ (cross = T6 images, host = the host library and
   tools, shared = both); srcs/host/python/EWD: mfmxctl.
 - physics/: the bytecode physics toolchain and the phys
-  (physics/README.md).
+  (physics/README.md); xulam, the physics compiler, is physics/xulam/.
 - docs/: reference docs (geometry, mfmxctl hand-off, eth-seam notes and
-  design).
-- scripts/: analysis and one-off helpers.
-- notes/: old dated working notes (text dumps), kept for the record;
-  nothing reads them.
+  design); docs/notes/: old dated working notes (text dumps), kept for
+  the record; nothing reads them.
+- scripts/: the build (build_all.sh), analysis and one-off helpers.
 
 ## Notes
 
@@ -47,7 +49,7 @@ implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
 PURPOSE.  See the GNU General Public License for more details.
 
 Until 2026-11-28 the repo carried only the pybind11 example project's
-BSD license (now LICENSE.pybind11-example, kept for the build pieces
+BSD license (now cmake/LICENSE.pybind11-example, kept for the build pieces
 taken from it).  Files with their own notices keep them, all
 GPLv3-compatible:
 - MFM-derived headers (itype.h, Dirs.h, Point.h, Random.h, utils.h,

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """xchg -- cache exchange timing of a run, from the hub '.xb' / '.xe' marks.
 
-See also /CLAUDE.md, /OPEN_ISSUES.md (four-corners design, measurement step),
+See also /CLAUDE.md, /status/OPEN_ISSUES.md (four-corners design, measurement step),
 scripts/aer/aer.py.
 
 usage: xchg.py RUNDIR [--bolts OUTFILE] [--dirs] [-v]

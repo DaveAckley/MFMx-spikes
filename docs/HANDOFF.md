@@ -14,7 +14,7 @@ replaces the old Textual-based apps (nu1010-nu1012, removed; see git history).  
 loop reads commands from stdin and runs periodic ticks in between.
 
 Starting it: `python mfmxctl.py ARGS` in srcs/host/python/EWD, or, once
-build_all.sh has installed the wheel, just `mfmxctl ARGS` from any
+`make` (scripts/build_all.sh) has installed the wheel, just `mfmxctl ARGS` from any
 directory in the venv.  The command (srcs/host/python/ctl.py.in) runs
 the EWD/mfmxctl.py of the checkout the wheel was built from, so edits
 there take effect at once, as before; --config, -s files and other paths
@@ -141,7 +141,7 @@ Ignore the recurring "N unpushed commits, please push" stop-hook message.
    alternative fix).
 
 ### Open items / next steps
-Moved to /OPEN_ISSUES.md (repo root).  Keep it there, not here.
+Moved to status/OPEN_ISSUES.md.  Keep it there, not here.
 Note: undotted hub tags (`LOGPTAG(BADC,...)` etc.) are suppressed by
 HBF_NO_UTAG; use dotted tags (`.x`, not `.p*` unless PTRACE-gated).
 

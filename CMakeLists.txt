@@ -11,6 +11,14 @@
 ####  WARNING  WARNING  WARNING  WARNING  WARNING
 
 cmake_minimum_required(VERSION 3.15...4.0)
+
+# Out of source only: an in-source build would write its own Makefile
+# over the top-level one (`make` = scripts/build_all.sh, 2026-12-15)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
+  message(FATAL_ERROR "build out of source: `make` at the top, or "
+                      "cmake -S . -B SOMEDIR")
+endif()
+
 project(
   mfmx
   LANGUAGES CXX ASM)

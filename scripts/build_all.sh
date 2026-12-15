@@ -4,7 +4,7 @@ set -euo pipefail
 
 # Check for -v (first arg only)
 CMAKE_VERBOSITY=""
-if [ $# -gt 0 ] && [ "x$1" == "-v" ]; then
+if [ $# -gt 0 ] && [ "x$1" == "x-v" ]; then
     shift
     CMAKE_VERBOSITY="--verbose"
 fi
@@ -14,14 +14,11 @@ PRIMARY_BUILD_DIR="build_cross"
 HOST_BUILD_DIR="build_host" # For the pip build, this will be temporary
 TOOLCHAIN_FILE="srcs/cross/toolchain-cross.cmake" # Ensure this path is correct
 
-# Confirm we are where we expect
-DIR=$(dirname $(readlink -f $0))
-CUR=`pwd`
-echo ${CUR}
-if [ "x${CUR}" != "x${DIR}" ] ; then
-    echo "ONLY RUN THIS SCRIPT FROM '${DIR}' not '${CUR}'"
-    exit 2
-fi
+# Run from the repo root, whatever the current directory (the script
+# lives in scripts/ since 2026-12-15; `make` at the top runs it)
+DIR=$(dirname "$(dirname "$(readlink -f "$0")")")
+cd "${DIR}"
+echo "${DIR}"
 
 # KILL EVERYTHING IN SIGHT
 if [ $# -gt 0 ] && [ "x$1" == "xnuke" ]; then
