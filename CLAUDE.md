@@ -145,7 +145,8 @@ brackets.
 Top level (kept short on purpose, 2026-12-15): README, LICENSE,
 MILESTONES.md, this file, the Makefile (`make` = scripts/build_all.sh;
 `make nuke`, `make test`, `make help`), CMakeLists.txt, pyproject.toml;
-directories cmake/ docs/ physics/ scripts/ srcs/ status/.  Old dated
+directories cmake/ docs/ physics/ scripts/ srcs/ status/.  Nothing
+else belongs up there.  Old dated
 working notes: docs/notes/.
 
 Issue lists (status/; a bare OPEN_ISSUES.md etc. anywhere means these):
