@@ -77,12 +77,20 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   console transcript is a deque of 200,000 lines (shell.py), so a long
   run's console.txt starts mid-run (there: at bolt #26496).  runsum then
   has no build line and no commands, and wrongly says "decay: NOT SET".
-  Fix idea: keep the first few thousand lines as well as the tail, or
-  write the console to the run directory as it goes.
+  FIX BUILT 2026-12-15 (Liv): shell.Transcript keeps the first 20,000
+  lines and the last 200,000, with one line between saying how many
+  were dropped (selftest checks it).  Check on the next long run:
+  runsum's header has the build and commands again.
 
 - ONE UNCORRECTED FEC ERROR, bh0:eth11 (to bh1), 20261214-001859: 0 ->
-  1 in 25.1 h, corrected 20M -> 387M, no retraining, no trouble.  Watch
-  whether that end repeats (SEAM SMOKE below is bh2 -> bh3).
+  1 in 25.1 h, corrected 20M -> 387M, no retraining, no trouble.  No
+  visible consequence: 0 bolt timeouts (consensus max 0.124 s), 0
+  physics failures, 0 desynced streams, 0 trouble.  The seams use
+  TT-link mode, which resends on timeout or drop notice and drops
+  duplicates at the receiver (ERISC_NOTES 8), so the bad frame was most
+  likely dropped and resent; LINKFEC counts only at bring-up and
+  shutdown, so when it happened is unknown.  Watch whether that end
+  repeats (SEAM SMOKE below is bh2 -> bh3).
 
 - SEAM SMOKE TEST FAILS, bh2 -> bh3 only (20261207-095627 and
   -163934: bh2:eth7 -> bh3:eth7; 20261211-041235: bh2:eth11 ->

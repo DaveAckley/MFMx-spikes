@@ -1613,6 +1613,21 @@ def scenario_runsum():
           and "9d x2" in torn and "resolved 1 (failed checks max 3" in torn
           and "1 never passed" in torn, torn)
 
+    # the console transcript keeps its head on long runs (2026-12-15)
+    import shell as _shell
+    tr = _shell.Transcript(head=3, tail=4)
+    tr.extend(f"l{i}" for i in range(12))
+    got = list(tr)
+    check("transcript: the first lines, one 'dropped' line, the last lines",
+          got[:3] == ["l0", "l1", "l2"] and got[-4:] == ["l8", "l9", "l10",
+                                                         "l11"]
+          and "5 console lines dropped" in got[3] and len(got) == 8
+          and len(tr) == 8, got)
+    tr2 = _shell.Transcript(head=3, tail=4)
+    tr2.extend(["a", "b"])
+    check("transcript: a short console is kept whole, no marker",
+          list(tr2) == ["a", "b"], list(tr2))
+
     # the parallel tile scan (2026-12-13) equals the serial one
     d2 = tempfile.mkdtemp(prefix="runsum-par-")
     os.mkdir(os.path.join(d2, "tiles"))

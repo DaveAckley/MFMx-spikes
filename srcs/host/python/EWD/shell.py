@@ -36,6 +36,44 @@ class AbbrevError(ValueError):
     pass
 
 
+class Transcript:
+    """The console as said or echoed, for the run summary: the FIRST
+    head lines (the build, the commands, the boot) and the LAST tail
+    lines, with one line between saying how many were dropped.  Before
+    2026-12-15 it was a plain deque of the last 200,000 lines, so a 25 h
+    run (20261214-001859) lost its head, and runsum its build line and
+    commands.  list(t) gives the lines in order."""
+
+    def __init__(self, head=20_000, tail=200_000):
+        self.head_max = head
+        self.head = []
+        self.tail = collections.deque(maxlen=tail)
+        self.dropped = 0        # lines that fell out of the tail
+
+    def append(self, line):
+        if len(self.head) < self.head_max:
+            self.head.append(line)
+            return
+        if len(self.tail) == self.tail.maxlen:
+            self.dropped += 1
+        self.tail.append(line)
+
+    def extend(self, lines):
+        for line in lines:
+            self.append(line)
+
+    def __len__(self):
+        return len(self.head) + len(self.tail) + (1 if self.dropped else 0)
+
+    def __iter__(self):
+        yield from self.head
+        if self.dropped:
+            yield (f"[... {self.dropped} console lines dropped here: "
+                   f"mfmxctl keeps the first {self.head_max} and the last "
+                   f"{self.tail.maxlen} ...]")
+        yield from self.tail
+
+
 class Shell:
     MAX_TICK_ERRORS = 3
 
@@ -46,7 +84,7 @@ class Shell:
         self.fd = fd
         self.out = out if out is not None else sys.stdout
         # everything said or echoed, kept for the summary written at shutdown
-        self.transcript = collections.deque(maxlen=200_000)
+        self.transcript = Transcript()
         self.clock = clock
         self.cmds = {}        # name -> (fn, help)
         self.maxargs = {}     # name -> the most arguments (None: any)
