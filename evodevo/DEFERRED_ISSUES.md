@@ -652,9 +652,11 @@ not):
   first to commit a change obsoletes the other 5 (5/6 of the EWPs'
   work wasted).  There a refused draw (a few compares on the hub)
   beats a doomed event (3,800-48,000 cycles on an EWP plus the round
-  trip).  Measure first: a sparse run (a few DReg seeds in an empty
-  grid, or a small structured element), `events honest`, aer.py's
-  obsolete fraction against the dense runs' 0.0-0.8%.
+  trip).  PARKED (Liv 2026-12-15): keep it in mind; it needs room for
+  only a handful of deployed EW centers; come back when a sparse,
+  structured phys exists to measure it with (DReg is no test: it does
+  not stay isolated for long).  Then: that phys, `events honest`,
+  aer.py's obsolete fraction against the dense runs' 0.0-0.8%.
 - A hub version is far simpler than STVL: one outstanding center per
   car (ngbidx x 2), set when shipped, cleared on return (the books
   say each returns once) and at an epoch change; seekRandomNonEmptySite
