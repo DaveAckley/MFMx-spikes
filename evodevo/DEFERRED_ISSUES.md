@@ -635,15 +635,17 @@ not):
 - Now (GridManager::applyEWT): optimistic; a returned EWT commits if
   matchesEW(old), else OBSOLETED; then seekRandomNonEmptySite ships a
   new one.  Measured obsolete fraction in past runs: 0.0 to 0.8%
-  (CLAUDE_ARCHIVE, aer.py), as expected with ~3 EWs in flight per hub
-  over ~137 x 108 sites.  So today's ceiling is ~1% of AER.  Measure a
+  (CLAUDE_ARCHIVE, aer.py), with up to 6 EWs in flight per hub (3
+  EWPs x 2 cars, TCStorage<EwpBlock,2> in EP_Ewp.h; the hub has room
+  for 8 links) over ~137 x 108 sites; low too because a window is lost
+  only if a near one changed its sites, and many events change nothing.  So today's ceiling is ~1% of AER.  Measure a
   bigsnap run first (aer.py on its hub `.ev`/`.eo` marks): its center
   tables may concentrate EWs.
 - Worth it when EWs in flight per hub grow (more EWPs per hub, EWTs
   queued per EWP, clumpy physics): optimistic conflicts grow about as
   the square of that.
 - A hub version is far simpler than STVL: one outstanding center per
-  EWP slot (ngbidx), set when shipped, cleared on return (the books
+  car (ngbidx x 2), set when shipped, cleared on return (the books
   say each returns once) and at an epoch change; seekRandomNonEmptySite
   redraws a center within 8 of one.  No buckets, mutex or clock (one
   hart).  Liv to decide: does a refused draw count as an event in
