@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # install.cmake -- put the xulam compiler into the mfmx wheel, so that
-# `pip install .` gives a `xulam` command (pyproject.toml
+# `pip install .` gives a `mfmx-xulam` command (pyproject.toml
 # [project.scripts]: mfmx.xulam.xulamc.driver:main) usable from any
 # directory, outside the MFMx tree.  Installed in mfmx/xulam/: the
 # compiler (the package xulamc/; the tree's physics/xulam/xulam command

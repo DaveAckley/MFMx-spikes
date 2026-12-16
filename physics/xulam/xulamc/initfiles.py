@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""What `xulam --init` writes (Liv 2026-12-07, after ulam's --initialize:
-`cd NEWDIR && xulam --init && make` gives a compiled phys from a
+"""What `mfmx-xulam --init` writes (Liv 2026-12-07, after ulam's
+--initialize: `cd NEWDIR && mfmx-xulam --init && make` gives a compiled phys from a
 standing start).  Texts in code, not files, so the wheel carries them
 with the compiler."""
 import os
@@ -11,7 +11,8 @@ from .files import (ASM_EXT, DriverError, PHYS_EXT, SRC_EXT, phys_name,
                     renamed, write)
 
 INIT_ELEMENT = """\
-// MyElement.xulam -- a first element to edit (made by xulam --init).
+// MyElement.xulam -- a first element to edit (made by mfmx-xulam
+// --init).
 // Alone, it makes another of its kind in a random neighboring site;
 // crowded, it goes away.  So they blink in and out across the grid.
 //
@@ -37,12 +38,12 @@ element MyElement {
 """
 
 INIT_MAKEFILE = """\
-# Makefile for a xulam phys (made by xulam --init).  `make` builds
+# Makefile for a xulam phys (made by mfmx-xulam --init).  `make` builds
 # NAME.phys, NAME being this directory's name; it rebuilds when a source
 # here, build.args, or any other file the last build read (a stdlib
 # source, xulam itself: xulam's --depfile) changes.
 NAME := $(notdir $(CURDIR))
-XULAM ?= xulam
+XULAM ?= mfmx-xulam
 
 $(NAME).phys: $(wildcard *.xulam *.bcpasm) build.args
 \t$(XULAM) @build.args --depfile $(NAME).d
@@ -55,7 +56,7 @@ clean:
 .PHONY: clean
 """
 
-INIT_GITIGNORE = "# built by make (xulam --init)\n*.phys\n*.d\n"
+INIT_GITIGNORE = "# built by make (mfmx-xulam --init)\n*.phys\n*.d\n"
 
 
 def init_args(a):
@@ -65,8 +66,8 @@ def init_args(a):
     if not a.first_type_given:
         first = (f"# {first}   # only to pin element numbers; "
                  f"{FIRST_TYPE} is the default")
-    lines = ["# xulam's arguments for this phys (made by xulam --init):",
-             "#   make   (or: xulam @build.args)",
+    lines = ["# xulam's arguments for this phys (made by mfmx-xulam --init):",
+             "#   make   (or: mfmx-xulam @build.args)",
              "# The phys is named after this directory, NAME.phys,"
              " unless --name says.",
              first,
@@ -101,7 +102,7 @@ def init(a):
         raise DriverError(f"--init: {os.getcwd()} is not writable; "
                           "nothing written")
     files = [("build.args", init_args(a), "xulam's arguments "
-              "(xulam @build.args)"),
+              "(mfmx-xulam @build.args)"),
              ("MyElement" + SRC_EXT, INIT_ELEMENT, "an element to edit"),
              ("Makefile", INIT_MAKEFILE, f"`make` builds {name}{PHYS_EXT}")]
     if not os.path.exists(".gitignore"):

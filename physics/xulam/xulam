@@ -22,8 +22,9 @@ Manual: physics/BYTEPHYS.md section 13.  `xulam --help` lists the
 options; @FILE reads more arguments from FILE (the in-tree phys keep
 theirs in build.args).  A relative source not in the current directory
 is looked for in each -I DIR, then in the stdlib (common.STDLIB).  The
-mfmx wheel installs xulamc/ and makes the command `xulam` from its
-driver.main (pyproject.toml; physics/install.cmake).
+mfmx wheel installs xulamc/ and makes the command `mfmx-xulam` from
+its driver.main (pyproject.toml; physics/install.cmake; `xulam` until
+2026-12-16, a name now left to XULAM's compiler).
 
 The language (milestone 1):
 

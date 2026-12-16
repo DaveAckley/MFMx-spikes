@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """xulamc -- the xulam compiler, as modules (split out of xulam.py on
 2026-12-11; the command is physics/xulam/xulam, and in the mfmx wheel
-the `xulam` command calls driver.main).  In the order a compile runs:
+the `mfmx-xulam` command calls driver.main).  In the order a compile runs:
 
   common.py     paths, limits, CompileError, the source-level tables
   xtypes.py     types: ("u", n), ("i", n), ("bool",), arrays; show()

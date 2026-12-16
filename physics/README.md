@@ -75,13 +75,17 @@ srcs/.
 xulam is a compiler like any other: sources on the command line,
 relative to the current directory, outputs into -o DIR (default `.`).
 In the tree it is physics/xulam/xulam; `pip install .` (build_all.sh
-does it) also installs it as the command `xulam`, with its stdlib and
-the instruction set it was built for, for xulam code developed outside
-the MFMx tree.
+does it) also installs it as the command `mfmx-xulam`, with its stdlib
+and the instruction set it was built for, for xulam code developed
+outside the MFMx tree.  (It was `xulam` until 2026-12-16; that name is
+left to the compiler in the separate XULAM repository.  A Makefile
+made by an older --init says `XULAM ?= xulam`: change it, or run
+`make XULAM=mfmx-xulam`.)  The examples below say `xulam` for
+either.
 
 A new phys from a standing start (after ulam's --initialize):
 
-    mkdir blinky && cd blinky && xulam --init && make  # ./blinky.phys
+    mkdir blinky && cd blinky && mfmx-xulam --init && make  # ./blinky.phys
 
 `--init` writes build.args, MyElement.xulam (an element to edit: alone
 it makes another in a random neighboring site, crowded it deletes
@@ -148,7 +152,7 @@ unless `xulam --init --first-type N` asked for one.
   BytePhys.h changes, or (CMake 3.20+, the depfile) anything else it
   read; only that phys rebuilds.  The EWP gets the include directory and
   depends on the target.
-- The installed `xulam` (physics/install.cmake; pyproject.toml
+- The installed `mfmx-xulam` (physics/install.cmake; pyproject.toml
   [project.scripts]: mfmx.xulam.xulamc.driver:main) is
   mfmx/xulam/{xulamc/, bcpasm.py, BytePhys.h, stdlib/}: bcpasm reads the opcode numbers from the BytePhys.h beside
   it, so a .phys matches the build it came from; one built by an old

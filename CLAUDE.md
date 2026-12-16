@@ -286,7 +286,7 @@ Physics on the EWP (physics/BYTEPHYS.md, physics/README.md):
   physics/xulam/xulamc/ (lexer, parser, check, gen ...; tables in
   common.py, xtypes.py, ops.py) (physics/README.md "Building"; the
   wheel installs it
-  as `xulam`, with physics/stdlib, found via -I then the stdlib); each
+  as `mfmx-xulam` (`xulam` until 2026-12-16), with physics/stdlib, found via -I then the stdlib); each
   in-tree phys keeps its arguments in phys/NAME/build.args.  default
   = bfb + dreg in one phys (types 7..10, no start element; bfbdreg
   until 2026-12-09).  The cross build runs it

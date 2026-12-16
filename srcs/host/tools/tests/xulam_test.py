@@ -165,7 +165,7 @@ def main():
 
         # installed as the wheel does it (physics/install.cmake): the
         # xulamc/ package, bcpasm.py and BytePhys.h in mfmx/xulam/, run
-        # through the entry point (pyproject.toml: xulam =
+        # through the entry point (pyproject.toml: mfmx-xulam =
         # "mfmx.xulam.xulamc.driver:main"), far from the tree; the
         # BytePhys.h beside it is the one it reads
         site = os.path.join(tmp, "site", "mfmx", "xulam")
@@ -180,7 +180,7 @@ def main():
             if n.endswith(".py"):
                 with open(os.path.join(site, "xulamc", n), "w") as f:
                     f.write(read(os.path.join(pkg, n), "r"))
-        launcher = os.path.join(tmp, "bin", "xulam")
+        launcher = os.path.join(tmp, "bin", "mfmx-xulam")
         os.makedirs(os.path.dirname(launcher))
         with open(launcher, "w") as f:
             f.write("import sys\n"

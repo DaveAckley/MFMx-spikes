@@ -90,7 +90,10 @@ class Args(argparse.ArgumentParser):
 
 
 def parser():
-    p = Args(prog="xulam", allow_abbrev=False, fromfile_prefix_chars="@",
+    # prog: the name it was run by (physics/xulam/xulam in the tree,
+    # mfmx-xulam from the wheel)
+    p = Args(prog=os.path.basename(sys.argv[0]) or "xulam",
+             allow_abbrev=False, fromfile_prefix_chars="@",
              description=f"Compile xulam ({SRC_EXT}) and bcp assembly "
              f"({ASM_EXT}) into one phys: NAME{PHYS_EXT} and, if asked, "
              "a C++ header.",
@@ -103,7 +106,7 @@ def parser():
     p.add_argument("--init", action="store_true",
                    help="make the current directory a new phys: "
                    "build.args, MyElement.xulam to edit, a Makefile and "
-                   ".gitignore, so `xulam --init && make` builds NAME"
+                   ".gitignore, so --init and then make build NAME"
                    f"{PHYS_EXT}; refused in a directory that has one "
                    "already")
     p.add_argument("-I", dest="incdirs", action="append", default=[],
@@ -302,7 +305,8 @@ def build(a, workdir):
 
 
 def main(argv=None):
-    """The `xulam` command (the wheel's entry point calls main())."""
+    """The xulam compiler's command: physics/xulam/xulam in the tree,
+    `mfmx-xulam` from the wheel (its entry point calls main())."""
     if argv is None:
         argv = sys.argv[1:]
     p = parser()

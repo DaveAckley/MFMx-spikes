@@ -61,7 +61,8 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 - XULAM IN THE WHEEL (2026-12-06): `xulam --help` in the venv and an
   out-of-tree build.args work on the QB (03bd9fb).  Still to see:
-  `mkdir blinky && cd blinky && xulam --init && make`, then a run with
+  `mkdir blinky && cd blinky && mfmx-xulam --init && make` (the
+  wheel's command is `mfmx-xulam` since 2026-12-16), then a run with
   `physics PATH/blinky.phys` (MyElement has only been compiled, never
   run: expect sparse blinking; runsum `.bv` LOADED 1); and the
   `mfmxctl` command (srcs/host/python/ctl.py.in; the selftest only
@@ -69,6 +70,12 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   directory, then a real run started that way.
 
 ## Bugs
+
+- WHEEL SAYS MIT (found 2026-12-16): pyproject.toml has `license =
+  "MIT"` (from the pybind11 example project the repo started from),
+  but MFMx is GPL-3.0-or-later (LICENSE, README).  The wheel's metadata
+  is wrong; a one-line fix (`license = "GPL-3.0-or-later"`) awaits
+  Liv's OK.
 
 - CONSOLE HEAD LOST ON LONG RUNS (20261214-001859, 25.1 h): mfmxctl's
   console transcript is a deque of 200,000 lines (shell.py), so a long

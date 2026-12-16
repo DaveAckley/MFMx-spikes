@@ -911,6 +911,13 @@ About 50 runs per program, 38 programs.  L / F cycles per instruction:
 
 ## 12. Change log
 
+- **The wheel's command is `mfmx-xulam` (2026-12-16, Liv):** was
+  `xulam`, a name now left to the compiler in the separate XULAM
+  repository, so both can live in one environment.  The tree's
+  physics/xulam/xulam, the language, the package (mfmx.xulam.xulamc)
+  and the output are unchanged; `--init` Makefiles now say `XULAM ?=
+  mfmx-xulam`, and --help names the command it was run as.
+
 - **Atom & with a constant site takes no slot (2026-12-15):** `Atom &
   g = ew[8];` (a number or a named constant) is resolved in Check's
   reference pass: every use compiles as `ew[8]`, no storel or loadl;
@@ -1462,7 +1469,8 @@ passes are in physics/xulam/xulamc/).  A phys (physics/phys/NAME/,
 physics/README.md) is compiled as a whole: its *.xulam become GENERATED
 .bcpasm files (one per quark, one per element, named after it in lower
 case), which bcpasm then assembles into the phys's .phys and C++
-header.  xulam (in the tree and installed alike) is the one command for both:
+header.  xulam (physics/xulam/xulam in the tree, `mfmx-xulam` from
+the wheel since 2026-12-16) is the one command for both:
 sources on the command line like any compiler, shared ones found
 through -I DIR and the stdlib (physics/README.md "Building"); the cross
 build and the native tests run it with each phys's build.args.  The
