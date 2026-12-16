@@ -71,6 +71,21 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Bugs
 
+- ARC COUNTER AT L1 0x10 (found 2026-12-16, not hit yet): Tenstorrent's
+  L1 doc (tt-isa-documentation TensixTile/L1.md) says that on
+  Blackhole, with firmware 19.3.0 or later, ARC firmware writes a
+  counter at Tensix L1 0x10..0x13: keep code and data out of it
+  (tt-metal reserves 0x10..0x1F).  Our hub and EWP images put NC's
+  entry jump there (_BUD.S: `nc_setup: j nc_init`, word 4, "NC
+  entrypoint must be addr 16"); 0x14..0x1F is padding.  So once the QB
+  runs firmware 19.3+ (it has 18.8; arcclk's fmax cap wants 19.8+), a
+  counter write between the image load and NC's release from reset
+  sends NC to a garbage address.  The other harts' entries (0x0..0xC)
+  are clear.  Fix ideas: move NC's entry with its reset-PC override
+  register if it has one, or keep the image from relying on 0x10..0x1F
+  (and check e1fwd: ERISC L1 is not the Tensix L1 the doc warns
+  about).  Before any firmware upgrade.
+
 - CONSOLE HEAD LOST ON LONG RUNS (20261214-001859, 25.1 h): mfmxctl's
   console transcript is a deque of 200,000 lines (shell.py), so a long
   run's console.txt starts mid-run (there: at bolt #26496).  runsum then
