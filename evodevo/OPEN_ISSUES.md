@@ -71,12 +71,6 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Bugs
 
-- WHEEL SAYS MIT (found 2026-12-16): pyproject.toml has `license =
-  "MIT"` (from the pybind11 example project the repo started from),
-  but MFMx is GPL-3.0-or-later (LICENSE, README).  The wheel's metadata
-  is wrong; a one-line fix (`license = "GPL-3.0-or-later"`) awaits
-  Liv's OK.
-
 - CONSOLE HEAD LOST ON LONG RUNS (20261214-001859, 25.1 h): mfmxctl's
   console transcript is a deque of 200,000 lines (shell.py), so a long
   run's console.txt starts mid-run (there: at bolt #26496).  runsum then

@@ -11,6 +11,13 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-16  WHEEL SAID MIT: now GPL-3.0-or-later
+
+- pyproject.toml declared `license = "MIT"`, left from the pybind11
+  example project the repo started from, while MFMx is
+  GPL-3.0-or-later (LICENSE, README, SPDX lines).  Fixed (Liv); only
+  the wheel's metadata changes.
+
 ## 2026-12-14  HOST CPU BURN fixed: the report decompressors spun
 
 - 20261212-164059 (a 27.5 h run) sat 68 min in the run summary after

@@ -5,7 +5,7 @@ build-backend = "scikit_build_core.build"
 [project]
 name = "mfmx"
 dynamic = ["version"]
-license = "MIT"
+license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 description="A terminal controller for MFMx running on BlackHole (with pybind11)"
 readme = "README.md"
