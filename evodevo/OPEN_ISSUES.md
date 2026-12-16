@@ -91,6 +91,12 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   affected: e1fwd (ERISC L1), the t6pp probes (NC still at 0x10, but
   their runners release only B).  Check on the next QB run: NC's work
   shows up as before (any normal run proves it).
+  FIRST QB TRY of addbddc died at deploy (T6Image.h:168, NOT_FOUND: no
+  cell block): the image block had moved from 0xb0 to 0xa0.  It used
+  to just follow .jumpstart, whose size depends on how the linker
+  relaxes .balign, and the hole shrank it by 0x10.  Fixed: _BUD.ld.in
+  places .imageblock AT T6_IMAGE_BLOCK_ADDR and ASSERTs it; the new
+  ewp.bin now differs from 8d27569's only in 0x10..0x23.
 
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
   run_native_tests.sh while two -j8 cross builds ran beside it, two

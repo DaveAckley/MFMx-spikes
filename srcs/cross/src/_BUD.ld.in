@@ -128,9 +128,16 @@ SECTIONS
 
     . = ALIGN(4);
     /* .imageblock section. Supposed to land at 0x18/21/word 6? Tue Aug 18 12:01:08 2026 NOW 0x40*/
-    .imageblock : {
+    /* Pinned at T6_IMAGE_BLOCK_ADDR, where the host reads it (2026-12-16):
+       it used to just follow .jumpstart, whose size depends on how the
+       linker relaxes .balign, and the ARC hole moved it to 0xa0. */
+    ASSERT(. <= T6_IMAGE_BLOCK_ADDR,
+           "the start code runs into the image block at T6_IMAGE_BLOCK_ADDR")
+    .imageblock T6_IMAGE_BLOCK_ADDR : {
       *(.imageblock)
     } > L1
+    ASSERT(ADDR(.imageblock) == T6_IMAGE_BLOCK_ADDR,
+           "the image block is not at T6_IMAGE_BLOCK_ADDR")
 
     /* .endstart section: (rest of _start) Follows imageblock */
     .endstart :
