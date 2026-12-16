@@ -92,13 +92,15 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   their runners release only B).  Check on the next QB run: NC's work
   shows up as before (any normal run proves it).
 
-- ETHLINKS_TEST FLAKY UNDER LOAD (found 2026-12-16): in a full
-  run_native_tests.sh while two -j8 cross builds ran beside it,
-  ethlinks_test failed 10 checks (bringUpSeams not empty, "no longer
-  Up" missing, eth7 not UP; 733 log lines instead of 939); alone, on
-  the same tree and on a clean HEAD export, it passes.  Some mock
-  bring-up step races a timeout; find which before it hides a real
-  failure.
+- TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
+  run_native_tests.sh while two -j8 cross builds ran beside it, two
+  tests failed that pass alone, on the same tree and on a clean
+  export of 8d27569:
+  * ethlinks_test: 10 checks (bringUpSeams not empty, "no longer Up"
+    missing, eth7 not UP; 733 log lines instead of 939).  Some mock
+    bring-up step races a timeout.
+  * overlay_dim_test: "the same frame twice" (18/19).
+  Find which waits are too short before they hide a real failure.
 
 - CONSOLE HEAD LOST ON LONG RUNS (20261214-001859, 25.1 h): mfmxctl's
   console transcript is a deque of 200,000 lines (shell.py), so a long
