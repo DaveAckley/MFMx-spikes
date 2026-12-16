@@ -81,10 +81,24 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   runs firmware 19.3+ (it has 18.8; arcclk's fmax cap wants 19.8+), a
   counter write between the image load and NC's release from reset
   sends NC to a garbage address.  The other harts' entries (0x0..0xC)
-  are clear.  Fix ideas: move NC's entry with its reset-PC override
-  register if it has one, or keep the image from relying on 0x10..0x1F
-  (and check e1fwd: ERISC L1 is not the Tensix L1 the doc warns
-  about).  Before any firmware upgrade.
+  are clear.  FIX BUILT 2026-12-16 (Liv's plan): NC's entry moved to
+  0x20, 0x10..0x1F left empty (_BUD.S `arc_hole`), the host sets NC's
+  reset PC from DefinedConstants.h (T6_ENTRY_*, T6_ARC_HOLE_*) and
+  loads images around the hole (CodeManager writeImageAroundARCHole),
+  so a load never zeroes ARC's counter; _BUD.ld.in ASSERTs every entry
+  (checked: a wrong T6_ENTRY_NC fails the link).  Cross-built here:
+  hub and EWP have zeros at 0x10..0x1F and NC's jump at 0x20.  Not
+  affected: e1fwd (ERISC L1), the t6pp probes (NC still at 0x10, but
+  their runners release only B).  Check on the next QB run: NC's work
+  shows up as before (any normal run proves it).
+
+- ETHLINKS_TEST FLAKY UNDER LOAD (found 2026-12-16): in a full
+  run_native_tests.sh while two -j8 cross builds ran beside it,
+  ethlinks_test failed 10 checks (bringUpSeams not empty, "no longer
+  Up" missing, eth7 not UP; 733 log lines instead of 939); alone, on
+  the same tree and on a clean HEAD export, it passes.  Some mock
+  bring-up step races a timeout; find which before it hides a real
+  failure.
 
 - CONSOLE HEAD LOST ON LONG RUNS (20261214-001859, 25.1 h): mfmxctl's
   console transcript is a deque of 200,000 lines (shell.py), so a long

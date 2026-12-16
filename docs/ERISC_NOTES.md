@@ -478,6 +478,10 @@ restored at exit, cores held first) and --nri-buf 0..3.  expts13.sh probes NC/3 
 first variant that works for the full suite and stops with a banner if none does.
 (2) OurTLBs.cpp:966+ (resetTheFleet) sets TRISC0-2 reset PCs 4/8/12, NCRISC 16, with overrides, leaving B at its fixed 0: exactly the table t6pp2
 and ethfwd18 reproduce for NC; the eventual flow into _BUD.S inherits it.
+(2026-12-16: NC moved to 0x20.  On Blackhole, ARC firmware 19.3.0+ writes a counter at Tensix L1 0x10..0x13 (Tenstorrent
+tt-isa-documentation TensixTile/L1.md), so _BUD.S leaves 0x10..0x1F empty, the host loads images around that hole
+(CodeManager writeImageAroundARCHole) and sets NC's reset PC to 0x20; DefinedConstants.h T6_ENTRY_* and T6_ARC_HOLE_*
+are the one source, _BUD.ld.in ASSERTs them.  The t6pp probes still put NC at 0x10 but release only B.)
 (3) Idea, not implemented: give the E1 image a real crt0: .data with VMA in the 8 KiB local RAM (0xFFB00000..) and LMA in L1, copied at start
 before the queue/CTL space is zeroed.  Feasible; notes: the LMA should sit right after .text inside the 0x4000..0x7FFF image window (objcopy -O binary
 fills gaps, so an LMA far away in queue space would bloat the .bin) unless that window gets tight; build.sh's .data/.bss refusal would become a

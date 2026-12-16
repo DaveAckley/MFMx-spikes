@@ -13,6 +13,7 @@
 #include <sys/mman.h>
 #include <errno.h>
 #include "Constants.h"
+#include "DefinedConstants.h" // T6_ENTRY_*: the harts' start addresses
 #include "HostUtils.h"
 #include "ImageManager.h"
 #include "HostBlock.h" // for HOST_COMMS_MAP_CHUNK_SIZE
@@ -501,12 +502,14 @@ namespace MFM {
             RISCV_DEBUG_REG_SOFT_RESET_0,
             SOFT_RESET_ALL_RISCV);
 
-    // Set everybody's per-hart starting addresses
+    // Set everybody's per-hart starting addresses: _BUD.S's jump table
+    // (DefinedConstants.h T6_ENTRY_*; NC at 0x20, past the 0x10..0x1F
+    // hole that Blackhole ARC firmware 19.3.0+ writes into)
     const MFM::u32 data[][2] = {
-      {RISCV_DEBUG_REG_TRISC0_RESET_PC, 4u},
-      {RISCV_DEBUG_REG_TRISC1_RESET_PC, 8u},
-      {RISCV_DEBUG_REG_TRISC2_RESET_PC, 12u},
-      {RISCV_DEBUG_REG_NCRISC_RESET_PC, 16u},
+      {RISCV_DEBUG_REG_TRISC0_RESET_PC, T6_ENTRY_T0},
+      {RISCV_DEBUG_REG_TRISC1_RESET_PC, T6_ENTRY_T1},
+      {RISCV_DEBUG_REG_TRISC2_RESET_PC, T6_ENTRY_T2},
+      {RISCV_DEBUG_REG_NCRISC_RESET_PC, T6_ENTRY_NC},
       {RISCV_DEBUG_REG_TRISC_RESET_PC_OVERRIDE, 0x1|0x2|0x4}, // use custom start addrs for T0,T1,T2
       {RISCV_DEBUG_REG_NCRISC_RESET_PC_OVERRIDE, 0x1},        // use custom start addr for NCRISC
     };

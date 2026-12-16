@@ -143,6 +143,23 @@ namespace MFM {
               image.describePhysics().c_str());
   }
 
+  /* Write a T6 image to L1 from address 0, all but the ARC hole: on
+     Blackhole, ARC firmware 19.3.0+ keeps a counter at L1 0x10..0x13
+     (DefinedConstants.h T6_ARC_HOLE_*; _BUD.S leaves the hole empty), so
+     a load must not write zeros over it (2026-12-16). */
+  static void writeImageAroundARCHole(OurTLBs & tlbs, u32 tlbi,
+                                      u32 * codewords, u32 wordcount) {
+    const u32 holeLo = T6_ARC_HOLE_START / 4u;   //< first word skipped
+    const u32 holeHi = T6_ARC_HOLE_END / 4u;     //< first word written again
+    if (wordcount <= holeHi) {
+      HOST_FATAL(BAD_ALIGNMENT, "Image of %u words ends inside the ARC "
+                 "hole", wordcount);
+    }
+    tlbs.writeToWords(tlbi, 0u, codewords, holeLo);
+    tlbs.writeToWords(tlbi, T6_ARC_HOLE_END, codewords + holeHi,
+                      wordcount - holeHi);
+  }
+
   s32 CodeManager::deployRISCVCodeFromImage(const T6Image & image, u8 toTLBI) {
     BHLog & bhl = BHLog::getTheBHLog();
     BHTag tag(TagType::T6TADR, mChipNum, toTLBI);
@@ -211,7 +228,8 @@ namespace MFM {
       // "Multicast all the code to the entire fleet"
       LOGprintf(mChipNum," Multicasting image '%s' to the fleet\n",
                 image.getName().c_str());
-      mOurTLBs.writeToWords(OurTLBs::TLBI_L1_MULTICAST, 0u, codewords, wordcount);
+      writeImageAroundARCHole(mOurTLBs, OurTLBs::TLBI_L1_MULTICAST,
+                              codewords, wordcount);
       deployPhysics(image, OurTLBs::TLBI_L1_MULTICAST);
       for (u32 i = OurTLBs::TLBI_FIRST_TILE;
            i <= OurTLBs::TLBI_LAST_TILE; ++i) 
@@ -221,7 +239,7 @@ namespace MFM {
       U8C nocc = U8C::makeUxCNoCCoordFromTLBI(toTLBI);
       LOGprintf(mChipNum," Deploying '%s' to TLBI%u cell(%u,%u) noc(%u,%u)\n",
                 image.getName().c_str(),toTLBI,c.x,c.y,nocc.x,nocc.y);
-      mOurTLBs.writeToWords(toTLBI, 0u, codewords, wordcount);
+      writeImageAroundARCHole(mOurTLBs, toTLBI, codewords, wordcount);
       deployPhysics(image, toTLBI);
       mOurTLBs.getTLBInfo(toTLBI).setDeployedImage(image);
 

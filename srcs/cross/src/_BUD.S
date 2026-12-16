@@ -15,13 +15,20 @@ _start:
 	.global t2_setup
 	.global nc_setup
 
-        # B must be first, at addr 0, as RISCV B has fixed reset address of zero
+        # B must be first, at addr 0, as RISCV B has fixed reset address of zero.
+        # The others' addresses are DefinedConstants.h's T6_ENTRY_*, which
+        # the host sets (OurTLBs::resetTheFleet); _BUD.ld.in checks them.
 b_setup: j b_init               # B entrypoint is addr 0 word 0
-t0_setup: j t0_init             # T0 entrypoint must be addr 4 word 1
-t1_setup: j t1_init             # T1 entrypoint must be addr 8 word 2
-t2_setup: j t2_init             # T2 entrypoint must be addr 12 word 3
-nc_setup: j nc_init             # NC entrypoint must be addr 16 word 4
-	
+t0_setup: j t0_init             # T0 entrypoint T6_ENTRY_T0 = 0x04
+t1_setup: j t1_init             # T1 entrypoint T6_ENTRY_T1 = 0x08
+t2_setup: j t2_init             # T2 entrypoint T6_ENTRY_T2 = 0x0c
+        # 0x10..0x1F EMPTY: Blackhole ARC firmware 19.3.0+ writes a counter
+        # at 0x10..0x13 (DefinedConstants.h T6_ARC_HOLE_*; NC was at 0x10
+        # until 2026-12-16)
+	.global arc_hole
+arc_hole: .skip T6_ARC_HOLE_END - T6_ARC_HOLE_START
+nc_setup: j nc_init             # NC entrypoint T6_ENTRY_NC = 0x20
+
 	.cfi_endproc
 	
 #        .section .data

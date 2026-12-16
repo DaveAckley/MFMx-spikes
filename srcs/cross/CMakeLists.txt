@@ -90,6 +90,7 @@ add_custom_target(${GENERATED_LDSCRIPT_TARGET_NAME}
   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/_BUD.ld.in
   #${CMAKE_CURRENT_SOURCE_DIR}/include/dev_mem_map.h # Dependency on the header file
   ${SHARED_INCLUDE_DIRS}/dev_mem_map.h # Dependency on the header file (now in shared/include)
+  ${SHARED_INCLUDE_DIRS}/DefinedConstants.h # entry points, ARC hole (ASSERTs)
   COMMENT "Preprocessing linker script ${GENERATED_LDSCRIPT}"
   BYPRODUCTS ${GENERATED_LDSCRIPT} # Tell CMake this target produces this file
 )
