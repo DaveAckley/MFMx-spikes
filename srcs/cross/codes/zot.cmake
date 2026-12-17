@@ -19,7 +19,7 @@ target_link_libraries(zot PRIVATE crosslib)
 target_include_directories(zot PRIVATE
   images/zot/include
   ${CMAKE_CURRENT_SOURCE_DIR}/include
-  ${SHARED_INCLUDE_DIRS})
+  ${SHARED_INCLUDE_DIRS} ${XULAM_INCLUDE_DIR})
 target_compile_options(zot PRIVATE ${CROSS_COMPILER_OPTIONS})
 
 # --- Link with the GENERATED custom linker script ---

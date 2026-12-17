@@ -3,7 +3,7 @@
 
 #include "EwpBlock.h" // for EwpPayload
 #include "RecoverPoint.h" // for RecoverPoint
-#include "BytePhys.h"     // the bytecode spike's machine
+#include "xulam/vm.h"     // the bytecode spike's machine
 #include "ByteCache.h"    // its programs, cached in fast RAM
 
 namespace MFM {
@@ -20,9 +20,9 @@ namespace MFM {
                                 // fAll.mRecover points at it while physics
                                 // runs); lives here, not on the stack
 
-    // Bytecode spike (BytePhys.h, types PHY_BFB1/PHY_BFB4): the machine's
+    // Bytecode spike (xulam/vm.h, types PHY_BFB1/PHY_BFB4): the machine's
     // operand and call stacks live here in fast RAM, beside mFastEW.
-    BytePhys::Machine mVM;
+    xulam::vm::Machine mVM;
 
     // The code chunks in use, copied into fast RAM (ByteCache.h): opcode
     // fetches cost 2 cycles there against 8+ in L1.  12 slots of 256
@@ -34,16 +34,16 @@ namespace MFM {
       CODE_CACHE_SLOTS = 12,
       CODE_REFRESH_EVENTS = 1024,       //< a power of two
     };
-    BytePhys::CodeCache<CODE_CACHE_SLOTS> mCodeCache;
+    xulam::vm::CodeCache<CODE_CACHE_SLOTS> mCodeCache;
 
-    // The opened BCP blobs (BytePhys.h 'BCP'): the physics (types 7 and
+    // The opened BCP blobs (xulam/vm.h 'BCP'): the physics (types 7 and
     // up) and the microbenchmark (compiled in).  The physics is the one
     // the host wrote after the image (mfmxctl --physics), or, given the
     // empty marker, the compiled-in BP_BCP (openImages).  Opened at the
     // first event that needs one: fast RAM is zero at reset, so
     // mBCPTried starts at 0; nothing calls initB.
-    BytePhys::BCPView mBCP;
-    BytePhys::BCPView mBenchBCP;
+    xulam::vm::BCPView mBCP;
+    xulam::vm::BCPView mBenchBCP;
     void openImages() ;         // at the first event that needs one
     u32 mBCPTried;              //< 1 once openImages ran (0 at reset)
     u32 mBCPOpen;               //< its openBCP answer, physics

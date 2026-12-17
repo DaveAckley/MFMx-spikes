@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* getColor for the host (HostColors): selector 5 a fixed color, any
+   other 0xff000000 + hue. */
+@symbol(TC)
+element TColor {
+  typedef Unsigned(8) Byte;
+  Unsigned(24) hue;
+  ARGB getColor(Unsigned selector) {
+    ARGB c;
+    c[0] = 0xff;
+    if (selector == 5u) {
+      c[1] = 0x15;
+      c[2] = 0x05;
+      c[3] = 0x05;
+      return c;
+    }
+    c[1] = (Byte) (hue / 65536u);
+    c[2] = (Byte) ((hue / 256u) % 256u);
+    c[3] = (Byte) (hue % 256u);
+    return c;
+  }
+}

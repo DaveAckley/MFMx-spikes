@@ -1,173 +1,109 @@
-# physics/ -- bcp (Byte Code Physics): the toolchain and the phys
+# physics/ -- bcp (Byte Code Physics): the phys MFMx runs
 
-MFMx physics can be written as bytecode and run by the EWPs (the
-machine: srcs/shared/include/BytePhys.h; the manual: BYTEPHYS.md here).
-Everything that turns source into that bytecode lives in this directory,
-apart from the C++ build, so it can grow without spreading through
-srcs/.
+MFMx physics can be written in xulam, compiled to bytecode and run by
+the EWPs.  Since 2026-12-17 (XULAM phase 3 slice g) the machine and the
+compiler are XULAM's, a SIBLING CHECKOUT beside this tree, ../XULAM
+($XULAM_DIR or -DXULAM_DIR=PATH to point elsewhere; Liv: revisited if
+and when): the machine is XULAM's src/vm/include/xulam/vm.h (namespace
+xulam::vm; it was MFMx's BytePhys.h, the same file but for names), the
+compiler XULAM's `xulam` (python -m xulamc from XULAM's src/).  The
+language and the machine are documented there (XULAM's README and
+docs/); BYTEPHYS.md here is MFMx's record of the machine's history, its
+measured cost and the EWP's side.  The last MFMx with its own compiler
+(the old xulam dialect, physics/xulam, physics/bcpasm/bcpasm.py) is
+the tag old-xulam (7ed810d).
 
 ## Words
 
 - **bcp**: Byte Code Physics, the format: a pointer-free blob with a
   header (magic 'BCP1', ISA version, size, checksum) and its code and
-  tables (BytePhys.h 'BCP', BYTEPHYS.md section 3).
+  tables (xulam/vm.h 'BCP', BYTEPHYS.md section 3).
 - **phys** (say "fizz"): one complete physics, compiled together with
   its own type numbering, in physics/phys/NAME/.  "Try the dreg phys"
   means physics/phys/dreg/, which builds to **dreg.phys**: the phys's
   file, a BCP blob (and its appendix).
-- **xulam** ("MFMx's ulam"; ulam-lite until 2026-11-28): the small
-  ulam-like language and its compiler, physics/xulam/xulam, which
-  takes sources on the command line like any compiler and writes
-  NAME.phys (section "Building" below).  BYTEPHYS.md section 13.
-- **bcpasm**: the bcp assembler, physics/bcpasm/bcpasm.py: .bcpasm
-  assembly to a .phys and a C++ header.  BYTEPHYS.md section 7.
-- **The extensions**: a source's names the tool that reads it,
-  `.xulam` (xulam source) and `.bcpasm` (bcp assembly, mostly xulam's
-  own output); the product is `.phys`, the phys itself.  Until
-  2026-12-07 they were `.ulam`, `.bp` and `.bcp`; xulam refuses the old
-  source names, and mfmxctl's `physics NAME.bcp` says to type NAME.
+- **xulam**: the language (ulam 5 and a little more, a moving target)
+  and its compiler, XULAM's.  Sources are `.xulam`; `.bcpasm` is bcp
+  assembly; the product is `.phys`.
 
 ## Layout
 
     physics/
       README.md        this file
-      BYTEPHYS.md      the manual (machine, assembly, xulam, results)
-      physics.cmake    the cross build's hook (srcs/cross/CMakeLists.txt)
-      install.cmake    puts xulam into the mfmx wheel (the `xulam` command)
-      xulam/xulam      the compiler's command: .xulam (and .bcpasm) ->
-                       NAME.phys, header (xulam.py until 2026-12-11)
-      xulam/xulamc/    the compiler (lexer, parser, check, gen, driver
-                       ...; its __init__.py lists them; was all in
-                       xulam.py until 2026-12-11)
-      stdlib/          shared .xulam (aging.xulam), xulam's last search dir
-      bcpasm/          bcpasm.py (.bcpasm -> .phys + header; xulam runs
-                       it), benchgen.py (writes the bench phys's
-                       .bcpasm), hand/
-                       (the old hand-written FB1/FB4, reference only)
+      BYTEPHYS.md      the machine's history and cost on MFMx, the EWP side
+      physics.cmake    the cross build's hook (srcs/cross/CMakeLists.txt):
+                       runs XULAM's xulam on each phys's build.args
+      stdlib/          shared .xulam (Aging.xulam), found by class name
+                       through `-I ../../stdlib` in a build.args
+      bcpasm/          benchgen.py (writes the bench phys's .bcpasm),
+                       hand/ (the old hand-written FB1/FB4, reference)
       phys/NAME/       build.args + sources, one directory per phys:
         bfb/           BFB1, BFB4 (types 7, 8); compiled into the EWP
         dreg/          DReg, Res (types 9, 10)
         mix/           Mixer (type 11) and quark Hue: blobs of color
                        that grow and blend, built on references;
                        MixerU (type 12), its Unsigned-step A/B twin
-                       (casts into neighbors, quark methods; 2026-12-10)
         default/       bfb and dreg in one (types 7..10), sources shared;
-                       what a run loads unless it chooses another (was
-                       bfbdreg until 2026-12-09)
-        tests/         test-only programs for bytephys_test
+                       what a run loads unless it chooses another
+        tests/         test-only programs for bytephys_test (since slice
+                       g only what MFMx's machinery needs: the language
+                       is XULAM's to test)
         bench/         the per-opcode microbenchmark (type 31)
 
 ## The border
 
-- physics/ reads ONE thing from srcs/: BytePhys.h, the machine's spec
-  (bcpasm parses the opcode and field numbers out of it; it stays the
-  single source of truth).
 - srcs/ takes only GENERATED OUTPUTS from physics/, never its sources:
-  the C++ headers (BytePrograms.h, ByteBench.h, ...) on the include path
-  of the targets that use them, and the .phys files as runtime data for
-  mfmxctl.
+  the C++ headers (BytePrograms.h, ByteBench.h, ...; namespace
+  xulam::vm) on the include path of the targets that use them, and the
+  .phys files as runtime data for mfmxctl.
 - Generated files are NEVER committed.  They live in build directories.
-- The machine itself (BytePhys.h, ByteCache.h) stays in
-  srcs/shared/include: the EWP and the host tests compile it.
+- The machine (xulam/vm.h, xulam/P4Atom.h) is XULAM's, on the include
+  path of every MFMx target (srcs/shared/SharedDefinitions.cmake
+  XULAM_INCLUDE_DIR); MFM::P4Atom IS xulam::P4Atom.  MFMx's own parts
+  of it, the EWP's code cache (srcs/shared/include/ByteCache.h) and the
+  host's getColor runner (srcs/host/include/ByteColor.h), are in
+  namespace xulam::vm too.
 
 ## Building
 
-xulam is a compiler like any other: sources on the command line,
-relative to the current directory, outputs into -o DIR (default `.`).
-In the tree it is physics/xulam/xulam; `pip install .` (build_all.sh
-does it) also installs it as the command `mfmx-xulam`, with its stdlib
-and the instruction set it was built for, for xulam code developed
-outside the MFMx tree.  (It was `xulam` until 2026-12-16; that name is
-left to the compiler in the separate XULAM repository.  A Makefile
-made by an older --init says `XULAM ?= xulam`: change it, or run
-`make XULAM=mfmx-xulam`.)  The examples below say `xulam` for
-either.
-
-A new phys from a standing start (after ulam's --initialize):
-
-    mkdir blinky && cd blinky && mfmx-xulam --init && make  # ./blinky.phys
-
-`--init` writes build.args, MyElement.xulam (an element to edit: alone
-it makes another in a random neighboring site, crowded it deletes
-itself), a Makefile (`make` rebuilds when a source, build.args or any
-file the last build read changes, via --depfile; `make clean`) and a
-.gitignore (left alone if there is one).  It refuses, writing nothing,
-in a directory that already has build.args, a Makefile, or any .xulam,
-.bcpasm or .phys file.  Then `physics PATH/blinky.phys` in mfmxctl
-before 'start': its build.args names MyElement the start element, so
-autoseed seeds it.  Its --first-type line is commented out (the host
-learns a phys's element numbers from the phys itself; Liv 2026-12-08),
-unless `xulam --init --first-type N` asked for one.
+The cross build runs XULAM's xulam per phys (physics.cmake, target
+`physics`): `cd physics/phys/NAME && xulam @build.args -o OUT` (xulam
+is `PYTHONPATH=XULAM/src python -m xulamc`).  Headers go to
+build_cross/physics/include/, .phys files to build_cross/bin/ beside
+ewp.bin, the assembly to build_cross/physics/gen/NAME/.  A phys
+rebuilds when a file in its directory, the compiler, its library or
+xulam/vm.h changes, or (CMake 3.20+, the depfile) anything else it
+read; only that phys rebuilds.  The bench phys's sources are
+generated: `benchgen.py GENDIR`, then `xulam @build.args -o OUT
+GENDIR` in phys/bench.  The command's options (XULAM's driver.py,
+`--help`): sources (.xulam, .bcpasm, directories), -I (classes found by
+name), -o, --name, --start / --no-start, --first-type, --header,
+--namespace, --phys-dir, --no-phys, -S, --depfile, --outputs, -Werror,
+@FILE.
 
 - **The start element** (`--start ELEMENT`, in build.args): what a run
   of the phys seeds, autoseed and a `seed` with no TYPE, when mfmxctl's
   `decay` is not set.  It rides in the .phys file's appendix (`start
-  N name=NAME`); `physics NAME` shows it (`...; start DR`), `elements`
-  marks it `(start)`, and 'start' says what it seeds (`seeding type:
-  DR = 9, dreg's start element`, or `decay DR`).  With neither decay
-  nor a start element nothing autoseeds and `seed` needs a TYPE: the
-  grid sits empty until a command seeds it (Liv 2026-12-07; there is
-  no EWP default any more, which in run 20261207-031627 filled the grid
-  with native FB4 while test10 sat unused).  So xulam warns about a
-  phys without --start; `--no-start` says none on purpose (no warning).
-  bfb: BFB1, dreg: DReg; default: none (--no-start, Liv 2026-12-09), so
-  a run that chooses no phys still seeds nothing until told what.
-
-    cd dreg; xulam --first-type 9 .                    # ./dreg.phys
-    xulam -o out --name both ../bfb ../dreg aging.xulam
-                                                       # one phys from two
-
-- A SOURCE is a .xulam file (compiled), a .bcpasm file (assembled as
-  is) or a directory (its .xulam and .bcpasm files).  The whole set is
-  one phys:
-  elements are numbered from --first-type (default 7) in order of NAME,
-  so bfb + dreg gives BFB1 7, BFB4 8, DReg 9, Res 10.  A file given
-  twice, or two sources making one .bcpasm, is an error.  Types below 7
-  get a warning: 0..6 are the EWP's native types, which run instead
-  (run 20261207-002824 seeded native FB4 that way).  -Werror makes
-  warnings errors (nothing written, exit 1).
-- The search path: a relative SOURCE not in the current directory is
-  looked for in each -I DIR in order, then in the xulam stdlib
-  (physics/stdlib in the tree, mfmx/xulam/stdlib installed;
-  --no-stdlib drops it).  So `aging.xulam` names the stdlib's quark
-  Aging unless an earlier one shadows it.  Sources are still named
-  explicitly; nothing is pulled in just because a source mentions it.
-- Outputs: NAME.phys (--name; by default the current directory's
-  name, since a phys is a directory; --phys-dir DIR puts it elsewhere, --no-phys skips it) and, with
-  --header FILE, a C++ header (--namespace NS inside MFM::BytePhys).
-  -S DIR keeps the .bcpasm assembly; --depfile FILE writes a make-style
-  dependency file (every file read); --outputs lists the output paths;
-  --print shows the generated assembly instead.  Options never
-  abbreviate.  `xulam --help` has them all.
-- @FILE reads more arguments from FILE: shell-like words, `#` comments.
-  Each in-tree phys keeps its arguments in phys/NAME/build.args, run
-  from that directory: `cd physics/phys/dreg && xulam @build.args -o
-  OUT`.  The bench phys's sources are generated: `benchgen.py GENDIR`
-  (which also removes its own stale files there), then `xulam
-  @build.args -o OUT GENDIR` in phys/bench.
-- The cross build runs it per phys (physics.cmake, target `physics`):
-  headers in build_cross/physics/include/, .phys files in
-  build_cross/bin/ beside ewp.bin, the assembly in build_cross/physics/
-  gen/NAME/.  A phys rebuilds when a file in its directory, a tool or
-  BytePhys.h changes, or (CMake 3.20+, the depfile) anything else it
-  read; only that phys rebuilds.  The EWP gets the include directory and
-  depends on the target.
-- The installed `mfmx-xulam` (physics/install.cmake; pyproject.toml
-  [project.scripts]: mfmx.xulam.xulamc.driver:main) is
-  mfmx/xulam/{xulamc/, bcpasm.py, BytePhys.h, stdlib/}: bcpasm reads the opcode numbers from the BytePhys.h beside
-  it, so a .phys matches the build it came from; one built by an old
-  wheel for a newer EWP is refused at `start` (verifyBCP).
-- srcs/host/tools/tests/run_native_tests.sh builds the five in its
-  temporary directory first (test `physics_build`), for bytephys_test;
-  xulam_test checks the command itself, the search path, and the
-  installed layout.  `bcpasm.py --list DIR` lists
-  an image's code.
+  N name=NAME`); `physics NAME` shows it, `elements` marks it
+  `(start)`.  With neither decay nor a start element nothing autoseeds
+  (Liv 2026-12-07), so xulam warns about a phys without --start;
+  `--no-start` says none on purpose.  bfb: BFB1, dreg: DReg; default:
+  none (Liv 2026-12-09).
+- Elements are numbered from --first-type (default 7) in order of
+  NAME, so bfb + dreg gives BFB1 7, BFB4 8, DReg 9, Res 10.  Types
+  below 7 get a warning: 0..6 are the EWP's native types, which run
+  instead.
+- srcs/host/tools/tests/run_native_tests.sh builds the phys in its
+  temporary directory first (test `physics_build`), for bytephys_test.
+- Out-of-tree phys: a directory with .xulam sources and a build.args,
+  built with XULAM's xulam; `physics PATH/NAME.phys` in mfmxctl.  (The
+  old `mfmx-xulam --init` scaffold went with the old compiler.)
 
 To add an in-tree phys: a new directory with its .xulam files and a
 build.args (--name, --first-type clear of every other phys, --header,
 --namespace, or --no-phys), a physics_phys(NAME) line in physics.cmake
 and a build_phys line in run_native_tests.sh, and (if the host should
-draw it) its types in BytePhys::isBytecodeType and the host renderers.
+draw it) its types in xulam::vm::isBytecodeType and the host renderers.
 
 ## Loading a phys at start
 
@@ -196,7 +132,7 @@ bench stays compiled in.
 - The layout config (config/default10.dtoml) says which images take a
   physics: `physics = true` under [image.EWP].
 - At 'start', before any code is sent, the host verifies the file with
-  BytePhys::verifyBCP (the same check the EWP makes: header, checksum,
+  xulam::vm::verifyBCP (the same check the EWP makes: header, checksum,
   tables, every instruction) and checks that it fits between the end of
   the image and the top of the L1 the images may use (0x120000).  A
   missing, refused or too-big file stops the run there.  The file's

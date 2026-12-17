@@ -1,5 +1,19 @@
 # BYTEPHYS -- reference manual for bcp, the physics bytecode (version 2 + xulam, SPIKE)
 
+**SINCE 2026-12-17 (XULAM phase 3 slice g) THE MACHINE AND THE COMPILER
+ARE XULAM'S**, a sibling checkout, ../XULAM (physics/README.md): the
+machine is XULAM's src/vm/include/xulam/vm.h (namespace xulam::vm; it
+was srcs/shared/include/BytePhys.h, the same file but for names), the
+compiler XULAM's `xulam` (python -m xulamc; ulam 5 and more, sources
+.xulam), whose language and docs are XULAM's (its README, docs/PLAN.md,
+docs/MASTERPLAN.md).  This manual is MFMx's record: the machine's
+design history, its measured cost on the EWPs, the EWP's and host's
+sides.  Below, BytePhys.h means xulam/vm.h, and section 13 (the old
+xulam dialect, its compiler physics/xulam and assembler
+physics/bcpasm/bcpasm.py) is history: that compiler is at the tag
+old-xulam (7ed810d).  Moving the machine's spec into XULAM's docs and
+trimming this manual is open (evodevo/OPEN_ISSUES.md).
+
 A small, growing reference for BytePhys, the bytecode that MFMx physics
 can be written in and run on the EWPs.  Version 0 is a spike ("pretend
 bytecode"): just enough machine to run FB1 and FB4 and measure what
@@ -18,11 +32,12 @@ Where things live:
 
 | What | Where |
 |------|-------|
-| The machine (opcodes, fields, layouts, faults, interpreter) | srcs/shared/include/BytePhys.h |
+| The machine (opcodes, fields, layouts, faults, interpreter) | XULAM src/vm/include/xulam/vm.h (was srcs/shared/include/BytePhys.h) |
 | How to add an opcode | section 4.1 |
 | The phys: sources + build.args, one dir each (bfb, dreg, tests, bench) | physics/phys/NAME/ |
-| xulam compiler (sources -> NAME.phys + C++ header; README.md "Building") | physics/xulam/xulam (the command), physics/xulam/xulamc/ (the passes) |
-| bcpasm assembler (.bcpasm -> .phys + C++ header), benchgen | physics/bcpasm/ |
+| xulam compiler (sources -> NAME.phys + C++ header; README.md "Building") | XULAM's (python -m xulamc; was physics/xulam/, tag old-xulam) |
+| bcpasm assembler (.bcpasm -> .phys + C++ header) | XULAM src/xulamc/bcpasm.py (was physics/bcpasm/bcpasm.py) |
+| benchgen (the bench phys's .bcpasm) | physics/bcpasm/benchgen.py |
 | The hand-written version 1 programs (reference, not built) | physics/bcpasm/hand/*.bcpasm |
 | Builds the in-tree phys with xulam (CMake; the native tests likewise) | physics/physics.cmake |
 | Generated .bcpasm, headers (BytePrograms.h, ...) and .phys (NEVER committed) | build_cross/physics/, build_cross/bin/ |
@@ -336,13 +351,12 @@ Then:
    - Anything about an immediate that can be checked once goes into
      verifyBCP's instruction loop (as `new`'s type), not the handler.
    - A new `Fault` only if no existing one fits (append; section 6).
-2. **physics/bcpasm/bcpasm.py**: the opcode numbers are read from the
+2. **XULAM's src/xulamc/bcpasm.py** (since slice g; was
+   physics/bcpasm/bcpasm.py): the opcode numbers are read from the
    enum, so a plain opcode needs nothing.  One with immediates needs a
    case in `insn_size()` and in `encode()`.
-3. **physics/xulam/xulamc/**: its operand stack effect in ops.py
-   `EFFECT` (and, for an operator, its row in ops.py's tables), and
-   whatever syntax emits it in gen.py (for `new`: `ew[n] =
-   ELEMENT.instanceof;` in s_assign).
+3. **XULAM's compiler** (src/xulamc: ir.py, lower.py, emit.py; was
+   physics/xulam/xulamc/): whatever syntax emits it.
 4. **physics/bcpasm/benchgen.py** (optional): a timing pattern in
    the list, if one can run in a loop without wrecking the window
    (`empty` and `new` have none).
@@ -1889,8 +1903,14 @@ Int; casts to typedef'd types; bit ops; arrays over 32 bits, arrays of quarks, a
 in quarks' code; making atoms of a declared type; inheritance,
 templates, virtual methods.
 
-**Testing:** FB1 and FB4 are checked against native (bytephys_test).
-Everything else is checked by a separate TEST-ONLY phys,
+**Testing (since slice g, 2026-12-17):** FB1 and FB4, DReg and Res are
+checked against native (bytephys_test).  The language is XULAM's to
+test (its corpus, tests/xulam, its parity gate gate3); MFMx's
+physics/phys/tests is now a small .xulam phys of only what MFMx's
+machinery needs (a checked cast that faults, getColor and HostColors,
+types with and without symbols, a function longer than a code-cache
+chunk), in ByteTests.h.  BEFORE slice g, the old compiler was checked
+by a separate TEST-ONLY phys,
 `physics/phys/tests/*.xulam` (TMethods, TLoops, TLocals, TWindow,
 TIncDec, TArrays: arrays, typedef, ARGB and getColor, run by behave
 and by the host's runColor, TCompound: `*= /= %=`, TColorUtils: every

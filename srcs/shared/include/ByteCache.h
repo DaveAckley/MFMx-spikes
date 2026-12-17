@@ -10,7 +10,7 @@
    MFMx image) against 2 in the hart's local fast RAM; whole programs
    copied to fast RAM made FB4 22% faster (run 20261127-200923).  All of
    a real physics will not fit, so the unit cached is the CHUNK
-   (BytePhys.h 'IMAGES, FUNCTIONS, CHUNKS'): a function, or a piece of
+   (xulam/vm.h 'IMAGES, FUNCTIONS, CHUNKS'): a function, or a piece of
    one, of at most CHUNK_MAX bytes, whose jumps are all relative to
    itself.  Machine::run binds the cache to its image once, then asks
    for a chunk only at its entry and at cross-chunk jumps, calls and
@@ -30,7 +30,7 @@
    reused) the tags are scanned, out of line; a chunk in no slot is a
    MISS, copied from L1 into the next slot in turn (FIFO: hits leave no
    record to choose by).  A copy of a verified chunk is the same verified
-   chunk (BytePhys.h 'VERIFY ONCE').
+   chunk (xulam/vm.h 'VERIFY ONCE').
 
    Belt and suspenders for flaky memory: refreshOne() re-copies one slot
    from L1, the slots in turn.  The EWP calls it every REFRESH_EVENTS
@@ -45,10 +45,10 @@
    without touching the format or run(). */
 
 #include "itype.h"
-#include "BytePhys.h"
+#include "xulam/vm.h"
 
-namespace MFM {
-  namespace BytePhys {
+namespace xulam {
+  namespace vm {
 
     template <u32 SLOTS, u32 SLOT_BYTES = CHUNK_MAX, u32 HINTS = 64>
     struct CodeCache {

@@ -236,7 +236,7 @@ class T6Image:
         self.physics = None             # None, b"" (the marker) or a blob
         self.physics_path = ""
 
-    # loadable physics: the real one runs BytePhys::verifyBCP; the mock
+    # loadable physics: the real one runs xulam::vm::verifyBCP; the mock
     # checks the header's magic, size and checksum only
     def attachPhysics(self, path):
         try:

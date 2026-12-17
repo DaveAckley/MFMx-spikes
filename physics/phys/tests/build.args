@@ -1,9 +1,13 @@
-# tests: test-only xulam programs with known results; only
-# bytephys_test includes the header.  No .phys.
+# tests: test-only xulam programs for bytephys_test, which includes the
+# header (ByteTests.h); no .phys.  Only what MFMx's machinery needs
+# beyond bfb, dreg and mix (slice g, 2026-12-17): a checked cast that
+# faults, colors with and without getColor, types with and without a
+# symbol, a function longer than a code-cache chunk.  The language
+# itself is tested in XULAM (its corpus, tests/xulam).
 # xulam arguments, read from this directory (physics/README.md).
 --name tests
 --first-type 7
---header BytePhysTests.h
+--header ByteTests.h
 --namespace Tests
 --no-phys
 .

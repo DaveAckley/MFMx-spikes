@@ -11,6 +11,19 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-17  MFMx ON XULAM; the wheel's own compiler goes
+
+- XULAM phase 3 slice g: MFMx finds XULAM as a sibling checkout
+  (../XULAM); BytePhys.h went for XULAM's xulam/vm.h (xulam::vm, the
+  same machine), MFM::P4Atom is xulam::P4Atom, the phys are .xulam
+  ports compiled by XULAM's xulam.  The old compiler (physics/xulam,
+  bcpasm.py, the wheel's `mfmx-xulam`, --init) is at tag old-xulam.
+- So 'XULAM IN THE WHEEL' (waiting on a QB run since 2026-12-06: the
+  blinky --init check) is moot: there is no compiler in the wheel.
+- bytephys_test passes with the new phys: bfb and dreg identical to
+  native FB1/FB4 and DReg window by window, the code cache with a
+  2-slot eviction mid-function, the checked cast's faults, HostColors.
+
 ## 2026-12-16  ARC COUNTER AT L1 0x10: NC's entry moved to 0x20
 
 - Tenstorrent's L1 doc (TensixTile/L1.md): on Blackhole with ARC

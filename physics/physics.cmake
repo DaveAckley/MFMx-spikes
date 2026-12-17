@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # physics.cmake -- build the in-tree phys (physics/README.md) as part of
-# the cross build, with the xulam compiler (physics/xulam/xulam;
-# shared sources from physics/stdlib, its search path).  Each
+# the cross build, with XULAM's xulam compiler (python -m xulamc from
+# the sibling checkout, XULAM_DIR: srcs/shared/SharedDefinitions.cmake;
+# since slice g, 2026-12-17; shared sources from physics/stdlib, by
+# -I in a phys's build.args).  Each
 # phys keeps its xulam arguments in physics/phys/NAME/build.args, read
 # from that directory.  The C++ headers go to ${CMAKE_BINARY_DIR}/physics/
 # include, the .phys files to ${CMAKE_BINARY_DIR}/bin (beside ewp.bin,
 # where mfmxctl looks for images), the .bcpasm assembly to
 # physics/gen/NAME.
 # A phys rebuilds when a file in its directory changes (the glob; it
-# also sees a NEW source there), when the tools or BytePhys.h (the
+# also sees a NEW source there), when the compiler or xulam/vm.h (the
 # machine) change, or when any other file it read changes (xulam's
 # depfile, CMake 3.20+).  Only that phys rebuilds.  Images that include a generated header get PHYSICS_INCLUDE_DIR
 # and depend on the `physics` target.  Included from
@@ -17,21 +19,23 @@ include_guard()
 
 find_program(PHYSICS_PYTHON NAMES python3 python NO_CMAKE_FIND_ROOT_PATH)
 if(NOT PHYSICS_PYTHON)
-  message(FATAL_ERROR "physics: no python3 to run physics/xulam/xulam")
+  message(FATAL_ERROR "physics: no python3 to run XULAM's xulam")
 endif()
 
 set(PHYSICS_DIR ${CMAKE_SOURCE_DIR}/physics)
 set(PHYSICS_OUT ${CMAKE_BINARY_DIR}/physics)
 set(PHYSICS_INCLUDE_DIR ${PHYSICS_OUT}/include)
 set(PHYSICS_BCP_DIR ${CMAKE_BINARY_DIR}/bin)
-set(PHYSICS_XULAM ${PHYSICS_DIR}/xulam/xulam)
+# the command: XULAM's compiler, from its source tree
+set(PHYSICS_XULAM ${CMAKE_COMMAND} -E env PYTHONPATH=${XULAM_DIR}/src
+    PYTHONDONTWRITEBYTECODE=1 ${PHYSICS_PYTHON} -m xulamc)
 
-file(GLOB PHYSICS_TOOLS CONFIGURE_DEPENDS
-  ${PHYSICS_XULAM}
-  ${PHYSICS_DIR}/xulam/xulamc/*.py
-  ${PHYSICS_DIR}/bcpasm/*.py
-  ${PHYSICS_DIR}/stdlib/*.xulam)
-list(APPEND PHYSICS_TOOLS ${CMAKE_SOURCE_DIR}/srcs/shared/include/BytePhys.h)
+file(GLOB_RECURSE PHYSICS_TOOLS CONFIGURE_DEPENDS
+  ${XULAM_DIR}/src/xulamc/*.py
+  ${XULAM_DIR}/src/xulamc/lib/*.xulam)
+file(GLOB PHYSICS_STDLIB CONFIGURE_DEPENDS ${PHYSICS_DIR}/stdlib/*.xulam)
+list(APPEND PHYSICS_TOOLS ${PHYSICS_STDLIB}
+  ${PHYSICS_DIR}/bcpasm/benchgen.py ${XULAM_INCLUDE_DIR}/xulam/vm.h)
 
 set(PHYSICS_ALL_OUTPUTS)
 
@@ -42,7 +46,7 @@ function(physics_phys name)
   set(args @build.args ${ARGN} -o ${PHYSICS_INCLUDE_DIR}
            --phys-dir ${PHYSICS_BCP_DIR})
   execute_process(
-    COMMAND ${PHYSICS_PYTHON} -I ${PHYSICS_XULAM} ${args} --outputs
+    COMMAND ${PHYSICS_XULAM} ${args} --outputs
     WORKING_DIRECTORY ${dir}
     OUTPUT_VARIABLE outs
     OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -66,7 +70,7 @@ function(physics_phys name)
   add_custom_command(
     OUTPUT ${outs}
     ${pre}
-    COMMAND ${PHYSICS_PYTHON} -I ${PHYSICS_XULAM} ${args}
+    COMMAND ${PHYSICS_XULAM} ${args}
             -S ${PHYSICS_OUT}/gen/${name}
     WORKING_DIRECTORY ${dir}
     DEPENDS ${own} ${PHYSICS_TOOLS}

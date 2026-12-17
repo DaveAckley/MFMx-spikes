@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// BFB1.ulam -- ported from MFMx-spikes physics/phys/bfb/bfb1.xulam
+// (MFMx 7ed810d) to ulam 5 + xulam's @annotations (XULAM MASTERPLAN phase
+// 3 slice c).  The changes: ew and random are declared members; a site
+// gets a copy of this atom as `ew[sn] = self.atomof;` (ulam's idiom); the
+// Int that Random.between returns is cast where it becomes a SiteNum or
+// an Unsigned; shade's results become ColorUtils' Byte arguments by cast;
+// a literal in Unsigned arithmetic takes `u` (ulam's literal is an Int).
+// MFMx's note:
+// FB1 in xulam: the same steps and the SAME ORDER OF RANDOM DRAWS as
+// native PHY_FB1 (srcs/shared/include/NativeFB.h); bytephys_test checks
+// that site by site.  Differs from native only where native would wrap
+// a 32-bit counter: here it saturates.  Not copied: the one-time SPLAT!
+// log mark.
+@symbol(BF1)
+element BFB1 {
+  typedef EventWindow.SiteNum SiteNum;
+  typedef ColorUtils.Byte Byte;
+  EventWindow ew;
+  Random random;
+  constant Unsigned cOLD = 21;          // old enough to drink
+  Aging a;
+
+  ARGB getColor(Unsigned s) {
+    ColorUtils cu;
+    return cu.color((Byte) shade(a.age / 2u), (Byte) shade(a.age / 32u),
+                    (Byte) shade(a.age / 512u));
+  }
+
+  Unsigned shade(Unsigned v) {            // renderPhysicsHACK's 50 + 3*(n-8)^2
+    Unsigned n = v % 16u;
+    Unsigned d = 0;
+    if (n < 8u) d = 8u - n; else d = n - 8u;
+    return 50u + 3u * d * d;
+  }
+
+  Void behave() {
+    a.age++;
+    if (a.fuse > 0u) {
+      a.fuse--;
+      if (a.fuse == 0u) {
+        kabam();
+        return;
+      }
+      ew[(SiteNum) random.between(5, 8)] = self.atomof;  // extra repro shot (Moore!)
+    } else if (a.age >= cOLD && random.oneIn(100000)) {
+      a.fuse = (Unsigned) random.between(5, 500);
+      a.age += (Unsigned) random.between(1000, 10000); // jump in color space too
+    }
+    ew[(SiteNum) random.between(1, 4)] = self.atomof;
+  }
+
+  Void kabam() {                        // 1% of the window survives
+    for (SiteNum sn = 0; sn < 41u; sn++) {
+      if (random.oneIn(100)) continue;
+      ew[sn] = Empty.instanceof;
+    }
+  }
+}

@@ -31,7 +31,9 @@ ROOT=$(cd "$SRCS/.." && pwd)
 PROBES=$(cd "$HERE/../probes" && pwd)
 ARC=$(cd "$SRCS/host/arc" && pwd)      # arcpeek, arcmsg, arcclk + ArcHost.h
 export SRCS ROOT PROBES ARC   # the sh -c test builders below use them
-INC="-I$SRCS/host/include -I$SRCS/shared/include"
+XULAM_DIR=${XULAM_DIR:-$(cd "$ROOT/.." && pwd)/XULAM}   # the sibling
+export XULAM_DIR                # checkout (SharedDefinitions.cmake)
+INC="-I$SRCS/host/include -I$SRCS/shared/include -I$XULAM_DIR/src/vm/include"
 CXXFLAGS="-std=c++17 -O2 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-parameter"
 if [ "${ASAN:-0}" = 1 ]; then
   CXXFLAGS="-std=c++17 -g -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -fsanitize=address,undefined"
@@ -78,16 +80,16 @@ run() {
 }
 
 cd "$HERE"
-# The phys first (the xulam driver, each with its build.args, as
+# The phys first (XULAM's xulam, each with its build.args, as
 # physics/physics.cmake does): bytephys_test includes their generated
 # headers, which are never in the tree.
 PHYS_OUT="$OUT/physics"
-XULAM="$ROOT/physics/xulam/xulam"
 build_phys() {      # NAME [EXTRA SOURCE...]
   n=$1
   shift
   (cd "$ROOT/physics/phys/$n" &&
-   python3 -I "$XULAM" @build.args "$@" -o "$PHYS_OUT/include" \
+   PYTHONPATH="$XULAM_DIR/src" PYTHONDONTWRITEBYTECODE=1 \
+     python3 -m xulamc @build.args "$@" -o "$PHYS_OUT/include" \
      --phys-dir "$PHYS_OUT/bin" -S "$PHYS_OUT/gen/$n")
 }
 if { build_phys bfb && build_phys dreg && build_phys mix &&
@@ -183,10 +185,8 @@ run feed_sendq_test sh -c 'printf "#!/bin/sh\nexec \"\${MFMX_PYTHON:-python3}\" 
 # the logo block's dimmed backing, an L, with the real renderOverlay
 # (SKIP without OpenCV in $MFMX_PYTHON / python3)
 run overlay_dim_test sh -c 'printf "#!/bin/sh\nexec \"\${MFMX_PYTHON:-python3}\" -I \"%s\"\n" "$(pwd)/overlay_dim_test.py" > "$1/overlay_dim_test" && chmod +x "$1/overlay_dim_test"' x "$OUT"
-# atom symbols and element metadata: xulam, bcpasm, bcpfile, the mock
+# atom symbols and element metadata: XULAM's xulam, bcpfile, the mock
 run symbols_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/symbols_test.py" > "$1/symbols_test" && chmod +x "$1/symbols_test"' x "$OUT"
-# the xulam driver as a command: sources, @FILE, outputs, depfile, errors
-run xulam_test sh -c 'printf "#!/bin/sh\npython3 \"%s\"\n" "$(pwd)/xulam_test.py" > "$1/xulam_test" && chmod +x "$1/xulam_test"' x "$OUT"
 
 echo
 echo "$pass passed, $fail failed"

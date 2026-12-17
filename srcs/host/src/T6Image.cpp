@@ -3,7 +3,7 @@
 #include "HostBlock.h"
 #include <fstream>
 #include "Fail.h"
-#include "BytePhys.h"
+#include "xulam/vm.h"
 #include "HostColors.h"
 #include <cstring>
 #include <iterator>
@@ -50,7 +50,7 @@ namespace MFM {
      header, checksum, tables, every instruction), check that it fits
      between the end of the image and L1_IMAGE_LIMIT, and keep it for
      CodeManager::deployRISCVCodeFromImage to write after the image.
-     The file's appendix (past the header's size; BytePhys.h 'APPENDIX')
+     The file's appendix (past the header's size; xulam/vm.h 'APPENDIX')
      stays on the host. */
   std::string T6Image::attachPhysics(std::string path) {
     std::ifstream file(path, std::ios::binary);
@@ -58,10 +58,10 @@ namespace MFM {
     std::vector<char> bytes((std::istreambuf_iterator<char>(file)),
                             std::istreambuf_iterator<char>());
     u32 size = (u32) bytes.size();
-    if (size >= BytePhys::BCP_HEADER_BYTES) {
-      const u32 blob = BytePhys::bcpRd32((const u8 *) bytes.data(),
-                                         BytePhys::BCPH_SIZE);
-      if (blob >= BytePhys::BCP_HEADER_BYTES && blob < size)
+    if (size >= xulam::vm::BCP_HEADER_BYTES) {
+      const u32 blob = xulam::vm::bcpRd32((const u8 *) bytes.data(),
+                                         xulam::vm::BCPH_SIZE);
+      if (blob >= xulam::vm::BCP_HEADER_BYTES && blob < size)
         size = blob;                    // strip the appendix
     }
     char buf[256];
@@ -73,10 +73,10 @@ namespace MFM {
     std::vector<u32> words(size / 4u);
     memcpy(words.data(), bytes.data(), size);
     const u8 * b = (const u8 *) words.data();
-    const u32 bad = BytePhys::verifyBCP(b, size);
+    const u32 bad = xulam::vm::verifyBCP(b, size);
     if (bad != 0u) {
       snprintf(buf, sizeof(buf), "%s: verifyBCP refuses it (0x%x, "
-               "BytePhys.h 'BCP')", path.c_str(), bad);
+               "xulam/vm.h 'BCP')", path.c_str(), bad);
       return buf;
     }
     const u32 at = physicsAddr();
@@ -115,9 +115,9 @@ namespace MFM {
       snprintf(buf, sizeof(buf), "%s: physics %s, %u bytes, checksum "
                "0x%08x, %u types from %u, at 0x%x (room %u)",
                mIKey.c_str(), mPhysicsPath.c_str(), size,
-               BytePhys::bcpRd32(b, BytePhys::BCPH_CHECKSUM),
-               BytePhys::bcpRd16(b, BytePhys::BCPH_TYPES),
-               BytePhys::bcpRd16(b, BytePhys::BCPH_FIRST_TYPE), at,
+               xulam::vm::bcpRd32(b, xulam::vm::BCPH_CHECKSUM),
+               xulam::vm::bcpRd16(b, xulam::vm::BCPH_TYPES),
+               xulam::vm::bcpRd16(b, xulam::vm::BCPH_FIRST_TYPE), at,
                L1_IMAGE_LIMIT - at);
     }
     return buf;

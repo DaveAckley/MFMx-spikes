@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* ByteColor.h -- run an atom's getColor on the host (2026-12-08).
 
-   BytePhys.h 'COLORS': a phys may give an element type a color function,
+   xulam/vm.h 'COLORS': a phys may give an element type a color function,
    xulam's `ARGB getColor(Unsigned selector)`, which the host runs to draw
    that type's atoms.  Here the machine sees ONLY the atom itself, as
    site 0, and a COPY of it: getColor may write self (xulam allows it
@@ -11,10 +11,10 @@
    where it can see them), stops the run.  Host only: it throws to stop a run
    (Env::fault must not return).  The renderer (ZHostDecompressor.cpp,
    HostColors) and bytephys_test share it. */
-#include "BytePhys.h"
+#include "xulam/vm.h"
 
-namespace MFM {
-  namespace BytePhys {
+namespace xulam {
+  namespace vm {
 
     enum : u32 {
       COLOR_FUEL = 2000,                //< instructions per getColor call

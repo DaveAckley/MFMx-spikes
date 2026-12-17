@@ -8,7 +8,7 @@
 #include <memory>
 #include <sstream>
 
-#include "BytePhys.h"
+#include "xulam/vm.h"
 #include "ByteColor.h"
 
 namespace MFM {
@@ -17,7 +17,7 @@ namespace MFM {
      good), the view, and the appendix colors by type. */
   struct HostColors::Phys {
     std::vector<u32> mWords;
-    BytePhys::BCPView mView{};
+    xulam::vm::BCPView mView{};
     std::vector<u32> mRGB;              //< per type from mFirst; 0 = none
     u32 mFirst = 0u;
   };
@@ -98,7 +98,7 @@ namespace MFM {
     Phys * p = new Phys;
     p->mWords = words;
     const u8 * b = (const u8 *) p->mWords.data();
-    if (BytePhys::openBCP(b, (u32) (p->mWords.size() * 4u), p->mView) != 0u) {
+    if (xulam::vm::openBCP(b, (u32) (p->mWords.size() * 4u), p->mView) != 0u) {
       delete p;                         // (attachPhysics verified it)
       return;
     }
@@ -121,9 +121,9 @@ namespace MFM {
     const u32 gen = mGeneration.load(std::memory_order_acquire);
     const Phys * p = mPhys.load(std::memory_order_acquire);
     if (!p) return false;
-    if (BytePhys::colorFor(p->mView, a.getType()) != BytePhys::NO_FUNC) {
+    if (xulam::vm::colorFor(p->mView, a.getType()) != xulam::vm::NO_FUNC) {
       // getColor: the shared table, else the interpreter
-      thread_local BytePhys::Machine vm{};
+      thread_local xulam::vm::Machine vm{};
       ColorCounts & c = tCounts;
       if (++c.mCalls >= FLUSH_EVERY) flushCounts();
       const SharedColorTable::Found f = mTable.find(a, gen, argb);
@@ -134,7 +134,7 @@ namespace MFM {
       if (f == SharedColorTable::RACED) ++c.mRaced;
       u32 why = 0u;
       const auto t0 = std::chrono::steady_clock::now();
-      const bool ran = BytePhys::runColor(vm, p->mView, a, mSelector.load(
+      const bool ran = xulam::vm::runColor(vm, p->mView, a, mSelector.load(
                                             std::memory_order_relaxed),
                                           argb, &why);
       c.mRunNs += (u64) std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -167,7 +167,7 @@ namespace MFM {
     std::string getc, app;
     for (u32 i = 0; i < p->mView.mTypeCount; ++i) {
       const u32 t = p->mFirst + i;
-      if (BytePhys::colorFor(p->mView, t) != BytePhys::NO_FUNC)
+      if (xulam::vm::colorFor(p->mView, t) != xulam::vm::NO_FUNC)
         getc += " " + std::to_string(t);
       else if (p->mRGB[i] != 0u) {
         char buf[32];

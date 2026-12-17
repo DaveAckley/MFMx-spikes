@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Res.ulam -- ported from MFMx-spikes physics/phys/dreg/res.xulam (MFMx
+// 7ed810d) to ulam 5 + xulam's @annotations (XULAM MASTERPLAN phase 3
+// slice c): ew and random declared, `ew[n] = self.atomof;`, a SiteNum
+// cast.  MFMx's note:
+// Res in xulam: wanders into empty sites, as native PHY_RES (ewp
+// Physics.cpp).  DReg (DReg.ulam) makes them.
+@symbol(Re)
+element Res {
+  typedef EventWindow.SiteNum SiteNum;
+  EventWindow ew;
+  Random random;
+
+  Void behave() {
+    SiteNum n = (SiteNum) random.between(1, 4);
+    if (ew[n] is Empty) {
+      ew[n] = self.atomof;
+      ew[0] = Empty.instanceof;
+    }
+  }
+}

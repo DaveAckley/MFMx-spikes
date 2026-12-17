@@ -5,6 +5,7 @@
 set -e
 T=$(mktemp -d)
 g++ -std=c++17 -DBUILD_HOST -Isrcs/shared/include -Isrcs/host/include \
+  -I"${XULAM_DIR:-../XULAM}/src/vm/include" \
   scripts/hubgeom/hubgeom_dump.cpp srcs/shared/src/S8C.cpp -o "$T/dump"
 "$T/dump" > "$T/cpp.txt"
 python3 -I srcs/host/python/EWD/HubGeometry.py > "$T/py.txt"

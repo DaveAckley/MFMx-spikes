@@ -52,7 +52,7 @@ target_compile_options(MFMx PRIVATE
   target_include_directories(MFMx PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/host/include
-    ${SHARED_INCLUDE_DIRS}
+    ${SHARED_INCLUDE_DIRS} ${XULAM_INCLUDE_DIR}
   )
 
   get_filename_component(SPIKE_NAME "${CMAKE_SOURCE_DIR}" NAME)

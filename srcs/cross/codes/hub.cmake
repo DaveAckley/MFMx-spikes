@@ -26,7 +26,7 @@ target_include_directories(hub PRIVATE
   allimg/include
   images/hub/include
   ${CMAKE_CURRENT_SOURCE_DIR}/include
-  ${SHARED_INCLUDE_DIRS})
+  ${SHARED_INCLUDE_DIRS} ${XULAM_INCLUDE_DIR})
 target_compile_options(hub PRIVATE ${CROSS_COMPILER_OPTIONS})
 
 # --- Link with the GENERATED custom linker script ---

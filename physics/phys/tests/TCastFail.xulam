@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* The checked cast faults BF_TYPE with no TRefs at ew[1] (x stays 0);
+   with one, the write after ew[1] is emptied faults (x is 1 by then):
+   the VM checks the type at every access through the ref. */
+@symbol(CF)
+element TCastFail {
+  EventWindow ew;
+  Unsigned(4) x;
+  Void behave() {
+    TRefs & t = (TRefs &) ew[1];
+    x = 1u;
+    ew[1] = Empty.instanceof;
+    t.r0 = 5u;
+    x = 2u;
+  }
+}

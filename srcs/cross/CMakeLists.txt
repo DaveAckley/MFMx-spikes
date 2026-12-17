@@ -64,7 +64,7 @@ target_sources(crosslib PUBLIC
   
 target_include_directories(crosslib PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/include
-  ${SHARED_INCLUDE_DIRS}
+  ${SHARED_INCLUDE_DIRS} ${XULAM_INCLUDE_DIR}
 )
 
 # set(CROSS_EXECUTABLES

@@ -182,19 +182,27 @@ def setup_paths(args):
         for n in ("ewp.bin", "hub.bin", "e1fwd16.bin"):
             with open(os.path.join(d, n), "wb") as f:
                 f.write(bytes(range(64)))
-        # real phys .phys files (the xulam driver, each phys's build.args,
+        # real phys .phys files (XULAM's xulam, each phys's build.args,
         # as physics/physics.cmake does), so `physics NAME` works under
         # --mock as on the QB (where the cross build writes them)
         import subprocess
-        physics = os.path.join(HERE, "..", "..", "..", "..", "physics")
-        for name in ("bfb", "dreg", "mix", "default"):
-            subprocess.run([sys.executable, "-I",
-                            os.path.join(physics, "xulam", "xulam"),
-                            "@build.args", "-o", os.path.join(d, "physics"),
-                            "--phys-dir", d],
-                           cwd=os.path.join(physics, "phys", name),
-                           stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
+        root = os.path.join(HERE, "..", "..", "..", "..")
+        physics = os.path.join(root, "physics")
+        xulam = os.environ.get("XULAM_DIR") or os.path.join(root, "..",
+                                                             "XULAM")
+        env = {**os.environ, "PYTHONPATH": os.path.join(xulam, "src"),
+               "PYTHONDONTWRITEBYTECODE": "1"}
+        # all four at once (startup time: the selftest's tty checks)
+        procs = [subprocess.Popen([sys.executable, "-m", "xulamc",
+                                   "@build.args", "-o",
+                                   os.path.join(d, "physics", name),
+                                   "--phys-dir", d],
+                                  cwd=os.path.join(physics, "phys", name),
+                                  env=env, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL)
+                 for name in ("bfb", "dreg", "mix", "default")]
+        for p in procs:
+            p.wait()
         extra_bindirs.append(d)
     sys.path.insert(0, HERE)
     return extra_bindirs

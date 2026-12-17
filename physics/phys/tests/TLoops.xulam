@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* A symbol of three characters with _ and a digit, l_9 (xulam
+   names cannot start with _, ulam's rule, so _l9 no longer can); no
+   getColor (the host's appendix color, or none).  n = 1 + ... + 10 =
+   55. */
+@symbol(l_9)
+element TLoops {
+  Unsigned(16) n;
+  Void behave() {
+    Unsigned s = 0u;
+    for (Unsigned i = 1u; i <= 10u; ++i)
+      s += i;
+    n = (Unsigned(16)) s;
+  }
+}

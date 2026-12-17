@@ -6,7 +6,7 @@
 #include "OurTLBs.h"
 #include "Blackhole.h"
 #include "ImageCode.h"
-#include "BytePhys.h"   // bytecode types are drawn darker
+#include "xulam/vm.h"   // bytecode types are drawn darker
 #include "HostColors.h" // the phys's own colors (getColor, appendix)
 
 namespace MFM {
@@ -130,9 +130,9 @@ namespace MFM {
     default:
       c.set((u8) (t*50), 20u, (u8) (255-(t*50)));
     }
-    if (BytePhys::isBytecodeType(t))  // darker twin of the native color
+    if (xulam::vm::isBytecodeType(t))  // darker twin of the native color
       for (u32 i = 0u; i < 3u; ++i)
-        c.mRGB[i] = BytePhys::tintBytecode(c.mRGB[i]);
+        c.mRGB[i] = xulam::vm::tintBytecode(c.mRGB[i]);
     return c;
   }
 

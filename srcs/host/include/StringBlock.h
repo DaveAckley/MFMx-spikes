@@ -3,6 +3,7 @@
 #include "itype.h"
 #include "P4Atom.h"
 #include "S32C.h"
+#include "XUtils.h"     // for memset_s (P4Atom.h declared it until slice g)
 #include <string>
 
 namespace MFM {

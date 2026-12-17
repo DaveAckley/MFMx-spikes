@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// mix.xulam -- Mixer: a small phys made of references (xulam references,
+// Mixer.ulam -- ported from MFMx-spikes physics/phys/mix/mix.xulam (MFMx
+// 7ed810d) to ulam 5 + xulam's @annotations (XULAM MASTERPLAN phase 3
+// slice c).  The changes: ew and random are declared members (Random in
+// the quarks too: 0 bits); `ew[n] = self.atomof;`; casts where an Int
+// from Random.between becomes a SiteNum, an Unsigned(8) or an Unsigned,
+// and where a channel becomes ColorUtils' Byte; `u` on literals in
+// Unsigned arithmetic, and a (saturating) cast where an Unsigned is
+// stored into an Unsigned(8).  MFMx's note:
+// Mixer: a small phys made of references (xulam references,
 // 2026-12-10; Liv: the milestone should be about refs).  A Mixer carries
 // a Hue.  Each event it looks at one near neighbor:
 //   - empty: now and then it makes the child's hue in a local Hue (a copy
@@ -13,6 +21,8 @@
 // So colored blobs grow, meet and blur into each other, and new colors
 // keep appearing.  getColor is the quark's argb() (ColorUtils).
 quark Hue {
+  typedef ColorUtils.Byte Byte;
+  Random random;
   Unsigned(8) r;
   Unsigned(8) g;
   Unsigned(8) b;
@@ -24,14 +34,14 @@ quark Hue {
   // black: run of 2026-12-10, Liv.)
   Void blend(Hue & o) {
     Unsigned s = r + o.r;
-    r = (s + 1) / 2;
-    o.r = s / 2;
+    r = (Unsigned(8)) ((s + 1u) / 2u);
+    o.r = (Unsigned(8)) (s / 2u);
     s = g + o.g;
-    g = (s + 1) / 2;
-    o.g = s / 2;
+    g = (Unsigned(8)) ((s + 1u) / 2u);
+    o.g = (Unsigned(8)) (s / 2u);
     s = b + o.b;
-    b = (s + 1) / 2;
-    o.b = s / 2;
+    b = (Unsigned(8)) ((s + 1u) / 2u);
+    o.b = (Unsigned(8)) (s / 2u);
   }
 
   // a small random step in each channel (-4..+4, clamped to 0..255)
@@ -49,24 +59,27 @@ quark Hue {
   }
 
   Void randomize() {
-    r = random.between(0, 255);
-    g = random.between(0, 255);
-    b = random.between(0, 255);
+    r = (Unsigned(8)) random.between(0, 255);
+    g = (Unsigned(8)) random.between(0, 255);
+    b = (Unsigned(8)) random.between(0, 255);
   }
 
   ARGB argb() {
     ColorUtils cu;
-    return cu.color(r, g, b);
+    return cu.color((Byte) r, (Byte) g, (Byte) b);
   }
 }
 
 @symbol(Mx) @color(0x8080ff)
 @doc("Mixer: grows, and blends hues with its neighbors through references")
 element Mixer {
+  typedef EventWindow.SiteNum SiteNum;
+  EventWindow ew;
+  Random random;
   Hue hue;
 
   Void behave() {
-    Unsigned n = random.between(1, 8);
+    SiteNum n = (SiteNum) random.between(1, 8);
     if (ew[n] is Empty) {
       if (random.oneIn(2)) {
         Hue h = hue;                    // the child's hue, a local Hue
@@ -74,7 +87,7 @@ element Mixer {
           h.randomize();
         else
           h.nudge();
-        ew[n] = self;
+        ew[n] = self.atomof;
         Mixer & kid = (Mixer &) ew[n];  // the copy, through a cast
         kid.hue = h;                    // the whole Hue at once
       }
@@ -99,54 +112,59 @@ element Mixer {
 // per-type timing splits the Int step's own cost from the build's.
 // They blend only with their own kind.
 quark HueU {
+  typedef ColorUtils.Byte Byte;
+  Random random;
   Unsigned(8) r;
   Unsigned(8) g;
   Unsigned(8) b;
 
   Void blend(HueU & o) {
     Unsigned s = r + o.r;
-    r = (s + 1) / 2;
-    o.r = s / 2;
+    r = (Unsigned(8)) ((s + 1u) / 2u);
+    o.r = (Unsigned(8)) (s / 2u);
     s = g + o.g;
-    g = (s + 1) / 2;
-    o.g = s / 2;
+    g = (Unsigned(8)) ((s + 1u) / 2u);
+    o.g = (Unsigned(8)) (s / 2u);
     s = b + o.b;
-    b = (s + 1) / 2;
-    o.b = s / 2;
+    b = (Unsigned(8)) ((s + 1u) / 2u);
+    o.b = (Unsigned(8)) (s / 2u);
   }
 
   Void nudge() {
-    r = step(r);
-    g = step(g);
-    b = step(b);
+    r = (Unsigned(8)) step(r);
+    g = (Unsigned(8)) step(g);
+    b = (Unsigned(8)) step(b);
   }
 
   // the Unsigned step, as before Int
   Unsigned step(Unsigned v) {
-    Unsigned d = random.between(0, 8);
-    if (v + d < 4) return 0;
-    return v + d - 4;                   // (stored into 8 bits: clamps)
+    Unsigned d = (Unsigned) random.between(0, 8);
+    if (v + d < 4u) return 0;
+    return v + d - 4u;                   // (stored into 8 bits: clamps)
   }
 
   Void randomize() {
-    r = random.between(0, 255);
-    g = random.between(0, 255);
-    b = random.between(0, 255);
+    r = (Unsigned(8)) random.between(0, 255);
+    g = (Unsigned(8)) random.between(0, 255);
+    b = (Unsigned(8)) random.between(0, 255);
   }
 
   ARGB argb() {
     ColorUtils cu;
-    return cu.color(r, g, b);
+    return cu.color((Byte) r, (Byte) g, (Byte) b);
   }
 }
 
 @symbol(Mu) @color(0xff8080)
 @doc("MixerU: Mixer with the Unsigned color step, its A/B twin")
 element MixerU {
+  typedef EventWindow.SiteNum SiteNum;
+  EventWindow ew;
+  Random random;
   HueU hue;
 
   Void behave() {
-    Unsigned n = random.between(1, 8);
+    SiteNum n = (SiteNum) random.between(1, 8);
     if (ew[n] is Empty) {
       if (random.oneIn(2)) {
         HueU h = hue;
@@ -154,7 +172,7 @@ element MixerU {
           h.randomize();
         else
           h.nudge();
-        ew[n] = self;
+        ew[n] = self.atomof;
         MixerU & kid = (MixerU &) ew[n];
         kid.hue = h;
       }

@@ -99,7 +99,8 @@ Rules:
 - Sites: benchgen.GENERATED (the `|bp` alternative).
 - Can go: once every build directory has been built after the rename
   (the QB's included); then GENERATED matches .bcpasm only.
-- Tests: xulam_test ("benchgen clears stale files").
+- Tests: none automatic (xulam_test went with the old compiler,
+  2026-12-17).
 
 ### COMPAT(no-seeding-line)  consoles without 'start's seeding line
 - Accepts: a console.txt whose 'start' did not print `seeding type:
@@ -133,20 +134,6 @@ Rules:
 - Sites: runsum.OLD_PT_NAMES and its use in physics_timing.
 - Can go: when no run from before 2026-12-07 will be summarized again.
 - Tests: selftest `runsum` (a fake run without ELEMENT records).
-
-### COMPAT(xulam-bracket-meta)  xulam element metadata as [key=value]
-- Accepts: `element DReg [symbol=DR, color=0xff8888, doc="TEXT"] {`,
-  the element metadata form until 2026-12-10, with the same keys and
-  checks as the @ form (`@symbol(DR) @color(..) @doc("..") element
-  DReg {`); not both on one element.
-- Why: @annotations (Liv 2026-12-10) replaced it, a token of its own
-  that cannot collide with array suffixes; .xulam files outside the
-  tree may still use the old form.
-- Sites: physics/xulam/xulamc/parser.py Parser.element (the `if self.at("[")`) and
-  Parser.meta_block.
-- Can go: when Liv says no .xulam of theirs uses it any more.
-- Tests: symbols_test (old form compiles, keeps its checks, refused
-  alongside @).
 
 ### COMPAT(ewsnap10)  the cache policy's old name
 - Accepts: `policy ewsnap10` and `--policy ewsnap10` (exact name only,

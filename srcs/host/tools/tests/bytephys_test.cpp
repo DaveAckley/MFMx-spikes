@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// bytephys_test.cpp -- native test of the bytecode physics spike:
-// srcs/shared/include/BytePhys.h (the machine), BytePrograms.h (BFB1 and
-// BFB4, compiled from physics/phys/bfb/*.xulam by xulam, assembled
-// by physics/bcpasm/bcpasm.py) against NativeFB.h (the EWP's native
-// FB1/FB4, the very same code Physics.cpp runs).
+// bytephys_test.cpp -- native test of the bytecode physics:
+// xulam/vm.h (the machine, from XULAM, the sibling checkout),
+// BytePrograms.h (BFB1 and BFB4, compiled from physics/phys/bfb/*.xulam
+// by XULAM's xulam) against NativeFB.h (the EWP's native FB1/FB4, the
+// very same code Physics.cpp runs).
 // Build/run: see the bytephys_test line of run_native_tests.sh.
 //
 // Checks:
@@ -20,11 +20,11 @@
 //   * frames: recursion through call/ret with locals (each frame's
 //     locals survive its callees), storel/loadl, enter's argument move,
 //     and the frame faults
-//   * the compiler: test-only xulam programs (physics/phys/tests)
-//     for what FB1/FB4 do not use -- value methods, recursion, narrow
-//     and Bool params/returns/locals, while/break/continue, || ! and
-//     comparisons as values, shadowing, is, ew copies, short-circuit
-//     draws -- each checked against its hand-computed results
+//   * the test phys (physics/phys/tests): what the machinery needs
+//     beyond bfb, dreg and mix -- the checked cast's faults, getColor
+//     run for the host and HostColors, a function longer than a chunk
+//     (the code cache).  The language itself is XULAM's to test (its
+//     corpus and tests/xulam; slice g, 2026-12-17)
 //   * the microbenchmark programs (ByteBench.h): each commits without a
 //     fault, leaves every site but the center and the center's idx
 //     (mData0) alone, and runs base + a whole number of pattern copies
@@ -39,7 +39,7 @@
 #include <vector>
 
 #include "BytePrograms.h"
-#include "BytePhysTests.h"   // test-only physics, physics/phys/tests
+#include "ByteTests.h"       // test-only physics, physics/phys/tests
 #include "ByteBench.h"       // microbenchmark, physics/bcpasm/benchgen.py
 #include "ByteDReg.h"        // DReg + Res, physics/phys/dreg
 #include "ByteMix.h"         // Mixer, physics/phys/mix (references)
@@ -56,32 +56,32 @@ namespace {
 int g_bad = 0;
 
 /* The generated BCP blobs, opened once (as the EWP does in initB). */
-BytePhys::BCPView openOrDie(const u8 * b, u32 n, const char * what) {
-  BytePhys::BCPView v{};
-  if (const u32 bad = BytePhys::openBCP(b, n, v)) {
+xulam::vm::BCPView openOrDie(const u8 * b, u32 n, const char * what) {
+  xulam::vm::BCPView v{};
+  if (const u32 bad = xulam::vm::openBCP(b, n, v)) {
     printf("FAIL: %s does not open (%u)\n", what, bad);
     exit(1);
   }
   return v;
 }
-const BytePhys::BCPView g_phys =
-  openOrDie(BytePhys::BP_BCP, sizeof(BytePhys::BP_BCP), "BP_BCP");
-const BytePhys::BCPView g_tests =
-  openOrDie(BytePhys::Tests::BP_BCP, sizeof(BytePhys::Tests::BP_BCP),
+const xulam::vm::BCPView g_phys =
+  openOrDie(xulam::vm::BP_BCP, sizeof(xulam::vm::BP_BCP), "BP_BCP");
+const xulam::vm::BCPView g_tests =
+  openOrDie(xulam::vm::Tests::BP_BCP, sizeof(xulam::vm::Tests::BP_BCP),
             "Tests::BP_BCP");
-const BytePhys::BCPView g_bench =
-  openOrDie(BytePhys::Bench::BP_BCP, sizeof(BytePhys::Bench::BP_BCP),
+const xulam::vm::BCPView g_bench =
+  openOrDie(xulam::vm::Bench::BP_BCP, sizeof(xulam::vm::Bench::BP_BCP),
             "Bench::BP_BCP");
-const BytePhys::BCPView g_dreg =
-  openOrDie(BytePhys::DReg::BP_BCP, sizeof(BytePhys::DReg::BP_BCP),
+const xulam::vm::BCPView g_dreg =
+  openOrDie(xulam::vm::DReg::BP_BCP, sizeof(xulam::vm::DReg::BP_BCP),
             "DReg::BP_BCP");
-const BytePhys::BCPView g_mix =
-  openOrDie(BytePhys::Mix::BP_BCP, sizeof(BytePhys::Mix::BP_BCP),
+const xulam::vm::BCPView g_mix =
+  openOrDie(xulam::vm::Mix::BP_BCP, sizeof(xulam::vm::Mix::BP_BCP),
             "Mix::BP_BCP");
-const BytePhys::Program PROG_BFB1 = {&g_phys, BytePhys::BP_FUNC_BFB1};
-const BytePhys::Program PROG_BFB4 = {&g_phys, BytePhys::BP_FUNC_BFB4};
-BytePhys::Program testProg(u16 f) { return {&g_tests, f}; }
-BytePhys::Program benchProg(u16 f) { return {&g_bench, f}; }
+const xulam::vm::Program PROG_BFB1 = {&g_phys, xulam::vm::BP_FUNC_BFB1};
+const xulam::vm::Program PROG_BFB4 = {&g_phys, xulam::vm::BP_FUNC_BFB4};
+xulam::vm::Program testProg(u16 f) { return {&g_tests, f}; }
+xulam::vm::Program benchProg(u16 f) { return {&g_bench, f}; }
 
 void check(bool ok, const char * what) {
   if (!ok) {
@@ -97,7 +97,7 @@ struct Fault {
 /* A deterministic random stream: mode 0 xorshift, 1 always the lowest
    value (oneIn always true), 2 always the highest (oneIn always false). */
 struct Env {
-  P4Atom mW[BytePhys::SITES];
+  P4Atom mW[xulam::vm::SITES];
   u32 mState;
   int mMode;
   std::vector<u32> mDraws;              // every draw, to compare order
@@ -134,7 +134,7 @@ bool sameWindow(const Env & a, const Env & b) {
    at the center (getm faults otherwise); native does not look. */
 void fillWindow(Env & e, u32 seed, u16 centerType = 4u) {
   u32 s = seed * 2654435761u + 1u;
-  for (u32 i = 0; i < BytePhys::SITES; ++i) {
+  for (u32 i = 0; i < xulam::vm::SITES; ++i) {
     s ^= s << 13;
     s ^= s >> 17;
     s ^= s << 5;
@@ -152,7 +152,7 @@ void fillWindow(Env & e, u32 seed, u16 centerType = 4u) {
 }
 
 void testEquivalence() {
-  BytePhys::Machine vm{};
+  xulam::vm::Machine vm{};
   u64 insns[2] = {0, 0};
   u32 maxInsns[2] = {0, 0};
   long runs[2] = {0, 0};
@@ -161,8 +161,8 @@ void testEquivalence() {
       for (int fb = 0; fb < 2; ++fb) {
         Env n(seed * 7919u + (u32) mode, mode);
         Env b(seed * 7919u + (u32) mode, mode);
-        const u16 ct = fb == 0 ? BytePhys::BP_TYPE_BFB1
-                               : BytePhys::BP_TYPE_BFB4;
+        const u16 ct = fb == 0 ? xulam::vm::BP_TYPE_BFB1
+                               : xulam::vm::BP_TYPE_BFB4;
         fillWindow(n, seed, ct);
         fillWindow(b, seed, ct);
         const bool rn = fb == 0 ? nativeFB1(n) : nativeFB4(n);
@@ -190,24 +190,24 @@ void testEquivalence() {
          "%.1f max %u\n", runs[0], runs[1],
          (double) insns[0] / (double) runs[0], maxInsns[0],
          (double) insns[1] / (double) runs[1], maxInsns[1]);
-  const BytePhys::BCPView & img = g_phys;
+  const xulam::vm::BCPView & img = g_phys;
   printf("image: %u bytes, %u chunks, %u functions; machine %zu bytes\n",
          (unsigned) img.mChunkStart[img.mChunkCount],
          (unsigned) img.mChunkCount, (unsigned) img.mFuncCount,
-         sizeof(BytePhys::Machine));
+         sizeof(xulam::vm::Machine));
 }
 
-/* Pack a BCP blob as bcpasm.py's pack_bcp does (BytePhys.h 'BCP'), from
+/* Pack a BCP blob as bcpasm.py's pack_bcp does (xulam/vm.h 'BCP'), from
    chunks back to back, fchunks[f] = function f's first chunk, a layout
    (or none) and a type table (first type, entry functions). */
 std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
                          const std::vector<u16> & fchunks,
-                         const BytePhys::Layout * lay,
+                         const xulam::vm::Layout * lay,
                          u16 firstType = 0u,
                          const std::vector<u16> & tfunc = {},
                          const std::vector<u32> & syms = {},
                          const std::vector<u16> & cfunc = {}) {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   std::vector<u8> body;
   std::vector<u32> offs;
   auto pad = [&]() { while (body.size() % 4u) body.push_back(0u); };
@@ -290,19 +290,19 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
    the image must not run).  Not copyable (img points into blob). */
 struct RawImage {
   std::vector<u32> blob;
-  BytePhys::BCPView img{};
-  BytePhys::Program prog;
+  xulam::vm::BCPView img{};
+  xulam::vm::Program prog;
   u32 bad;
 
   RawImage(const std::vector<std::vector<u8>> & chunks,
-           const std::vector<u16> & fchunks, const BytePhys::Layout * lay)
+           const std::vector<u16> & fchunks, const xulam::vm::Layout * lay)
     : blob(packBCP(chunks, fchunks, lay)) {
-    bad = BytePhys::openBCP((const u8 *) blob.data(),
+    bad = xulam::vm::openBCP((const u8 *) blob.data(),
                             (u32) (blob.size() * 4u), img);
     prog = {&img, 0u};
   }
 
-  RawImage(const std::vector<u8> & one, const BytePhys::Layout * lay)
+  RawImage(const std::vector<u8> & one, const xulam::vm::Layout * lay)
     : RawImage(std::vector<std::vector<u8>>{one}, std::vector<u16>{0u},
                lay) { }
 
@@ -312,15 +312,15 @@ struct RawImage {
 /* A hand-made layout for the member tests: member 0 is 4 bits at state
    bit 3 of type 4, member 1 is 8 bits at 28 (straddles mStg[0]/mStg[1])
    of type 4 and 3 bits at 77 (top of mData0) of type 9. */
-const BytePhys::MemberRef T_REFS[2] = {{0u, 1u}, {1u, 2u}};
-const BytePhys::MemberAt T_ATS[3] = {{4u, 3u, 4u}, {4u, 28u, 8u},
+const xulam::vm::MemberRef T_REFS[2] = {{0u, 1u}, {1u, 2u}};
+const xulam::vm::MemberAt T_ATS[3] = {{4u, 3u, 4u}, {4u, 28u, 8u},
                                      {9u, 77u, 3u}};
-const BytePhys::Layout T_LAYOUT = {T_REFS, 2u, T_ATS};
+const xulam::vm::Layout T_LAYOUT = {T_REFS, 2u, T_ATS};
 
 u32 faultOfImage(const RawImage & ri, u32 fuel = 10'000u,
                  u16 centerType = 4u) {
-  BytePhys::Machine vm{};
-  const BytePhys::Program & p = ri.prog;
+  xulam::vm::Machine vm{};
+  const xulam::vm::Program & p = ri.prog;
   // what verify() rejects never runs (the EWP's images are verified at
   // compile time): report it as the fault it stands for
   if (ri.bad) return ri.bad;
@@ -335,13 +335,13 @@ u32 faultOfImage(const RawImage & ri, u32 fuel = 10'000u,
 }
 
 u32 faultOf(const std::vector<u8> & code, u32 fuel = 10'000u,
-            const BytePhys::Layout * lay = &T_LAYOUT, u16 centerType = 4u) {
+            const xulam::vm::Layout * lay = &T_LAYOUT, u16 centerType = 4u) {
   RawImage ri(code, lay);
   return faultOfImage(ri, fuel, centerType);
 }
 
 void testFaults() {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   const u8 P8 = OP_PUSH8;
   check(faultOf({OP_DROP, OP_HALT1}) == BF_STACK_UNDER, "stack underflow");
   std::vector<u8> over;
@@ -420,9 +420,9 @@ void testFaults() {
     RawImage h({{OP_HALT1}}, {1u}, nullptr);
     check(faultOfImage(h) == BF_PC, "a function in no chunk");
     // jmp over 253 never-run dups to the halt in the chunk's last byte
-    std::vector<u8> big(BytePhys::CHUNK_MAX, OP_DUP);
+    std::vector<u8> big(xulam::vm::CHUNK_MAX, OP_DUP);
     big[0] = OP_JMP;
-    big[1] = (u8) (BytePhys::CHUNK_MAX - 1u);
+    big[1] = (u8) (xulam::vm::CHUNK_MAX - 1u);
     big.back() = OP_HALT1;
     check(faultOf(big) == 0u, "a full chunk");
     big.push_back(OP_HALT1);
@@ -434,10 +434,10 @@ void testFaults() {
 /* A layout for the reference tests: member 0 is a whole type 4 (bind
    only, width 0), member 1 is 4 bits at state bit 3 of type 4, member
    2 is a whole quark at bit 8 of type 4 and at bit 40 of type 9. */
-const BytePhys::MemberRef R_REFS[3] = {{0u, 1u}, {1u, 1u}, {2u, 2u}};
-const BytePhys::MemberAt R_ATS[4] = {{4u, 0u, 0u}, {4u, 3u, 4u},
+const xulam::vm::MemberRef R_REFS[3] = {{0u, 1u}, {1u, 1u}, {2u, 2u}};
+const xulam::vm::MemberAt R_ATS[4] = {{4u, 0u, 0u}, {4u, 3u, 4u},
                                      {4u, 8u, 0u}, {9u, 40u, 0u}};
-const BytePhys::Layout R_LAYOUT = {R_REFS, 3u, R_ATS};
+const xulam::vm::Layout R_LAYOUT = {R_REFS, 3u, R_ATS};
 
 /* The window the reference tests run in: site 2 a type 4 with mStg[0]
    0xabcd, site 3 a type 9, site 5 empty. */
@@ -455,7 +455,7 @@ Env refEnv() {
    top of the stack at the halt in *top. */
 u32 refRunImage(const RawImage & ri, Env & e, u32 * top = nullptr) {
   if (ri.bad) return ri.bad;
-  BytePhys::Machine vm{};
+  xulam::vm::Machine vm{};
   try {
     vm.run(ri.prog, e, 1000u);
   } catch (const Fault & f) {
@@ -477,7 +477,7 @@ u32 refFault(const std::vector<u8> & code) {
 
 /* The four bytes of push32 v. */
 std::vector<u8> push32(u32 v) {
-  return {BytePhys::OP_PUSH32, (u8) v, (u8) (v >> 8), (u8) (v >> 16),
+  return {xulam::vm::OP_PUSH32, (u8) v, (u8) (v >> 8), (u8) (v >> 16),
           (u8) (v >> 24)};
 }
 
@@ -487,7 +487,7 @@ std::vector<u8> cat(std::vector<u8> a, const std::vector<u8> & b) {
 }
 
 void testRefs() {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   const u8 P8 = OP_PUSH8;
   const u8 CHK = (u8) (BIND_CHECKED >> 8);
   {
@@ -563,11 +563,11 @@ void testRefs() {
   printf("refs: bind, cast, getr, setr, addr and their faults\n");
 }
 
-/* Refs to local slots (references slice 4, BytePhys.h 'LOCAL REFS'):
+/* Refs to local slots (references slice 4, xulam/vm.h 'LOCAL REFS'):
    refl, getr/setr/addr through them, a callee writing its caller's
    local, and the faults. */
 void testLocalRefs() {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   const u8 P8 = OP_PUSH8;
   Env e = refEnv();
   u32 top = 0u;
@@ -633,7 +633,7 @@ bool stateBit(const P4Atom & a, u32 i) {
 }
 
 void testBits() {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   u32 s = 12345u;
   auto rnd = [&s]() {
     s ^= s << 13;
@@ -666,7 +666,7 @@ void testBits() {
   }
 
   // setm saturates to the declared width; add and sub saturate
-  BytePhys::Machine vm{};
+  xulam::vm::Machine vm{};
   auto run = [&vm](const std::vector<u8> & code, Env & e) {
     RawImage ri(code, &T_LAYOUT);
     vm.run(ri.prog, e, 1000u);
@@ -760,8 +760,8 @@ void testBits() {
 
 /* Run a test-only xulam program with its element at the center;
    return the center atom afterwards. */
-P4Atom runTest(const BytePhys::Program & p, u16 type, Env & e) {
-  BytePhys::Machine vm{};
+P4Atom runTest(const xulam::vm::Program & p, u16 type, Env & e) {
+  xulam::vm::Machine vm{};
   e.mW[0] = P4Atom::makeAtom(type);
   try {
     check(vm.run(p, e, 10'000u), "test program commits");
@@ -772,184 +772,35 @@ P4Atom runTest(const BytePhys::Program & p, u16 type, Env & e) {
   return e.mW[0];
 }
 
-void testCompiler() {
-  using namespace BytePhys;
-  using namespace BytePhys::Tests;
-  {
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TMETHODS), BP_TYPE_TMETHODS, e);
-    check(getBits(a, 0u, 16u) == 15u, "methods: recursive sum(5)");
-    check(getBits(a, 16u, 16u) == 18u, "methods: max with params");
-    check(getBits(a, 32u, 16u) == 15u, "methods: Unsigned(4) param clamps");
-    check(getBits(a, 48u, 16u) == 15u, "methods: Unsigned(4) return clamps");
-    check(getBits(a, 64u, 16u) == 2u, "methods: Bool returns");
-  }
+/* The test phys (physics/phys/tests, .xulam since slice g, 2026-12-17):
+   what the machinery needs beyond bfb, dreg and mix.  The language
+   itself is tested by XULAM (its corpus and tests/xulam). */
+void testTestPhys() {
+  using namespace xulam::vm;
+  using namespace xulam::vm::Tests;
   {
     Env e(1u, 0);
     fillWindow(e, 1u);
     const P4Atom a = runTest(testProg(BP_FUNC_TLOOPS), BP_TYPE_TLOOPS, e);
-    check(getBits(a, 0u, 16u) == 5u, "loops: for with || && !");
-    check(getBits(a, 16u, 16u) == 7u, "loops: while(true) + break");
-    check(getBits(a, 32u, 16u) == 25u, "loops: continue");
-    check(getBits(a, 48u, 16u) == 3u, "loops: comparisons as values");
-    check(getBits(a, 64u, 16u) == 8u, "loops: break leaves the inner loop");
+    check(getBits(a, 0u, 16u) == 55u, "loops: 1 + ... + 10");
   }
   {
+    // longer than a chunk (testCodeCache evicts in the middle of it)
     Env e(1u, 0);
     fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TLOCALS), BP_TYPE_TLOCALS, e);
-    check(getBits(a, 0u, 16u) == 18u, "locals: Unsigned(4) saturates");
-    check(getBits(a, 16u, 16u) == 3u, "locals: shadowing");
-    check(getBits(a, 32u, 16u) == 16u,
-          "locals: re-zeroed in a loop; Bool local");
-    check(getBits(a, 48u, 32u) == 0xffffffffu, "locals: 32-bit saturation");
-  }
-  {
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    e.mW[1] = P4Atom::makeEmptyAtom();
-    e.mW[2] = P4Atom::makeAtom(BP_TYPE_TWINDOW);
-    e.mW[3] = P4Atom::makeAtom(BP_TYPE_TLOOPS);
-    e.mW[3].mStg[1] = 0x12345678u;
-    e.mW[4] = P4Atom::makeAtom(4u);
-    e.mW[6] = P4Atom::makeAtom(4u);
-    const P4Atom three = e.mW[3];
-    const P4Atom a = runTest(testProg(BP_FUNC_TWINDOW), BP_TYPE_TWINDOW, e);
-    check(getBits(a, 0u, 4u) == 15u, "window: Unsigned(4) member saturates");
-    check(getBits(a, 4u, 1u) == 1u, "window: Bool member stores 1");
-    check(getBits(a, 5u, 8u) == 31u, "window: is tests, short circuits");
-    check(e.mDraws.size() == 1u, "window: exactly one random draw");
-    check(memcmp(&e.mW[5], &three, sizeof three) == 0, "window: ew[5] = ew[3]");
-    check(e.mW[6].isEmpty(), "window: ew[6] = Empty");
-    check(memcmp(&e.mW[7], &e.mW[0], sizeof a) == 0, "window: ew[7] = self");
-  }
-  {
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    e.mW[2] = P4Atom::makeAtom(BP_TYPE_TINCDEC);
-    e.mW[3] = P4Atom::makeAtom(BP_TYPE_TINCDEC);
-    e.mW[6] = P4Atom::makeAtom(4u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TINCDEC), BP_TYPE_TINCDEC, e);
-    check(getBits(a, 0u, 16u) == 59u, "incdec: ++/-- on locals");
-    check(getBits(a, 16u, 16u) == 64u, "incdec: ++/-- on members");
-    check(getBits(a, 32u, 16u) == 5u, "incdec: is Self; c++ as an argument");
-    check(getBits(a, 48u, 4u) == 15u, "incdec: a narrow member saturates");
-    check(e.mDraws.size() == 1u, "incdec: exactly one random draw");
-    check(e.mW[5].getType() == BP_TYPE_TINCDEC,
-          "incdec: ew[5] = Self.instanceof");
-    check(e.mW[6].isEmpty(), "incdec: ew[6] = Empty.instanceof");
-  }
-  {
-    // references, slice 1 (2026-12-10): aliases into self
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TREFS), BP_TYPE_TREFS, e);
-    check(getBits(a, 0u, 8u) == 255u, "refs: += through a quark ref saturates");
-    check(getBits(a, 8u, 8u) == 5u, "refs: ++ and += through refs");
-    check(getBits(a, 16u, 4u) == 2u, "refs: -- through an Unsigned(4) ref");
-    check(getBits(a, 20u, 16u) == 268u,
-          "refs: a local hides a ref; a ref in a method");
-    check(getBits(a, 36u, 1u) == 1u, "refs: a Bool ref");
-    check(getBits(a, 37u, 32u) == 0x00121300u, "refs: an ARGB ref");
-  }
-  {
-    // references, slice 2 (2026-12-10): runtime refs, the checked cast
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    e.mW[1] = P4Atom::makeAtom(BP_TYPE_TREFS);
-    e.mW[1].mStg[0] = 3u << 16;         // nest.n = 3
-    e.mW[2] = P4Atom::makeAtom(BP_TYPE_TCASTS);
-    const P4Atom a = runTest(testProg(BP_FUNC_TCASTS), BP_TYPE_TCASTS, e);
-    const P4Atom & t = e.mW[1];
-    check(getBits(t, 20u, 16u) == 1000u, "casts: write another atom's member");
-    check(getBits(t, 8u, 8u) == 7u, "casts: += through a runtime ref");
-    check(getBits(t, 16u, 4u) == 0u, "casts: -= saturates at 0");
-    check(getBits(t, 36u, 1u) == 1u, "casts: a Bool through a runtime ref");
-    check(getBits(t, 0u, 8u) == 9u, "casts: an alias through a runtime ref");
-    check(getBits(e.mW[2], 16u, 8u) == 77u, "casts: a sub-reference");
-    check(getBits(e.mW[2], 8u, 8u) == 1u, "casts: a quark reference");
-    check(getBits(a, 0u, 8u) == 100u, "casts: (Self &) ew[0]");
-    check(getBits(a, 8u, 8u) == 9u, "casts: read through an alias");
-  }
-  {
-    // references, slice 3 (2026-12-10): quark methods, ref parameters
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    e.mW[1] = P4Atom::makeAtom(BP_TYPE_TQUARKS);
-    const P4Atom a = runTest(testProg(BP_FUNC_TQUARKS), BP_TYPE_TQUARKS, e);
-    check(getBits(a, 0u, 8u) == 6u && getBits(a, 8u, 8u) == 2u,
-          "quarks: methods on a member quark, a constant, its own calls");
-    check(getBits(a, 16u, 8u) == 9u && getBits(a, 24u, 8u) == 3u,
-          "quarks: a quark calling its members' methods; a quark param");
-    check(getBits(a, 32u, 8u) == 138u,
-          "quarks: overloads; Unsigned(8) & params in a quark and not");
-    check(getBits(a, 40u, 1u) == 1u, "quarks: a Bool & parameter");
-    check(getBits(a, 41u, 32u) == 0xff112233u, "quarks: an ARGB & parameter");
-    const P4Atom & o = e.mW[1];
-    check(getBits(o, 0u, 8u) == 6u && getBits(o, 8u, 8u) == 2u &&
-          getBits(o, 16u, 8u) == 3u && getBits(o, 24u, 8u) == 1u,
-          "quarks: methods and a quark param on another atom");
-    check(getBits(o, 32u, 8u) == 138u, "quarks: Self & parameters");
-  }
-  {
-    // references, slice 4 (2026-12-10): local quarks, refs to locals,
-    // reference return types
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TLOCALREFS),
-                             BP_TYPE_TLOCALREFS, e);
-    check(getBits(a, 0u, 8u) == 6u && getBits(a, 8u, 8u) == 250u,
-          "locals: a local quark, its method, a ref to it, copied out");
-    check(getBits(a, 16u, 8u) == 26u,
-          "locals: a scalar local by reference; a returned scalar ref");
-    check(getBits(a, 24u, 8u) == 35u,
-          "locals: reading through returned references");
-    check(getBits(a, 32u, 8u) == 7u && getBits(a, 40u, 8u) == 9u,
-          "locals: a ref returned into a local; one into self");
-    // its getColor writes self (Liv 2026-12-11): the host's copy, so
-    // the same color every call (k 26 + 10, pair swapped: lo 250, hi 6)
-    Machine vm{};
-    u32 c1 = 0u;
-    u32 c2 = 0u;
-    check(runColor(vm, g_tests, a, 0u, c1) &&
-          runColor(vm, g_tests, a, 0u, c2) && c1 == 0xff24fa06u &&
-          c2 == c1, "locals: a getColor that writes self, twice");
-  }
-  {
-    // Int slice 1 (2026-12-11): Int(n) members, locals, parameters,
-    // returns, saturating; signed wins; a narrow Int local by reference
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TINTS), BP_TYPE_TINTS, e);
-    auto sget = [&](u32 pos, u32 len) {
-      return (s32) signExtend(getBits(a, pos, len), len);
-    };
-    check(sget(0u, 4u) == 5 && sget(4u, 4u) == -7,
-          "ints: a quark's Int(4)s, unary minus, saturation, a constant");
-    check(sget(8u, 6u) == -31, "ints: Int * Int saturates into Int(6); ++");
-    check(getBits(a, 14u, 4u) == 9u, "ints: unary minus, signed compare");
-    check(sget(18u, 8u) == -104, "ints: an Int return, signed -");
-    check(sget(26u, 8u) == 127, "ints: an Int(8) return saturates");
-    check(getBits(a, 34u, 1u) == 1u,
-          "ints: Int < Unsigned(32) is signed, the Unsigned saturated");
-    check(sget(35u, 6u) == -2, "ints: an Int(6) local written by reference");
-    // Int slice 2: value casts, saturating
-    check(getBits(a, 41u, 4u) == 0u, "ints: (Unsigned(4)) of -3 is 0");
-    check(sget(45u, 4u) == 7, "ints: (Int(4)) of 0xffffffff is 7");
-    check(getBits(a, 49u, 8u) == 255u,
-          "ints: (Unsigned(8)) of 291 is 255; (Int) of an Unsigned");
-    check(sget(57u, 2u) == 1, "ints: (Int(2)) of a Bool");
+    const P4Atom a = runTest(testProg(BP_FUNC_TLONG), BP_TYPE_TLONG, e);
+    check(getBits(a, 0u, 16u) == 121u && getBits(a, 16u, 16u) == 2500u,
+          "long: 40 steps of a += 3, b += a");
   }
   for (int has = 0; has < 2; ++has) {
     // the checked cast faults on the wrong type; so does an access
-    // after the atom changed type (getm's promise, kept per access)
+    // after the atom changed type (the VM checks at every access)
     Env e(1u, 0);
     fillWindow(e, 1u);
     e.mW[0] = P4Atom::makeAtom(BP_TYPE_TCASTFAIL);
-    e.mW[1] = P4Atom::makeAtom(has ? BP_TYPE_TREFS : BP_TYPE_TCASTS);
+    e.mW[1] = P4Atom::makeAtom(has ? BP_TYPE_TREFS : BP_TYPE_TMETHODS);
     u32 f = 0u;
-    BytePhys::Machine vm{};
+    xulam::vm::Machine vm{};
     try {
       vm.run(testProg(BP_FUNC_TCASTFAIL), e, 10'000u);
     } catch (const ::Fault & x) {
@@ -960,133 +811,22 @@ void testCompiler() {
               : "casts: a cast to the wrong type faults");
   }
   {
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TFALLBACK), BP_TYPE_TFALLBACK, e);
-    check(getBits(a, 0u, 16u) == 6u, "fallback: body assigns the counter");
-    check(getBits(a, 16u, 16u) == 25u, "fallback: counter read too deep");
-    check(getBits(a, 32u, 16u) == 12u, "fallback: outer counter, inner loop");
-    check(getBits(a, 48u, 16u) == 107u,
-          "fallback: return from stack-counter loops");
-  }
-  {
-    // *= /= %= on locals, members, array elements, a for step (2026-12-08)
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TCOMPOUND), BP_TYPE_TCOMPOUND, e);
-    check(getBits(a, 0u, 16u) == 115u, "compound: *= /= %= on a local");
-    check(getBits(a, 16u, 16u) == 428u, "compound: *= /= %= on a member");
-    check(getBits(a, 32u, 8u) == 253u, "compound: on array elements");
-    check(getBits(a, 40u, 4u) == 15u, "compound: a narrow member clamps");
-    check(getBits(a, 44u, 16u) == 1093u, "compound: k *= 3 as a for step");
-    check(e.mDraws.empty(), "compound: no random draws");
-  }
-  {
-    // = and op= as values (2026-12-15): what the target then holds,
-    // right to left chains, left to right operands
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TASSIGNX), BP_TYPE_TASSIGNX, e);
-    check(getBits(a, 0u, 8u) == 56u, "assignx: (x = 5) + 1");
-    check(getBits(a, 8u, 8u) == 14u, "assignx: a = b = 7");
-    check(getBits(a, 16u, 8u) == 96u, "assignx: (sum += w) twice, in order");
-    check(getBits(a, 24u, 4u) == 15u && getBits(a, 28u, 4u) == 15u,
-          "assignx: the value is the clamped member");
-    check(getBits(a, 32u, 8u) == 255u, "assignx: an array element's value");
-    check(getBits(a, 40u, 8u) == 125u, "assignx: (mq = 50) + (mq += 25)");
-    check(getBits(a, 48u, 8u) == 9u, "assignx: oddsOf(w, sum += w)");
-    check(e.mDraws.size() == 1u, "assignx: exactly one random draw");
-  }
-  {
-    // Atom & (2026-12-15, S0): a site, fixed at the binding
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    e.mW[2] = P4Atom::makeAtom(BP_TYPE_TLOOPS);
-    e.mW[2].mStg[1] = 0x12345678u;
-    e.mW[8] = P4Atom::makeAtom(BP_TYPE_TATOMREF);
-    const P4Atom two = e.mW[2];
-    const P4Atom a = runTest(testProg(BP_FUNC_TATOMREF), BP_TYPE_TATOMREF, e);
-    check(getBits(a, 0u, 8u) == 31u, "atomref: is, cast, isAccessible");
-    check(getBits(e.mW[8], 8u, 8u) == 42u, "atomref: (T &) a writes ew[8]");
-    check(memcmp(&e.mW[5], &two, sizeof two) == 0, "atomref: ew[5] = a");
-    check(memcmp(&e.mW[3], &two, sizeof two) == 0, "atomref: b = a");
-    check(e.mW[6].getType() == BP_TYPE_TATOMREF, "atomref: c = self");
-    check(e.mW[7].isEmpty(), "atomref: d = Empty.instanceof");
-    check(e.mW[4].getType() == BP_TYPE_TATOMREF,
-          "atomref: f = Self.instanceof");
-    check(e.mDraws.empty(), "atomref: no random draws");
-  }
-  {
-    // ulam's ColorUtils, built in (2026-12-08): a local in behave, a
-    // member in getColor; values worked by hand from ColorUtils.ulam
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    const P4Atom a =
-        runTest(testProg(BP_FUNC_TCOLORUTILS), BP_TYPE_TCOLORUTILS, e);
-    check(getBits(a, 0u, 32u) == 0xff070e15u,
-          "ColorUtils: dimmer(color(10, 20, 30)) in behave");
-    check(e.mDraws.empty(), "ColorUtils: no random draws");
-    static const u32 want[] = {0x80102030u, 0xff2c0102u, 0x403f00bfu,
-                               0xff336699u, 0xff99b2ccu, 0xff489104u,
-                               0xff030303u, 0xffffff04u, 0xffb24602u,
-                               0xff070e15u};
-    static const char * const what[] = {
-        "ColorUtils: color(hex)", "ColorUtils: color(r, g, b), low bits",
-        "ColorUtils: between, alpha the first's",
-        "ColorUtils: between clamps the percent", "ColorUtils: modify",
-        "ColorUtils: brighter", "ColorUtils: brighter(black)",
-        "ColorUtils: brighter saturates", "ColorUtils: dimmer",
-        "ColorUtils: behave's result through getColor"};
-    Machine vm{};
-    for (u32 s = 0u; s < 10u; ++s) {
-      u32 argb = 0u;
-      u32 why = 0u;
-      const bool ok = runColor(vm, g_tests, a, s, argb, &why);
-      if (!(ok && argb == want[s]))
-        printf("  getColor(%u) = 0x%08x, want 0x%08x\n", s, argb, want[s]);
-      check(ok && argb == want[s], what[s]);
-    }
-  }
-  for (int mode = 1; mode <= 2; ++mode) {
-    // random.oddsOf(a, b): create(b) < a, arguments left to right
-    Env e(1u, mode);
-    fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TODDS), BP_TYPE_TODDS, e);
-    check(getBits(a, 0u, 8u) == (mode == 1 ? 3u : 2u),
-          mode == 1 ? "oddsOf: lowest draws" : "oddsOf: highest draws, "
-          "arguments left to right");
-    check(e.mDraws.size() == 3u, "oddsOf: one draw each");
-  }
-  {
-    // arrays, typedef, ARGB; getColor called by behave and by the host
-    Env e(1u, 0);
-    fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TARRAYS), BP_TYPE_TARRAYS, e);
-    check(getBits(a, 0u, 16u) == 442u, "arrays: getel/setel on locals");
-    check(getBits(a, 16u, 24u) == 0x204060u, "arrays: hue");
-    check(getBits(a, 40u, 8u) == 0x91u, "arrays: Bool[8] member");
-    check(getBits(a, 48u, 16u) == 0x123fu,
-          "arrays: Unsigned(4)[4] member, saturating element");
-    check(e.mDraws.empty(), "arrays: no random draws");
+    // getColor run for the host (runColor), and its absence
     Machine vm{};
     u32 argb = 0u;
     u32 why = 0u;
-    const bool r0 = runColor(vm, g_tests, a, 0u, argb, &why);
-    check(r0 && argb == 0xff204060u, "getColor(0): 0xff000000 + hue");
-    const bool r1 = runColor(vm, g_tests, a, 1u, argb, &why);
-    check(r1 && argb == 0xffffffffu, "getColor(1): gray, saturated");
-    const bool r5 = runColor(vm, g_tests, a, 5u, argb, &why);
-    check(r5 && argb == 0xff150505u, "getColor(5): colors(5)");
-    const bool r3 = runColor(vm, g_tests, a, 3u, argb, &why);
-    check(r3 && argb == 0xff808080u, "getColor(3): super, the color=");
-    const bool r4 = runColor(vm, g_tests, a, 4u, argb, &why);
-    check(r4 && argb == 0xff38506bu, "getColor(4): a blend by * / %");
+    P4Atom c = P4Atom::makeAtom(BP_TYPE_TCOLOR);
+    check(runColor(vm, g_tests, c, 0u, argb, &why) && argb == 0xff000000u,
+          "getColor of a fresh atom");
+    setBits(c, 0u, 24u, 0x204060u);
+    check(runColor(vm, g_tests, c, 0u, argb, &why) && argb == 0xff204060u,
+          "getColor(0): 0xff000000 + hue");
+    check(runColor(vm, g_tests, c, 5u, argb, &why) && argb == 0xff150505u,
+          "getColor(5): the fixed color");
+    P4Atom l = P4Atom::makeAtom(BP_TYPE_TLOOPS);
     check(colorFor(g_tests, BP_TYPE_TLOOPS) == NO_FUNC &&
-          !runColor(vm, g_tests, e.mW[3], 0u, argb, &why) && why == 0u,
+          !runColor(vm, g_tests, l, 0u, argb, &why) && why == 0u,
           "no getColor: runColor says no, no fault");
-    P4Atom wrong = P4Atom::makeAtom(BP_TYPE_TARRAYS);
-    check(runColor(vm, g_tests, wrong, 0u, argb, &why) &&
-          argb == 0xff000000u, "getColor of a fresh atom");
   }
   {
     // the host's HostColors: getColor through the shared table, the
@@ -1098,8 +838,8 @@ void testCompiler() {
     hc.setSelector(0u);
     hc.load(words, "type " + std::to_string(BP_TYPE_TLOOPS) +
             " name=TLoops color=0x123456\n");
-    P4Atom g = P4Atom::makeAtom(BP_TYPE_TARRAYS);
-    setBits(g, 16u, 24u, 0x204060u);              // hue
+    P4Atom g = P4Atom::makeAtom(BP_TYPE_TCOLOR);
+    setBits(g, 0u, 24u, 0x204060u);               // hue
     u32 argb = 0u;
     const bool c1 = hc.colorOf(g, argb);
     check(c1 && argb == 0xff204060u, "HostColors: getColor(0), a run");
@@ -1115,7 +855,7 @@ void testCompiler() {
     bool colored = true;
     P4Atom k = g;
     for (u32 hue = 1u; hue < (1u << 24) && filled < 4u; ++hue) {
-      setBits(k, 16u, 24u, hue);
+      setBits(k, 0u, 24u, hue);
       if (hue != 0x204060u &&
           HostColors::setOf(k) == HostColors::setOf(g)) {
         colored = hc.colorOf(k, argb) && colored;
@@ -1139,16 +879,15 @@ void testCompiler() {
     hc.clear();
     check(!hc.colorOf(g, argb), "HostColors: cleared, nothing");
   }
-  printf("compiler: test programs (methods, loops, locals, window, "
-         "incdec, refs, compound, ColorUtils, fallback, arrays) give "
-         "their expected results\n");
+  printf("test phys: a loop, a function past a chunk, the checked cast's "
+         "faults, getColor and HostColors\n");
 }
 
 /* The microbenchmark programs, as the EWP's runBench runs them: Bench
    atom at the center, BP_FUEL 10,000. */
 void testBench() {
-  using BytePhys::Machine;
-  namespace BB = BytePhys::Bench;
+  using xulam::vm::Machine;
+  namespace BB = xulam::vm::Bench;
   const u32 per = 50u * 8u;             // benchgen PASSES * COPIES
   u32 base = 0u;
   printf("bench insns:");
@@ -1168,7 +907,7 @@ void testBench() {
     }
     printf(" %s %u", BB::BP_PROG_NAMES[i] + 4, vm.mExecuted);
     check(memcmp(&e.mW[1], &before.mW[1],
-                 sizeof(P4Atom) * (BytePhys::SITES - 1u)) == 0,
+                 sizeof(P4Atom) * (xulam::vm::SITES - 1u)) == 0,
           "bench leaves the neighbors alone");
     check(e.mW[0].getType() == BB::BP_TYPE_BENCH &&
           e.mW[0].mData0 == before.mW[0].mData0,
@@ -1189,15 +928,15 @@ void testBench() {
    past OP_COUNT faults BF_OPCODE (unverified code, as only corruption
    could make it). */
 void testCodeCache() {
-  using BytePhys::Program;
-  using BytePhys::BCPView;
-  using BytePhys::CodeCache;
-  using BytePhys::BP_TYPE_BFB1;
-  using BytePhys::BP_TYPE_BFB4;
-  using BytePhys::OP_COUNT;
-  using BytePhys::OP_HALT1;
-  using BytePhys::BF_OPCODE;
-  BytePhys::Machine vm{};
+  using xulam::vm::Program;
+  using xulam::vm::BCPView;
+  using xulam::vm::CodeCache;
+  using xulam::vm::BP_TYPE_BFB1;
+  using xulam::vm::BP_TYPE_BFB4;
+  using xulam::vm::OP_COUNT;
+  using xulam::vm::OP_HALT1;
+  using xulam::vm::BF_OPCODE;
+  xulam::vm::Machine vm{};
   CodeCache<12> cache{};
   cache.reset();
   const Program * progs[2] = {&PROG_BFB1, &PROG_BFB4};
@@ -1228,7 +967,7 @@ void testCodeCache() {
   // the test physics has a function longer than a chunk: run every
   // test program through a 2-slot cache (evictions mid-call) and in place
   {
-    namespace T = BytePhys::Tests;
+    namespace T = xulam::vm::Tests;
     CodeCache<2> two{};
     two.reset();
     u32 split = 0u;
@@ -1269,7 +1008,7 @@ void testCodeCache() {
   check(ff.mMisses == 2u && ff.mScans == 0u && p0 != p1,
         "fifo: two misses fill two slots");
   check(memcmp(p1, img.mCode + img.mChunkStart[1],
-               BytePhys::chunkLength(img, 1)) == 0,
+               xulam::vm::chunkLength(img, 1)) == 0,
         "fifo: the slot holds the chunk's bytes");
   check(ff.chunk(0) == p0 && ff.chunk(1) == p1 && ff.mMisses == 2u &&
         ff.mScans == 0u, "hint: hits by hint, nothing counted");
@@ -1282,7 +1021,7 @@ void testCodeCache() {
   check(ff.mMisses == 4u && ff.chunk(0) != nullptr && ff.mMisses == 4u,
         "bind: the same image keeps the slots");
   // two chunks sharing a hint entry: a 1-entry hint table
-  CodeCache<2, BytePhys::CHUNK_MAX, 1> sh{};
+  CodeCache<2, xulam::vm::CHUNK_MAX, 1> sh{};
   sh.reset();
   sh.bind(img);
   const u8 * s0 = sh.chunk(0);
@@ -1294,7 +1033,7 @@ void testCodeCache() {
   check(sh.chunk(1) == s1 && sh.mScans == 2u, "hint: and back");
   // rebinding to another image empties the cache
   {
-    namespace T = BytePhys::Tests;
+    namespace T = xulam::vm::Tests;
     ff.bind(g_tests);
     const u32 m = ff.mMisses;
     const u8 * t0 = ff.chunk(0);
@@ -1314,7 +1053,7 @@ void testCodeCache() {
   rf.refreshOne();                      // slot 0: chunk 2
   check(rf.mRefreshes == 1u &&
         memcmp(q, img.mCode + img.mChunkStart[2],
-               BytePhys::chunkLength(img, 2)) == 0,
+               xulam::vm::chunkLength(img, 2)) == 0,
         "refresh: restores a corrupted copy, skips an empty slot");
   rf.refreshOne();                      // slot 1 again: still empty
   rf.refreshOne();                      // slot 0 again
@@ -1324,7 +1063,7 @@ void testCodeCache() {
     Env e(1u, 0);
     fillWindow(e, 1u, 4u);
     RawImage ri(code, nullptr);       // fails verifyBCP: run it anyway,
-    BytePhys::viewBCP((const u8 *) ri.blob.data(), ri.img);  // as only
+    xulam::vm::viewBCP((const u8 *) ri.blob.data(), ri.img);  // as only
     try {                               // corruption could
       vm.run(ri.prog, e, 100u);
     } catch (const Fault & f) {
@@ -1335,7 +1074,7 @@ void testCodeCache() {
   // dispatch masks the byte to OPS_SLOTS (64 since aed3cd1; 32 when
   // OP_COUNT was 32 = OPS_SLOTS): a masked byte at or past OP_COUNT
   // faults BF_OPCODE, a byte above the mask runs the slot it masks to
-  constexpr u32 SLOTS = BytePhys::Machine::OPS_SLOTS;
+  constexpr u32 SLOTS = xulam::vm::Machine::OPS_SLOTS;
   static_assert(SLOTS < 256u, "the mask checks need a byte above it");
   const u8 above = (u8) (~(SLOTS - 1u) & 0xffu);  // the bits past the mask
   if (SLOTS > (u32) OP_COUNT) {
@@ -1348,12 +1087,12 @@ void testCodeCache() {
   }
   check(runRaw({(u8) (SLOTS | OP_HALT1)}) == 0u,
         "mask: a flip above the mask runs the masked opcode");
-  check(runRaw({(u8) (above | BytePhys::OP_HALT0)}) == 0u,
+  check(runRaw({(u8) (above | xulam::vm::OP_HALT0)}) == 0u,
         "mask: the top bits set still run halt0");
   // EXT masks k to EXT_SLOTS the same way (Int slice 1): past X_COUNT
   // faults, a byte above the mask runs the op it masks to
   {
-    using namespace BytePhys;
+    using namespace xulam::vm;
     const u8 P8 = OP_PUSH8;
     check(runRaw({P8, 1, P8, 2, OP_EXT, (u8) X_COUNT, OP_HALT1}) ==
           BF_OPCODE, "ext mask: k past X_COUNT faults BF_OPCODE");
@@ -1368,11 +1107,11 @@ void testCodeCache() {
          (unsigned) cache.mBytesCopied, sizeof(cache));
 }
 
-/* BCP blobs (BytePhys.h 'BCP'): bcpasm.py and packBCP pack the same
+/* BCP blobs (xulam/vm.h 'BCP'): bcpasm.py and packBCP pack the same
    bytes; verifyBCP / openBCP refuse every kind of damage to the blob
    itself, and a flipped code byte under a fixed checksum still fails. */
 void testBCP() {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   // repack the physics from its opened view: identical to bcpasm's blob
   {
     std::vector<std::vector<u8>> chunks;
@@ -1472,13 +1211,14 @@ void testBCP() {
          (unsigned) n);
 }
 
-/* Atom symbols (BytePhys.h 'SYMBOLS'): xulam's @symbol(..) reaches the
+/* Atom symbols (xulam/vm.h 'SYMBOLS'): xulam's @symbol(..) reaches the
    blob's table; types without one have none; lookups both ways; bad or
    repeated slots are refused. */
 void testSymbols() {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   static_assert(symbolWord("DR") == DReg::BP_SYMBOL_DREG, "DR");
-  static_assert(symbolWord("_l9") == Tests::BP_SYMBOL_TLOOPS, "_l9");
+  static_assert(symbolWord("l_9") == Tests::BP_SYMBOL_TLOOPS, "l_9");
+  static_assert(symbolWord("_l9") == 0x00396c5fu, "_l9: a leading _");
   static_assert(symbolWord("") == NO_SYMBOL &&
                 symbolWord("ABCD") == NO_SYMBOL &&
                 symbolWord("9a") == NO_SYMBOL &&
@@ -1493,9 +1233,9 @@ void testSymbols() {
         typeOfSymbol(g_dreg, symbolWord("re")) == NO_TYPE &&
         typeOfSymbol(g_dreg, NO_SYMBOL) == NO_TYPE,
         "symbols: typeOfSymbol in dreg (case matters)");
-  check(symbolOf(g_tests, Tests::BP_TYPE_TWINDOW) == symbolWord("TW") &&
-        symbolOf(g_tests, Tests::BP_TYPE_TLOOPS) == symbolWord("_l9") &&
-        symbolOf(g_tests, Tests::BP_TYPE_TLOCALS) == NO_SYMBOL &&
+  check(symbolOf(g_tests, Tests::BP_TYPE_TCOLOR) == symbolWord("TC") &&
+        symbolOf(g_tests, Tests::BP_TYPE_TLOOPS) == symbolWord("l_9") &&
+        symbolOf(g_tests, Tests::BP_TYPE_TMETHODS) == NO_SYMBOL &&
         symbolOf(g_tests, 3u) == NO_SYMBOL &&
         symbolOf(g_phys, BP_TYPE_BFB1) == symbolWord("BF1"),
         "symbols: symbolOf, and unsymboled types");
@@ -1577,9 +1317,9 @@ bool nativeRes(Env & ew) {
    inaccessible sites.  And OP_NEW: verify refuses INACCESSIBLE, run
    checks the site. */
 void testDReg() {
-  namespace D = BytePhys::DReg;
-  BytePhys::Machine vm{};
-  const BytePhys::Program progs[2] = {{&g_dreg, D::BP_FUNC_DREG},
+  namespace D = xulam::vm::DReg;
+  xulam::vm::Machine vm{};
+  const xulam::vm::Program progs[2] = {{&g_dreg, D::BP_FUNC_DREG},
                                       {&g_dreg, D::BP_FUNC_RES}};
   const u16 kinds[6] = {0u, 0u, D::BP_TYPE_DREG, D::BP_TYPE_RES, 4u,
                         P4Atom::INACCESSIBLE_TYPE};
@@ -1591,7 +1331,7 @@ void testDReg() {
         Env n(seed * 104729u + (u32) mode, mode);
         Env b(seed * 104729u + (u32) mode, mode);
         u32 s = seed * 2654435761u + 7u;
-        for (u32 i = 0; i < BytePhys::SITES; ++i) {
+        for (u32 i = 0; i < xulam::vm::SITES; ++i) {
           s ^= s << 13;
           s ^= s >> 17;
           s ^= s << 5;
@@ -1631,7 +1371,7 @@ void testDReg() {
   }
   check(news > 0u, "DReg: never made a Res (OP_NEW untested)");
   // OP_NEW: the type is checked once, by verify; the site at run time
-  using namespace BytePhys;
+  using namespace xulam::vm;
   const u8 P8 = OP_PUSH8;
   check(faultOf({P8, 41, OP_NEW, 3, 0, OP_HALT1}) == BF_SITE,
         "new: site 41");
@@ -1650,7 +1390,7 @@ void testDReg() {
 /* Int slice 1 (2026-12-11): the signed ops behind ext, fit, and signed
    fields through getr/setr/addr ('EXT', FIT_*, REF_OFF_SIGNED). */
 void testInts() {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   const u8 P8 = OP_PUSH8;
   const u8 SG = (u8) REF_OFF_SIGNED;
   const u32 MAXI = 0x7fffffffu;
@@ -1769,7 +1509,7 @@ void testInts() {
 }
 
 void testArrays() {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   const u8 P32 = OP_PUSH32;
   const u8 P8 = OP_PUSH8;
   // run code with nargs preloaded operands; -> the top at the halt, or
@@ -1782,7 +1522,7 @@ void testArrays() {
     for (size_t i = 0; i < args.size(); ++i) vm.mStack[i] = args[i];
     try {
       vm.run(ri.prog, e, 1000u, (u32) args.size());
-    } catch (const ::Fault & f) {       // (not BytePhys::Fault)
+    } catch (const ::Fault & f) {       // (not xulam::vm::Fault)
       return 0xdead0000u | f.code;
     }
     return vm.mDepth ? vm.mStack[vm.mDepth - 1u] : 0xdeadbeefu;
@@ -1843,7 +1583,7 @@ void testArrays() {
    draws always the lowest (mode 1: between gives lo, oneIn true), so
    n = 1.  Hue r, g, b are bits 0..7, 8..15, 16..23. */
 P4Atom mixer(u32 r, u32 g, u32 b,
-             u32 type = BytePhys::Mix::BP_TYPE_MIXER) {
+             u32 type = xulam::vm::Mix::BP_TYPE_MIXER) {
   P4Atom a = P4Atom::makeAtom(type);
   a.mStg[0] = r | g << 8 | b << 16;
   return a;
@@ -1852,7 +1592,7 @@ P4Atom mixer(u32 r, u32 g, u32 b,
 /* MixerU, Mixer's A/B twin with the Unsigned color step: the same
    answers as Mixer's, at both ends of the step's clamp. */
 void testMixU() {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   const u32 types[2] = {Mix::BP_TYPE_MIXER, Mix::BP_TYPE_MIXERU};
   const u16 funcs[2] = {Mix::BP_FUNC_MIXER, Mix::BP_FUNC_MIXERU};
   for (u32 k = 0u; k < 2u; ++k) {
@@ -1883,7 +1623,7 @@ void testMixU() {
 }
 
 void testMix() {
-  using namespace BytePhys;
+  using namespace xulam::vm;
   const Program p = {&g_mix, Mix::BP_FUNC_MIXER};
   {
     // a Mixer at ew[1]: sums 301, 100, 101; self gets the halves
@@ -1977,7 +1717,7 @@ int main() {
   testRefs();
   testLocalRefs();
   testBits();
-  testCompiler();
+  testTestPhys();
   testBench();
   testCodeCache();
   if (g_bad) {

@@ -4,6 +4,7 @@
 #include "itype.h"
 #include "P4Atom.h"
 #include "Fail.h"
+#include "XUtils.h"     // for memset_s (P4Atom.h declared it until slice g)
 
 namespace MFM {
   struct EventWindow {

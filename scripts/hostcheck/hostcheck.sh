@@ -157,6 +157,7 @@ fi
 # ---- check ----
 FLAGS=(-std=c++17 -fsyntax-only
        -I"$REPO/srcs/host/include" -I"$REPO/srcs/shared/include"
+       -I"${XULAM_DIR:-$REPO/../XULAM}/src/vm/include"
        -I"$REPO/srcs/cross/include"
        -I"$PYBIND" -I"$PYINC" -I"$TMP/b"
        -DPROJECT_SOURCE_DIR=/x -DBUILD_HOST '-DSPIKE_DIR="x"')

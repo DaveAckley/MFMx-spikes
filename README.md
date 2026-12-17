@@ -24,8 +24,9 @@ and REPRESENTS that This Is Bad Code.
   notes (text dumps), kept for the record; nothing reads them.
 - srcs/: the C++ (cross = T6 images, host = the host library and
   tools, shared = both); srcs/host/python/EWD: mfmxctl.
-- physics/: the bytecode physics toolchain and the phys
-  (physics/README.md); xulam, the physics compiler, is physics/xulam/.
+- physics/: the phys (physics/README.md).  The xulam VM and compiler
+  are XULAM's, a sibling checkout beside this one (../XULAM): MFMx
+  does not build without it.
 - docs/: reference docs (geometry, mfmxctl hand-off, eth-seam notes and
   design).
 - scripts/: the build (build_all.sh), analysis and one-off helpers.

@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* No symbol, no getColor, no color at all. */
+element TMethods {
+  Unsigned(8) k;
+  Void behave() { k = 1u; }
+}

@@ -59,15 +59,17 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Waiting on a QB run
 
-- XULAM IN THE WHEEL (2026-12-06): `xulam --help` in the venv and an
-  out-of-tree build.args work on the QB (03bd9fb).  Still to see:
-  `mkdir blinky && cd blinky && mfmx-xulam --init && make` (the
-  wheel's command is `mfmx-xulam` since 2026-12-16), then a run with
-  `physics PATH/blinky.phys` (MyElement has only been compiled, never
-  run: expect sparse blinking; runsum `.bv` LOADED 1); and the
-  `mfmxctl` command (srcs/host/python/ctl.py.in; the selftest only
-  simulates it): after build_all.sh, `mfmxctl --help` from any
-  directory, then a real run started that way.
+- MFMx ON XULAM (XULAM slice g, 2026-12-17): the VM is XULAM's
+  xulam/vm.h, the phys are compiled by XULAM's xulam.  The QB needs
+  XULAM cloned beside MFMx as ../XULAM (from the XULAM bundle; it has
+  no remote yet), then build_all.sh.  Expect: the same behavior as
+  before (XULAM's gate3 and bytephys_test say bfb, dreg and mix match),
+  but more bytecode instructions per event (gate3: dreg 1.65x, bfb
+  1.45x, mix 1.05x, default 1.46x), so a lower sAER_HD for the same
+  phys until XULAM's cost passes; runsum's `.pt` and `.pb` show it.
+  Also still to see: the `mfmxctl` command (srcs/host/python/ctl.py.in;
+  the selftest only simulates it): after build_all.sh, `mfmxctl --help`
+  from any directory, then a real run started that way.
 
 ## Bugs
 
@@ -123,6 +125,12 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   all 32 link ends.
 
 ## Next work (needs Liv's go-ahead)
+
+- BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
+  belong to XULAM (its docs); BYTEPHYS.md keeps a banner saying so,
+  but still describes the old compiler (section 13) and the machine at
+  length.  Move the spec to XULAM, trim this to MFMx's record (history,
+  measured cost, the EWP's and host's sides).
 
 - EVENT STORAGE S1 (the 128-byte arena; VM, .phys format,
   build_all.sh): S0, Atom &, built 2026-12-15 (51aea24); the plan is

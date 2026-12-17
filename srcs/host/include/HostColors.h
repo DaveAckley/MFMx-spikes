@@ -4,7 +4,7 @@
 
    The phys a run loads (T6Image::attachPhysics) may say how to draw its
    element types: a type's getColor (xulam `ARGB getColor(Unsigned
-   selector)`, BytePhys.h 'COLORS'), run here on the host for each atom
+   selector)`, xulam/vm.h 'COLORS'), run here on the host for each atom
    drawn (ByteColor.h), or else its appendix `color=0xRRGGBB`.  A type
    the phys says nothing about, or a native type, gets the renderer's own
    colors (ZHostDecompressor::atomColor).  The selector picks among a

@@ -2,8 +2,8 @@
 """bcpfile.py -- read a phys's file (NAME.phys, .bcp until 2026-12-07;
 inside, a BCP blob) on the host: the blob's header and its
 type tables (entry functions, atom symbols), plus the file's appendix
-(names, colors, docs).  The format is srcs/shared/include/BytePhys.h
-'BCP', 'SYMBOLS' and 'APPENDIX'; physics/bcpasm/bcpasm.py writes it.
+(names, colors, docs).  The format is XULAM's xulam/vm.h 'BCP',
+'SYMBOLS' and 'APPENDIX'; XULAM's xulam (its bcpasm.py) writes it.
 Used by `elements` and `physics` (cmd_machine.py).  Reads only: the EWP's own
 check is verifyBCP, run host side by T6Image::attachPhysics."""
 

@@ -28,11 +28,11 @@ namespace MFM {
   static constexpr u32 BP_FUEL = 10'000u; // instructions per event
   // xulam numbers compiled elements from BP_FIRST_TYPE, sorted by
   // name; these two are still seeded and timed by number, so check them
-  static_assert(BytePhys::BP_FIRST_TYPE > PHY_BOOM, "compiled types "
+  static_assert(xulam::vm::BP_FIRST_TYPE > PHY_BOOM, "compiled types "
                 "must not collide with the native ones");
-  static_assert(PHY_BFB1 == BytePhys::BP_TYPE_BFB1,
+  static_assert(PHY_BFB1 == xulam::vm::BP_TYPE_BFB1,
                 "xulam renumbered BFB1: update PHY_BFB1");
-  static_assert(PHY_BFB4 == BytePhys::BP_TYPE_BFB4,
+  static_assert(PHY_BFB4 == xulam::vm::BP_TYPE_BFB4,
                 "xulam renumbered BFB4: update PHY_BFB4");
 
   // BytePhys per-opcode microbenchmark (physics/bcpasm/benchgen.py,
@@ -42,9 +42,9 @@ namespace MFM {
   static constexpr u32 PHY_BENCH = 31u;
   static constexpr u32 BENCH_ROUNDS = 4u;
   static constexpr u32 BENCH_PROBE_LOADS = 64u;
-  static_assert(PHY_BENCH == BytePhys::Bench::BP_TYPE_BENCH,
+  static_assert(PHY_BENCH == xulam::vm::Bench::BP_TYPE_BENCH,
                 "benchgen.py BENCH_TYPE and PHY_BENCH disagree");
-  static_assert(BytePhys::BP_FIRST_TYPE + BytePhys::BP_TYPE_COUNT
+  static_assert(xulam::vm::BP_FIRST_TYPE + xulam::vm::BP_TYPE_COUNT
                 <= PHY_BENCH, "compiled types reach PHY_BENCH");
 
   // The tile's wall clock, AI clock cycles (as FastT0.cpp reads it); the
@@ -57,7 +57,7 @@ namespace MFM {
      slowscan's HostBlock ring dump). */
   static constexpr u32 PT_EVENTS_PER_MARK = 1u << 12;
 
-  /* What NativeFB.h and BytePhys.h need from the EWP. */
+  /* What NativeFB.h and xulam/vm.h need from the EWP. */
   struct EwpPhysEnv {
     EventWindow & mEW;
 
@@ -70,22 +70,22 @@ namespace MFM {
        FAIL line per kind, so the `.pw` mark's line number names it). */
     [[noreturn]] void fault(u32 f) {
       switch (f) {
-      case BytePhys::BF_STACK_OVER: FAIL(OUT_OF_ROOM);
-      case BytePhys::BF_STACK_UNDER: FAIL(ILLEGAL_STATE);
-      case BytePhys::BF_CALL_OVER: FAIL(OUT_OF_RESOURCES);
-      case BytePhys::BF_CALL_UNDER: FAIL(INCONSISTENT_STATE);
-      case BytePhys::BF_OPCODE: FAIL(UNSUPPORTED_OPERATION);
-      case BytePhys::BF_PC: FAIL(OUT_OF_BOUNDS);
-      case BytePhys::BF_SITE: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
-      case BytePhys::BF_FIELD: FAIL(BAD_VALUE);
-      case BytePhys::BF_FUEL: FAIL(OUT_OF_RESOURCES);
-      case BytePhys::BF_MEMBER: FAIL(NOT_FOUND);
-      case BytePhys::BF_TYPE: FAIL(BAD_CAST);
-      case BytePhys::BF_FRAME: FAIL(OUT_OF_ROOM);
-      case BytePhys::BF_LOCAL: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
-      case BytePhys::BF_INDEX: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
-      case BytePhys::BF_DIVZERO: FAIL(ZERO);
-      case BytePhys::BF_REF: FAIL(OUT_OF_BOUNDS);
+      case xulam::vm::BF_STACK_OVER: FAIL(OUT_OF_ROOM);
+      case xulam::vm::BF_STACK_UNDER: FAIL(ILLEGAL_STATE);
+      case xulam::vm::BF_CALL_OVER: FAIL(OUT_OF_RESOURCES);
+      case xulam::vm::BF_CALL_UNDER: FAIL(INCONSISTENT_STATE);
+      case xulam::vm::BF_OPCODE: FAIL(UNSUPPORTED_OPERATION);
+      case xulam::vm::BF_PC: FAIL(OUT_OF_BOUNDS);
+      case xulam::vm::BF_SITE: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
+      case xulam::vm::BF_FIELD: FAIL(BAD_VALUE);
+      case xulam::vm::BF_FUEL: FAIL(OUT_OF_RESOURCES);
+      case xulam::vm::BF_MEMBER: FAIL(NOT_FOUND);
+      case xulam::vm::BF_TYPE: FAIL(BAD_CAST);
+      case xulam::vm::BF_FRAME: FAIL(OUT_OF_ROOM);
+      case xulam::vm::BF_LOCAL: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
+      case xulam::vm::BF_INDEX: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
+      case xulam::vm::BF_DIVZERO: FAIL(ZERO);
+      case xulam::vm::BF_REF: FAIL(OUT_OF_BOUNDS);
       default: FAIL(ILLEGAL_ARGUMENT);
       }
     }
@@ -176,7 +176,7 @@ namespace MFM {
     HBPTAG(.sw,buf);
     // `.bv:TRIED:OPEN:BENCH:TYPES:LOADED:SUM.` the BCP opens: 1 once
     // openImages ran, its openBCP answers (0 = ok), the physics view's
-    // type count (BytePhys.h 'BCP'), 1 if the physics came from the
+    // type count (xulam/vm.h 'BCP'), 1 if the physics came from the
     // host (0 = compiled in), and that blob's checksum word
     snprintf(buf, sizeof(buf), "%x:%x:%x:%x:%x:%x.",
              (unsigned) mBCPTried,
@@ -223,29 +223,29 @@ namespace MFM {
   __attribute__((noinline, cold))
   void Physics::openImages() {
     mBCPTried = 1u;
-    mBCP = BytePhys::BCPView{};
-    mBenchBCP = BytePhys::BCPView{};
+    mBCP = xulam::vm::BCPView{};
+    mBenchBCP = xulam::vm::BCPView{};
     const u32 at = ((u32) (uptr) __hostblock_end + 15u) & ~15u;
     const u32 lim = (u32) (uptr) __l1_image_limit;
     const u8 * loaded = (const u8 *) (uptr) at;
-    if (at + BytePhys::BCP_HEADER_BYTES <= lim &&
-        BytePhys::bcpRd32(loaded, BytePhys::BCPH_MAGIC) != 0u) {
+    if (at + xulam::vm::BCP_HEADER_BYTES <= lim &&
+        xulam::vm::bcpRd32(loaded, xulam::vm::BCPH_MAGIC) != 0u) {
       mBCPLoaded = 1u;
-      mBCPSum = BytePhys::bcpRd32(loaded, BytePhys::BCPH_CHECKSUM);
-      mBCPOpen = BytePhys::openBCP(loaded, lim - at, mBCP);
+      mBCPSum = xulam::vm::bcpRd32(loaded, xulam::vm::BCPH_CHECKSUM);
+      mBCPOpen = xulam::vm::openBCP(loaded, lim - at, mBCP);
     } else {
       mBCPLoaded = 0u;
-      mBCPSum = BytePhys::bcpRd32(BytePhys::BP_BCP,
-                                  BytePhys::BCPH_CHECKSUM);
-      mBCPOpen = BytePhys::openBCP(BytePhys::BP_BCP,
-                                   sizeof(BytePhys::BP_BCP), mBCP);
+      mBCPSum = xulam::vm::bcpRd32(xulam::vm::BP_BCP,
+                                  xulam::vm::BCPH_CHECKSUM);
+      mBCPOpen = xulam::vm::openBCP(xulam::vm::BP_BCP,
+                                   sizeof(xulam::vm::BP_BCP), mBCP);
     }
     if (mBCPOpen != 0u) {
       LOGPTAG(BCPBAD,mBCPOpen);
       HBPTAG(BCPBAD,mBCPOpen);
     }
-    namespace BB = BytePhys::Bench;
-    mBenchOpen = BytePhys::openBCP(BB::BP_BCP, sizeof(BB::BP_BCP), mBenchBCP);
+    namespace BB = xulam::vm::Bench;
+    mBenchOpen = xulam::vm::openBCP(BB::BP_BCP, sizeof(BB::BP_BCP), mBenchBCP);
     if (mBenchOpen != 0u) {
       LOGPTAG(BCPBAD,mBenchOpen);
       HBPTAG(BCPBAD,mBenchOpen);
@@ -254,8 +254,8 @@ namespace MFM {
 
   template <class Env, class Res>
   __attribute__((noinline))
-  static void benchRun(BytePhys::Machine & vm, const char * name, char v,
-                       const BytePhys::Program & p, Env & env, Res & res) {
+  static void benchRun(xulam::vm::Machine & vm, const char * name, char v,
+                       const xulam::vm::Program & p, Env & env, Res & res) {
     const u32 t0 = *PT_WALL_CLOCK_LO;
     vm.run(p, env, BP_FUEL, res);
     const u32 ticks = *PT_WALL_CLOCK_LO - t0;
@@ -280,7 +280,7 @@ namespace MFM {
 
   __attribute__((noinline))
   bool Physics::runBench() {
-    namespace BB = BytePhys::Bench;
+    namespace BB = xulam::vm::Bench;
     P4Atom & ca = mFastEW.mAtoms[0];
     const u32 idx = ca.mData0;          // Bench.idx (bits 64..79)
     if (idx >= BENCH_ROUNDS * BB::BP_PROG_COUNT) {
@@ -293,19 +293,19 @@ namespace MFM {
       ca = P4Atom::makeEmptyAtom();
       return true;
     }
-    const BytePhys::Program p = {&mBenchBCP, BB::BP_PROG_FUNCS[i]};
+    const xulam::vm::Program p = {&mBenchBCP, BB::BP_PROG_FUNCS[i]};
     const char * name = BB::BP_PROG_NAMES[i] + 4; // drop the "bNN_"
     EwpPhysEnv env{mFastEW};
-    BytePhys::InPlace inPlace;
+    xulam::vm::InPlace inPlace;
     benchRun(mVM, name, 'L', p, env, inPlace);  // code in L1
     // F: through the code cache (fast RAM), as compiled physics runs; one
     // untimed run first so the timed one starts with its chunks resident
     mVM.run(p, env, BP_FUEL, mCodeCache);
     benchRun(mVM, name, 'F', p, env, mCodeCache);
     if (i == 0u) {
-      const BytePhys::BCPView & img = *p.mImage;
+      const xulam::vm::BCPView & img = *p.mImage;
       const u32 c = img.mFuncChunk[p.mFunc];
-      if (BytePhys::chunkLength(img, c) >= 16u) {
+      if (xulam::vm::chunkLength(img, c) >= 16u) {
         benchProbeRun("ldL1", img.mCode + img.mChunkStart[c]);
         mCodeCache.bind(img);
         benchProbeRun("ldfast", mCodeCache.chunk(c));
@@ -415,10 +415,10 @@ namespace MFM {
       // a compiled (bytecode) type?  xulam assigns these
       // numbers; the BCP's type table maps them to entry functions
       if (__builtin_expect(mBCPTried == 0u, 0)) openImages();
-      const u32 f = BytePhys::entryFor(mBCP, cat);
-      if (f != BytePhys::NO_FUNC) {
+      const u32 f = xulam::vm::entryFor(mBCP, cat);
+      if (f != xulam::vm::NO_FUNC) {
         EwpPhysEnv env{ew};
-        const BytePhys::Program p = {&mBCP, (u16) f};
+        const xulam::vm::Program p = {&mBCP, (u16) f};
         return mVM.run(p, env, BP_FUEL, mCodeCache); // chunks in fast RAM
       }
       // wth are you? 

@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// BFB4.ulam -- ported from MFMx-spikes physics/phys/bfb/bfb4.xulam
+// (MFMx 7ed810d) to ulam 5 + xulam's @annotations (XULAM MASTERPLAN phase
+// 3 slice c): ew declared, `ew[sn] = self.atomof;`, Byte casts for
+// ColorUtils, the loop counter a SiteNum, `u` on literals in Unsigned
+// arithmetic.  MFMx's note:
+// FB4 in xulam: native PHY_FB4 (srcs/shared/include/NativeFB.h), no
+// random draws.  Differs from native only in that age saturates instead
+// of wrapping.  Not copied: the every-millionth FB4 log mark.
+@symbol(BF4)
+element BFB4 {
+  typedef EventWindow.SiteNum SiteNum;
+  typedef ColorUtils.Byte Byte;
+  EventWindow ew;
+  Aging a;
+
+  ARGB getColor(Unsigned s) {
+    ColorUtils cu;
+    return cu.color((Byte) shade(a.age / 2u), (Byte) shade(a.age / 32u),
+                    (Byte) shade(a.age / 512u));
+  }
+
+  Unsigned shade(Unsigned v) {            // renderPhysicsHACK's 50 + 3*(n-8)^2
+    Unsigned n = v % 16u;
+    Unsigned d = 0;
+    if (n < 8u) d = 8u - n; else d = n - 8u;
+    return 50u + 3u * d * d;
+  }
+
+  Void behave() {
+    a.age++;
+    for (SiteNum sn = 1; sn < 41u; sn++)
+      ew[sn] = self.atomof;             // MAX FB!
+  }
+}

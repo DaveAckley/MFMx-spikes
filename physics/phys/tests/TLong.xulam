@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* A behave longer than a code-cache chunk (256 bytes), so a 2-slot
+   cache evicts in the middle of it (bytephys_test's testCodeCache).
+   a = 1 + 40 * 3 = 121, b = the sum of 4, 7, ... 121 = 2500. */
+@symbol(TL)
+element TLong {
+  Unsigned(16) a;
+  Unsigned(16) b;
+  Void behave() {
+    a = 1u;
+    b = 0u;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+    a += 3u;
+    b += a;
+  }
+}

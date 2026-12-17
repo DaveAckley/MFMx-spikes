@@ -49,7 +49,7 @@ unless the user asks for a rename.
   of `latest`).  `latest` follows it for now so old habits still work;
   `diagonal-tiles` and tag `pre-cleanup` are frozen.  After each
   commit:  git branch -f latest HEAD,  then
-  sg claude -c 'git bundle create /data/claude/CLAUDES_PLACE/claude.bundle HEAD develop latest diagonal-tiles pre-cleanup rerun-4c2c4d0'
+  sg claude -c 'git bundle create /data/claude/CLAUDES_PLACE/claude.bundle HEAD develop latest diagonal-tiles pre-cleanup rerun-4c2c4d0 old-xulam'
   and ALWAYS check  git bundle list-heads <bundle>  equals
   `git rev-parse HEAD` (a silent failure once left it stale).  Never
   push: Liv pushes.
@@ -274,31 +274,34 @@ Builds and tests:
   scripts/hubgeom/hubgeom_check.sh (build_all.sh runs it).  Guarded
   exception: the T6GRID size literal in BlockCode.h.
 
-Physics on the EWP (physics/BYTEPHYS.md, physics/README.md):
+Physics on the EWP (physics/README.md, physics/BYTEPHYS.md):
+- XULAM (the xulam VM and compiler) is a SIBLING CHECKOUT, ../XULAM
+  ($XULAM_DIR / -DXULAM_DIR; SharedDefinitions.cmake XULAM_DIR,
+  XULAM_INCLUDE_DIR; Liv 2026-12-17, revisit if and when), on the QB
+  too: MFMx does not build without it.  Since that day (XULAM slice g)
+  the machine is XULAM's xulam/vm.h, namespace xulam::vm (was
+  srcs/shared/include/BytePhys.h, the same but for names), MFM::P4Atom
+  IS xulam::P4Atom, and the compiler is XULAM's `xulam` (python -m
+  xulamc).  The old compiler and dialect (physics/xulam, bcpasm.py,
+  `mfmx-xulam`) are gone: tag old-xulam (7ed810d).
 - A phys = one complete compiled physics, physics/phys/NAME/ (bfb:
   types 7, 8 = FB1, FB4, native twins 4, 5 in NativeFB.h, compiled into
-  the EWP; dreg: 9, 10 = DReg, Res; mix: 11 = Mixer, built on xulam
-  references, 12 = MixerU, its Unsigned-step A/B twin; tests; bench).  .xulam -> xulam ->
-  .bcpasm -> bcpasm -> NAME.phys (a BCP blob) + a C++ header (bfb:
-  BytePrograms.h, BP_BCP); .ulam, .bp and .bcp until 2026-12-07.
-  physics/xulam/xulam does it (xulam.py until 2026-12-11), a compiler
-  taking sources on the command line, its passes in
-  physics/xulam/xulamc/ (lexer, parser, check, gen ...; tables in
-  common.py, xtypes.py, ops.py) (physics/README.md "Building"; the
-  wheel installs it
-  as `mfmx-xulam` (`xulam` until 2026-12-16), with physics/stdlib, found via -I then the stdlib); each
-  in-tree phys keeps its arguments in phys/NAME/build.args.  default
-  = bfb + dreg in one phys (types 7..10, no start element; bfbdreg
-  until 2026-12-09).  The cross build runs it
-  (physics.cmake; build_cross/physics/, .phys in build_cross/bin/) and
-  so do the native tests.
-  Generated files are NEVER committed.  `physics NAME` loads a phys;
-  with no choice a run loads `default` (Liv 2026-12-09), so the host
-  always draws with the phys the EWPs run; `physics none` (exact) runs
-  the compiled-in bfb.
-- Machine: srcs/shared/include/BytePhys.h (verify once at compile time,
-  computed goto); chunk cache ByteCache.h (Physics::mCodeCache, 12 x 256 B
-  in hart B fast RAM); EWP glue srcs/cross/images/ewp/src/Physics.cpp.
+  the EWP; dreg: 9, 10 = DReg, Res; mix: 11 = Mixer, 12 = MixerU;
+  tests (bytephys_test only); bench).  .xulam -> XULAM's xulam ->
+  NAME.phys (a BCP blob) + a C++ header (bfb: BytePrograms.h, BP_BCP,
+  namespace xulam::vm).  Each in-tree phys keeps its arguments in
+  phys/NAME/build.args; shared classes (Aging) in physics/stdlib, by
+  `-I ../../stdlib`.  default = bfb + dreg in one phys (types 7..10, no
+  start element).  The cross build runs it (physics.cmake;
+  build_cross/physics/, .phys in build_cross/bin/) and so do the native
+  tests.  Generated files are NEVER committed.  `physics NAME` loads a
+  phys; with no choice a run loads `default` (Liv 2026-12-09), so the
+  host always draws with the phys the EWPs run; `physics none` (exact)
+  runs the compiled-in bfb.
+- Machine: XULAM's xulam/vm.h (verify once at compile time, computed
+  goto); chunk cache ByteCache.h (Physics::mCodeCache, 12 x 256 B in
+  hart B fast RAM; namespace xulam::vm, as ByteColor.h); EWP glue
+  srcs/cross/images/ewp/src/Physics.cpp.
   Hart B budget (Liv): ~2 KB stack reserve + ~3 KB cache + ~1 KB other;
   _BUD.ld.in fails the link under 2 KB of stack.  P4Atom (12 B) is locked.
 - Marks: `.pt` physics time per type, `.pb` microbenchmark, `.bc` code
@@ -378,11 +381,11 @@ Hub diagnostics and analysis scripts:
 
 ## 4. WHERE THINGS STAND (2026-12-15)
 
-The work is xulam physics on the EWPs (physics/BYTEPHYS.md): every
-run loads a phys (`default` unless `physics NAME`), and xulam has
-references, quark locals, arrays, ARGB/getColor, Int, assignments as
-values and (S0 of the event storage plan, DEFERRED_ISSUES) `Atom &`;
-S1, a 128-byte event arena in the VM, awaits Liv's go-ahead.  Runs go
+The work is xulam physics on the EWPs: every run loads a phys
+(`default` unless `physics NAME`).  Since 2026-12-17 MFMx builds with
+XULAM (../XULAM): its VM and its compiler, which compiles every in-tree
+phys to the same behavior as the old one at 1.05x (mix) to 1.65x
+(dreg) the instructions (XULAM's gate3); a QB run of it is next.  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a

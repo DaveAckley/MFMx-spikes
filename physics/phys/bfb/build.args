@@ -8,4 +8,4 @@
 --start BFB1    # what a run seeds unless decay says (experiments: decay 7)
 --header BytePrograms.h
 .
-aging.xulam     # quark Aging, from the xulam stdlib (physics/stdlib)
+-I ../../stdlib  # quark Aging (physics/stdlib), found by its name

@@ -25,9 +25,6 @@ classifiers = [
 ]
 
 [project.scripts]
-# the xulam compiler (physics/README.md "Building"; physics/install.cmake);
-# `xulam` until 2026-12-16: that name is left to XULAM's compiler
-mfmx-xulam = "mfmx.xulam.xulamc.driver:main"
 # the controller: runs the checkout's EWD/mfmxctl.py (srcs/host/python/ctl.py.in)
 mfmxctl = "mfmx.ctl:main"
 

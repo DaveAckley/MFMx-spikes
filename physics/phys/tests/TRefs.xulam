@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* What TCastFail casts to. */
+@symbol(TR)
+element TRefs {
+  Unsigned(16) r0;
+  Void behave() { }
+}

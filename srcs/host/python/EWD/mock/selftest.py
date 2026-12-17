@@ -374,7 +374,9 @@ def scenario_wait_typed_input():
     check("wait-input: a typed wait inside a wait is refused (tty)",
           "already waiting" in out and "hi" in out and rc == 0 and dt < 20,
           f"dt={dt:.1f}\n{out[-400:]}")
-    rc, out, dt = run_pty([(1.0, "wait 3\n"), (1.0, "echo hi\n")])
+    # (3.0: mfmxctl --mock is up and reading by then, though it compiles
+    # four phys first; 1.0 was too little once XULAM's xulam did that)
+    rc, out, dt = run_pty([(3.0, "wait 3\n"), (1.0, "echo hi\n")])
     import re
     left = [int(n) for n in re.findall(r"mfmx-waiting (\d+)s> ", out)]
     # the prompt says the wait's time left (Liv 2026-12-07), counting down
@@ -1017,12 +1019,15 @@ def scenario_physics_cmd():
     # a bare name is looked for in the current directory first (an
     # out-of-tree xulam project; Liv 2026-12-07), then in the bindirs
     proj = tempfile.mkdtemp(prefix="selftest-proj-")
-    physics = os.path.join(EWD, "..", "..", "..", "..", "physics")
-    subprocess.run([sys.executable, "-I",
-                    os.path.join(physics, "xulam", "xulam"),
+    root = os.path.join(EWD, "..", "..", "..", "..")
+    physics = os.path.join(root, "physics")
+    xulam = os.environ.get("XULAM_DIR") or os.path.join(root, "..", "XULAM")
+    subprocess.run([sys.executable, "-m", "xulamc",     # XULAM's xulam
                     "@build.args", "--name", "MyProj",
                     "-o", os.path.join(proj, "gen"), "--phys-dir", proj],
                    cwd=os.path.join(physics, "phys", "dreg"),
+                   env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1",
+                        "PYTHONPATH": os.path.join(xulam, "src")},
                    capture_output=True, timeout=60)
     check("physics: xulam made MyProj.phys for the next check",
           os.path.isfile(os.path.join(proj, "MyProj.phys")),
@@ -1693,7 +1698,7 @@ def scenario_runsum():
     check("runsum: decodes physics failure marks",
           "2 .pf marks on 1 tiles" in pf and
           f".pf:{pfv} x2: FAIL BAD_CAST, center type 11" in pf and
-          "Physics.cpp:83  <- case BytePhys::BF_TYPE: FAIL(BAD_CAST);"
+          "Physics.cpp:83  <- case xulam::vm::BF_TYPE: FAIL(BAD_CAST);"
           in pf, pf)
 
     # physics timing: any type, named from the run's ELEMENT records

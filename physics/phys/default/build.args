@@ -13,4 +13,4 @@
 --no-start
 ../bfb
 ../dreg
-aging.xulam     # quark Aging, from the xulam stdlib (physics/stdlib)
+-I ../../stdlib  # quark Aging (physics/stdlib), found by its name
