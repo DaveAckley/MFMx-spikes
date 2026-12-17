@@ -71,33 +71,6 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Bugs
 
-- ARC COUNTER AT L1 0x10 (found 2026-12-16, not hit yet): Tenstorrent's
-  L1 doc (tt-isa-documentation TensixTile/L1.md) says that on
-  Blackhole, with firmware 19.3.0 or later, ARC firmware writes a
-  counter at Tensix L1 0x10..0x13: keep code and data out of it
-  (tt-metal reserves 0x10..0x1F).  Our hub and EWP images put NC's
-  entry jump there (_BUD.S: `nc_setup: j nc_init`, word 4, "NC
-  entrypoint must be addr 16"); 0x14..0x1F is padding.  So once the QB
-  runs firmware 19.3+ (it has 18.8; arcclk's fmax cap wants 19.8+), a
-  counter write between the image load and NC's release from reset
-  sends NC to a garbage address.  The other harts' entries (0x0..0xC)
-  are clear.  FIX BUILT 2026-12-16 (Liv's plan): NC's entry moved to
-  0x20, 0x10..0x1F left empty (_BUD.S `arc_hole`), the host sets NC's
-  reset PC from DefinedConstants.h (T6_ENTRY_*, T6_ARC_HOLE_*) and
-  loads images around the hole (CodeManager writeImageAroundARCHole),
-  so a load never zeroes ARC's counter; _BUD.ld.in ASSERTs every entry
-  (checked: a wrong T6_ENTRY_NC fails the link).  Cross-built here:
-  hub and EWP have zeros at 0x10..0x1F and NC's jump at 0x20.  Not
-  affected: e1fwd (ERISC L1), the t6pp probes (NC still at 0x10, but
-  their runners release only B).  Check on the next QB run: NC's work
-  shows up as before (any normal run proves it).
-  FIRST QB TRY of addbddc died at deploy (T6Image.h:168, NOT_FOUND: no
-  cell block): the image block had moved from 0xb0 to 0xa0.  It used
-  to just follow .jumpstart, whose size depends on how the linker
-  relaxes .balign, and the hole shrank it by 0x10.  Fixed: _BUD.ld.in
-  places .imageblock AT T6_IMAGE_BLOCK_ADDR and ASSERTs it; the new
-  ewp.bin now differs from 8d27569's only in 0x10..0x23.
-
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
   run_native_tests.sh while two -j8 cross builds ran beside it, two
   tests failed that pass alone, on the same tree and on a clean

@@ -11,6 +11,26 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-16  ARC COUNTER AT L1 0x10: NC's entry moved to 0x20
+
+- Tenstorrent's L1 doc (TensixTile/L1.md): on Blackhole with ARC
+  firmware 19.3.0+, ARC writes a counter at Tensix L1 0x10..0x13
+  (tt-metal reserves 0x10..0x1F).  Our images had NC's entry jump at
+  0x10, so a counter write before NC's release would send NC astray.
+  The QB has 18.8, so it was never hit.
+- Fixed (Liv's plan) in addbddc + 748eeb9: 0x10..0x1F left empty
+  (_BUD.S `arc_hole`), NC's entry at 0x20, the host takes every reset
+  PC from DefinedConstants.h (T6_ENTRY_*, T6_ARC_HOLE_*) and loads
+  images around the hole (CodeManager writeImageAroundARCHole);
+  _BUD.ld.in ASSERTs every entry and pins .imageblock at
+  T6_IMAGE_BLOCK_ADDR (addbddc alone moved it to 0xa0 and the first
+  QB try died at deploy, T6Image.h:168 NOT_FOUND).
+- Checked on the QB, 20261216-165203 (3.52 h, Flash, 748eeb9): 140/140
+  hubs reporting all run, 0 bolt timeouts in 8457 cycles (consensus
+  mean 0.041 s), 0 torn bolts, 0 physics failures, 0 trouble.  This
+  proves NC runs from 0x20; that the hole survives a real counter
+  waits for firmware 19.3+.
+
 ## 2026-12-16  WHEEL SAID MIT: now GPL-3.0-or-later
 
 - pyproject.toml declared `license = "MIT"`, left from the pybind11
