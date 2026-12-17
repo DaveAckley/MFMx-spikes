@@ -132,7 +132,9 @@ def start_type(path):
 
 
 def elements_report(path):
-    """`elements` (mfmxctl): one line per element type."""
+    """`elements` (mfmxctl): one line per element type.  A type with no
+    symbol shows its number in the symbol column (Liv 2026-12-17: the
+    new xulam drops the later of two elements' equal symbols)."""
     p = read(path)
     head = (f"elements: {p['path']}: BCP v{p['version']}, "
             f"{p['size']} bytes, checksum 0x{p['checksum']:08x}, "
@@ -141,7 +143,8 @@ def elements_report(path):
         head += f" ({p['note']})"
     out = [head, "  type  sym  element name"]
     for t in p["types"]:
-        line = f"  {t['type']:4d}  {t['symbol'] or '-':3s}  {t['name']}"
+        sym = t["symbol"] or str(t["type"])
+        line = f"  {t['type']:4d}  {sym:3s}  {t['name']}"
         if t["func"] is None:
             line += " (no behave)"
         if t["color"]:

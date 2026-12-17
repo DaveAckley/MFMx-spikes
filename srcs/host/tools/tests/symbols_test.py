@@ -97,7 +97,7 @@ def main():
         check(p["types"][0]["color"] == "0x123456" and
               p["types"][0]["doc"] == 'a "b" c', "bcpfile: color, doc")
         rep = bcpfile.elements_report(path)
-        check("   8  -    Beta" in rep, "report: unsymboled type")
+        check("   8  8    Beta" in rep, "report: unsymboled type: its number")
 
         # the mock loads the blob only, appendix stripped
         img = T6Image("t", 0, path)

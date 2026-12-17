@@ -171,7 +171,8 @@ b[0..size), size from the header; stripping is truncating the file):
 The first line carries the blob's checksum, so a reader ignores an
 appendix from another blob.  Values are words or "quoted" strings (JSON
 escapes).  `elements [NAME|PATH]` (mfmxctl, EWD/bcpfile.py) prints
-it with the symbol table: number, symbol, name, color, doc.  The host
+it with the symbol table: number, symbol (the number again for a
+type without one, since 2026-12-17), name, color, doc.  The host
 draws a type without getColor in its `color` (since 2026-12-08).
 
 **Colors** (BytePhys.h 'COLORS', v3, 2026-12-08).  A type's color
