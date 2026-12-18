@@ -1,27 +1,30 @@
-# EXPERIMENT: mix on XULAM: the A/B mix (10 Mixers, 10 MixerUs) with XULAM's VM and compiler, at 1350, a big nuke at 15 min then autonuke, policy bigsnap, shortcut (sAER_HD), ~32 min
-# Why (OPEN_ISSUES 'MFMx ON XULAM'): the first QB run since MFMx builds
-# with XULAM (61990dc): the VM is XULAM's xulam/vm.h and every phys is
-# compiled by XULAM's xulam.  The commands are those of 20261211-225443
-# (Mixer 3792, MixerU 3779 cycles/event, ~82 bytecode insns/event),
-# the last mix run, so only the build differs.
-# Read runsum 'physics timing', both types:
-# - behavior: XULAM's gate3 says mix computes the same as before, at
-#   ~1.05x the instructions, so expect ~86 insns/event;
-# - cost: ~1.05x the cycles would be ~3970/3970.  Code layout alone has
-#   swung mix by ~150 cycles/event (DEFERRED 'MIX BUILD COST'), so
-#   anything within ~3800..4150 says the cost is the instruction count;
-#   well above that, the new code is costlier per instruction.
-# The picture should look as it did: both types spread and regrow into
-# the nuked hole.
-# Expect: the configure line `-- XULAM: .../XULAM (fd93feb)` (or later)
-# in the build log; `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED
-# 1; `seeded 10/10 type 11` and `seeded 10/10 type 12`; runsum physics
-# failures none; 0 bolt timeouts.
-# Also try once, after build_all.sh: `mfmxctl --help` from any
-# directory (OPEN_ISSUES 'MFMx ON XULAM'; only the selftest has run it).
+# EXPERIMENT: default on XULAM: native vs XULAM bytecode, DReg (2 vs 9) 10 min, FB1 (4 vs 7) 8 min, FB4 (5 vs 8) 8 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~27 min
+# Why (OPEN_ISSUES 'MFMx ON XULAM, the rest'): mix is proven on the QB
+# (20261218-002409); this measures bfb and dreg, the phys where XULAM's
+# gate3 counts the most extra instructions (dreg 1.65x, bfb 1.45x).
+# `physics default` (bfb + dreg) and each bytecode type seeded beside
+# its native twin, so every phase has its own yardstick:
+# - DReg: native 2 (makes native Res 3) vs bytecode 9 (makes Res 10).
+#   No recent QB timing for bytecode DReg exists; this is the first.
+# - FB1: native 4 vs bytecode 7.  20261210-153315 (old compiler):
+#   bytecode 1371 cycles/event, 22.9 insns/event (2.90x native).
+# - FB4: native 5 vs bytecode 8.  20261210-153315: 9309 cycles/event,
+#   370.0 insns/event (2.84x native).
+# Read runsum 'physics timing': the bytecode types' insns/event and
+# cycles/event, and their ratio to the native type's cycles/event.  As
+# in mix (~46-47 cycles per instruction, before and after), cycles
+# should follow instructions; a ratio to native well above old x
+# (new insns / old insns) would mean the new code costs more per
+# instruction.  Each pair shares the grid, so their counts differ;
+# cycles/event is per event and does not care.
+# Expect: the configure line `-- XULAM: .../XULAM (fd93feb)` (or
+# later); `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
+# every `seeded` line N/N; runsum physics failures none; 0 bolt
+# timeouts.  The grid nukes (radius 1150) clear it between phases.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh with XULAM cloned beside MFMx as ../XULAM.
+# Needs build_all.sh with XULAM cloned beside MFMx as ../XULAM (as for
+# 20261218-002409; no rebuild needed since).
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy bigsnap
@@ -30,9 +33,9 @@ elide on
 grid off
 grid crosses tiny
 autoseed off
-decay 11
+decay 9
 dwell 2 4
-physics mix
+physics default
 clock busy
 start
 feed on
@@ -42,20 +45,34 @@ zhd
 cycle repeat on
 cycle start
 wait 30
-echo 10 Mixers (type 11, Int step) and 10 MixerUs (type 12, Unsigned step)
-seed 10 11
-seed 10 12
-echo block 1 of 2 (15 min)
-wait 900
+echo DREG: native type 2 vs bytecode type 9
+seed 5 2
+seed 5 9
+wait 20
+seed 5 2
+seed 5 9
+wait 580
 status
 zhd
-echo a big nuke: survivors should regrow into the hole
-nuke 959 540 400
-wait 10
-echo also start autonuking for ongoing higher-spatial-freqs
-autonuke on
-echo block 2 of 2 (15 min)
-wait 900
+echo FB1: clear the grid, then native type 4 vs bytecode type 7
+nuke 959 540 1150
+wait 30
+seed 3 4
+seed 3 7
+wait 20
+seed 3 4
+seed 3 7
+wait 430
+zhd
+echo FB4: clear the grid, then native type 5 vs bytecode type 8
+nuke 959 540 1150
+wait 30
+seed 3 5
+seed 3 8
+wait 20
+seed 3 5
+seed 3 8
+wait 430
 zhd
 status
 quit close
