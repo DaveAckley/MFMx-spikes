@@ -260,13 +260,14 @@ Builds and tests:
   sits on a dimmed L (RTMPFeed13 dimBehind: a bar under the bottom
   lines, a column under the census), `overlay dim N`, default 60
   (2026-12-14; 50 from 2026-12-09).  Between the AER line and LIVE (2026-12-14; it was the
-  census column's bottom line) is the hub line 'hub 37/140[, N quiet]
-  ewc 271G' (LiveAER.hub_line: occupied / the layout's hubs, then ewc =
-  event windows committed, the running total from the hubs' `.ev`
-  marks in the census's four characters, 2026-12-13); the overlay's
+  census column's bottom line) is the hub line '37/140hubs[, N quiet,]
+  271Gewc' (LiveAER.hub_line: occupied / the layout's hubs, N quiet =
+  hubs not reporting, then ewc = event windows committed, the running
+  total from the hubs' `.ev` marks; units after the data, attached,
+  Liv 2026-12-18); the overlay's
   AER line drops the [140/37] bracket.
   Status, the console's 'live AER final' and /state match it
-  (LiveAER.status_text: 'hub 37/140 ewc 271G  sAER_HD: ...'); only the LIVEAER
+  (LiveAER.status_text: '37/140hubs 271Gewc  sAER_HD: ...'); only the LIVEAER
   records (hubs=, occupied=) and runsum's AER section, which prints
   them, still say [reporting/occupied].
 - HUB GEOMETRY has ONE source, DemoGlobal.h (Python mirror

@@ -733,7 +733,7 @@ class RTMPFeed:
         between the info line below and the LIVE line above.  census:
         the census's lines (census.py), stacked above the LIVE line, the
         first at the top, in the same pink (Liv 2026-12-09).  hubs, if
-        not empty, is the hub line ('hub 37/140 ewc 271G'), a bottom line
+        not empty, is the hub line ('37/140hubs 271Gewc'), a bottom line
         of its own between the AER line and LIVE (Liv 2026-12-14; it was
         the census column's bottom line, and widened its backing)."""
         with self.overlayLock:
@@ -782,7 +782,7 @@ class RTMPFeed:
         if extra:
             lines.append((extra, dickWidth, liveY, live))
             liveY -= lineh
-        # the hub line ('hub 140/140 ewc 271G') between AER and LIVE (Liv
+        # the hub line ('140/140hubs 271Gewc') between AER and LIVE (Liv
         # 2026-12-14): above the census it widened the census's backing
         if hubs:
             lines.append((hubs, dickWidth, liveY, live))

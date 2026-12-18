@@ -278,7 +278,7 @@ class LiveAER:
 
     def status_text(self, label, total):
         """Status, the console and /state (Liv 2026-12-09: match the
-        overlay): 'hub 37/140 ewc 271G  sAER_HD: 1.52, 1.50, 1.49', the
+        overlay): '37/140hubs 271Gewc  sAER_HD: 1.52, 1.50, 1.49', the
         hub line and the AER line without its bracket; '' until any hub
         has reported."""
         hubs = self.hub_line(total)
@@ -287,22 +287,27 @@ class LiveAER:
     def hub_line(self, total):
         """The overlay's hub line, between the AER line and LIVE (Liv
         2026-12-09; moved there 2026-12-14):
-        'hub 37/140' = occupied hubs / the layout's hubs, then ', 2 quiet'
-        if fewer than total are reporting, then 'ewc 271G': event windows
+        '37/140hubs' = occupied hubs / the layout's hubs, then '2 quiet'
+        if fewer than total are reporting, then '271Gewc': event windows
         committed, the running total (committed_total) in the census's
-        four characters (census.fmt_count; Liv 2026-12-13, kept narrow for
-        the logo block); 'hub ?/140' and no ewc without committed counts;
-        '' until any hub has reported.  total None or 0: the reporting
-        hubs stand in."""
+        four characters (census.fmt_count, padding dropped; Liv
+        2026-12-13, kept narrow for the logo block); '?/140hubs' and no
+        ewc without committed counts; '' until any hub has reported.
+        total None or 0: the reporting hubs stand in.  Units follow
+        their data, attached (Liv 2026-12-18: like 12m or 7.4Kloc;
+        "live with attached for a while"), comma separated:
+        '37/140hubs, 2 quiet, 271Gewc'."""
         n = self.hubs()
         if n == 0:
             return ""
         total = total or n
         occ = self.occupied_hubs()
-        s = "hub %s/%d" % ("?" if occ is None else occ, total)
+        parts = ["%s/%dhubs" % ("?" if occ is None else occ, total)]
         if n < total:
-            s += ", %d quiet" % (total - n)
+            parts.append("%d quiet" % (total - n))
         ev = self.committed_total()
         if ev is not None:
-            s += " ewc %s" % fmt_count(ev)
-        return s
+            parts.append("%sewc" % fmt_count(ev).strip())
+        if len(parts) == 2 and ev is not None:
+            return " ".join(parts)              # '37/140hubs 271Gewc'
+        return ", ".join(parts)

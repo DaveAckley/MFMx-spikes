@@ -73,7 +73,7 @@ txt = aer.text()
 check('text has the figures (no occ part from a 3-field snapshot)',
       txt == '[2] AER: 2.00, 2.00, 2.00', txt)
 check('hub line without committed counts: ?, and the quiet hubs',
-      aer.hub_line(140) == 'hub ?/140, 138 quiet', aer.hub_line(140))
+      aer.hub_line(140) == '?/140hubs, 138 quiet', aer.hub_line(140))
 f = L.LiveAER.fmt_aer
 check('three significant digits',
       [f(x) for x in (123456, 12345, 1234, 123.4, None)]
@@ -186,17 +186,20 @@ check('occupied: the overlay text leaves the bracket out',
 evtot = sum(com.values())
 check('events: the running total is every hub\'s latest committed count',
       aer.committed_total() == evtot, (aer.committed_total(), evtot))
-ev = ' ewc %s' % L.fmt_count(evtot)
+ev = '%sewc' % L.fmt_count(evtot).strip()
+check('ewc: the count without its padding, the unit attached',
+      ev[0] != ' ' and ' ' not in ev and ev.endswith('ewc'), ev)
 check('hub line: occupied over the layout, the quiet ones said, ewc',
-      aer.hub_line(140) == 'hub 30/140, 100 quiet' + ev, aer.hub_line(140))
+      aer.hub_line(140) == '30/140hubs, 100 quiet, ' + ev,
+      aer.hub_line(140))
 txt = aer.status_text('sAER_HD', 40)
 check('status: the hub line, then the AER line without its bracket',
-      txt == 'hub 30/40' + ev + '  sAER_HD: 1.50, 1.50, 1.50', txt)
+      txt == '30/40hubs ' + ev + '  sAER_HD: 1.50, 1.50, 1.50', txt)
 check('hub line: every hub reporting, nothing quiet',
-      aer.hub_line(40) == 'hub 30/40' + ev, aer.hub_line(40))
+      aer.hub_line(40) == '30/40hubs ' + ev, aer.hub_line(40))
 check('hub line: no layout total, the reporting hubs stand in',
-      aer.hub_line(0) == 'hub 30/40' + ev
-      and aer.hub_line(None) == 'hub 30/40' + ev,
+      aer.hub_line(0) == '30/40hubs ' + ev
+      and aer.hub_line(None) == '30/40hubs ' + ev,
       (aer.hub_line(0), aer.hub_line(None)))
 check('LIVEAER fields end with the exact events total',
       aer.fields('sAER_HD')[-1] == ('events', evtot), aer.fields('sAER_HD'))

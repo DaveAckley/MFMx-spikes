@@ -869,16 +869,17 @@ def scenario_feed_command():
     # live mAER: the mock MFMx has a fake snapshot; status shows the line
     _rc, lout = run("boot\nstart\nfeed on\nwait 2.5\nstatus\nquit\n")
     # one chip (the mock's default layout) is a quarter of HD: 518K sites
-    # as on the overlay (2026-12-09): 'hub OCCUPIED/LAYOUT' first; the
+    # as on the overlay (2026-12-09): 'OCCUPIED/LAYOUThubs' first; the
     # mock's 2 reporting hubs of a one-chip layout's 35 leave 33 quiet
     import re as _re
-    # then 'ewc', the running total of committed events (2026-12-13)
-    hub_re = (r"hub \d+/35, 33 quiet ewc [ 0-9.]{3}[ KMGTPE]  "
+    # then 'ewc', the running total of committed events (2026-12-13;
+    # units after the data, attached, 2026-12-18)
+    hub_re = (r"\d+/35hubs, 33 quiet, [0-9.]{1,3}[KMGTPE]?ewc  "
               r"sAER_518K: ")
     check("live: status shows the AER line, named for the grid",
           _re.search(r"live: " + hub_re, lout) is not None, lout[-600:])
     check("live: hubs counted, occupied over the layout's",
-          _re.search(r"live: hub \d+/35, 33 quiet", lout) is not None,
+          _re.search(r"live: \d+/35hubs, 33 quiet", lout) is not None,
           lout[-600:])
     check("live: final figures logged at shutdown",
           _re.search(r"live AER final: " + hub_re, lout) is not None,
