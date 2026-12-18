@@ -59,6 +59,16 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Bugs
 
+- BENCH TYPE 31 SHADOWS A LOADED PHYS'S 25TH ELEMENT (found
+  2026-12-18, latent): the EWP's physics switch takes `case PHY_BENCH`
+  (31) before the default case that runs compiled types, and only the
+  compiled-in bfb is static_asserted to stay below 31.  A loaded phys
+  numbered from 7 with 25+ elements (Ancestor211-sized) would have its
+  type 31 run as the microbenchmark.  Fix ideas: run bench only when
+  the loaded phys has no type 31 (entryFor(mBCP, 31) == NO_FUNC), or
+  move bench out of the element type range.  Ties in with dropping
+  --first-type (Liv 2026-12-18: types should be automatic).
+
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
   run_native_tests.sh while two -j8 cross builds ran beside it, two
   tests failed that pass alone, on the same tree and on a clean
