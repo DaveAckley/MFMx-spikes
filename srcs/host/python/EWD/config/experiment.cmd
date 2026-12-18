@@ -1,24 +1,27 @@
-# EXPERIMENT: T0 off L1 port #2: the A/B mix again (10 Mixers, 10 MixerUs) with T0 reading the AI clock once a milli, at 1350, a big nuke at 15 min then autonuke, policy ewsnap10, shortcut (sAER_HD), ~32 min
-# Why (OPEN_ISSUES 'XULAM INT', ERISC_NOTES 9.25): hart B, which runs
-# the physics, shares L1 port #2 with harts NC and T0, round-robin.
-# T0's spin loop (FastT0.cpp stepT0) read hb.mAIClockFrequency from L1
-# on every pass; now it keeps the clock in fast local RAM and reads hb
-# once a milli.  Everything else is as in 20261211-071015 (Mixer 3760,
-# MixerU 3756 cycles/event).  Read runsum 'physics timing', both types:
-# - clearly under 3756..3760: T0's spin was stealing B's L1 turns, and
-#   NC's loop is the next to look at;
-# - within ~1% of them: that one load did not matter.
-# (MixerU vs Mixer is the same A/B as before, for free.)
-# Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
-# `seeded 10/10 type 11` and `seeded 10/10 type 12`; runsum physics
-# failures none; 0 bolt timeouts (T0 keeps the tile's millis and ticks,
-# so a mistake there could show up as timing trouble).
-# Also new in this build (host only): the PHASER bolt is written body
-# first, then its markers (OPEN_ISSUES 'BOLT TIMEOUT 20261211-115313');
-# 0 bolt timeouts expected.
+# EXPERIMENT: mix on XULAM: the A/B mix (10 Mixers, 10 MixerUs) with XULAM's VM and compiler, at 1350, a big nuke at 15 min then autonuke, policy bigsnap, shortcut (sAER_HD), ~32 min
+# Why (OPEN_ISSUES 'MFMx ON XULAM'): the first QB run since MFMx builds
+# with XULAM (61990dc): the VM is XULAM's xulam/vm.h and every phys is
+# compiled by XULAM's xulam.  The commands are those of 20261211-225443
+# (Mixer 3792, MixerU 3779 cycles/event, ~82 bytecode insns/event),
+# the last mix run, so only the build differs.
+# Read runsum 'physics timing', both types:
+# - behavior: XULAM's gate3 says mix computes the same as before, at
+#   ~1.05x the instructions, so expect ~86 insns/event;
+# - cost: ~1.05x the cycles would be ~3970/3970.  Code layout alone has
+#   swung mix by ~150 cycles/event (DEFERRED 'MIX BUILD COST'), so
+#   anything within ~3800..4150 says the cost is the instruction count;
+#   well above that, the new code is costlier per instruction.
+# The picture should look as it did: both types spread and regrow into
+# the nuked hole.
+# Expect: the configure line `-- XULAM: .../XULAM (fd93feb)` (or later)
+# in the build log; `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED
+# 1; `seeded 10/10 type 11` and `seeded 10/10 type 12`; runsum physics
+# failures none; 0 bolt timeouts.
+# Also try once, after build_all.sh: `mfmxctl --help` from any
+# directory (OPEN_ISSUES 'MFMx ON XULAM'; only the selftest has run it).
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh (FastT0.cpp, in every T6 image; OurTLBs.cpp).
+# Needs build_all.sh with XULAM cloned beside MFMx as ../XULAM.
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy bigsnap
