@@ -79,14 +79,13 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   `.pr` 38% (EP_InterHub.cpp shipTC/recvTC), `.pcs` 6% and `.pcr` 5%
   (InterHub.cpp, corner cars), ~50 a second each, since 19feefb
   (2026-11-12).  They stop with the cycle, so the logs filled the
-  disk while it cycled: ~2.8 GiB per hour for the box, and 26 GB
-  lasts ~9 h.  Only scripts/ptrace/ptrace.py reads them.  A gate exists:
-  HBF_STAG_PTRACE (CrossUtils.cpp logTagCheck), but CodeManager.cpp
-  always sets it ('XXX TRY'), and it passes EVERY `.p` tag, so
-  clearing it alone would also drop `.pt` `.pb` `.pe` `.pf` `.pw`,
-  which runsum needs.  Proposed: gate only .ps .pr .pcs .pcr, and a
-  `ptrace on|off` command, off by default.  Also a warning at
-  `start` when /tmp's free space covers less than some hours.  Before the
+  disk while it cycled: ~2.8 GiB per hour for the box.  BUILT
+  2026-12-18, awaiting a QB run: `ptrace on|off`, default off; the
+  HBF_STAG_PTRACE gate now covers only those four (CrossUtils.cpp
+  isPacketTraceTag), so a run should log ~0.3 GiB an hour (check the
+  tiles/ size and that runsum still finds .pt .pe .pf).  Still open:
+  the freeze itself, and a warning at `start` when /tmp's free space
+  covers less than some hours.  Before the
   run was healthy: 0 bolt timeouts, consensus 0.040 s, 0 torn bolts,
   0 uncorrected FEC, physics failures none, sAER_HD ~3.7, Flash
   49821 cycles/event at 1863.6 insns/event (~26.7 per insn), stack

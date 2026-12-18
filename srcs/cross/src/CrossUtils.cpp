@@ -25,12 +25,26 @@ namespace MFM {
   static constexpr u32 MINI_BUF_SIZ = 32;
 
   extern HostBlock theHostBlock;
+
+  /* The per-packet trace marks, exactly: .ps .pr (EP_InterHub.cpp) and
+     .pcs .pcr (InterHub.cpp), read by scripts/ptrace.  Every other .p
+     tag (.pt .pb .pe .pf .pw) is always in.  2026-12-18: they were 92%
+     of a hub log, ~2.8 GiB an hour for the box (OPEN_ISSUES).  The tag
+     arrives as LOGPTAG makes it, with its ':' (".ps:"). */
+  static bool isPacketTraceTag(const char * tag) {
+    if (tag[1] != 'p') return false;
+    const char * t = tag + 2;
+    if (*t == 'c') ++t;
+    if (t[0] != 's' && t[0] != 'r') return false;
+    return t[1] == ':' || t[1] == 0;
+  }
+
   bool logTagCheck(const char * tag) {
     u8 flags = theHostBlock.mHostFlags;
     if (!tag || tag[0] == 0 || tag[0] != '.') // missing, empty, and OG tags are in unless NO_UTAG
       return !(flags&HostFlags::HBF_NO_UTAG);
     // STRUCTURED TAG HANDLING
-    if (tag[1] == 'p')          //< ".pSTUF" for packet tags
+    if (isPacketTraceTag(tag))  //< mfmxctl 'ptrace on|off'
       return flags&HostFlags::HBF_STAG_PTRACE;
     return true;                //< make unrecognized stags obnoxious
   }

@@ -35,6 +35,7 @@ class _Mock:
     def __init__(self):
         self.ntiles = 140
         self.last_elide = None               # last setElideCaches() value
+        self.last_ptrace = None              # last setPacketTrace() value
         self.last_every_event = None         # last setEveryEvent() value
         self.last_policy = None              # last setCachePolicy() value
         self.last_decay = None               # last setStartDecayType() value
@@ -88,6 +89,7 @@ class _Mock:
                 f"cmd_lamers={ {k: sorted(s) for k, s in self.cmd_lamers.items()} } "
                 f"slow={self.slow} "
                 f"policy={self.last_policy} every_event={self.last_every_event} elide={self.last_elide} "
+                f"ptrace={self.last_ptrace} "
                 f"decay={self.last_decay} bolt_args={self.last_args}")
 
 
@@ -578,6 +580,10 @@ class Blackhole:
     def setElideCaches(self, on):
         self.elide_caches = bool(on)
         _mock.last_elide = bool(on)
+
+    def setPacketTrace(self, on):
+        self.packet_trace = bool(on)
+        _mock.last_ptrace = bool(on)
 
     def setEveryEvent(self, on):
         self.every_event = bool(on)

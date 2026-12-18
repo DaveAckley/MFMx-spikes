@@ -490,6 +490,12 @@ class BootMixin:
             elif self.elide:
                 raise RuntimeError("this MFMx module cannot set cache elision; "
                                    "rebuild the host")
+            # an older module has no setter and always traces packets
+            if hasattr(bh, "setPacketTrace"):
+                bh.setPacketTrace(self.ptrace)
+            elif not self.ptrace:
+                out.append("ptrace: this MFMx module always logs the "
+                           "packet marks; rebuild the host to turn them off")
             if not hasattr(bh, "setCachePolicy") and self.policy != "supercell":
                 raise RuntimeError(f"this MFMx module cannot set the cache policy "
                                    f"(wanted {self.policy}); rebuild the host")

@@ -59,6 +59,10 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         self.policy = parse_policy(policy)   # caching policy, applied at next 'start'
         self.events = parse_events(events)   # shortcut|honest AER, applied at next 'start'
         self.elide = bool(elide)             # keep bands shared by consecutive corners (hub flag)
+        # the per-packet trace marks (.ps .pr .pcs .pcr) in the tile logs,
+        # applied at next 'start'; off by default (2026-12-18: on, they
+        # were ~90% of the hub logs, ~2.8 GiB an hour)
+        self.ptrace = False
         self.autoseed = "layout"             # on|off|layout, applied at next 'start'
         # the phys for physics images, at next 'start': a NAME or PATH,
         # "default" unless chosen (Liv 2026-12-09), None = the images'
@@ -187,6 +191,7 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         lines.append(f"cache policy: {self.policy}")
         lines.append(f"events mode: {self.events}")
         lines.append(f"cache elision: {'on' if self.elide else 'off'}")
+        lines.append(f"packet trace: {'on' if self.ptrace else 'off'}")
         lines.append(f"autoseed: {self.autoseed_report()}")
         lines.append(f"physics: {self.physics_report()}")
         lines.append(f"AI clock: {self.clock_report()}")

@@ -1211,7 +1211,7 @@ def scenario_settings():
     d = tempfile.mkdtemp(prefix="selftest-settings-")
     f = os.path.join(d, "mine.cmd")
     change = ("physics dreg\ndecay DR\nautoseed off\nevents honest\n"
-              "elide off\npolicy bigsnap\nclock busy\ndwell 1 5\n"
+              "elide off\nptrace on\npolicy bigsnap\nclock busy\ndwell 1 5\n"
               "cycle repeat on\ncycle first 3\nbolt timeout RUN_EVENTS 7\n"
               "bolt diagnose off\nbolt dump lamers\nzoom 3\nzoom shrink off\n"
               "grid edges on\nnotch hold on\nzhd restart off\nfeed off\n"
@@ -1223,8 +1223,8 @@ def scenario_settings():
     check("settings: every changed value is listed as its command",
           all(l in first.splitlines() for l in (
               "physics dreg", "decay DR", "autoseed off", "events honest",
-              "elide off", "policy bigsnap", "clock busy", "dwell 1 5",
-              "cycle repeat on", "cycle first 3",
+              "elide off", "ptrace on", "policy bigsnap", "clock busy",
+              "dwell 1 5", "cycle repeat on", "cycle first 3",
               "bolt timeout RUN_EVENTS 7", "bolt diagnose off",
               "bolt dump lamers", "zoom 3", "zoom shrink off",
               "grid edges on", "notch hold on", "zhd restart off",
@@ -1266,6 +1266,28 @@ def scenario_elide_and_repeat():
     rc, out = run("cycle repeat\ncycle repeat on\ncycle rep of\ncycle repeat bogus\nquit\n")
     check("cycle repeat: default off, on accepted, bad value refused",
           "cycle repeat: off" in out and "cycle repeat: on" in out and rc == 0, out[-600:])
+
+
+def scenario_ptrace():
+    """ptrace (2026-12-18): the per-packet marks, off unless asked."""
+    rc, out = run("ptrace\nptrace on\nptrace bogus\nboot\nstart\nmock\n"
+                  "status\nptrace off\nquit\n")
+    check("ptrace: default is off",
+          out.split("packet trace: ")[1].startswith("off (applied at next"),
+          out[:400])
+    check("ptrace: on accepted, a bad value refused",
+          "packet trace: on (applied" in out and "ptrace option" in out,
+          out[:800])
+    check("ptrace: chips told at start (mock saw ptrace=True)",
+          "ptrace=True" in out, out[-900:])
+    check("ptrace: status shows it", "packet trace: on\n" in out,
+          out[-900:])
+    check("ptrace: refused after the code is deployed",
+          "the packet trace is applied when the code is deployed" in out,
+          out[-500:])
+    rc, out = run("boot\nstart\nmock\nquit\n")
+    check("ptrace: a default run tells chips ptrace=False",
+          "ptrace=False" in out, out[-500:])
 
 
 def scenario_cache_policy():

@@ -197,6 +197,18 @@ def c_elide(ctx, a):
             "four corners only)")
 
 
+def c_ptrace(ctx, a):
+    m = ctx.m
+    if a:
+        if m.inited and m.steps() and any(p >= m.M.Step.HAS_T6_CODE_DEPLOYED
+                                          for _c, p in m.steps()):
+            return ("the packet trace is applied when the code is deployed "
+                    "(at 'start'): set it before 'start'")
+        m.ptrace = kw(a[0], ("on", "off"), "ptrace option") == "on"
+    return (f"packet trace: {'on' if m.ptrace else 'off'} (applied at next "
+            "'start'; .ps .pr .pcs .pcr marks in the hub logs)")
+
+
 def c_policy(ctx, a):
     m = ctx.m
     from machine import CACHE_POLICIES, parse_policy
@@ -553,6 +565,10 @@ def register(ctx):
     sh.command("elide", partial(c_elide, ctx),
         "elide [on|off]: keep bands shared by consecutive corners (before "
         "'start')")
+    sh.command("ptrace", partial(c_ptrace, ctx),
+        "ptrace [on|off]: log every inter-hub packet sent and received "
+        "(.ps .pr .pcs .pcr marks, for scripts/ptrace/ptrace.py; ~2.8 GiB "
+        "an hour for the box); default off (before 'start')")
     sh.command("policy", partial(c_policy, ctx),
         "policy [fourcorners|supercell|ewsnap|bigsnap]: show/set the "
         "cache policy (before 'start'; any unique prefix; bigsnap was "
@@ -610,7 +626,8 @@ MAXARGS = {
     "boot": 0, "configure": 0, "chipreset": 0, "init": 0, "start": 0,
     "seams": 0, "stop": 0, "close": 0, "status": 0, "where": 0, "frame": 0,
     "step": 1, "decay": 1, "autoseed": 1, "physics": 1, "elements": 1,
-    "clock": 1, "events": 1, "elide": 1, "policy": 1, "quit": 1, "scan": 1,
+    "clock": 1, "events": 1, "elide": 1, "ptrace": 1, "policy": 1,
+    "quit": 1, "scan": 1,
     "tlbi": 1, "colors": 1,
     "grid": 2,                          # grid edges on|off
     "census": 3,                        # census sort KEY ORDER

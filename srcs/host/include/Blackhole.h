@@ -105,6 +105,9 @@ namespace MFM {
     void setElideCaches(bool on) {            //< cache elision (HBF_ELIDE_CACHES)
       mCodeManager.setElideCaches(on);
     }
+    void setPacketTrace(bool on) {            //< .ps .pr .pcs .pcr (HBF_STAG_PTRACE)
+      mCodeManager.setPacketTrace(on);
+    }
     Step changeStep(Step newStep) ;
     Step getStep() const { return mCurrentStep; }
     const char * nameOfCurrentStep() const { return nameOfStep(mCurrentStep); }
@@ -219,6 +222,7 @@ namespace MFM {
       bh.def("setCachePolicy", &Blackhole::setCachePolicy,py::call_guard<py::gil_scoped_release>());
       bh.def("setEveryEvent", &Blackhole::setEveryEvent,py::call_guard<py::gil_scoped_release>());
       bh.def("setElideCaches", &Blackhole::setElideCaches,py::call_guard<py::gil_scoped_release>());
+      bh.def("setPacketTrace", &Blackhole::setPacketTrace,py::call_guard<py::gil_scoped_release>());
       //      bh.def("getStep", [](Blackhole& b) { return (u32) b.getStep(); },py::call_guard<py::gil_scoped_release>());
       bh.def("getStep", &Blackhole::getStep,py::call_guard<py::gil_scoped_release>());
       bh.def("setStep", [](Blackhole& b, int j ) {

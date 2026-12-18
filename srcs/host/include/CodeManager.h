@@ -25,12 +25,14 @@ namespace MFM {
       , mCachePolicy(0)
       , mEveryEvent(false)
       , mElideCaches(false)
+      , mPacketTrace(false)
     {
     }
     void setStartDecayType(u16 val) { mStartDecayType = val; }
     void setCachePolicy(u8 val) { mCachePolicy = val; } //< CachePolicyId, applied at deploy
     void setEveryEvent(bool on) { mEveryEvent = on; }   //< HBF_EVERY_EVENT, applied at deploy
     void setElideCaches(bool on) { mElideCaches = on; } //< HBF_ELIDE_CACHES, applied at deploy
+    void setPacketTrace(bool on) { mPacketTrace = on; } //< HBF_STAG_PTRACE, applied at deploy
     s32 deployRISCVCodeFromImage(const T6Image & image, u8 toTLBI) ;
     void deployPhysics(const T6Image & image, u32 tlbi) ; //< after the code
 
@@ -106,6 +108,7 @@ namespace MFM {
     u8 mCachePolicy;             //< CachePolicyId for the hubs' HostFlags
     bool mEveryEvent;            //< honest AER: HBF_EVERY_EVENT for the hubs
     bool mElideCaches;           //< keep shared bands: HBF_ELIDE_CACHES for the hubs
+    bool mPacketTrace;           //< .ps .pr .pcs .pcr marks: HBF_STAG_PTRACE
   };
 }
 

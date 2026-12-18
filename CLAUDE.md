@@ -338,7 +338,9 @@ mfmxctl commands worth knowing (HANDOFF.md, `help NAME`):
 `nuke [big] [X Y R]`, `autonuke` [NUKE]; `seed N TYPE` (random),
 `seed at X Y TYPE`, `seed hub at023 N TYPE` (uncached sites of a HUB
 tile), `decay TYPE`;
-`events shortcut|honest`; `policy`; `elide`; `cycle start|stop|hold|
+`events shortcut|honest`; `policy`; `elide`; `ptrace on|off` (the
+per-packet marks for scripts/ptrace, default off: ~2.8 GiB an hour
+when on); `cycle start|stop|hold|
 step|repeat|holdat|waitpause` [CYCLE HOLDAT / WAITPAUSE]; `zoom
 auto|off|SCALE|region|specks|map`, `zoom shrink on` [ZOOM]; `grid
 on|off|edges`, `grid crosses full|tiny|dot|none` (the hub-origin

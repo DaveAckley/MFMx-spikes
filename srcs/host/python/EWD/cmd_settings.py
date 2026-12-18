@@ -46,6 +46,7 @@ def settings_lines(ctx):
     out.append(f"autoseed {m.autoseed}")
     out.append(f"events {m.events}")
     out.append(f"elide {'on' if m.elide else 'off'}")
+    out.append(f"ptrace {'on' if m.ptrace else 'off'}")
     out.append(f"policy {m.policy}")
     out.append(f"clock {m.clock_at_start}")
 

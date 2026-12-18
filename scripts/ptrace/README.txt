@@ -13,6 +13,10 @@ USAGE
   It does NOT read all.mfmk.
 
 MARKS (structured tags; HBF_STAG_PTRACE gates them via logTagCheck)
+  OFF BY DEFAULT since 2026-12-18: run mfmxctl with `ptrace on` before
+  `start` to log them.  Only .ps .pr .pcs .pcr are gated.  NOTE: .pw
+  below is now taken by the EWP's physics-failure 'where' mark
+  (Physics.cpp, always logged); a waypoint mark needs another name.
   {fid:line tick chip x,y hH TAG:payload}
   .ps  send      OUR+SIZE[#NN]->DEST(x,y)    InterHubEP::shipTC
   .pr  recv      OUR+SIZE[#NN]<-DIR          InterHubEP::recvTC

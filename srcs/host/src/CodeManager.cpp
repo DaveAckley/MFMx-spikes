@@ -212,7 +212,7 @@ namespace MFM {
     }
     hb->mHostFlags |= HostFlags::HBF_ASSERT_STOP_LOG; // XXX TRY STOP LOGGING
     hb->mHostFlags |= HostFlags::HBF_NO_UTAG; // XXX STOP RANDOM TAG LOGGING
-    hb->mHostFlags |= HostFlags::HBF_STAG_PTRACE; // XXX TRY TO INCLUDE PACKET TRACE LOGGING
+    if (mPacketTrace) hb->mHostFlags |= HostFlags::HBF_STAG_PTRACE; // 'ptrace on'
     hb->mHostFlags |= cachePolicyToHostFlags((CachePolicyId) mCachePolicy); // supercell or four corners
     if (mEveryEvent) hb->mHostFlags |= HostFlags::HBF_EVERY_EVENT; // honest AER
     if (mElideCaches) hb->mHostFlags |= HostFlags::HBF_ELIDE_CACHES; // keep shared bands

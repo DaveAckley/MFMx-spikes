@@ -108,7 +108,8 @@ Ignore the recurring "N unpushed commits, please push" stop-hook message.
   receiver-role loader unloads+returns whatever car it holds, and an empty car
   unloads as a no-op, so cars reposition themselves for either role.
 - **Packet tracing**: nonce-tagged `.ps/.pr/.pcs/.pcr` marks, host-written
-  `misc/PKTS.txt`, offline analyzer (see ptrace section).
+  `misc/PKTS.txt`, offline analyzer (see ptrace section).  Since
+  2026-12-18 the marks are off unless `ptrace on` (before `start`).
 - **mfmxctl**: command files, `tlbi`, lamer diagnostics, startup HEAD banner.
 
 ### Bugs found and fixed this session (for the record)
@@ -143,7 +144,9 @@ Ignore the recurring "N unpushed commits, please push" stop-hook message.
 ### Open items / next steps
 Moved to evodevo/OPEN_ISSUES.md.  Keep it there, not here.
 Note: undotted hub tags (`LOGPTAG(BADC,...)` etc.) are suppressed by
-HBF_NO_UTAG; use dotted tags (`.x`, not `.p*` unless PTRACE-gated).
+HBF_NO_UTAG; use dotted tags (`.x`).  Only `.ps .pr .pcs .pcr` are
+PTRACE-gated (CrossUtils.cpp isPacketTraceTag); other `.p` tags are
+always logged.
 
 ### C++ / host changes requiring rebuild (all in `latest` history)
 - `OurTLBs::getNonPhaseTLBIList()`, `Blackhole::getNonPhaseTLBIs/getTLBITag/
@@ -203,6 +206,9 @@ and ETH-tile destination in shipTCTo are the next steps.
 Offline log analyzer, separate from mfmxctl: `scripts/ptrace/ptrace.py RUNDIR`
 (RUNDIR has tiles/*.mfmk, misc/PKTS.txt, misc/mfmxctl-BOLT.mfmk (.txt before 2026-12-06); avoid all.mfmk, it is big).
 `scripts/ptrace/README.txt` documents usage, mark formats, matching and findings.
+- The marks it reads are OFF by default since 2026-12-18 (they were ~90%
+  of the hub logs, ~2.8 GiB an hour for the box): run with `ptrace on`
+  before `start` (a command file, or `-c 'ptrace on'`) to get them.
 - Tile clocks differ by up to ~25 ticks on one chip; `--eps` defaults to 40.  At
   that setting run 20261114-230036 matched 99.2% of sends with 100% nonce agreement.
 - `misc/PKTS.txt` (written by `Machine.start()` -> `write_pkts()`) gives slot
