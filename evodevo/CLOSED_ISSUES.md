@@ -11,6 +11,19 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-18  EVENT STORAGE S1, SUPERSEDED: BUILT AS XULAM VM 2 SLICE C
+
+- The 128-byte arena of DEFERRED 'EVENT STORAGE, a staged plan' became
+  XULAM VM 2 slice c (Liv's sizes, 2026-12-18): a 128 B POOL in the
+  Machine (hart B fast RAM) and a 16 KB ARENA in L1, the top 16 KB of
+  the phys room (Physics.cpp openImages; T6Image::attachPhysics keeps
+  phys out of it).  `alloc pool|arena N` (zeroed, released at RET and
+  at every event), getr/setr/addr through pool and arena refs, atom
+  values (`atomin`, `atomout`), BF_ALLOC (FAIL OUT_OF_ROOM on the
+  EWP).  RISC-V Machine 932 B (760 after slice b, 508 in VM 1).
+  bytephys_test 'storage'.  The compiler uses none of it yet (XULAM
+  phase 5c, transients and Atom values).
+
 ## 2026-12-18  TYPES 0..15 ARE INTERNAL; ELEMENTS FROM 16 (Liv)
 
 - Found that morning: Bench (type 31) sat inside the range xulam gives

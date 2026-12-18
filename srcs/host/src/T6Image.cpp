@@ -9,6 +9,10 @@
 #include <iterator>
 
 namespace MFM {
+
+  static_assert(T6Image::EWP_ARENA_BYTES ==
+                (u32) xulam::vm::Machine::ARENA_BYTES,
+                "T6Image's room for the EWP's arena is the VM's arena");
   void T6Image::init(std::string ikey, u8 imageCode, std::string path) {
     mIKey = ikey;
     mBinFilePath = path;
@@ -48,7 +52,7 @@ namespace MFM {
 
   /* Read a BCP file, verify it exactly as the EWP will (verifyBCP:
      header, checksum, tables, every instruction), check that it fits
-     between the end of the image and L1_IMAGE_LIMIT, and keep it for
+     between the end of the image and physicsLimit(), and keep it for
      CodeManager::deployRISCVCodeFromImage to write after the image.
      The file's appendix (past the header's size; xulam/vm.h 'APPENDIX')
      stays on the host. */
@@ -80,11 +84,11 @@ namespace MFM {
       return buf;
     }
     const u32 at = physicsAddr();
-    if (at > L1_IMAGE_LIMIT || size > L1_IMAGE_LIMIT - at) {
+    const u32 lim = physicsLimit();
+    if (at > lim || size > lim - at) {
       snprintf(buf, sizeof(buf), "%s: %u bytes do not fit after image %s "
                "(0x%x..0x%x, room %u)", path.c_str(), size, mIKey.c_str(),
-               at, L1_IMAGE_LIMIT,
-               at < L1_IMAGE_LIMIT ? L1_IMAGE_LIMIT - at : 0u);
+               at, lim, at < lim ? lim - at : 0u);
       return buf;
     }
     mPhysicsWords = words;
@@ -118,7 +122,7 @@ namespace MFM {
                xulam::vm::bcpRd32(b, xulam::vm::BCPH_CHECKSUM),
                xulam::vm::bcpRd16(b, xulam::vm::BCPH_TYPES),
                xulam::vm::bcpRd16(b, xulam::vm::BCPH_FIRST_TYPE), at,
-               L1_IMAGE_LIMIT - at);
+               physicsLimit() - at);
     }
     return buf;
   }

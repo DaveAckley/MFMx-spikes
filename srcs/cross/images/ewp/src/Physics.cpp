@@ -97,6 +97,7 @@ namespace MFM {
       case xulam::vm::BF_DIVZERO: FAIL(ZERO);
       case xulam::vm::BF_REF: FAIL(OUT_OF_BOUNDS);
       case xulam::vm::BF_CONTEXT: FAIL(UNSUPPORTED_OPERATION);
+      case xulam::vm::BF_ALLOC: FAIL(OUT_OF_ROOM);
       default: FAIL(ILLEGAL_ARGUMENT);
       }
     }
@@ -225,7 +226,12 @@ namespace MFM {
      means a bad file got past the host or L1 is corrupt: mark it and
      run no bytecode (an unopened view has no types, so entryFor finds
      none and those atoms are erased like any unknown type).  Cold:
-     runs once per EWP. */
+     runs once per EWP.
+
+     The ARENA (xulam/vm.h 'POOL AND ARENA', VM 2 slice c): the top
+     ARENA_BYTES of that room, so a blob must end below it (the host's
+     T6Image::attachPhysics checks the same limit).  The VM zeroes what
+     it allocates there: nothing to clear at boot. */
   extern "C" {
     extern char __hostblock_end[];
     extern char __l1_image_limit[];
@@ -237,7 +243,9 @@ namespace MFM {
     mBCP = xulam::vm::BCPView{};
     mBenchBCP = xulam::vm::BCPView{};
     const u32 at = ((u32) (uptr) __hostblock_end + 15u) & ~15u;
-    const u32 lim = (u32) (uptr) __l1_image_limit;
+    const u32 lim = ((u32) (uptr) __l1_image_limit -
+                     xulam::vm::Machine::ARENA_BYTES) & ~15u;
+    mVM.setArena((u32 *) (uptr) lim);
     const u8 * loaded = (const u8 *) (uptr) at;
     if (at + xulam::vm::BCP_HEADER_BYTES <= lim &&
         xulam::vm::bcpRd32(loaded, xulam::vm::BCPH_MAGIC) != 0u) {

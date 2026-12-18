@@ -1128,7 +1128,8 @@ void testCodeCache() {
           BF_OPCODE, "ext mask: k past X_COUNT faults BF_OPCODE");
     check(runRaw({P8, 1, P8, 2, OP_EXT, (u8) (EXT_SLOTS - 1u), OP_HALT1})
           == BF_OPCODE, "ext mask: the last slot faults BF_OPCODE");
-    check(runRaw({P8, 1, P8, 2, OP_EXT, (u8) (0xf8u | X_SADD), OP_HALT1})
+    const u8 aboveExt = (u8) ((0xffu & ~(EXT_SLOTS - 1u)) | X_SADD);
+    check(runRaw({P8, 1, P8, 2, OP_EXT, aboveExt, OP_HALT1})
           == 0u, "ext mask: a byte above the mask runs the masked op");
   }
   printf("code cache: %u scans, %u misses, %u bytes copied; "
@@ -1539,6 +1540,110 @@ void testInts() {
   printf("ints: ext's signed ops, fit, signed fields\n");
 }
 
+/* The pool and the arena (VM 2 slice c, vm.h 'POOL AND ARENA'):
+   alloc, its zeroing and its release at RET, bounds, the arena an
+   engine must give, atom values, and what verify refuses. */
+void testStorage() {
+  using namespace xulam::vm;
+  const u8 P8 = OP_PUSH8;
+  const u8 ARENA = (u8) (ALLOC_ARENA >> 8);     // alloc's high byte
+  const u8 EXT = OP_EXT;
+  static u32 arena[Machine::ARENA_BYTES / 4u];
+  // run function 0 of chunks (function i is chunk i), the arena given
+  // or not; -> the top at the halt, or 0xdead0000 | fault
+  auto run = [&](const std::vector<std::vector<u8>> & chunks, Env & e,
+                 bool withArena = true) {
+    std::vector<u16> f;
+    for (u32 i = 0; i < chunks.size(); ++i) f.push_back((u16) i);
+    RawImage ri(chunks, f, nullptr);
+    if (ri.bad) return 0xdead0000u | ri.bad;
+    Machine vm{};
+    if (withArena) vm.setArena(arena);
+    try {
+      vm.run(ri.prog, e, 10'000u);
+    } catch (const ::Fault & x) {
+      return 0xdead0000u | x.code;
+    }
+    return vm.mDepth ? vm.mStack[vm.mDepth - 1u] : 0xdeadbeefu;
+  };
+  auto top = [&](const std::vector<u8> & code, bool withArena = true) {
+    Env e(1u, 0);
+    return run({code}, e, withArena);
+  };
+
+  // a field across a word boundary, in the pool and in the arena
+  check(top({OP_ALLOC, 8, 0, OP_DUP, P8, 0xa5, OP_SETR, 28, 9,
+             OP_GETR, 28, 9, OP_HALT1}) == 0xa5u, "storage: pool getr/setr");
+  check(top({OP_ALLOC, 12, ARENA, OP_DUP, P8, 0xa5, OP_SETR, 60, 9,
+             OP_GETR, 60, 9, OP_HALT1}) == 0xa5u, "storage: arena getr/setr");
+  check(top({OP_ALLOC, 4, 0, OP_DUP, OP_ADDR, 0, 4, 100,
+             OP_GETR, 0, 4, OP_HALT1}) == 15u, "storage: addr saturates");
+  // a sub-ref adds bits; refs past the bump pointer fault
+  check(top({OP_ALLOC, 8, 0, P8, 40, OP_ADD, OP_GETR, 0, 24, OP_HALT1})
+        == 0u, "storage: a sub-ref");
+  check(top({OP_ALLOC, 4, 0, OP_GETR, 30, 8, OP_HALT1}) ==
+        (0xdead0000u | BF_REF), "storage: past the bump pointer");
+  check(top({OP_ALLOC, 1, 0, OP_GETR, 8, 24, OP_HALT1}) == 0u,
+        "storage: alloc rounds up to 4 bytes");
+  // full: the pool's 128 bytes, the arena's 16 KB, and no arena at all
+  check(top({OP_ALLOC, 128, 0, OP_ALLOC, 1, 0, OP_HALT1}) ==
+        (0xdead0000u | BF_ALLOC), "storage: the pool is full");
+  check(top({OP_ALLOC, 0x00, 0x40 | ARENA, OP_ALLOC, 1, ARENA, OP_HALT1})
+        == (0xdead0000u | BF_ALLOC), "storage: the arena is full");
+  check(top({OP_ALLOC, 4, ARENA, OP_HALT1}, false) ==
+        (0xdead0000u | BF_ALLOC), "storage: an engine gave no arena");
+  // a callee's allocations die at its RET, and alloc zeroes what it
+  // hands out again (the callee left 0xff there)
+  {
+    Env e(1u, 0);
+    check(run({{OP_CALL, 1, 0, OP_CALL, 1, 0, OP_ALLOC, 128, 0,
+                OP_GETR, 0, 8, OP_HALT1},
+               {OP_ALLOC, 128, 0, P8, 0xff, OP_SETR, 0, 8, OP_RET}}, e)
+          == 0u, "storage: released at RET, zeroed by alloc");
+  }
+  // an atom value: in from site 1, its type and a member at the
+  // window's offsets, changed, out to site 2 (parity rebuilt)
+  {
+    Env e(1u, 0);
+    e.mW[1] = P4Atom::makeAtom(20u);
+    e.mW[1].mStg[0] = 0x12345678u;
+    e.mW[1].mStg[1] = 0x9abcdef0u;
+    e.mW[1].mData0 = 0x4321u;
+    const std::vector<u8> in = {OP_ALLOC, 12, 0, OP_DUP, P8, 1, OP_SWAP,
+                                EXT, (u8) X_ATOMIN};
+    std::vector<u8> c = cat(in, {OP_DUP, OP_GETR, 0, 9, OP_HALT1});
+    check(run({c}, e) == 20u, "storage: an atom value's type");
+    c = cat(in, {OP_GETR, 16 + 4, 8, OP_HALT1});
+    check(run({c}, e) == 0x67u, "storage: a member at the window's offset");
+    c = cat(in, {OP_DUP, P8, 21, OP_SETR, 0, 9,
+                 P8, 2, EXT, (u8) X_ATOMOUT, OP_HALT1});
+    run({c}, e);
+    check(e.mW[2].getType() == 21u && e.mW[2].isValid() &&
+          e.mW[2].mStg[0] == 0x12345678u && e.mW[2].mStg[1] == 0x9abcdef0u &&
+          e.mW[2].mData0 == 0x4321u, "storage: atomout, a new type");
+    c = cat(in, {OP_DUP, OP_PUSH32, 0xff, 1, 0, 0, OP_SETR, 0, 9,
+                 P8, 2, EXT, (u8) X_ATOMOUT, OP_HALT1});
+    check(run({c}, e) == (0xdead0000u | BF_TYPE),
+          "storage: atomout of INACCESSIBLE");
+    check(run({{P8, 1, OP_ALLOC, 16, 0, P8, 8, OP_ADD,
+                EXT, (u8) X_ATOMIN, OP_HALT1}}, e) == (0xdead0000u | BF_REF),
+          "storage: an atom value off a 32-bit boundary");
+    check(run({{P8, 1, OP_REFL, 0, EXT, (u8) X_ATOMIN, OP_HALT1}}, e) ==
+          (0xdead0000u | BF_LOCAL), "storage: refl outside a frame");
+    check(run({{OP_ENTER, 0, 3, P8, 1, OP_REFL, 0, EXT, (u8) X_ATOMIN,
+                OP_HALT1}}, e) == (0xdead0000u | BF_REF),
+          "storage: atomin wants the pool or the arena");
+  }
+  // verify: 0 bytes, or more than the region holds
+  check(top({OP_ALLOC, 0, 0, OP_HALT1}) == (0xdead0000u | BF_ALLOC) &&
+        top({OP_ALLOC, 129, 0, OP_HALT1}) == (0xdead0000u | BF_ALLOC) &&
+        top({OP_ALLOC, 1, 0x40 | ARENA, OP_HALT1}) ==
+          (0xdead0000u | BF_ALLOC), "storage: verify: alloc sizes");
+  printf("storage: pool and arena, %u + %u bytes, Machine %u bytes here\n",
+         (unsigned) Machine::POOL_BYTES, (unsigned) Machine::ARENA_BYTES,
+         (unsigned) sizeof(Machine));
+}
+
 void testArrays() {
   using namespace xulam::vm;
   const u8 P32 = OP_PUSH32;
@@ -1747,6 +1852,7 @@ int main() {
   testFaults();
   testRefs();
   testLocalRefs();
+  testStorage();
   testBits();
   testTestPhys();
   testBench();

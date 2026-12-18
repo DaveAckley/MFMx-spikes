@@ -51,6 +51,10 @@ namespace xulam {
       const u32 f = colorFor(img, a.getType());
       if (f == NO_FUNC) return false;
       ColorEnv env{a};
+      // every run gets an arena (vm.h 'POOL AND ARENA'); one per thread,
+      // so renderers on several threads never share one
+      static thread_local u32 arena[Machine::ARENA_BYTES / 4u];
+      vm.setArena(arena);
       try {
         vm.runColor(Program{&img, (u16) f}, env, COLOR_FUEL, selector);
       } catch (const ColorEnv::Stop & s) {

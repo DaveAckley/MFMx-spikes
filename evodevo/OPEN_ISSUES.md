@@ -65,7 +65,8 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   export of 8d27569:
   * ethlinks_test: 10 checks (bringUpSeams not empty, "no longer Up"
     missing, eth7 not UP; 733 log lines instead of 939).  Some mock
-    bring-up step races a timeout.
+    bring-up step races a timeout.  Again 2026-12-18, the same 10
+    checks and 733 lines, beside XULAM's ctest; passed alone.
   * overlay_dim_test: "the same frame twice" (18/19).
   Find which waits are too short before they hide a real failure.
 
@@ -133,22 +134,19 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   `pushref Bench`, so the .pb getr/setr/addr figures carry 3 more code
   bytes), and the limits are 32 operands, 16 calls, 64 local slots:
   the Machine in hart B fast RAM is 760 B (was 508), and the EWP still
-  links with its 2 KB stack reserve.  A QB run of `default` (behavior,
-  cost, the `.sw` headroom) is the check.  Slices c.. (arena, class
-  tables) follow; the phase gate is MFMx's EWP on VM 2 with no
-  slowdown.
+  links with its 2 KB stack reserve.  Slice c is in: the 128 B POOL
+  (in the Machine, now 932 B of hart B fast RAM) and the 16 KB ARENA
+  (the top 16 KB of the L1 phys room; a phys must end below it, which
+  T6Image::attachPhysics checks); no phys uses them yet.  A QB run of
+  `default` (behavior, cost, the `.sw` headroom: ~2.47 KB expected,
+  was ~2.9) is the check.  Slices d.. (IMAGE, class tables) follow;
+  the phase gate is MFMx's EWP on VM 2 with no slowdown.
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
   belong to XULAM (its docs); BYTEPHYS.md keeps a banner saying so,
   but still describes the old compiler (section 13) and the machine at
   length.  Move the spec to XULAM, trim this to MFMx's record (history,
   measured cost, the EWP's and host's sides).
-
-- EVENT STORAGE S1 (the 128-byte arena; VM, .phys format,
-  build_all.sh): S0, Atom &, built 2026-12-15 (51aea24); the plan is
-  DEFERRED_ISSUES 'EVENT STORAGE, a staged plan'.  Superseded by XULAM
-  VM 2 slice c (a 128 B fast pool and a 16 KB L1 arena, Liv
-  2026-12-18).
 
 The ideas list is DEFERRED_ISSUES.md, 'Moved from OPEN_ISSUES
 2026-12-11' first (cleanup leftovers, stream bitrate, atom symbols,

@@ -565,8 +565,9 @@ Design notes (Liv and Claude, 2026-12-10; nothing decided):
 
 EVENT STORAGE, a staged plan (Liv 2026-12-15: "say 128 bytes of 'event
 physics storage', and allow them to be allocated not just to scratch
-atoms but primitive values as well"; S0 built 2026-12-15, the rest
-not):
+atoms but primitive values as well"; S0 built 2026-12-15; S1 built
+another way as XULAM VM 2 slice c, 2026-12-18: a 128 B pool and a
+16 KB L1 arena, CLOSED_ISSUES; the rest is XULAM's phase 5):
 - S0 (BUILT 2026-12-15; BYTEPHYS.md 'Atom &', tests/atomref.xulam),
   `Atom &` (xulam only, no storage): `Atom & a = ew[i];` is a
   local slot holding the SITE NUMBER, fixed at the binding as in ulam;

@@ -673,7 +673,8 @@ saturation on its own.
   file stops the run before any code is sent), then writes it at the
   end of the bin file rounded up to 16; the bin file and HostBlock are
   unchanged.  The EWP looks at `__hostblock_end` rounded up to 16 (room
-  up to `__l1_image_limit`, 0x120000): a nonzero magic is a loaded blob,
+  up to `__l1_image_limit`, 0x120000, less the top 16 KB, the VM's
+  arena since XULAM VM 2 slice c): a nonzero magic is a loaded blob,
   opened (verified again) once; zero means the compiled-in BP_BCP.
   `.bv` LOADED = 1 and SUM = the blob's checksum say which ran.  The
   bench stays compiled in.  The bfb phys's bfb.phys is the same bytes

@@ -226,8 +226,15 @@ namespace MFM {
        linker symbol __l1_image_limit. */
     static constexpr u32 L1_IMAGE_LIMIT = (MEM_L1_SIZE / 4u) * 3u;
 
+    /* The EWP's ARENA (xulam/vm.h 'POOL AND ARENA', VM 2 slice c) is
+       the top EWP_ARENA_BYTES below L1_IMAGE_LIMIT (Physics.cpp
+       openImages), so a phys must end below it.  Machine::ARENA_BYTES;
+       T6Image.cpp static_asserts it. */
+    static constexpr u32 EWP_ARENA_BYTES = 16384u;
+
   private:
     u32 physicsAddr() const { return ((u32) mBinFileSize + 15u) & ~15u; }
+    u32 physicsLimit() const { return L1_IMAGE_LIMIT - EWP_ARENA_BYTES; }
     std::vector<u32> mPhysicsWords; //< what goes at physicsAddr(), or none
     std::string mPhysicsPath;       //< where it came from ("" = marker)
 
