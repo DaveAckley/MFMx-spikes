@@ -318,6 +318,14 @@ t6arc4, the t6pp ping-pong images 1-3 and their hosttests: `git show
   port, showing the answer beside the picture.  Needs the zoom state
   per frame (it changes under `zoom auto`) and a --listen-allow for
   `who`.
+- Liv: others working in stochastic CAs run browser JS with a
+  websocket that sends clicks back from the public.  So the same page
+  could serve viewers, not only Liv.  Then: a separate front end
+  between the public and --listen (never the raw port: token kept
+  server side, a fixed list of click actions, rate limits per viewer
+  and overall); clicks stamped with the frame they were made on, since
+  HLS runs seconds behind; and a choice of what a public click may do
+  (read-only `who`, or small acts like a seed or a little nuke).
 
 ### Site occupancy % beside sAER, in a bigger logo block (2026-12-07, IDEA)
 
