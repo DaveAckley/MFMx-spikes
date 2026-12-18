@@ -57,13 +57,6 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
 
-## Waiting on a QB run
-
-- MFMx ON XULAM, the rest (mix proven on the QB, CLOSED_ISSUES
-  2026-12-18): bfb and dreg (`physics default`) are not yet measured
-  on the QB; gate3 says 1.45x and 1.65x the instructions, so expect
-  sAER_HD to drop about that much until XULAM's cost passes.
-
 ## Bugs
 
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
@@ -118,6 +111,20 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   all 32 link ends.
 
 ## Next work (needs Liv's go-ahead)
+
+- XULAM COST PASSES (XULAM's PLAN: inliner, addr, loop rotation, fit
+  elision): on the QB XULAM's code costs 1.29x the cycles/event of the
+  old compiler's for BFB1, 1.57x for BFB4, 1.08x for mix; bytecode is
+  now 3.95x native for FB1, 4.44x for FB4, 5.84x for DReg, 3.76x for
+  Res (CLOSED_ISSUES 2026-12-18).  FB4 (534 insns/event, was 370) has
+  the most to win.  Measure again with config/experiment.cmd's
+  default-on-XULAM run, which carries its own native yardsticks.
+
+- A STANDALONE XULAM MINISIM (Liv 2026-12-18): a small grid running a
+  .phys with XULAM's vm.h on a desktop or in a browser (WASM), with a
+  getColor display, so people without a QB can watch xulam phys.  Off-
+  grid window sites are INACCESSIBLE (never wraparound: house rule).
+  It would live in XULAM.  Which display first is open.
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
   belong to XULAM (its docs); BYTEPHYS.md keeps a banner saying so,

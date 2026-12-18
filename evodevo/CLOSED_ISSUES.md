@@ -11,6 +11,29 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-18  MFMx ON XULAM: bfb and dreg on the QB (closes it)
+
+- 20261218-011648 (e5dfea0, XULAM fd93feb; `physics default`, each
+  bytecode type beside its native twin).  Cycles/event, insns/event:
+
+  | type         | native | XULAM bytecode | ratio | old compiler    |
+  |--------------|--------|----------------|-------|-----------------|
+  | DReg (2, 9)  | 331    | 1932, 52.2     | 5.84x | (no QB timing)  |
+  | Res (3, 10)  | 200    | 752, 13.8      | 3.76x | (no QB timing)  |
+  | FB1 (4, 7)   | 447    | 1767, 35.8     | 3.95x | 1371, 22.9, 2.90x |
+  | FB4 (5, 8)   | 3279   | 14570, 534.0   | 4.44x | 9309, 370.0, 2.84x |
+
+  (old: 20261210-153315).  Against the old compiler: FB1 1.56x the
+  instructions but 1.29x the cycles (~49 cycles per insn, was ~60),
+  FB4 1.44x and 1.57x (~27, was ~25).  Same behavior: every type
+  seeded N/N and spread; natives led on territory (2 vs DR ~3:1, 4 vs
+  BF1 ~2:1, 5 vs BF4 62%:37%).  Physics failures none, 0 bolt
+  timeouts (524 bolts), 0 torn, 0 uncorrected FEC, stack 816 B.
+- Note: `.bv` marks 0:0:0:0:0:0 (11573 of 33082) are EWPs that ran
+  only native types: openImages is lazy, on a tile's first bytecode
+  event.  Expected when natives run.
+- The cost work is OPEN_ISSUES 'XULAM COST PASSES'.
+
 ## 2026-12-18  MFMx ON XULAM: mix on the QB
 
 - 20261218-002409 (208d93b, XULAM fd93feb; the mix A/B, the commands
