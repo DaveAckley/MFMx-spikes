@@ -120,11 +120,16 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   the most to win.  Measure again with config/experiment.cmd's
   default-on-XULAM run, which carries its own native yardsticks.
 
-- A STANDALONE XULAM MINISIM (Liv 2026-12-18): a small grid running a
-  .phys with XULAM's vm.h on a desktop or in a browser (WASM), with a
-  getColor display, so people without a QB can watch xulam phys.  Off-
-  grid window sites are INACCESSIBLE (never wraparound: house rule).
-  It would live in XULAM.  Which display first is open.
+- VM 2 ON MFMx (XULAM phase 4, Liv 2026-12-18; XULAM MASTERPLAN has
+  the slices).  Slice a, the ENGINE INTERFACE, is in: the EWP's Env
+  gives atom, live, random32 (createByMail), emit and fault, and the
+  VM draws between/oneIn itself with FastT2's arithmetic (so draws
+  change in sequence, not statistics); getColor runs in its context
+  (runColor: a draw faults BF_CONTEXT).  Needs build_all.sh and a QB
+  run of `default` to see nothing changed (cost, behavior).  Open:
+  EMIT ON THE EWP: emit is dropped there (no kinds defined; a mark per
+  emit could flood the log).  Slices b.. (XURefs, arena, class tables)
+  follow; the phase gate is MFMx's EWP on VM 2 with no slowdown.
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
   belong to XULAM (its docs); BYTEPHYS.md keeps a banner saying so,
@@ -134,7 +139,9 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 - EVENT STORAGE S1 (the 128-byte arena; VM, .phys format,
   build_all.sh): S0, Atom &, built 2026-12-15 (51aea24); the plan is
-  DEFERRED_ISSUES 'EVENT STORAGE, a staged plan'.
+  DEFERRED_ISSUES 'EVENT STORAGE, a staged plan'.  Superseded by XULAM
+  VM 2 slice c (a 128 B fast pool and a 16 KB L1 arena, Liv
+  2026-12-18).
 
 The ideas list is DEFERRED_ISSUES.md, 'Moved from OPEN_ISSUES
 2026-12-11' first (cleanup leftovers, stream bitrate, atom symbols,

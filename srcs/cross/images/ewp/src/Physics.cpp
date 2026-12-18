@@ -54,11 +54,24 @@ namespace MFM {
      slowscan's HostBlock ring dump). */
   static constexpr u32 PT_EVENTS_PER_MARK = 1u << 12;
 
-  /* What NativeFB.h and xulam/vm.h need from the EWP. */
+  /* What NativeFB.h and xulam/vm.h need from the EWP.  xulam/vm.h's
+     ENGINE INTERFACE (VM 2 slice a, 2026-12-18): atom, live, random32,
+     emit, fault; the VM draws between and oneIn itself from random32
+     (vm.h 'DRAWS', the same arithmetic as FastT2.h create).  between
+     and oneIn here are NativeFB.h's (MFM's own draws). */
   struct EwpPhysEnv {
     EventWindow & mEW;
 
     P4Atom & atom(u32 sn) { return mEW.mAtoms[sn]; }
+    // off the array (permanent edges, HubEdges.h) the window holds
+    // INACCESSIBLE atoms: those sites are not part of the world
+    bool live(u32 sn) {
+      return mEW.mAtoms[sn].getType() != P4Atom::INACCESSIBLE_TYPE;
+    }
+    u32 random32() { return createByMail(); }
+    // dropped for now: no emit kinds are defined yet, and a mark per
+    // emit could flood the log (OPEN_ISSUES 'EMIT ON THE EWP')
+    void emit(u32, u32) { }
     u32 between(u32 lo, u32 hi) { return MFM::between(lo, hi); }
     bool oneIn(u32 n) { return MFM::oneIn(n); }
     void splat() { EACH(1,LOGPTAG(SPLAT!,__EACHNUM__)); }
@@ -83,6 +96,7 @@ namespace MFM {
       case xulam::vm::BF_INDEX: FAIL(ARRAY_INDEX_OUT_OF_BOUNDS);
       case xulam::vm::BF_DIVZERO: FAIL(ZERO);
       case xulam::vm::BF_REF: FAIL(OUT_OF_BOUNDS);
+      case xulam::vm::BF_CONTEXT: FAIL(UNSUPPORTED_OPERATION);
       default: FAIL(ILLEGAL_ARGUMENT);
       }
     }

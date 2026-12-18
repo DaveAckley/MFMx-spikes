@@ -94,40 +94,59 @@ struct Fault {
   u32 code;
 };
 
-/* A deterministic random stream: mode 0 xorshift, 1 always the lowest
-   value (oneIn always true), 2 always the highest (oneIn always false). */
+/* The engine interface (xulam/vm.h, VM 2 slice a): random32 words from
+   a deterministic stream, mode 0 xorshift, 1 all zeros (every draw the
+   lowest value: oneIn always true), 2 a second xorshift stream (the
+   complement's; until 2026-12-18 mode 2 drew the HIGHEST value, which
+   no word stream can give through the VM's rejection draws).  The VM
+   draws between and oneIn itself; native code (NativeFB.h, nativeDReg
+   below) draws through this Env's between and oneIn, which use the
+   VM's own arithmetic (Draws) over the same words, so native and
+   bytecode consume the same words when they draw alike. */
 struct Env {
   P4Atom mW[xulam::vm::SITES];
   u32 mState;
   int mMode;
-  std::vector<u32> mDraws;              // every draw, to compare order
+  u32 mWords;                           // random32 calls, to compare
+  xulam::vm::Draws mNative;             // native code's draws
+  u32 mEmits;
   int mSplats;
 
-  Env(u32 seed, int mode) : mState(seed | 1u), mMode(mode), mSplats(0) { }
+  Env(u32 seed, int mode)
+    : mState(seed | 1u), mMode(mode), mWords(0), mNative{}, mEmits(0),
+      mSplats(0) { }
 
-  u32 create(u32 n) {
-    u32 r;
-    if (mMode == 1) r = 0u;
-    else if (mMode == 2) r = n - 1u;
-    else {
-      mState ^= mState << 13;
-      mState ^= mState >> 17;
-      mState ^= mState << 5;
-      r = mState % n;
-    }
-    mDraws.push_back(r);
-    return r;
+  u32 random32() {
+    ++mWords;
+    if (mMode == 1) return 0u;
+    mState ^= mState << 13;
+    mState ^= mState >> 17;
+    mState ^= mState << 5;
+    return mMode == 2 ? ~mState : mState;
   }
 
   P4Atom & atom(u32 sn) { return mW[sn]; }
-  u32 between(u32 lo, u32 hi) { return create(hi - lo + 1u) + lo; }
-  bool oneIn(u32 n) { return create(n) < 1u; }
+  bool live(u32 sn) {
+    return mW[sn].getType() != P4Atom::INACCESSIBLE_TYPE;
+  }
+  void emit(u32, u32) { ++mEmits; }
+  u32 between(u32 lo, u32 hi) { return mNative.between(lo, hi, *this); }
+  bool oneIn(u32 n) { return mNative.oneIn(n, *this); }
   void splat() { ++mSplats; }
   [[noreturn]] void fault(u32 f) { throw Fault{f}; }
 };
 
 bool sameWindow(const Env & a, const Env & b) {
   return memcmp(a.mW, b.mW, sizeof(a.mW)) == 0;
+}
+
+/* Native run n and bytecode run b drew alike: the same number of words
+   and the same bits left over (b's are in the Machine's Draws, which
+   the caller reset before the run). */
+bool sameDraws(const Env & n, const Env & b, const xulam::vm::Machine & vm) {
+  return n.mWords == b.mWords &&
+         n.mNative.mBuffer == vm.mDraws.mBuffer &&
+         n.mNative.mHave == vm.mDraws.mHave;
 }
 
 /* centerType: the bytecode programs only accept their own element type
@@ -167,6 +186,7 @@ void testEquivalence() {
         fillWindow(b, seed, ct);
         const bool rn = fb == 0 ? nativeFB1(n) : nativeFB4(n);
         bool rb = false;
+        vm.mDraws = xulam::vm::Draws{};
         try {
           rb = vm.run(fb == 0 ? PROG_BFB1
                               : PROG_BFB4, b, 10'000u);
@@ -177,7 +197,7 @@ void testEquivalence() {
         check(rn == rb, "native and bytecode results differ");
         check(sameWindow(n, b), fb == 0 ? "FB1 windows differ"
                                         : "FB4 windows differ");
-        check(n.mDraws == b.mDraws, "random draws differ (count or order)");
+        check(sameDraws(n, b, vm), "random draws differ (words or bits)");
         insns[fb] += vm.mExecuted;
         maxInsns[fb] = vm.mExecuted > maxInsns[fb] ? vm.mExecuted
                                                    : maxInsns[fb];
@@ -950,14 +970,19 @@ void testCodeCache() {
       fillWindow(b, seed, ct);
       bool ra = false;
       bool rb = false;
+      xulam::vm::Draws da{};
       try {
+        vm.mDraws = xulam::vm::Draws{};
         ra = vm.run(*progs[fb], a, 10'000u);
+        da = vm.mDraws;
+        vm.mDraws = xulam::vm::Draws{};
         rb = vm.run(*progs[fb], b, 10'000u, cache);
       } catch (const Fault &) {
         check(false, "cache: a program faulted");
         continue;
       }
-      check(ra == rb && sameWindow(a, b) && a.mDraws == b.mDraws,
+      check(ra == rb && sameWindow(a, b) && a.mWords == b.mWords &&
+            da.mBuffer == vm.mDraws.mBuffer && da.mHave == vm.mDraws.mHave,
             "cache: cached run differs from in place");
     }
   }
@@ -1351,6 +1376,7 @@ void testDReg() {
                                             D::BP_TYPE_RES)
                                : nativeRes(n);
         bool rb = false;
+        vm.mDraws = xulam::vm::Draws{};
         try {
           rb = vm.run(progs[k], b, 10'000u);
         } catch (const Fault &) {
@@ -1360,7 +1386,7 @@ void testDReg() {
         check(rn == rb, "DReg/Res: results differ");
         check(sameWindow(n, b), k == 0 ? "DReg windows differ"
                                        : "Res windows differ");
-        check(n.mDraws == b.mDraws, "DReg/Res: draws differ");
+        check(sameDraws(n, b, vm), "DReg/Res: draws differ");
         u32 resAfter = 0;
         for (u32 i = 1; i <= 4u; ++i)
           resAfter += b.mW[i].getType() == D::BP_TYPE_RES;

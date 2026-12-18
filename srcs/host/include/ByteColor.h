@@ -8,7 +8,8 @@
    site 0, and a COPY of it: getColor may write self (xulam allows it
    since 2026-12-11, as in ulam) and the writes vanish with the call.
    Any other site, or a random draw (xulam refuses both in getColor
-   where it can see them), stops the run.  Host only: it throws to stop a run
+   where it can see them; the VM faults BF_CONTEXT on a draw, its
+   runColor context, since VM 2 slice a), stops the run.  Host only: it throws to stop a run
    (Env::fault must not return).  The renderer (ZHostDecompressor.cpp,
    HostColors) and bytephys_test share it. */
 #include "xulam/vm.h"
@@ -30,8 +31,14 @@ namespace xulam {
         if (sn != 0u) fault(BF_SITE);
         return mSelf;
       }
-      u32 between(u32, u32) { fault(BF_SITE); }  //< no randomness here
-      bool oneIn(u32) { fault(BF_SITE); }
+      bool live(u32 sn) {               //< only site 0 is here
+        if (sn != 0u) fault(BF_SITE);
+        return true;
+      }
+      // getColor's context: the VM faults BF_CONTEXT before any draw
+      // (vm.h 'CONTEXTS'), so this is never reached
+      u32 random32() { fault(BF_CONTEXT); }
+      void emit(u32, u32) { }           //< dropped (no kinds yet)
       [[noreturn]] void fault(u32 f) { throw Stop{f}; }
     };
 
@@ -44,9 +51,8 @@ namespace xulam {
       const u32 f = colorFor(img, a.getType());
       if (f == NO_FUNC) return false;
       ColorEnv env{a};
-      vm.mStack[0] = selector;
       try {
-        vm.run(Program{&img, (u16) f}, env, COLOR_FUEL, 1u);
+        vm.runColor(Program{&img, (u16) f}, env, COLOR_FUEL, selector);
       } catch (const ColorEnv::Stop & s) {
         if (why) *why = s.mFault;
         return false;
