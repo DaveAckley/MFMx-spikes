@@ -307,6 +307,18 @@ t6arc4, the t6pp ping-pong images 1-3 and their hosttests: `git show
 
 ## Design explorations and ideas
 
+### Click a pixel to run `who` on it (Liv, 2026-12-18, IDEA)
+
+- Liv, watching two greens (native Res 3 vs XULAM Res 10) in
+  20261218's default run: "if i could click a pixel with the mouse to
+  run who x y on it, I would".  The picture reaches Liv only as the
+  RTMP video, which carries no clicks back.  A way: a small viewer
+  page (or the stream page) that maps a click through the current zoom
+  and crop to grid X Y and sends `who X Y` over mfmxctl's --listen
+  port, showing the answer beside the picture.  Needs the zoom state
+  per frame (it changes under `zoom auto`) and a --listen-allow for
+  `who`.
+
 ### Site occupancy % beside sAER, in a bigger logo block (2026-12-07, IDEA)
 
 - Liv: the site occupancy rate (%) was a figure "i looked at a lot in
