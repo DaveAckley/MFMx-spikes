@@ -1,9 +1,8 @@
-# dreg: DReg (type 9) and Res (10), the same steps and random draws as
+# dreg: DReg (type 7) and Res (8), the same steps and random draws as
 # native types 2 and 3 (bytephys_test checks it).  Load with
 # `physics dreg`; only bytephys_test includes the header.
 # xulam arguments, read from this directory (physics/README.md).
 --name dreg
---first-type 9
 --start DReg    # what a run seeds unless decay says
 --header ByteDReg.h
 --namespace DReg

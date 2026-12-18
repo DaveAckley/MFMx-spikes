@@ -942,8 +942,8 @@ def scenario_physics_cmd():
           "physics: dreg (images EWP) (applied at next 'start')\n  file "
           in out, out[:1400])
     check("physics: after start, bare says loaded; elements lists",
-          "(loaded at 'start')" in out and "   9  DR   DReg" in out and
-          "  10  Re   Res" in out, out[-1500:])
+          "(loaded at 'start')" in out and "   7  DR   DReg" in out and
+          "   8  Re   Res" in out, out[-1500:])
     check("physics: a change after start is refused, with the usage",
           "choose it before 'start'\nusage:" in out, out[-900:])
     check("elements: a missing phys says no file",
@@ -957,7 +957,8 @@ def scenario_physics_cmd():
           "     7  BF1  BFB1\n     8  BF4  BFB4\n     9  DR   DReg" in
           out.split("mfmx> ele dreg")[0], out[:900])
     check("elements: 'ele dreg' lists dreg; 'ele' lists the choice",
-          out.count("   9  DR   DReg") == 3 and
+          out.count("   9  DR   DReg") == 1 and
+          out.count("   7  DR   DReg") == 2 and
           "physics: dreg (images EWP)" in out, out[:1800])
     check("physics: 'phy none' = none; 'ele' then lists the compiled-in bfb",
           "physics: none chosen: the images' compiled-in bfb runs\n" in out
@@ -972,14 +973,14 @@ def scenario_physics_cmd():
     # usage and all, was hard to read as a success); before boot too,
     # with no CONFIGLEN line and no "(not configured yet)"
     check("physics: a choice is one line: name, types, when, file",
-          "mfmx> phy dreg\nphysics: dreg (2 types from 9: DR Re; start DR), "
+          "mfmx> phy dreg\nphysics: dreg (2 types from 7: DR Re; start DR), "
           "loaded "
           "at 'start': " in out and "dreg.phys\nmfmx> phy\n" in out,
           out[:1800])
     rc, pre = run("physics dreg\nphysics\nphysics nosuch\nphysics\n"
                   "physics bfbdreg\nquit\n")
     check("physics: before boot, plainly",
-          "physics: dreg (2 types from 9: DR Re; start DR), "
+          "physics: dreg (2 types from 7: DR Re; start DR), "
           "loaded at "
           "'start': " in pre and "CONFIGLEN =" not in pre and
           "not configured" not in pre and
@@ -1037,7 +1038,7 @@ def scenario_physics_cmd():
                   extra_args=("--physics", "MyProj"), cwd=proj)
     mine = os.path.join(os.path.realpath(proj), "MyProj.phys")
     check("physics: a bare name finds NAME.phys in the current directory",
-          out.count(mine) >= 2 and "   9  DR   DReg" in out
+          out.count(mine) >= 2 and "   7  DR   DReg" in out
           and "bfb.phys" in out and proj not in out.split("physics bfb")[-1],
           out[-1500:])
 
@@ -1053,22 +1054,22 @@ def scenario_type_names():
           "decay: no type 'DR' in" in out and "bfb.phys" in out and
           "BF1 BFB1 = 7" in out, out[:900])
     check("types: 'decay DR' and 'decay Res' in dreg",
-          "start decay type: DR = 9 in dreg" in out and
-          "start decay type: Res = 10 in dreg" in out, out[:1500])
+          "start decay type: DR = 7 in dreg" in out and
+          "start decay type: Res = 8 in dreg" in out, out[:1500])
     check("types: exact and case sensitive ('decay dr'), extra words",
           "decay: no type 'dr'" in out and
-          out.count("start decay type: Res = 10 in dreg") == 2 and
+          out.count("start decay type: Res = 8 in dreg") == 2 and
           "usage: decay [TYPE]" in out, out[:2000])
-    check("types: 'start' gives the chips the number", "decay=10" in out,
+    check("types: 'start' gives the chips the number", "decay=8" in out,
           out[-1500:])
     check("types: seed by symbol and by name, junk refused",
-          "seeded 3/3 type 10" in out and "seeded 2/2 type 9" in out and
+          "seeded 3/3 type 8" in out and "seeded 2/2 type 7" in out and
           "seed: no type 'nope'" in out, out[-1500:])
     check("types: seed at X Y SYMBOL; the default is the decay type",
-          "Seed@5,5" in out and "seeded 2/2 type 10" in out, out[-1500:])
+          "Seed@5,5" in out and "seeded 2/2 type 8" in out, out[-1500:])
     rc, out = run("physics dreg\nboot\nstart\nmock\nquit\n",
                   extra_args=("--decay", "DR"))
-    check("types: --decay DR", rc == 0 and "decay=9" in out, out[-1500:])
+    check("types: --decay DR", rc == 0 and "decay=7" in out, out[-1500:])
 
 
 def scenario_defaults():
@@ -1168,17 +1169,17 @@ def scenario_start_element():
     rc, out = run("physics dreg\ndecay\nsettings\nboot\nstart\nmock\n"
                   "seed 2\nquit\n")
     check("start element: physics shows it, decay says it will apply",
-          "physics: dreg (2 types from 9: DR Re; start DR), loaded" in out
-          and "start decay type: not set; at 'start': DR = 9, dreg's "
+          "physics: dreg (2 types from 7: DR Re; start DR), loaded" in out
+          and "start decay type: not set; at 'start': DR = 7, dreg's "
           "start element" in out and
-          "# decay: not set; 'start' seeds DR = 9, dreg's start element"
+          "# decay: not set; 'start' seeds DR = 7, dreg's start element"
           in out, out[:2500])
     check("start element: 'start' seeds it and says so; seed too",
-          "seeding type: DR = 9, dreg's start element" in out and
-          "decay=9" in out and "seeded 2/2 type 9" in out, out[-2500:])
+          "seeding type: DR = 7, dreg's start element" in out and
+          "decay=7" in out and "seeded 2/2 type 7" in out, out[-2500:])
     rc, out = run("physics dreg\ndecay Re\nboot\nstart\nmock\nquit\n")
     check("start element: a set decay still wins",
-          "seeding type: decay Re" in out and "decay=10" in out,
+          "seeding type: decay Re" in out and "decay=8" in out,
           out[-2000:])
     # no decay, no start element: nothing seeds (Liv 2026-12-07: no EWP
     # default; the grid sits empty until a command seeds it).  The

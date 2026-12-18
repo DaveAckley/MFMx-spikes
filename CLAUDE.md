@@ -287,7 +287,8 @@ Physics on the EWP (physics/README.md, physics/BYTEPHYS.md):
   `mfmx-xulam`) are gone: tag old-xulam (7ed810d).
 - A phys = one complete compiled physics, physics/phys/NAME/ (bfb:
   types 7, 8 = FB1, FB4, native twins 4, 5 in NativeFB.h, compiled into
-  the EWP; dreg: 9, 10 = DReg, Res; mix: 11 = Mixer, 12 = MixerU;
+  the EWP; dreg: 7, 8 = DReg, Res; mix: 7, 8 = Mixer, MixerU;
+  elements numbered from 7 by name, always, no --first-type;
   tests (bytephys_test only); bench).  .xulam -> XULAM's xulam ->
   NAME.phys (a BCP blob) + a C++ header (bfb: BytePrograms.h, BP_BCP,
   namespace xulam::vm).  Each in-tree phys keeps its arguments in

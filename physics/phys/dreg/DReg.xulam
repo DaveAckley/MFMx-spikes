@@ -7,7 +7,7 @@
 // DReg (the dynamic regulator) in xulam: the same steps and the SAME
 // ORDER OF RANDOM DRAWS as native PHY_DREG (ewp Physics.cpp;
 // bytephys_test checks that site by site).  A whole physics with Res
-// (Res.ulam): dreg.phys, types 9 and up (--first-type in build.args).
+// (Res.ulam): dreg.phys, types 7 and up (xulam numbers from 7).
 // Native swaps with an empty site; here that is a copy and an erase.
 @symbol(DR)
 element DReg {

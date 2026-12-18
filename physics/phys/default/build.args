@@ -9,7 +9,6 @@
 # a default phys.
 # xulam arguments, read from this directory (physics/README.md).
 --name default
---first-type 7
 --no-start
 ../bfb
 ../dreg

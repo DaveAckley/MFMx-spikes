@@ -66,8 +66,9 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   numbered from 7 with 25+ elements (Ancestor211-sized) would have its
   type 31 run as the microbenchmark.  Fix ideas: run bench only when
   the loaded phys has no type 31 (entryFor(mBCP, 31) == NO_FUNC), or
-  move bench out of the element type range.  Ties in with dropping
-  --first-type (Liv 2026-12-18: types should be automatic).
+  move bench out of the element type range.  (--first-type went the
+  same day, Liv: every phys is numbered from 7, so no build.args can
+  steer around 31 now.)
 
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
   run_native_tests.sh while two -j8 cross builds ran beside it, two

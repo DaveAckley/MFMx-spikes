@@ -43,10 +43,10 @@ the tag old-xulam (7ed810d).
                        hand/ (the old hand-written FB1/FB4, reference)
       phys/NAME/       build.args + sources, one directory per phys:
         bfb/           BFB1, BFB4 (types 7, 8); compiled into the EWP
-        dreg/          DReg, Res (types 9, 10)
-        mix/           Mixer (type 11) and quark Hue: blobs of color
+        dreg/          DReg, Res (types 7, 8; 9, 10 in default)
+        mix/           Mixer (type 7) and quark Hue: blobs of color
                        that grow and blend, built on references;
-                       MixerU (type 12), its Unsigned-step A/B twin
+                       MixerU (type 8), its Unsigned-step A/B twin
         default/       bfb and dreg in one (types 7..10), sources shared;
                        what a run loads unless it chooses another
         tests/         test-only programs for bytephys_test (since slice
@@ -81,7 +81,7 @@ read; only that phys rebuilds.  The bench phys's sources are
 generated: `benchgen.py GENDIR`, then `xulam @build.args -o OUT
 GENDIR` in phys/bench.  The command's options (XULAM's driver.py,
 `--help`): sources (.xulam, .bcpasm, directories), -I (classes found by
-name), -o, --name, --start / --no-start, --first-type, --header,
+name), -o, --name, --start / --no-start, --header,
 --namespace, --phys-dir, --no-phys, -S, --depfile, --outputs, -Werror,
 @FILE.
 
@@ -93,10 +93,14 @@ name), -o, --name, --start / --no-start, --first-type, --header,
   (Liv 2026-12-07), so xulam warns about a phys without --start;
   `--no-start` says none on purpose.  bfb: BFB1, dreg: DReg; default:
   none (Liv 2026-12-09).
-- Elements are numbered from --first-type (default 7) in order of
-  NAME, so bfb + dreg gives BFB1 7, BFB4 8, DReg 9, Res 10.  Types
-  below 7 get a warning: 0..6 are the EWP's native types, which run
-  instead.
+- Elements are numbered from 7 in order of NAME, always (no
+  --first-type since 2026-12-18, Liv: one phys runs at a time, so its
+  numbers need only miss the EWP's native types 0..6): bfb gives BFB1
+  7, BFB4 8; dreg DReg 7, Res 8; mix Mixer 7, MixerU 8; default (bfb +
+  dreg) BFB1 7, BFB4 8, DReg 9, Res 10.  Go by name or symbol
+  (`seed 10 DR`, `elements`); a .bcpasm element below 7 gets a
+  warning.  The host's fallback colors (no getColor) still assume
+  default's numbers.
 - srcs/host/tools/tests/run_native_tests.sh builds the phys in its
   temporary directory first (test `physics_build`), for bytephys_test.
 - Out-of-tree phys: a directory with .xulam sources and a build.args,
@@ -104,7 +108,7 @@ name), -o, --name, --start / --no-start, --first-type, --header,
   old `mfmx-xulam --init` scaffold went with the old compiler.)
 
 To add an in-tree phys: a new directory with its .xulam files and a
-build.args (--name, --first-type clear of every other phys, --header,
+build.args (--name, --start or --no-start, --header,
 --namespace, or --no-phys), a physics_phys(NAME) line in physics.cmake
 and a build_phys line in run_native_tests.sh, and (if the host should
 draw it) its types in xulam::vm::isBytecodeType and the host renderers.

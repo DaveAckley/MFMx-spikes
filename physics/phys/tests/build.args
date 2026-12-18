@@ -6,7 +6,6 @@
 # itself is tested in XULAM (its corpus, tests/xulam).
 # xulam arguments, read from this directory (physics/README.md).
 --name tests
---first-type 7
 --header ByteTests.h
 --namespace Tests
 --no-phys
