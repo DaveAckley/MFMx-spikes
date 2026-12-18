@@ -73,10 +73,17 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   down cleanly (`quit close`) or keep cycling with the logs off, and
   say so loudly.  What filled the disk (Liv's du, the run dir in the
   QB's /tmp): tiles/ 13.1 GiB of the 13.2, the 140 hub logs (at*.mfmk)
-  ~100 MB each, ~1.25 GiB per hour for the run; host/ 52 MB, all else
-  under 10 MB.  The tile logs went on growing after the freeze.  So a
-  long run needs ~1.3 GB per hour on /tmp's filesystem; maybe warn at
-  `start` when the free space covers less than some hours.  Before the
+  ~100 MB each; host/ 52 MB, all else under 10 MB.  In at3c5.mfmk
+  (106 MB, 2.08 M lines) 92% is the hn hart's per-packet trace, a
+  LOGPTAG on every inter-hub car sent and received: `.ps` 44% and
+  `.pr` 38% (EP_InterHub.cpp shipTC/recvTC), `.pcs` 6% and `.pcr` 5%
+  (InterHub.cpp, corner cars), ~50 a second each, since 19feefb
+  (2026-11-12).  They stop with the cycle, so the logs filled the
+  disk while it cycled: ~2.8 GiB per hour for the box, and 26 GB
+  lasts ~9 h.  Options: an EACH(N) on those four marks, or a run-time
+  mute for LOG marks like `hbmarks` (MARKS.md) with these four off
+  by default; and a warning at `start` when /tmp's free space covers
+  less than some hours.  Before the
   run was healthy: 0 bolt timeouts, consensus 0.040 s, 0 torn bolts,
   0 uncorrected FEC, physics failures none, sAER_HD ~3.7, Flash
   49821 cycles/event at 1863.6 insns/event (~26.7 per insn), stack
