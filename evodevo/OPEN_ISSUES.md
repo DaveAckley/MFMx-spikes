@@ -137,10 +137,12 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   links with its 2 KB stack reserve.  Slice c is in: the 128 B POOL
   (in the Machine, now 932 B of hart B fast RAM) and the 16 KB ARENA
   (the top 16 KB of the L1 phys room; a phys must end below it, which
-  T6Image::attachPhysics checks); no phys uses them yet.  A QB run of
-  `default` (behavior, cost, the `.sw` headroom: ~2.47 KB expected,
-  was ~2.9) is the check.  Slices d.. (IMAGE, class tables) follow;
-  the phase gate is MFMx's EWP on VM 2 with no slowdown.
+  T6Image::attachPhysics checks); no phys uses them yet.  Slice d is
+  in: the IMAGE, read-only constants in the phys (a table after the
+  code, in L1; BCP version 7).  A QB run of `default` (behavior,
+  cost, the `.sw` headroom: ~2.47 KB expected, was ~2.9) is the
+  check.  Slices e (class tables, virtual calls) and f (the spec and
+  the gate) follow; the gate is MFMx's EWP on VM 2 with no slowdown.
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
   belong to XULAM (its docs); BYTEPHYS.md keeps a banner saying so,

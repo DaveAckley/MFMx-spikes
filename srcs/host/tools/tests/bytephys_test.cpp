@@ -226,7 +226,8 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
                          u16 firstType = 0u,
                          const std::vector<u16> & tfunc = {},
                          const std::vector<u32> & syms = {},
-                         const std::vector<u16> & cfunc = {}) {
+                         const std::vector<u16> & cfunc = {},
+                         const std::vector<u32> & image = {}) {
   using namespace xulam::vm;
   std::vector<u8> body;
   std::vector<u32> offs;
@@ -278,6 +279,17 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
   for (size_t t = 0; t < tfunc.size(); ++t)
     put16(t < cfunc.size() ? cfunc[t] : (u16) NO_FUNC);
   pad();
+  u32 oimage = 0u;                      // v7: the IMAGE, a count then bytes
+  if (!image.empty()) {
+    oimage = BCP_HEADER_BYTES + (u32) body.size();
+    const u32 n = (u32) image.size() * 4u;
+    put16(n & 0xffffu);
+    put16(n >> 16);
+    for (u32 v : image) {
+      put16(v & 0xffffu);
+      put16(v >> 16);
+    }
+  }
   const u32 size = BCP_HEADER_BYTES + (u32) body.size();
   std::vector<u8> b(BCP_HEADER_BYTES, 0u);
   auto w16 = [&](u32 i, u32 v) {
@@ -299,6 +311,7 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
   w16(BCPH_FIRST_TYPE, firstType);
   w16(BCPH_TYPES, (u32) tfunc.size());
   for (u32 k = 0; k < 8u; ++k) w32(BCPH_OFF_CODE + 4u * k, offs[k]);
+  w32(BCPH_OFF_IMAGE, oimage);
   b.insert(b.end(), body.begin(), body.end());
   w32(BCPH_CHECKSUM, bcpChecksum(b.data(), size));
   std::vector<u32> words(size / 4u);    // 4-aligned storage
@@ -1192,8 +1205,10 @@ void testBCP() {
         "bcp: a misaligned table");
   check(damaged(BCPH_OFF_ATS + 1u, 0x10u, true) == BCP_BAD_TABLE,
         "bcp: a table past the end");
-  check(damaged(BCPH_RESERVED, 1u, true) == BCP_BAD_TABLE,
-        "bcp: reserved words");
+  check(damaged(BCPH_OFF_IMAGE, 1u, true) == BCP_BAD_TABLE,
+        "bcp: a misaligned IMAGE table");
+  check(damaged(BCPH_OFF_IMAGE + 2u, 1u, true) == BCP_BAD_TABLE,
+        "bcp: an IMAGE table past the end");
   {
     // (the bench's blob: compiled phys reach members by getr/setr since
     // references' slice 2, so bfb's Layout is empty; the bench's getm
@@ -1644,6 +1659,58 @@ void testStorage() {
          (unsigned) sizeof(Machine));
 }
 
+/* IMAGE constants (VM 2 slice d, vm.h 'IMAGE'): getr through an IMAGE
+   ref, its bounds, read-only, and verify's checks of the table. */
+void testImage() {
+  using namespace xulam::vm;
+  const std::vector<u32> image = {0x12345678u, 0xdeadbeefu};
+  auto run = [&](const std::vector<u8> & code,
+                 const std::vector<u32> & img) -> u32 {
+    std::vector<u32> blob = packBCP({code}, {0u}, nullptr, 0u, {}, {}, {},
+                                    img);
+    BCPView v{};
+    const u32 bad = openBCP((const u8 *) blob.data(),
+                            (u32) blob.size() * 4u, v);
+    if (bad) return 0xdead0000u | bad;
+    Machine vm{};
+    Env e(1u, 0);
+    try {
+      vm.run(Program{&v, 0u}, e, 1000u);
+    } catch (const ::Fault & x) {
+      return 0xdead0000u | x.code;
+    }
+    return vm.mDepth ? vm.mStack[vm.mDepth - 1u] : 0xdeadbeefu;
+  };
+  auto ref = [](u32 bit) { return push32(makeMemRef(REGION_IMAGE, bit)); };
+  check(run(cat(ref(32), {OP_GETR, 0, 32, OP_HALT1}), image) == 0xdeadbeefu,
+        "image: a word");
+  check(run(cat(ref(28), {OP_GETR, 0, 8, OP_HALT1}), image) == 0xf1u,
+        "image: across words");
+  check(run(cat(ref(60), {OP_GETR, 0, 8, OP_HALT1}), image) ==
+        (0xdead0000u | BF_REF), "image: past its end");
+  check(run(cat(ref(0), {OP_GETR, 0, 8, OP_HALT1}), {}) ==
+        (0xdead0000u | BF_REF), "image: a phys with none");
+  check(run(cat(ref(0), {OP_PUSH8, 1, OP_SETR, 0, 8, OP_HALT1}), image) ==
+        (0xdead0000u | BF_REF), "image: read-only (setr)");
+  check(run(cat(ref(0), {OP_ADDR, 0, 8, 1, OP_HALT1}), image) ==
+        (0xdead0000u | BF_REF), "image: read-only (addr)");
+  // verify: the count a multiple of 4, and the bytes inside the blob
+  for (u8 count : {(u8) 6u, (u8) 12u}) {
+    std::vector<u32> blob = packBCP({{OP_HALT1}}, {0u}, nullptr, 0u, {},
+                                    {}, {}, image);
+    u8 * b = (u8 *) blob.data();
+    const u32 n = (u32) blob.size() * 4u;
+    b[bcpRd32(b, BCPH_OFF_IMAGE)] = count;
+    const u32 h = bcpChecksum(b, n);
+    memcpy(b + BCPH_CHECKSUM, &h, 4u);  // (little-endian host)
+    BCPView v{};
+    check(openBCP(b, n, v) == BCP_BAD_TABLE,
+          count == 6u ? "image: verify: a count not /4"
+                      : "image: verify: a count past the blob");
+  }
+  printf("image: read-only constants in the blob\n");
+}
+
 void testArrays() {
   using namespace xulam::vm;
   const u8 P32 = OP_PUSH32;
@@ -1853,6 +1920,7 @@ int main() {
   testRefs();
   testLocalRefs();
   testStorage();
+  testImage();
   testBits();
   testTestPhys();
   testBench();
