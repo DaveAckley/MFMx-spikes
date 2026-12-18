@@ -118,7 +118,10 @@ namespace MFM
 	  MFM_API_ASSERT_ARG(maxval==1);    // maxval==0 -> fail ILLEGAL_ARGUMENT
 	  return 0;
 	}
-      u32 nbits = _getLogBase2(maxval)+1; // +1: log2(2) == 1 -> need 2 bits
+      // the bits that hold maxval-1: 2 -> 1, 3 and 4 -> 2, 5 -> 3, so a
+      // power of two never rejects (was _getLogBase2(maxval)+1, one bit
+      // too many for a power of two; fixed 2026-12-18)
+      u32 nbits = _getLogBase2(maxval - 1u) + 1u;
       u32 ret;
       do
 	{  // loop executes less than two times on average

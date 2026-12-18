@@ -143,6 +143,8 @@ run t6sjrun_mock sh -c 'g++ '"$CXXFLAGS"' "$PROBES"/t6sjrun.cpp -o "$1/t6sjrun_b
 run physguard_test g++ $CXXFLAGS -I$SRCS/cross/include $INC physguard_test.cpp -o "$OUT/physguard_test"
 # nuke: geometry over the real 140-hub layout, and the host side (blast rides one NEW_LEADER bolt as words 2..4)
 run nukeblast_test g++ $CXXFLAGS $INC nukeblast_test.cpp $SRCS/host/src/FATAL.cpp -o "$OUT/nukeblast_test"
+# Random::Create: a power of two draws just its bits (no rejections), every maxval uniform
+run random_test g++ $CXXFLAGS $INC random_test.cpp $SRCS/shared/src/mt19937.cpp $SRCS/host/src/FATAL.cpp -o "$OUT/random_test"
 # bytecode physics spike: bytecode FB1/FB4 == native FB1/FB4 window by window, machine faults; BytePrograms.h current
 run bytephys_test g++ $CXXFLAGS $INC bytephys_test.cpp $SRCS/host/src/FATAL.cpp $SRCS/host/src/HostColors.cpp -pthread -o "$OUT/bytephys_test"
 # the lock-free shared getColor table: single-threaded checks and a

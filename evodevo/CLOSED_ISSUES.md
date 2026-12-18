@@ -11,6 +11,18 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-18  RANDOM::CREATE WASTED A BIT ON POWERS OF TWO (Liv)
+
+- Create(maxval) drew `_getLogBase2(maxval)+1` bits (floor log2), one
+  too many for maxval = 2^k, and rejected half its tries: OneIn(2),
+  OneIn(4), Create(8) ... burned twice the MT bits.  Uniform all along;
+  it cost draws.  Now `_getLogBase2(maxval - 1) + 1` (Random.h): the
+  bits that hold maxval-1.  New srcs/host/tools/tests/random_test.cpp:
+  32/k draws of Create(2^k) use exactly one MT word, its k-bit fields
+  in order (fails on the old line, 5 checks), Create(2..41) uniform
+  within 5%.  Every seeded sequence changes.  Needs build_all.sh.  The
+  same line is still in ../MFM's Random.h (not this repository).
+
 ## 2026-12-18  MFMx ON XULAM: bfb and dreg on the QB (closes it)
 
 - 20261218-011648 (e5dfea0, XULAM fd93feb; `physics default`, each
