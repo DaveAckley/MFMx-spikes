@@ -141,8 +141,9 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   in: the IMAGE, read-only constants in the phys (a table after the
   code, in L1; BCP version 7).  A QB run of `default` (behavior,
   cost, the `.sw` headroom: ~2.47 KB expected, was ~2.9) is the
-  check.  Slices e (class tables, virtual calls) and f (the spec and
-  the gate) follow; the gate is MFMx's EWP on VM 2 with no slowdown.
+  check: config/experiment.cmd, the experiment of 20261218-011648
+  again (RUN AWAITED, 2026-12-18).  Slices e (class tables, virtual
+  calls) and f (the spec and the gate) follow; the gate is MFMx's EWP on VM 2 with no slowdown.
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
   belong to XULAM (its docs); BYTEPHYS.md keeps a banner saying so,
