@@ -71,8 +71,12 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   console's 'disabled after 3 consecutive errors'.  Want: an ENOSPC
   (or any error) in `cycle` should not quietly freeze the run.  Shut
   down cleanly (`quit close`) or keep cycling with the logs off, and
-  say so loudly.  Also find what filled the disk (the .flv at
-  ~5 Mbit/s is ~10 GB by then; all.mfmk?).  Before the freeze, the
+  say so loudly.  What filled the disk (Liv's du, the run dir in the
+  QB's /tmp): tiles/ 13.1 GiB of the 13.2, the 140 hub logs (at*.mfmk)
+  ~100 MB each, ~1.25 GiB per hour for the run; host/ 52 MB, all else
+  under 10 MB.  The tile logs went on growing after the freeze.  So a
+  long run needs ~1.3 GB per hour on /tmp's filesystem; maybe warn at
+  `start` when the free space covers less than some hours.  Before the
   run was healthy: 0 bolt timeouts, consensus 0.040 s, 0 torn bolts,
   0 uncorrected FEC, physics failures none, sAER_HD ~3.7, Flash
   49821 cycles/event at 1863.6 insns/event (~26.7 per insn), stack
