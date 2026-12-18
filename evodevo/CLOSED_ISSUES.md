@@ -11,6 +11,28 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-18  XULAM VM 2 SLICES A-D ON THE QB
+
+- 20261218-143809 (c574e62, XULAM 557bc5b): the experiment of
+  20261218-011648 (e5dfea0, VM 1) again.  Cycles/event, insns/event:
+
+  | type | native (was) | bytecode now     | was              | ratio (was)  |
+  |------|--------------|------------------|------------------|--------------|
+  | DReg | 332 (331)    | 1831, 48.2       | 1932, 52.2       | 5.52 (5.84)x |
+  | Res  | 201 (200)    | 705, 13.8        | 752, 13.8        | 3.50 (3.76)x |
+  | FB1  | 462 (447)    | 1804, 35.8       | 1767, 35.8       | 3.91 (3.95)x |
+  | FB4  | 3281 (3279)  | 14570, 534.0     | 14570, 534.0     | 4.44 (4.44)x |
+
+  No slowdown: DReg 5% faster (4 fewer insns: the VM draws
+  between/oneIn itself since slice a), Res 6% faster at the same
+  insns, FB1 within its native's own drift (+3% both), FB4
+  identical.  Hart B stack headroom 2448 B (expected ~2.47 KB, was
+  2896), high water 816 B.  Code cache 0.65 misses per million
+  events (was 0.42), 2.2x the bytes copied (77.7 MB, was 34.5).
+  Physics failures none, 0 bolt timeouts (516 cycles, consensus
+  0.035 s), 0 torn, 0 uncorrected FEC, every seed N/N, trouble 0.
+  The `.bv` 0:0:0:0:0:0 marks (4020) were there before too (11573).
+
 ## 2026-12-18  EVENT STORAGE S1, SUPERSEDED: BUILT AS XULAM VM 2 SLICE C
 
 - The 128-byte arena of DEFERRED 'EVENT STORAGE, a staged plan' became

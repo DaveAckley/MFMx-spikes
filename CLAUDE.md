@@ -388,7 +388,9 @@ The work is xulam physics on the EWPs: every run loads a phys
 (`default` unless `physics NAME`).  Since 2026-12-17 MFMx builds with
 XULAM (../XULAM): its VM and its compiler, which compiles every in-tree
 phys to the same behavior as the old one at 1.05x (mix) to 1.65x
-(dreg) the instructions (XULAM's gate3); a QB run of it is next.  Runs go
+(dreg) the instructions (XULAM's gate3).  Since 2026-12-18 the EWP
+runs XULAM's VM 2 (phase 4 slices a-d; no slowdown on the QB,
+20261218-143809); slices e and f wait for a go-ahead.  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a

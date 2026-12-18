@@ -159,24 +159,15 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   gives atom, live, random32 (createByMail), emit and fault, and the
   VM draws between/oneIn itself with FastT2's arithmetic (so draws
   change in sequence, not statistics); getColor runs in its context
-  (runColor: a draw faults BF_CONTEXT).  Needs build_all.sh and a QB
-  run of `default` to see nothing changed (cost, behavior).  Open:
-  EMIT ON THE EWP: emit is dropped there (no kinds defined; a mark per
-  emit could flood the log).  Slice b is in too: refs are thin XURefs
-  (self's ref a push32 now, was a push8: benchgen pushes it with
-  `pushref Bench`, so the .pb getr/setr/addr figures carry 3 more code
-  bytes), and the limits are 32 operands, 16 calls, 64 local slots:
-  the Machine in hart B fast RAM is 760 B (was 508), and the EWP still
-  links with its 2 KB stack reserve.  Slice c is in: the 128 B POOL
-  (in the Machine, now 932 B of hart B fast RAM) and the 16 KB ARENA
-  (the top 16 KB of the L1 phys room; a phys must end below it, which
-  T6Image::attachPhysics checks); no phys uses them yet.  Slice d is
-  in: the IMAGE, read-only constants in the phys (a table after the
-  code, in L1; BCP version 7).  A QB run of `default` (behavior,
-  cost, the `.sw` headroom: ~2.47 KB expected, was ~2.9) is the
-  check: config/experiment.cmd, the experiment of 20261218-011648
-  again (RUN AWAITED, 2026-12-18).  Slices e (class tables, virtual
-  calls) and f (the spec and the gate) follow; the gate is MFMx's EWP on VM 2 with no slowdown.
+  (runColor: a draw faults BF_CONTEXT).  Slice b: thin XURefs, the
+  limits 32 operands, 16 calls, 64 local slots.  Slice c: the 128 B
+  POOL (in the Machine, 932 B of hart B fast RAM, was 508) and the
+  16 KB ARENA (the top of the L1 phys room).  Slice d: the IMAGE,
+  read-only constants (BCP version 7).  Slices a-d PROVEN ON THE QB,
+  20261218-143809 (CLOSED_ISSUES).  Open: EMIT ON THE EWP: emit is
+  dropped there (no kinds defined; a mark per emit could flood the
+  log).  Slices e (class tables, virtual calls) and f (the spec and
+  the gate) follow; the gate is MFMx's EWP on VM 2 with no slowdown.
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
   belong to XULAM (its docs); BYTEPHYS.md keeps a banner saying so,
