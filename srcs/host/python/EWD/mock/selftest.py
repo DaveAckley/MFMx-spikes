@@ -934,16 +934,16 @@ def scenario_physics_cmd():
           in out and "default.phys" in out and
           "usage: physics NAME|PATH|none" in out, out[:600])
     check("elements: before a choice lists the default phys",
-          "  type  sym  element name\n     7  BF1  BFB1\n     8  BF4  BFB4\n"
-          "     9  DR   DReg\n    10  Re   Res" in out and
+          "  type  sym  element name\n    16  BF1  BFB1\n    17  BF4  BFB4\n"
+          "    18  DR   DReg\n    19  Re   Res" in out and
           "compiled-in" not in out.split("mfmx> physics dreg")[0],
           out[:900])
     check("physics: bare after a choice names its file",
           "physics: dreg (images EWP) (applied at next 'start')\n  file "
           in out, out[:1400])
     check("physics: after start, bare says loaded; elements lists",
-          "(loaded at 'start')" in out and "   7  DR   DReg" in out and
-          "   8  Re   Res" in out, out[-1500:])
+          "(loaded at 'start')" in out and "  16  DR   DReg" in out and
+          "  17  Re   Res" in out, out[-1500:])
     check("physics: a change after start is refused, with the usage",
           "choose it before 'start'\nusage:" in out, out[-900:])
     check("elements: a missing phys says no file",
@@ -954,11 +954,11 @@ def scenario_physics_cmd():
     rc, out = run("boot\nele\nele dreg\nphy dreg\nphy\nele\n"
                   "phy none\nphy\nele\nphy dr\nphy n\nphy types\nquit\n")
     check("elements: 'ele' lists the default phys",
-          "     7  BF1  BFB1\n     8  BF4  BFB4\n     9  DR   DReg" in
+          "    16  BF1  BFB1\n    17  BF4  BFB4\n    18  DR   DReg" in
           out.split("mfmx> ele dreg")[0], out[:900])
     check("elements: 'ele dreg' lists dreg; 'ele' lists the choice",
-          out.count("   9  DR   DReg") == 1 and
-          out.count("   7  DR   DReg") == 2 and
+          out.count("  18  DR   DReg") == 1 and
+          out.count("  16  DR   DReg") == 2 and
           "physics: dreg (images EWP)" in out, out[:1800])
     check("physics: 'phy none' = none; 'ele' then lists the compiled-in bfb",
           "physics: none chosen: the images' compiled-in bfb runs\n" in out
@@ -973,14 +973,14 @@ def scenario_physics_cmd():
     # usage and all, was hard to read as a success); before boot too,
     # with no CONFIGLEN line and no "(not configured yet)"
     check("physics: a choice is one line: name, types, when, file",
-          "mfmx> phy dreg\nphysics: dreg (2 types from 7: DR Re; start DR), "
+          "mfmx> phy dreg\nphysics: dreg (2 types from 16: DR Re; start DR), "
           "loaded "
           "at 'start': " in out and "dreg.phys\nmfmx> phy\n" in out,
           out[:1800])
     rc, pre = run("physics dreg\nphysics\nphysics nosuch\nphysics\n"
                   "physics bfbdreg\nquit\n")
     check("physics: before boot, plainly",
-          "physics: dreg (2 types from 7: DR Re; start DR), "
+          "physics: dreg (2 types from 16: DR Re; start DR), "
           "loaded at "
           "'start': " in pre and "CONFIGLEN =" not in pre and
           "not configured" not in pre and
@@ -1007,8 +1007,8 @@ def scenario_physics_cmd():
     rc, out = run("boot\nstart\nphysics\nelements\nseed 3\nquit\n")
     check("physics: default loads at start and lists all four types",
           "physics: default (images EWP) (loaded at 'start')" in out and
-          "     7  BF1  BFB1\n     8  BF4  BFB4\n     9  DR   DReg\n"
-          "    10  Re   Res" in out and "(start)" not in out and rc == 0,
+          "    16  BF1  BFB1\n    17  BF4  BFB4\n    18  DR   DReg\n"
+          "    19  Re   Res" in out and "(start)" not in out and rc == 0,
           out[-1500:])
     check("physics: default seeds nothing unasked",
           "seeding type: nothing: default names no start element" in out,
@@ -1038,7 +1038,7 @@ def scenario_physics_cmd():
                   extra_args=("--physics", "MyProj"), cwd=proj)
     mine = os.path.join(os.path.realpath(proj), "MyProj.phys")
     check("physics: a bare name finds NAME.phys in the current directory",
-          out.count(mine) >= 2 and "   7  DR   DReg" in out
+          out.count(mine) >= 2 and "  16  DR   DReg" in out
           and "bfb.phys" in out and proj not in out.split("physics bfb")[-1],
           out[-1500:])
 
@@ -1052,24 +1052,24 @@ def scenario_type_names():
                   "seed 2 DReg\nseed 2 nope\nseed at 5 5 DR\nseed 2\nquit\n")
     check("types: a symbol not in the phys is refused, listing what is",
           "decay: no type 'DR' in" in out and "bfb.phys" in out and
-          "BF1 BFB1 = 7" in out, out[:900])
+          "BF1 BFB1 = 16" in out, out[:900])
     check("types: 'decay DR' and 'decay Res' in dreg",
-          "start decay type: DR = 7 in dreg" in out and
-          "start decay type: Res = 8 in dreg" in out, out[:1500])
+          "start decay type: DR = 16 in dreg" in out and
+          "start decay type: Res = 17 in dreg" in out, out[:1500])
     check("types: exact and case sensitive ('decay dr'), extra words",
           "decay: no type 'dr'" in out and
-          out.count("start decay type: Res = 8 in dreg") == 2 and
+          out.count("start decay type: Res = 17 in dreg") == 2 and
           "usage: decay [TYPE]" in out, out[:2000])
-    check("types: 'start' gives the chips the number", "decay=8" in out,
+    check("types: 'start' gives the chips the number", "decay=17" in out,
           out[-1500:])
     check("types: seed by symbol and by name, junk refused",
-          "seeded 3/3 type 8" in out and "seeded 2/2 type 7" in out and
+          "seeded 3/3 type 17" in out and "seeded 2/2 type 16" in out and
           "seed: no type 'nope'" in out, out[-1500:])
     check("types: seed at X Y SYMBOL; the default is the decay type",
-          "Seed@5,5" in out and "seeded 2/2 type 8" in out, out[-1500:])
+          "Seed@5,5" in out and "seeded 2/2 type 17" in out, out[-1500:])
     rc, out = run("physics dreg\nboot\nstart\nmock\nquit\n",
                   extra_args=("--decay", "DR"))
-    check("types: --decay DR", rc == 0 and "decay=7" in out, out[-1500:])
+    check("types: --decay DR", rc == 0 and "decay=16" in out, out[-1500:])
 
 
 def scenario_defaults():
@@ -1169,22 +1169,22 @@ def scenario_start_element():
     rc, out = run("physics dreg\ndecay\nsettings\nboot\nstart\nmock\n"
                   "seed 2\nquit\n")
     check("start element: physics shows it, decay says it will apply",
-          "physics: dreg (2 types from 7: DR Re; start DR), loaded" in out
-          and "start decay type: not set; at 'start': DR = 7, dreg's "
+          "physics: dreg (2 types from 16: DR Re; start DR), loaded" in out
+          and "start decay type: not set; at 'start': DR = 16, dreg's "
           "start element" in out and
-          "# decay: not set; 'start' seeds DR = 7, dreg's start element"
+          "# decay: not set; 'start' seeds DR = 16, dreg's start element"
           in out, out[:2500])
     check("start element: 'start' seeds it and says so; seed too",
-          "seeding type: DR = 7, dreg's start element" in out and
-          "decay=7" in out and "seeded 2/2 type 7" in out, out[-2500:])
+          "seeding type: DR = 16, dreg's start element" in out and
+          "decay=16" in out and "seeded 2/2 type 16" in out, out[-2500:])
     rc, out = run("physics dreg\ndecay Re\nboot\nstart\nmock\nquit\n")
     check("start element: a set decay still wins",
-          "seeding type: decay Re" in out and "decay=8" in out,
+          "seeding type: decay Re" in out and "decay=17" in out,
           out[-2000:])
     # no decay, no start element: nothing seeds (Liv 2026-12-07: no EWP
     # default; the grid sits empty until a command seeds it).  The
     # default phys has none on purpose (Liv 2026-12-09), so the same.
-    rc, out = run("boot\nstart\nmock\nseed 2\nseed 2 7\nquit\n")
+    rc, out = run("boot\nstart\nmock\nseed 2\nseed 2 16\nquit\n")
     check("start element: neither: nothing autoseeds, said",
           "seeding type: nothing: default names no start element and "
           "decay is not set, so nothing autoseeds" in out and
@@ -1192,7 +1192,7 @@ def scenario_start_element():
     check("start element: neither: seed needs a TYPE",
           "seed: no TYPE given, and default names no start element and "
           "decay is not set" in out and
-          "seeded 2/2 type 7" in out, out[-2000:])
+          "seeded 2/2 type 16" in out, out[-2000:])
     rc, out = run("boot\nstart\nmock\nseed 2\nquit\n",
                   extra_args=("--physics", "none"))
     check("start element: physics none: nothing autoseeds either",
@@ -1678,7 +1678,8 @@ def scenario_runsum():
     # physics failures (Liv 2026-12-10): `.pf`/`.pw` marks, decoded with
     # FailCodes.h, the run's build/FileIDs.py and the tree's source line
     # (here a bytecode BF_TYPE in a type 11 atom: BAD_CAST is FailCodes'
-    # 25th code; Physics.cpp line 83 is its FAIL)
+    # 25th code; the line of its FAIL is looked up in Physics.cpp, so
+    # edits above it do not break this)
     pf_none = "\n".join(runsum.physics_failures(runsum.scan_tiles(d), d,
                                                 os.path.join(d, "misc")))
     check("runsum: says so when no physics failed",
@@ -1690,7 +1691,12 @@ def scenario_runsum():
     with open(os.path.join(pfd, "build", "FileIDs.py"), "w") as f:
         f.write('PATHS = {13: "/srcs/cross/images/ewp/src/Physics.cpp"}\n'
                 "IDS = {}\n")
-    pfv, pwv = 25 << 9 | 11, 13 << 16 | 83
+    want = "case xulam::vm::BF_TYPE: FAIL(BAD_CAST);"
+    phys_cpp = os.path.join(EWD, "..", "..", "..", "cross", "images", "ewp",
+                            "src", "Physics.cpp")
+    with open(phys_cpp) as f:
+        line = next(i for i, t in enumerate(f, 1) if want in t)
+    pfv, pwv = 25 << 9 | 11, 13 << 16 | line
     with open(os.path.join(pfd, "tiles", "at0a6.mfmk"), "w") as f:
         f.write(f"{{13:352 1 0 10,6 hb .pf:{pfv}.}}\n"
                 f"{{13:354 1 0 10,6 hb .pw:{pwv}.}}\n"
@@ -1700,8 +1706,7 @@ def scenario_runsum():
     check("runsum: decodes physics failure marks",
           "2 .pf marks on 1 tiles" in pf and
           f".pf:{pfv} x2: FAIL BAD_CAST, center type 11" in pf and
-          "Physics.cpp:83  <- case xulam::vm::BF_TYPE: FAIL(BAD_CAST);"
-          in pf, pf)
+          f"Physics.cpp:{line}  <- {want}" in pf, pf)
 
     # physics timing: any type, named from the run's ELEMENT records
     # (Liv 2026-12-07: test10's DR, type 9, had no timing); a run with
@@ -1775,8 +1780,8 @@ def scenario_records():
             for n, i in ids.items())
             + "}\nIDS = {p: i for i, p in PATHS.items()}\n")
     # the census (2026-12-09): fixed counts over the 1918 x 1080 sites
-    cen = {"0": 1500000, "7": 500000, "8": 71440}
-    rc, out = run("boot\nclock busy\nstart\n" + CYC + "seed 2 7\nnuke 100 50 20\n"
+    cen = {"0": 1500000, "16": 500000, "17": 71440}
+    rc, out = run("boot\nclock busy\nstart\n" + CYC + "seed 2 16\nnuke 100 50 20\n"
                   "mock lamers 0 5 6 cmd RUN_EVENTS\n"
                   "bolt timeout RUN_EVENTS 0.5\ncycle start\nwait 2.5\n"
                   "census\ncensus so ty d\ncensus max 2\ncensus off\n"
@@ -1820,8 +1825,8 @@ def scenario_records():
     el = recs("ELEMENT", "ELEMENT")
     check("records: ELEMENT per type of the phys run (default)",
           {(e.get("type"), e.get("sym"), e.get("name")) for e in el}
-          >= {("7", "BF1", "BFB1"), ("8", "BF4", "BFB4"),
-              ("9", "DR", "DReg"), ("10", "Re", "Res")}
+          >= {("16", "BF1", "BFB1"), ("17", "BF4", "BFB4"),
+              ("18", "DR", "DReg"), ("19", "Re", "Res")}
           and all(e.get("phys") == "default.phys" for e in el)
           and not [e.get("type") for e in el if e.has("start")],
           "\n".join(e.text for e in el))
@@ -1840,8 +1845,8 @@ def scenario_records():
           len(nk) == 1 and nk[0].num("x") == 100 and nk[0].num("y") == 50
           and nk[0].num("r2") == 400, str(nk))
     sd = recs("SEED", "SEED")
-    check("records: SEED x2, type 7, sites",
-          len(sd) == 2 and all(s.get("type") == "7" and s.get("ok") == "yes"
+    check("records: SEED x2, type 16, sites",
+          len(sd) == 2 and all(s.get("type") == "16" and s.get("ok") == "yes"
                                and s.has("x") for s in sd), str(sd))
     ck = recs("CLOCK", "CLOCK")
     check("records: CLOCK result per chip",
@@ -1863,7 +1868,7 @@ def scenario_records():
           in text, text[text.find("== host getColor"):][:400])
     check("records: the census command (report, sort, max, off, refusals)",
           "2071440 sites, 571440 occupied (27.59%)" in out
-          and "BFB1 (type 7)" in out and "Empty (type 0)" in out
+          and "BFB1 (type 16)" in out and "Empty (type 0)" in out
           and "sorted by type down, at most 12 lines" in out
           and "sorted by type down, at most 2 lines" in out
           and "census off (no scan, no records), shown, sorted by type "
@@ -1889,7 +1894,7 @@ def scenario_records():
     check("records: CENSUS final at shutdown, every type's count",
           len(fin) == 1 and fin[0].num("sites") == 2071440
           and fin[0].num("occupied") == 571440
-          and fin[0].get("types") == "0:1500000,7:500000,8:71440"
+          and fin[0].get("types") == "0:1500000,16:500000,17:71440"
           and fin[0].get("scanmax", "").endswith("ms"),
           "\n".join(c.text for c in ce))
     sstop = re.search(r"census scan: stopped after (\d+) scans", out)
@@ -2208,7 +2213,7 @@ def scenario_installed_command():
           rc == 0 and "FROM-ELSEWHERE" in out and "shutting down" in out,
           f"rc={rc} {out[-600:]}")
     check("installed: --mock gets the mock, not the installed module",
-          "the installed MFMx" not in out and "    10" in out, out[-600:])
+          "the installed MFMx" not in out and "    19" in out, out[-600:])
     rc, out = launch("ctl", "--help")
     check("installed: --help is mfmxctl's", rc == 0 and "--mock" in out,
           out[-300:])

@@ -1,4 +1,5 @@
-# bench: the per-opcode microbenchmark (Bench atoms, type 31).  Its
+# bench: the per-opcode microbenchmark (Bench atoms, type 7, an EWP
+# internal type; 31 until 2026-12-18).  Its
 # .bcpasm files are GENERATED: physics/bcpasm/benchgen.py GENDIR writes them,
 # and the caller adds GENDIR as the source:
 #   xulam @build.args -o OUTDIR GENDIR

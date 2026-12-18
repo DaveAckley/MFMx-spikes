@@ -42,17 +42,17 @@ the tag old-xulam (7ed810d).
       bcpasm/          benchgen.py (writes the bench phys's .bcpasm),
                        hand/ (the old hand-written FB1/FB4, reference)
       phys/NAME/       build.args + sources, one directory per phys:
-        bfb/           BFB1, BFB4 (types 7, 8); compiled into the EWP
-        dreg/          DReg, Res (types 7, 8; 9, 10 in default)
-        mix/           Mixer (type 7) and quark Hue: blobs of color
+        bfb/           BFB1, BFB4 (types 16, 17); compiled into the EWP
+        dreg/          DReg, Res (types 16, 17; 18, 19 in default)
+        mix/           Mixer (type 16) and quark Hue: blobs of color
                        that grow and blend, built on references;
-                       MixerU (type 8), its Unsigned-step A/B twin
-        default/       bfb and dreg in one (types 7..10), sources shared;
+                       MixerU (type 17), its Unsigned-step A/B twin
+        default/       bfb and dreg in one (types 16..19), sources shared;
                        what a run loads unless it chooses another
         tests/         test-only programs for bytephys_test (since slice
                        g only what MFMx's machinery needs: the language
                        is XULAM's to test)
-        bench/         the per-opcode microbenchmark (type 31)
+        bench/         the per-opcode microbenchmark (Bench, type 7: an EWP internal type)
 
 ## The border
 
@@ -93,11 +93,12 @@ name), -o, --name, --start / --no-start, --header,
   (Liv 2026-12-07), so xulam warns about a phys without --start;
   `--no-start` says none on purpose.  bfb: BFB1, dreg: DReg; default:
   none (Liv 2026-12-09).
-- Elements are numbered from 7 in order of NAME, always (no
-  --first-type since 2026-12-18, Liv: one phys runs at a time, so its
-  numbers need only miss the EWP's native types 0..6): bfb gives BFB1
-  7, BFB4 8; dreg DReg 7, Res 8; mix Mixer 7, MixerU 8; default (bfb +
-  dreg) BFB1 7, BFB4 8, DReg 9, Res 10.  Go by name or symbol
+- Elements are numbered from 16 in order of NAME, always (Liv
+  2026-12-18: no --first-type; types 0..15 are the EWP's INTERNAL
+  types, 0 Empty, 1 start, 2..6 natives, 7 Bench, 8..15 free, and
+  one phys runs at a time): bfb gives BFB1 16, BFB4 17; dreg DReg
+  16, Res 17; mix Mixer 16, MixerU 17; default (bfb + dreg) BFB1
+  16, BFB4 17, DReg 18, Res 19.  Go by name or symbol
   (`seed 10 DR`, `elements`); a .bcpasm element below 7 gets a
   warning.  The host's fallback colors (no getColor) still assume
   default's numbers.

@@ -286,14 +286,15 @@ Physics on the EWP (physics/README.md, physics/BYTEPHYS.md):
   xulamc).  The old compiler and dialect (physics/xulam, bcpasm.py,
   `mfmx-xulam`) are gone: tag old-xulam (7ed810d).
 - A phys = one complete compiled physics, physics/phys/NAME/ (bfb:
-  types 7, 8 = FB1, FB4, native twins 4, 5 in NativeFB.h, compiled into
-  the EWP; dreg: 7, 8 = DReg, Res; mix: 7, 8 = Mixer, MixerU;
-  elements numbered from 7 by name, always, no --first-type;
+  types 16, 17 = FB1, FB4, native twins 4, 5 in NativeFB.h, compiled
+  into the EWP; dreg: 16, 17 = DReg, Res; mix: 16, 17 = Mixer,
+  MixerU; elements numbered from 16 by name, always; 0..15 are the
+  EWP's internal types (natives, 7 Bench; Liv 2026-12-18);
   tests (bytephys_test only); bench).  .xulam -> XULAM's xulam ->
   NAME.phys (a BCP blob) + a C++ header (bfb: BytePrograms.h, BP_BCP,
   namespace xulam::vm).  Each in-tree phys keeps its arguments in
   phys/NAME/build.args; shared classes (Aging) in physics/stdlib, by
-  `-I ../../stdlib`.  default = bfb + dreg in one phys (types 7..10, no
+  `-I ../../stdlib`.  default = bfb + dreg in one phys (types 16..19, no
   start element).  The cross build runs it (physics.cmake;
   build_cross/physics/, .phys in build_cross/bin/) and so do the native
   tests.  Generated files are NEVER committed.  `physics NAME` loads a
@@ -308,7 +309,7 @@ Physics on the EWP (physics/README.md, physics/BYTEPHYS.md):
   _BUD.ld.in fails the link under 2 KB of stack.  P4Atom (12 B) is locked.
 - Marks: `.pt` physics time per type, `.pb` microbenchmark, `.bc` code
   cache, `.sw` hart B stack, `.pf`/`.pw` recovered physics failures
-  [PHYSICS FAILURE MARKS].  Bench atoms: type 31.
+  [PHYSICS FAILURE MARKS].  Bench atoms: type 7 (`seed 3 7`).
 
 Grid, caching and display:
 - srcs/shared/include/CachingPolicy.h  caching policies: fourcorners

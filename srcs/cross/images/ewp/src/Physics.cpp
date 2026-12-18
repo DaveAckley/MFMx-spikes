@@ -19,33 +19,30 @@ namespace MFM {
 
   static constexpr u32 PHY_BOOM = 6u;   // self-test: scribble, then FAIL
 
-  // Bytecode physics (BYTEPHYS.md): FB1 and FB4 run by the BytePhys
-  // machine, so 'decay 7' vs 'decay 4' compares them.  Every compiled
-  // type runs from the default case (entryFor in mBCP); these
-  // names are for the checks below (timing slots no longer name types).
-  static constexpr u32 PHY_BFB1 = 7u;
-  static constexpr u32 PHY_BFB4 = 8u;
-  static constexpr u32 BP_FUEL = 10'000u; // instructions per event
-  // xulam numbers compiled elements from BP_FIRST_TYPE, sorted by
-  // name; these two are still seeded and timed by number, so check them
-  static_assert(xulam::vm::BP_FIRST_TYPE > PHY_BOOM, "compiled types "
-                "must not collide with the native ones");
-  static_assert(PHY_BFB1 == xulam::vm::BP_TYPE_BFB1,
-                "xulam renumbered BFB1: update PHY_BFB1");
-  static_assert(PHY_BFB4 == xulam::vm::BP_TYPE_BFB4,
-                "xulam renumbered BFB4: update PHY_BFB4");
-
   // BytePhys per-opcode microbenchmark (physics/bcpasm/benchgen.py,
-  // BYTEPHYS.md section 10): `seed 3 31` puts Bench atoms down; each
+  // BYTEPHYS.md section 10): `seed 3 7` puts Bench atoms down; each
   // event on one runs the next bench program (runBench, `.pb` marks),
   // BENCH_ROUNDS times through the list, then the atom erases itself.
-  static constexpr u32 PHY_BENCH = 31u;
+  // Type 31 until 2026-12-18, inside the range xulam gives elements.
+  static constexpr u32 PHY_BENCH = 7u;
   static constexpr u32 BENCH_ROUNDS = 4u;
   static constexpr u32 BENCH_PROBE_LOADS = 64u;
   static_assert(PHY_BENCH == xulam::vm::Bench::BP_TYPE_BENCH,
                 "benchgen.py BENCH_TYPE and PHY_BENCH disagree");
-  static_assert(xulam::vm::BP_FIRST_TYPE + xulam::vm::BP_TYPE_COUNT
-                <= PHY_BENCH, "compiled types reach PHY_BENCH");
+
+  // The EWP's INTERNAL types (Liv 2026-12-18): everything this switch
+  // runs itself, 0 Empty, 1 start, 2..6 natives, 7 Bench, 8..15 free
+  // for more.  xulam numbers every phys's elements from 16
+  // (BP_FIRST_TYPE in a header), so a loaded phys never lands on one;
+  // every compiled type runs from the default case (entryFor in mBCP).
+  static constexpr u32 PHY_LAST_INTERNAL = 15u;
+  static_assert(PHY_BOOM <= PHY_LAST_INTERNAL &&
+                PHY_BENCH <= PHY_LAST_INTERNAL,
+                "an internal type outside 0..15");
+  static_assert(xulam::vm::BP_FIRST_TYPE > PHY_LAST_INTERNAL,
+                "compiled types must start above the internal ones");
+
+  static constexpr u32 BP_FUEL = 10'000u; // instructions per event
 
   // The tile's wall clock, AI clock cycles (as FastT0.cpp reads it); the
   // low word is enough for one event.

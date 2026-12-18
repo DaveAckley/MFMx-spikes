@@ -18,7 +18,7 @@ events honest
 elide on
 grid off
 autoseed off
-decay 9
+decay DR
 dwell 2 4
 physics dreg
 clock idle
@@ -30,15 +30,15 @@ zhd
 cycle repeat on
 cycle start
 wait 30
-echo 40 DReg (bytecode type 9) EACH IN BH0 & 1
-seed hub at023 10 9
-seed hub at065 10 9
-seed hub at0c7 10 9
-seed hub at0g9 10 9
-seed hub at129 10 9
-seed hub at167 10 9
-seed hub at1c5 10 9
-seed hub at1g3 10 9
+echo 40 DReg (bytecode DR) EACH IN BH0 & 1
+seed hub at023 10 DR
+seed hub at065 10 DR
+seed hub at0c7 10 DR
+seed hub at0g9 10 DR
+seed hub at129 10 DR
+seed hub at167 10 DR
+seed hub at1c5 10 DR
+seed hub at1g3 10 DR
 echo block 1 of 9 (5 min each)
 wait 300
 status

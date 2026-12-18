@@ -600,19 +600,19 @@ XXX    u32 hostblockaddr = mRVCodeSize - sizeof(HostBlock);
           break; // render all sites including empties, since we're not resetting the img..
 
         case 2u: // (DReg)
-        case 9u: // DReg as bytecode (dreg.phys)
+        case 18u: // DReg as bytecode (default's number)
           c.set(250u,20u,30u);
           break;
 
         case 3u: // (Res)
-        case 10u: // Res as bytecode (dreg.phys)
+        case 19u: // Res as bytecode (default's number)
           c.set(220u,220u,20u);
           break;
 
         case 4u: // MINFB and
         case 5u: // MAXFB
-        case 7u: // MINFB and MAXFB as bytecode (BytePhys spike)
-        case 8u:
+        case 16u: // MINFB and MAXFB as bytecode (bfb, default)
+        case 17u:
           {
             constexpr u32 slowBits = 1u;
             u32 val = a.mStg[1]; // get hidden counter

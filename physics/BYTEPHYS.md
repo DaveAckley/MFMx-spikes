@@ -739,8 +739,9 @@ Loop optimization (run 20261127-094705, 7e10820, events shortcut): FB4
 24788 cycles/event (native 3266, 7.59x, 374 insns), FB1 3013 (native
 473, 6.37x, 30.0 insns).  Per instruction FB4 58, FB1 85 cycles.
 
-**Microbenchmark (2026-11-27, run 20261127-110936).**  `seed N 31` puts down
-Bench atoms (type 31, PHY_BENCH).  Each event on one runs the next of
+**Microbenchmark (2026-11-27, run 20261127-110936).**  `seed N 7` puts down
+Bench atoms (type 7, PHY_BENCH, one of the EWP's internal types 0..15;
+type 31 until 2026-12-18).  Each event on one runs the next of
 38 programs (26 until 2026-12-10, when getr1, getr2, setr1, addr1 and
 bind came; 31 until 2026-12-11, when Int slice 1's sadd, slt, fit,
 fitss, getrs, setrs and addrs came, the last three on Bench.s, an

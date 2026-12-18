@@ -946,12 +946,16 @@ def hub_marks(s):
 # mean AI clock cycles per event per physics type and bytecode
 # instructions per event.  Types are named from the run's ELEMENT
 # records (the phys it ran, since 2026-12-07); the native types are
-# fixed.  A pair (4,7) or (5,8) gives the interpreter's overhead.
+# fixed.  A native type and its bytecode twin give the interpreter's
+# overhead; the twin is found by its symbol (its number depends on the
+# phys: 16.. since 2026-12-18, 7.. before).
 NATIVE_NAMES = {2: "DReg native", 3: "Res native", 4: "FB1 native",
                 5: "FB4 native"}
+TWINS = ((4, "BF1"), (5, "BF4"), (2, "DR"), (3, "Re"))  # native, symbol
 # runs without ELEMENT records: 7, 8 were bfb's bytecode FB1, FB4
 # (COMPAT(pt-fixed-names))
 OLD_PT_NAMES = {7: "FB1 bytecode", 8: "FB4 bytecode"}
+OLD_TWINS = {4: 7, 5: 8}
 PT_SLOTS = 4                    # Physics.h: types timed at once per EWP
 
 
@@ -966,6 +970,15 @@ def element_names(misc):
         words = [e.get("sym", ""), e.get("name", "")]
         names[t] = " ".join(w for w in words if w) or f"type {t}"
     return names
+
+
+def twins(elements):
+    """{native type: its bytecode twin's type}, by symbol from the
+    ELEMENT names ('SYM Name'); with no records, the old fixed 7, 8."""
+    if not elements:
+        return dict(OLD_TWINS)
+    by_sym = {v.split()[0]: t for t, v in elements.items() if v.split()}
+    return {nat: by_sym[sym] for nat, sym in TWINS if sym in by_sym}
 
 
 def physics_timing(s, misc):
@@ -990,10 +1003,12 @@ def physics_timing(s, misc):
     if len(timed) > PT_SLOTS:
         r.append(f"({len(timed)} types, {PT_SLOTS} timing slots per EWP: "
                  "event counts are a sample; cycles/event stay means)")
-    # native vs bytecode FB1/FB4: only if the phys's 7, 8 ARE bfb's
-    # (another phys numbers its own elements from 7 too)
-    for nat, byt, sym in ((4, 7, "BF1"), (5, 8, "BF4")):
-        if elements and elements.get(byt, "").split()[:1] != [sym]:
+    # native vs its bytecode twin, the twin found by its symbol (another
+    # phys's first elements are not bfb's)
+    twin = twins(elements)
+    for nat, _sym in TWINS:
+        byt = twin.get(nat)
+        if byt is None:
             continue
         if nat in tot and byt in tot and tot[nat][0] and tot[byt][0]:
             a = tot[nat][1] / tot[nat][0]
@@ -1002,15 +1017,16 @@ def physics_timing(s, misc):
                      f"{b / a:.2f}x")
     if per:
         types = sorted({t for w in per.values() for t in w})
-        contest = 5 in types and 8 in types
+        fb4 = twin.get(5)
+        contest = fb4 is not None and 5 in types and fb4 in types
         r.append(f"timed events per {window} s window (millions"
-                 + ("; share = 8 / (5+8), bytecode FB4's part of all FB4"
-                    if contest else "") + "):")
+                 + (f"; share = {fb4} / (5+{fb4}), bytecode FB4's part of "
+                    "all FB4" if contest else "") + "):")
         r.append("  window s     " + "".join(f"{t:>9d}" for t in types)
                  + ("    share" if contest else ""))
         for k in sorted(per):
             w = per[k]
-            five, eight = w.get(5, 0), w.get(8, 0)
+            five, eight = w.get(5, 0), w.get(fb4, 0)
             share = (f"{eight / (five + eight):9.2f}"
                      if contest and five + eight else "")
             r.append(f"  {k * window:5d}-{(k + 1) * window:<5d} "

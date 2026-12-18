@@ -8,8 +8,9 @@ current set: a stale generated file is removed, so a dropped pattern
 never runs), and the xulam driver assembles
 them (`xulam @physics/phys/bench/build.args DIR`) into ByteBench.h,
 namespace BytePhys::Bench.  The
-EWP runs them when an event lands on a Bench atom (type 31, `seed 3
-31`): ewp/src/Physics.cpp runBench, `.pb` marks, runsum.py's
+EWP runs them when an event lands on a Bench atom (type 7, one of the
+EWP's internal types 0..15, `seed 3 7`; 31 until 2026-12-18):
+ewp/src/Physics.cpp runBench, `.pb` marks, runsum.py's
 'bytecode microbenchmark' section.  BYTEPHYS.md section 10.
 
 Every program has the same frame: open a 4-slot frame, push two
@@ -42,7 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 PASSES = 50
 COPIES = 8
-BENCH_TYPE = 31                 # ewp/src/Physics.cpp PHY_BENCH
+BENCH_TYPE = 7                  # ewp/src/Physics.cpp PHY_BENCH
 
 # name (at most 7 chars: it rides in the .pb mark) -> pattern
 PATTERNS = [

@@ -1,10 +1,10 @@
-# bfb: FB1 and FB4 as bytecode (BFB1 = type 7, BFB4 = 8) and their quark
+# bfb: FB1 and FB4 as bytecode (BFB1 = type 16, BFB4 = 17) and their quark
 # Aging.  The EWP compiles this phys in (BytePrograms.h) and runs it
 # unless the host loads another one (mfmxctl `physics NAME`).
 # xulam arguments, read from this directory (physics/README.md):
 #   cd physics/phys/bfb && xulam @build.args -o OUTDIR
 --name bfb
---start BFB1    # what a run seeds unless decay says (experiments: decay 7)
+--start BFB1    # what a run seeds unless decay says (experiments: decay BF1)
 --header BytePrograms.h
 .
 -I ../../stdlib  # quark Aging (physics/stdlib), found by its name

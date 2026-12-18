@@ -20,7 +20,7 @@ namespace MFM {
                                 // fAll.mRecover points at it while physics
                                 // runs); lives here, not on the stack
 
-    // Bytecode spike (xulam/vm.h, types PHY_BFB1/PHY_BFB4): the machine's
+    // Bytecode physics (xulam/vm.h, types 16 and up): the machine's
     // operand and call stacks live here in fast RAM, beside mFastEW.
     xulam::vm::Machine mVM;
 
@@ -36,8 +36,8 @@ namespace MFM {
     };
     xulam::vm::CodeCache<CODE_CACHE_SLOTS> mCodeCache;
 
-    // The opened BCP blobs (xulam/vm.h 'BCP'): the physics (types 7 and
-    // up) and the microbenchmark (compiled in).  The physics is the one
+    // The opened BCP blobs (xulam/vm.h 'BCP'): the physics (types 16 and
+    // up) and the microbenchmark (compiled in, type 7).  The physics is the one
     // the host wrote after the image (mfmxctl --physics), or, given the
     // empty marker, the compiled-in BP_BCP (openImages).  Opened at the
     // first event that needs one: fast RAM is zero at reset, so

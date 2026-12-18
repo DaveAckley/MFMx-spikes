@@ -1,4 +1,4 @@
-# dreg: DReg (type 7) and Res (8), the same steps and random draws as
+# dreg: DReg (type 16) and Res (17), the same steps and random draws as
 # native types 2 and 3 (bytephys_test checks it).  Load with
 # `physics dreg`; only bytephys_test includes the header.
 # xulam arguments, read from this directory (physics/README.md).

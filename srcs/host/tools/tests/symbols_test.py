@@ -85,12 +85,13 @@ def main():
             f.write(blob)
         p = bcpfile.read(path)
         got = [(t["type"], t["symbol"], t["name"]) for t in p["types"]]
-        check(got == [(7, "Al", "Alpha"), (8, "", "Beta"),
-                      (9, "g_2", "Gamma")], f"bcpfile: types {got}")
+        check(got == [(16, "Al", "Alpha"), (17, "", "Beta"),
+                      (18, "g_2", "Gamma")], f"bcpfile: types {got}")
         check(p["types"][0]["color"] == "0x123456" and
               p["types"][0]["doc"] == 'a "b" c', "bcpfile: color, doc")
         rep = bcpfile.elements_report(path)
-        check("   8  8    Beta" in rep, "report: unsymboled type: its number")
+        check("  17  17   Beta" in rep,
+              "report: unsymboled type: its number")
 
         # the mock loads the blob only, appendix stripped
         img = T6Image("t", 0, path)

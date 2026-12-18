@@ -11,6 +11,23 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-18  TYPES 0..15 ARE INTERNAL; ELEMENTS FROM 16 (Liv)
+
+- Found that morning: Bench (type 31) sat inside the range xulam gives
+  a phys's elements, and the EWP's `case PHY_BENCH` came before the
+  compiled-type default, so a loaded phys with 25+ elements would have
+  run its type 31 as the microbenchmark (latent; none that big).
+- Liv: internal types at the bottom.  Types 0..15 are the EWP's
+  INTERNAL types (0 Empty, 1 start, 2..6 natives, 7 Bench, 8..15
+  free); XULAM numbers every phys from 16 (XULAM d73d199; no
+  --first-type since XULAM 42c7719).  Physics.cpp static_asserts the
+  internal types <= 15 and BP_FIRST_TYPE > 15.  default: BFB1 16,
+  BFB4 17, DReg 18, Res 19; dreg, mix: 16, 17; Bench 7 (`seed 3 7`).
+- runsum pairs each native type with its bytecode twin by symbol
+  (BF1, BF4, DR, Re: DReg and Res ratios now too), not by number.
+  The host's fallback colors, isBytecodeType and the command files
+  (experiment.cmd by symbol) follow.  Needs build_all.sh.
+
 ## 2026-12-18  RANDOM::CREATE WASTED A BIT ON POWERS OF TWO (Liv)
 
 - Create(maxval) drew `_getLogBase2(maxval)+1` bits (floor log2), one
