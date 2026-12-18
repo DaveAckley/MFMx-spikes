@@ -9,7 +9,11 @@ xulam::vm; it was MFMx's BytePhys.h, the same file but for names), the
 compiler XULAM's `xulam` (python -m xulamc from XULAM's src/).  The
 language and the machine are documented there (XULAM's README and
 docs/); BYTEPHYS.md here is MFMx's record of the machine's history, its
-measured cost and the EWP's side.  The last MFMx with its own compiler
+measured cost and the EWP's side.  The configure output names the XULAM
+a build uses, `-- XULAM: PATH (COMMIT)` (`-dirty` with uncommitted
+changes; the commit at configure time).  The first configure caches
+XULAM_DIR, so a later $XULAM_DIR changes nothing until `make nuke` or
+-DXULAM_DIR.  The last MFMx with its own compiler
 (the old xulam dialect, physics/xulam, physics/bcpasm/bcpasm.py) is
 the tag old-xulam (7ed810d).
 

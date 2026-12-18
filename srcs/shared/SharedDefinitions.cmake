@@ -49,3 +49,20 @@ if(NOT EXISTS "${XULAM_INCLUDE_DIR}/xulam/vm.h")
     "${XULAM_INCLUDE_DIR}/xulam/vm.h: clone XULAM beside this tree "
     "(../XULAM), or give XULAM_DIR (environment or -D)")
 endif()
+
+# Say which XULAM this build uses, once per configure: the path and its
+# commit at configure time (-dirty: uncommitted changes), so a build log
+# shows whether MFMx and XULAM matched.
+get_property(xulam_said GLOBAL PROPERTY MFMX_XULAM_SAID)
+if(NOT xulam_said)
+  set_property(GLOBAL PROPERTY MFMX_XULAM_SAID TRUE)
+  execute_process(
+    COMMAND git -C "${XULAM_DIR}" describe --always --dirty --exclude=*
+    OUTPUT_VARIABLE xulam_commit
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET)
+  if(NOT xulam_commit)
+    set(xulam_commit "no git")
+  endif()
+  message(STATUS "XULAM: ${XULAM_DIR} (${xulam_commit})")
+endif()
