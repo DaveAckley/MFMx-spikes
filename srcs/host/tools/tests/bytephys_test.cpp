@@ -407,8 +407,8 @@ void testFaults() {
   check(faultOf({OP_ENTER, 0, 2, P8, 1, OP_STOREL, 2, OP_HALT1})
         == BF_LOCAL, "storel past the frame");
   check(faultOf({OP_ENTER, 2, 1, OP_HALT1}) == BF_FRAME, "nargs > nlocals");
-  check(faultOf({OP_ENTER, 0, 33, OP_HALT1}) == BF_FRAME,
-        "frame bigger than all locals");
+  check(faultOf({OP_ENTER, 0, (u8) (Machine::LOCALS_SIZE + 1u), OP_HALT1})
+        == BF_FRAME, "frame bigger than all locals");
   check(faultOf({OP_ENTER, 1, 1, OP_HALT1}) == BF_STACK_UNDER,
         "enter with a missing argument");
   check(faultOf({OP_ENTER, 0, 8, OP_CALL, 0, 0, OP_HALT1}) == BF_FRAME,
@@ -522,10 +522,11 @@ void testRefs() {
           top == makeRef(9u, 3u, 40u), "refs: cast to a whole quark");
     check(refRun({P8, 2, OP_BIND, 0, 0, OP_GETR, 3, 4, OP_HALT1}, e, &top)
           == 0u && top == ((0xabcdu >> 3) & 15u), "refs: getr");
-    check(refRun({P8, 4, OP_GETR, 3, 4, OP_HALT1}, e, &top) == 0u &&
+    check(refRun(cat(push32(makeRef(4u, 0u, 0u)),
+                     {OP_GETR, 3, 4, OP_HALT1}), e, &top) == 0u &&
           top == ((e.mW[0].mStg[0] >> 3) & 15u),
-          "refs: self's ref is its type number");
-    check(refRun(cat(cat({P8, 2, OP_BIND, 0, 0}, push32(3u << 16)),
+          "refs: self's ref is makeRef(type, 0, 0)");
+    check(refRun(cat(cat({P8, 2, OP_BIND, 0, 0}, push32(3u)),
                      {OP_ADD, OP_GETR, 0, 4, OP_HALT1}), e, &top) == 0u &&
           top == ((0xabcdu >> 3) & 15u), "refs: a sub-ref is push, add");
     check(refRun({P8, 2, OP_BIND, 1, 0, P8, 200, OP_SETR, 0, 4, OP_HALT1},
@@ -548,8 +549,11 @@ void testRefs() {
         "refs: the checked cast faults on the wrong type");
   check(refFault({P8, 5, OP_BIND, 1, 0, OP_GETR, 0, 4, OP_HALT1}) == BF_TYPE,
         "refs: an invalid ref faults when used");
-  check(refFault({P8, 9, OP_GETR, 0, 4, OP_HALT1}) == BF_TYPE,
+  check(refFault(cat(push32(makeRef(9u, 0u, 0u)),
+                    {OP_GETR, 0, 4, OP_HALT1})) == BF_TYPE,
         "refs: a ref to another type faults");
+  check(refFault({P8, 0, OP_GETR, 0, 4, OP_HALT1}) == BF_REF,
+        "refs: a word without VALID (a zeroed local) is no ref");
   check(refFault({P8, 2, OP_BIND, 1, 0, P8, 2, OP_EMPTY, OP_GETR, 0, 4,
                   OP_HALT1}) == BF_TYPE,
         "refs: an access after the atom changed type faults");
@@ -610,7 +614,7 @@ void testLocalRefs() {
                     OP_HALT1}), e, &top) == 0u && top == 0xffffffffu,
         "local refs: addr on all 32 bits saturates");
   check(refRun(cat(cat({OP_ENTER, 0, 1, P8, 0xab, OP_STOREL, 0, OP_REFL, 0},
-                       push32(4u << 16)),
+                       push32(4u)),
                    {OP_ADD, OP_GETR, 0, 4, OP_HALT1}), e, &top) == 0u &&
         top == 0xau, "local refs: a sub-ref is push, add");
   {
@@ -637,7 +641,8 @@ void testLocalRefs() {
   check(refFault(cat(push32(makeRef(0u, 62u, 0u)), {OP_GETR, 0, 4,
                                                     OP_HALT1})) == BF_SITE,
         "local refs: site 62 is neither a site nor a local");
-  check(refFault({OP_ENTER, 0, 1, OP_REFL, 32, OP_HALT1}) == BF_LOCAL,
+  check(refFault({OP_ENTER, 0, 1, OP_REFL,
+                  (u8) Machine::LOCALS_SIZE, OP_HALT1}) == BF_LOCAL,
         "local refs: verify: refl past all the slots");
   check(refFault({OP_ENTER, 0, 1, OP_REFL}) == BF_PC,
         "local refs: verify: truncated refl");

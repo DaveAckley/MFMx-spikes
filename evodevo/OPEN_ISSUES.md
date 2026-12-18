@@ -128,8 +128,15 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   (runColor: a draw faults BF_CONTEXT).  Needs build_all.sh and a QB
   run of `default` to see nothing changed (cost, behavior).  Open:
   EMIT ON THE EWP: emit is dropped there (no kinds defined; a mark per
-  emit could flood the log).  Slices b.. (XURefs, arena, class tables)
-  follow; the phase gate is MFMx's EWP on VM 2 with no slowdown.
+  emit could flood the log).  Slice b is in too: refs are thin XURefs
+  (self's ref a push32 now, was a push8: benchgen pushes it with
+  `pushref Bench`, so the .pb getr/setr/addr figures carry 3 more code
+  bytes), and the limits are 32 operands, 16 calls, 64 local slots:
+  the Machine in hart B fast RAM is 760 B (was 508), and the EWP still
+  links with its 2 KB stack reserve.  A QB run of `default` (behavior,
+  cost, the `.sw` headroom) is the check.  Slices c.. (arena, class
+  tables) follow; the phase gate is MFMx's EWP on VM 2 with no
+  slowdown.
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
   belong to XULAM (its docs); BYTEPHYS.md keeps a banner saying so,
