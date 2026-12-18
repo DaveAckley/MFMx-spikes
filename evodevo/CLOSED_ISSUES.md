@@ -11,6 +11,19 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-18  MFMx ON XULAM: mix on the QB
+
+- 20261218-002409 (208d93b, XULAM fd93feb; the mix A/B, the commands
+  of 20261211-225443): Mixer 88.0 insns/event, 4111 cycles/event;
+  MixerU 88.3, 4109 (were ~82 and 3792/3779): 1.07x the instructions,
+  1.08-1.09x the cycles, so ~46.7 cycles per instruction against
+  ~46.2 before: the cost is the instruction count.  Behavior as
+  before: both types spread, regrew into the nuke, ended 52% Mu 45%
+  Mx.  sAER_HD 1.77 since start.  Physics failures none, 0 bolt
+  timeouts (599 bolts, consensus mean 0.032 s), 0 torn, 0 uncorrected
+  FEC, feed 150/30 s, hart B stack high water 816 B, code cache 0.55
+  misses per million events.  bfb and dreg stay on OPEN_ISSUES.
+
 ## 2026-12-17  MFMx ON XULAM; the wheel's own compiler goes
 
 - XULAM phase 3 slice g: MFMx finds XULAM as a sibling checkout

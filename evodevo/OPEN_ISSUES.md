@@ -59,15 +59,11 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Waiting on a QB run
 
-- MFMx ON XULAM (XULAM slice g, 2026-12-17): the VM is XULAM's
-  xulam/vm.h, the phys are compiled by XULAM's xulam.  The QB needs
-  XULAM cloned beside MFMx as ../XULAM (from the XULAM bundle; it has
-  no remote yet), then build_all.sh.  Expect: the same behavior as
-  before (XULAM's gate3 and bytephys_test say bfb, dreg and mix match),
-  but more bytecode instructions per event (gate3: dreg 1.65x, bfb
-  1.45x, mix 1.05x, default 1.46x), so a lower sAER_HD for the same
-  phys until XULAM's cost passes; runsum's `.pt` and `.pb` show it.
-  Also still to see: the `mfmxctl` command (srcs/host/python/ctl.py.in;
+- MFMx ON XULAM, the rest (mix proven on the QB, CLOSED_ISSUES
+  2026-12-18): bfb and dreg (`physics default`) are not yet measured
+  on the QB; gate3 says 1.45x and 1.65x the instructions, so expect
+  sAER_HD to drop about that much until XULAM's cost passes.  Also
+  still to see: the `mfmxctl` command (srcs/host/python/ctl.py.in;
   the selftest only simulates it): after build_all.sh, `mfmxctl --help`
   from any directory, then a real run started that way.
 
