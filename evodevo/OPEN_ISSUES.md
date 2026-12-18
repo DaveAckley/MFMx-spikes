@@ -62,10 +62,11 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 - MFMx ON XULAM, the rest (mix proven on the QB, CLOSED_ISSUES
   2026-12-18): bfb and dreg (`physics default`) are not yet measured
   on the QB; gate3 says 1.45x and 1.65x the instructions, so expect
-  sAER_HD to drop about that much until XULAM's cost passes.  Also
-  still to see: the `mfmxctl` command (srcs/host/python/ctl.py.in;
-  the selftest only simulates it): after build_all.sh, `mfmxctl --help`
-  from any directory, then a real run started that way.
+  sAER_HD to drop about that much until XULAM's cost passes.  The
+  `mfmxctl` command (srcs/host/python/ctl.py.in): `mfmxctl --help` from
+  /data/ackley in the QB venv works (2026-12-18; its usage line says
+  mfmxctl.py, argparse's prog); still to see a real run started that
+  way (-s with a full path, as -s reads from the current directory).
 
 ## Bugs
 
