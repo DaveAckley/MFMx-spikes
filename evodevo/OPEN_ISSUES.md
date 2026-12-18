@@ -59,6 +59,16 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Bugs
 
+- RANDOM::CREATE WASTES A BIT ON POWERS OF TWO (found 2026-12-18; the
+  same code in ../MFM's Random.h): Create(maxval) draws
+  `_getLogBase2(maxval)+1` bits, floor log2, so for maxval = 2^k it
+  takes k+1 bits and rejects half the tries: OneIn(2), OneIn(4),
+  Create(8) ... burn twice the MT bits they need (the comment "log2(2)
+  == 1 -> need 2 bits" is wrong: 2 values need 1 bit).  Uniformity is
+  fine; it costs draws and time.  Fix: `_getLogBase2(maxval - 1) + 1`
+  (maxval > 1 there): 2 -> 1 bit, 3 and 4 -> 2, 5 -> 3.  Changes
+  every seeded sequence; needs build_all.sh.  Awaiting Liv's go-ahead.
+
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
   run_native_tests.sh while two -j8 cross builds ran beside it, two
   tests failed that pass alone, on the same tree and on a clean
