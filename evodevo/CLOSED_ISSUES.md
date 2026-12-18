@@ -23,6 +23,11 @@ read any with `git show pre-cleanup:PATH`.
   timeouts (599 bolts, consensus mean 0.032 s), 0 torn, 0 uncorrected
   FEC, feed 150/30 s, hart B stack high water 816 B, code cache 0.55
   misses per million events.  bfb and dreg stay on OPEN_ISSUES.
+- The `mfmxctl` command (srcs/host/python/ctl.py.in, the wheel's
+  entry point) works on the QB: `mfmxctl --help` from /data/ackley,
+  and a real run started as `mfmxctl --layout seam4 --boot -s
+  config/experiment.cmd ...` booted the chips.  Its usage line says
+  mfmxctl.py (argparse's prog), harmless.
 
 ## 2026-12-17  MFMx ON XULAM; the wheel's own compiler goes
 
