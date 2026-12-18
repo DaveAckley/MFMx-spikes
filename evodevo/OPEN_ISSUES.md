@@ -59,6 +59,25 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Bugs
 
+- DISK FULL FREEZES THE CYCLE, QUIETLY (20261218-034539, e5dfea0,
+  Liv's Flash phys from XULAM-spikes, autonuke, 10.54 h): at 16594 s
+  the QB's disk filled.  The `cycle` tick threw OSError ENOSPC three
+  times in a row, and shell.py's _run_due disabled it (MAX_TICK_ERRORS),
+  so the supercycle stopped at scy 11176 for good.  mfmxctl went on for
+  5.9 h more, with no cycling, no hub reports (LIVEAER 139/0), no
+  nukes, and an encoded feed of 0 kbit/s.  The EWPs went on running events
+  in their last windows: a flat 983 M per 300 s, against ~880 M
+  while it cycled.  The only signs were 3 TROUBLE records and the
+  console's 'disabled after 3 consecutive errors'.  Want: an ENOSPC
+  (or any error) in `cycle` should not quietly freeze the run.  Shut
+  down cleanly (`quit close`) or keep cycling with the logs off, and
+  say so loudly.  Also find what filled the disk (the .flv at
+  ~5 Mbit/s is ~10 GB by then; all.mfmk?).  Before the freeze, the
+  run was healthy: 0 bolt timeouts, consensus 0.040 s, 0 torn bolts,
+  0 uncorrected FEC, physics failures none, sAER_HD ~3.7, Flash
+  49821 cycles/event at 1863.6 insns/event (~26.7 per insn), stack
+  high water 816 B, code cache 0.01 misses per million events.
+
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
   run_native_tests.sh while two -j8 cross builds ran beside it, two
   tests failed that pass alone, on the same tree and on a clean
