@@ -98,6 +98,9 @@ namespace MFM {
       case xulam::vm::BF_REF: FAIL(OUT_OF_BOUNDS);
       case xulam::vm::BF_CONTEXT: FAIL(UNSUPPORTED_OPERATION);
       case xulam::vm::BF_ALLOC: FAIL(OUT_OF_ROOM);
+      case xulam::vm::BF_CLASS: FAIL(BAD_VIRTUAL_CALL);
+      case xulam::vm::BF_PURE: FAIL(PURE_VIRTUAL_CALLED);
+      case xulam::vm::BF_AMBIGUOUS: FAIL(BAD_VIRTUAL_CALL);
       default: FAIL(ILLEGAL_ARGUMENT);
       }
     }

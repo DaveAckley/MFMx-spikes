@@ -388,6 +388,11 @@ void testFaults() {
   check(faultOf({OP_CALL, 0, 0, OP_HALT1}) == BF_CALL_OVER,
         "runaway recursion");
   check(faultOf({OP_CALL, 0, 0}) == BF_PC, "call with nothing to return to");
+  // VM 2 slice e: no CLASSES table here, so every class is unknown
+  check(faultOf({P8, 0, P8, 0, OP_VCALL, 16, 0, 0, 2, OP_HALT1}) == BF_CLASS &&
+        faultOf({P8, 0, P8, 0, OP_IS, 16, 0, OP_HALT1}) == BF_CLASS &&
+        faultOf({P8, 0, P8, 0, OP_AS, 16, 0, OP_HALT1}) == BF_CLASS,
+        "verify: vcall, is, as of a class with no record");
   check(faultOf({OP_JMP, 3, OP_PUSH8, 1, OP_HALT1}) == BF_PC,
         "jump into an immediate");
   check(faultOf({OP_JZ, 0}) == BF_PC, "jz as the last instruction");

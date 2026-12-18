@@ -163,10 +163,15 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   POOL (in the Machine, 932 B of hart B fast RAM, was 508) and the
   16 KB ARENA (the top of the L1 phys room).  Slice d: the IMAGE,
   read-only constants (BCP version 7).  Slices a-d PROVEN ON THE QB,
-  20261218-143809 (CLOSED_ISSUES).  Open: EMIT ON THE EWP: emit is
-  dropped there (no kinds defined; a mark per emit could flood the
-  log).  Slices e (class tables, virtual calls) and f (the spec and
-  the gate) follow; the gate is MFMx's EWP on VM 2 with no slowdown.
+  20261218-143809 (CLOSED_ISSUES).  Slice e is in (XULAM ce08baf,
+  2026-12-18): classes, vcall, is, as (BCP version 8, a 72-byte
+  header; Physics.cpp maps BF_CLASS, BF_PURE, BF_AMBIGUOUS); no phys
+  uses them yet, the Machine did not grow, the EWP image did by 4.5
+  KB (167,060 -> 171,572).  A QB run of `default` (the experiment of
+  20261218-143809 again) would show whether that costs anything.
+  Open: EMIT ON THE EWP: emit is dropped there (no kinds defined; a
+  mark per emit could flood the log).  Slice f (the spec and the
+  gate) follows; the gate is MFMx's EWP on VM 2 with no slowdown.
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
   belong to XULAM (its docs); BYTEPHYS.md keeps a banner saying so,
