@@ -53,6 +53,12 @@ the tag old-xulam (7ed810d).
                        g only what MFMx's machinery needs: the language
                        is XULAM's to test)
         bench/         the per-opcode microbenchmark (Bench, type 7: an EWP internal type)
+        vm2/           V2, W2 (types 16, 17), hand-written bcpasm that
+                       runs XULAM VM 2's pool, atom values, IMAGE
+                       constants, classes, vcall, is and as on the EWP
+                       before the compiler emits them; spreaders that
+                       grow differently only through a virtual call
+                       (2026-12-18)
 
 ## The border
 

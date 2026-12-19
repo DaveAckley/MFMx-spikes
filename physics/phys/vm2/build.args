@@ -1,0 +1,11 @@
+# vm2: a test phys in hand-written bcpasm that runs XULAM VM 2's new
+# machinery on the EWP before the compiler emits any of it (phase 5):
+# the pool and atom values (slice c), IMAGE constants (d), classes,
+# vcall, is and as (e).  V2 (16) spreads to a nearest neighbor, W2
+# (17) two sites away, each by Mover.step's virtual call to its own
+# pick; both die one event in 16.  A failed check divides by zero: a
+# physics failure in runsum.  Load with `physics vm2`.  No header.
+# xulam arguments, read from this directory (physics/README.md).
+--name vm2
+--start V2   # what a run seeds unless decay says
+.

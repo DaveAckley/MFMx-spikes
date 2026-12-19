@@ -1,0 +1,65 @@
+; V2: spreads to a nearest neighbor (sites 1..4), and checks XULAM VM
+; 2's new machinery on every event: an IMAGE constant (slice d), an
+; ARENA round trip (c), is and as through a fat and an ATOMIC ref (e),
+; then Mover.step, whose vcall must reach V2's pick.  A failed check
+; divides by zero on purpose: a physics failure in runsum.
+element V2 16
+  meta symbol V2
+  meta color 0x3cb4ff
+  meta doc "VM 2 test: spreads to a nearest neighbor"
+  Mover m
+class V2 Mover@16
+  virtual pick v2.pick
+
+data magic 32 0x600dd00d
+data near 8 1 2 3 4             ; the four nearest sites
+
+        pushdata magic          ; IMAGE: a known constant
+        getr 0 32
+        push 0x600dd00d
+        eq
+        jz bad
+        alloc arena 32          ; ARENA: a 16-bit field, across a word
+        dup
+        push 1234
+        setr 24 16
+        getr 24 16
+        push 1234
+        eq
+        jz bad
+        pushref V2              ; is: a V2 is no W2 ...
+        pushclass V2 16
+        is W2
+        jnz bad
+        push 0x20000000         ; ... and, as an Atom & to site 0, a Mover
+        push 0
+        is Mover
+        jz bad
+        pushref V2              ; as: self moved to its Mover ...
+        pushclass V2 16
+        as Mover
+        jz bad
+        call mover.step         ; ... for the quark's own method
+        push 16                 ; churn: one event in 16, die
+        onein
+        jz done
+        push 0
+        empty
+done:
+        halt1
+bad:
+        push 1
+        push 0
+        div
+        halt0
+
+func pick sa sb                 ; one of sites 1..4, from the IMAGE
+        push 0
+        push 3
+        between
+        push 8
+        mul
+        pushdata near
+        add
+        getr 0 8
+        ret

@@ -1,0 +1,45 @@
+; W2: V2's twin that spreads two sites away (sites 5..12), so the two
+; grow differently only because Mover.step's vcall reaches each one's
+; own pick.  Checks as V2 does (is, as; a failed check divides by 0).
+element W2 17
+  meta symbol W2
+  meta color 0xff8030
+  meta doc "VM 2 test: spreads two sites away"
+  Mover m
+class W2 Mover@16
+  virtual pick w2.pick
+
+data far 8 5 6 7 8 9 10 11 12   ; the eight sites at distance 2
+
+        pushref W2              ; is: a W2 is no V2
+        pushclass W2 16
+        is V2
+        jnz bad
+        pushref W2              ; as: self moved to its Mover ...
+        pushclass W2 16
+        as Mover
+        jz bad
+        call mover.step         ; ... for the quark's own method
+        push 16                 ; churn: one event in 16, die
+        onein
+        jz done
+        push 0
+        empty
+done:
+        halt1
+bad:
+        push 1
+        push 0
+        div
+        halt0
+
+func pick sa sb                 ; one of sites 5..12, from the IMAGE
+        push 0
+        push 7
+        between
+        push 8
+        mul
+        pushdata far
+        add
+        getr 0 8
+        ret

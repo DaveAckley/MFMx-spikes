@@ -167,8 +167,11 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   2026-12-18): classes, vcall, is, as (BCP version 8, a 72-byte
   header; Physics.cpp maps BF_CLASS, BF_PURE, BF_AMBIGUOUS); no phys
   uses them yet, the Machine did not grow, the EWP image did by 4.5
-  KB (167,060 -> 171,572).  A QB run of `default` (the experiment of
-  20261218-143809 again) would show whether that costs anything.
+  KB (167,060 -> 171,572).  physics/phys/vm2 (2026-12-18, hand-written
+  bcpasm) uses slices c-e on every event; config/experiment.cmd runs
+  it (RUN AWAITED): physics failures must be none.  A QB run of
+  `default` (the experiment of 20261218-143809 again) would show
+  whether the bigger image costs anything there.
   Open: EMIT ON THE EWP: emit is dropped there (no kinds defined; a
   mark per emit could flood the log).  Slice f (the spec and the
   gate) follows; the gate is MFMx's EWP on VM 2 with no slowdown.

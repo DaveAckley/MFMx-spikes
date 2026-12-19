@@ -1,0 +1,29 @@
+; Mover: the quark both vm2 elements carry (XULAM VM 2 slice e).  Its
+; virtual `pick` is pure here; V2 and W2 override it.  step is NOT
+; virtual: it calls pick on its own self, so it must reach the
+; element's override through the fat self ref (vcall, Word B).
+quark Mover
+  unsigned gen 8
+class Mover
+  virtual pick pure
+
+; step(self A, self B): copy the atom at site 0 to the site pick names,
+; if that site is empty, through an atom value in the pool (slice c:
+; alloc, atomin, atomout)
+func step sa sb | dest
+        loadl sa
+        loadl sb
+        vcall Mover pick 2
+        storel dest
+        loadl dest
+        getf type
+        jnz full
+        alloc pool 12           ; site 0's atom as a value ...
+        dup
+        push 0
+        swap
+        atomin
+        loadl dest              ; ... and out again at dest
+        atomout
+full:
+        ret
