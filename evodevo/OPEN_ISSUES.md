@@ -157,6 +157,13 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   VM 2's own per-op costs are targets too (20261218-200209,
   CLOSED_ISSUES): a ref access ~20 cycles over VM 1's (getr, addr),
   setr ~12, call + ret ~100 cycles, vcall ~180 over a plain call.
+  XULAM PHASE 5 (2026-12-19, XULAM steps a1 and a3) makes every
+  function take self as a ref, behave included (Liv: uniform), and
+  atomout take a window ref: the in-tree phys run the same, at more
+  instructions (XULAM gate3 against the old compiler: dreg and bfb
+  1.68x, were 1.51x and 1.45x; mix 1.11x, was 1.05x); EWP image
+  174,132 bytes (was 174,004).  The next MFMx build picks them up;
+  a QB run of `default` would put cycles on it (not asked for yet).
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is
