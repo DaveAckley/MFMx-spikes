@@ -227,7 +227,8 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
                          const std::vector<u16> & tfunc = {},
                          const std::vector<u32> & syms = {},
                          const std::vector<u16> & cfunc = {},
-                         const std::vector<u32> & image = {}) {
+                         const std::vector<u32> & image = {},
+                         const std::vector<u8> & classes = {}) {
   using namespace xulam::vm;
   std::vector<u8> body;
   std::vector<u32> offs;
@@ -290,6 +291,12 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
       put16(v >> 16);
     }
   }
+  u32 oclasses = 0u;                    // v8: the CLASSES table, as is
+  if (!classes.empty()) {
+    oclasses = BCP_HEADER_BYTES + (u32) body.size();
+    body.insert(body.end(), classes.begin(), classes.end());
+    pad();
+  }
   const u32 size = BCP_HEADER_BYTES + (u32) body.size();
   std::vector<u8> b(BCP_HEADER_BYTES, 0u);
   auto w16 = [&](u32 i, u32 v) {
@@ -312,11 +319,26 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
   w16(BCPH_TYPES, (u32) tfunc.size());
   for (u32 k = 0; k < 8u; ++k) w32(BCPH_OFF_CODE + 4u * k, offs[k]);
   w32(BCPH_OFF_IMAGE, oimage);
+  w32(BCPH_OFF_CLASSES, oclasses);
   b.insert(b.end(), body.begin(), body.end());
   w32(BCPH_CHECKSUM, bcpChecksum(b.data(), size));
   std::vector<u32> words(size / 4u);    // 4-aligned storage
   memcpy(words.data(), b.data(), size);
   return words;
+}
+
+/* The CLASSES table of a blob, as its bytes (xulam/vm.h 'CLASSES'):
+   the compiler gives every phys class records since XULAM phase 5 a2
+   (2026-12-19), so a repack carries them over unchanged. */
+std::vector<u8> classesOf(const void * blob) {
+  using namespace xulam::vm;
+  const u8 * b = (const u8 *) blob;
+  const u32 o = bcpRd32(b, BCPH_OFF_CLASSES);
+  if (o == 0u) return {};
+  const u32 n = bcpRd16(b, o);
+  const u32 nb = bcpRd16(b, o + 2u);
+  const u32 nv = bcpRd16(b, o + 4u);
+  return std::vector<u8>(b + o, b + o + 8u + 12u * n + 8u * nb + 4u * nv);
 }
 
 /* A hand-made image, packed and opened; bad = what openBCP said (then
@@ -1179,7 +1201,8 @@ void testBCP() {
     std::vector<u16> cf(g_phys.mColorFunc,
                         g_phys.mColorFunc + g_phys.mTypeCount);
     const std::vector<u32> w = packBCP(chunks, fch, &g_phys.mLayout,
-                                       g_phys.mFirstType, tf, sy, cf);
+                                       g_phys.mFirstType, tf, sy, cf, {},
+                                       classesOf(BP_BCP));
     check(w.size() * 4u == sizeof(BP_BCP) &&
           memcmp(w.data(), BP_BCP, sizeof(BP_BCP)) == 0,
           "bcp: packBCP == bcpasm.py's blob");
@@ -1304,7 +1327,8 @@ void testSymbols() {
     std::vector<u32> sy(d.mSymbols, d.mSymbols + d.mTypeCount);
     std::vector<u16> cf(d.mColorFunc, d.mColorFunc + d.mTypeCount);
     const std::vector<u32> w = packBCP(chunks, fch, &d.mLayout,
-                                       d.mFirstType, tf, sy, cf);
+                                       d.mFirstType, tf, sy, cf, {},
+                                       classesOf(DReg::BP_BCP));
     check(w.size() * 4u == sizeof(DReg::BP_BCP) &&
           memcmp(w.data(), DReg::BP_BCP, sizeof(DReg::BP_BCP)) == 0,
           "symbols: packBCP == bcpasm.py's dreg blob");

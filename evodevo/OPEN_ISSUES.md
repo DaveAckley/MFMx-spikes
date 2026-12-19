@@ -166,7 +166,11 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   (CLOSED_ISSUES): cycles/event +10% DReg, +31% Res, +26% FB1, +25%
   FB4 (bytecode / native now 6.09x, 4.60x, 4.60x, 5.72x).  Targets
   for the passes: the call + ret per event, and atomout's EXT dispatch
-  and window checks on every self-copy (FB4: ~40 an event).
+  and window checks on every self-copy (FB4: ~40 an event).  XULAM a2
+  (2026-12-19) made self-copies `acopy` (2 instructions shorter: gate3
+  bfb and default 1.47x/1.48x, were 1.68x; Flash 1.89x, its Atom&
+  builds refs) and gave every phys class records; EWP image 177,092
+  bytes (was 174,132).  No QB run of it yet.
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is
