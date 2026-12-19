@@ -154,34 +154,14 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   Res (CLOSED_ISSUES 2026-12-18).  FB4 (534 insns/event, was 370) has
   the most to win.  Measure again with config/experiment.cmd's
   default-on-XULAM run, which carries its own native yardsticks.
+  VM 2's own per-op costs are targets too (20261218-200209,
+  CLOSED_ISSUES): a ref access ~20 cycles over VM 1's (getr, addr),
+  setr ~12, call + ret ~100 cycles, vcall ~180 over a plain call.
 
-- VM 2 ON MFMx (XULAM phase 4, Liv 2026-12-18; XULAM MASTERPLAN has
-  the slices).  Slice a, the ENGINE INTERFACE, is in: the EWP's Env
-  gives atom, live, random32 (createByMail), emit and fault, and the
-  VM draws between/oneIn itself with FastT2's arithmetic (so draws
-  change in sequence, not statistics); getColor runs in its context
-  (runColor: a draw faults BF_CONTEXT).  Slice b: thin XURefs, the
-  limits 32 operands, 16 calls, 64 local slots.  Slice c: the 128 B
-  POOL (in the Machine, 932 B of hart B fast RAM, was 508) and the
-  16 KB ARENA (the top of the L1 phys room).  Slice d: the IMAGE,
-  read-only constants (BCP version 7).  Slices a-d PROVEN ON THE QB,
-  20261218-143809 (CLOSED_ISSUES).  Slice e is in (XULAM ce08baf,
-  2026-12-18): classes, vcall, is, as (BCP version 8, a 72-byte
-  header; Physics.cpp maps BF_CLASS, BF_PURE, BF_AMBIGUOUS); no phys
-  uses them yet, the Machine did not grow, the EWP image did by 4.5
-  KB (167,060 -> 171,572).  physics/phys/vm2 (hand-written bcpasm)
-  uses slices c-e on every event: PROVEN ON THE QB, 20261218-183759,
-  physics failures none (CLOSED_ISSUES).  SLICE F, THE GATE (Liv
-  2026-12-18), BUILT, RUN AWAITED: the spec is XULAM's docs/VM.md
-  (BYTEPHYS.md sections 2-7 moved there); the bench (benchgen.py, 48
-  programs) times one member through WINDOW, POOL and ARENA refs
-  (getrw/getrp/getra, setrw/setrp/setra), an IMAGE read (getri) and
-  is/as/vcall; config/experiment.cmd runs `default` as
-  20261218-143809 did, plus bench atoms.  Wanted: types 16..19 within
-  a few percent of that run (the EWP image grew to 174,004 bytes,
-  slice e and the bench), physics failures none, the `.pb` table.
-  Open: EMIT ON THE EWP: emit is dropped there (no kinds defined; a
-  mark per emit could flood the log).
+- VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
+  (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is
+  dropped there (no kinds defined; a mark per emit could flood the
+  log).
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
   belong to XULAM (its docs).  Sections 2-7 (the machine) MOVED to

@@ -288,6 +288,9 @@ the MEMORY LEVELS comparison (XULAM PLAN.md; fast RAM vs L1).  getri
 reads an IMAGE constant; is, as and vcall time slice e's ops (vcall's
 callee is `enter 2 2; ret`: compare enter).  The frame's extra setup
 runs once per program, outside the loop, so base still cancels it.
+First timed in 20261218-200209 (CLOSED_ISSUES 2026-12-18, the VM 2
+gate): an ARENA (L1) access costs ~7-9 cycles over a POOL (fast RAM)
+one, ~6%; VM 2's getr costs ~20 cycles more than VM 1's.
 
 RESULT (about 62 runs per program and place; cycles per instruction,
 code in L1 / in fast RAM): the cheapest ops cost 42-48 / 36-40 (swap,

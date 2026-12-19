@@ -11,6 +11,41 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-18  XULAM VM 2 GATE PASSED (SLICE F; PHASE 4 DONE)
+
+- 20261218-200209 (61b8f78, XULAM 66e87ae), 27 min at 1350: the
+  `default` experiment of 20261218-143809 again, plus bench atoms in
+  each phase.  Physics failures none, 0 bolt timeouts (517 cycles,
+  consensus 0.032 s), 0 torn, 0 uncorrected FEC, every seed batch
+  full, trouble 0.  Stack high water 880 B, headroom 2352 B (min).
+  Code cache 1.05 misses per million events (0.60 in 183759; the 48
+  bench programs share the cache).
+- No slowdown.  Cycles/event (20261218-143809 in parentheses):
+
+  | type | native      | bytecode      | insns | ratio |
+  |------|-------------|---------------|-------|-------|
+  | DReg | 330 (332)   | 1841 (1831)   | 48.3  | 5.59x |
+  | Res  | 204 (201)   | 720 (705)     | 13.8  | 3.54x |
+  | FB1  | 474 (462)   | 1757 (1804)   | 35.7  | 3.71x |
+  | FB4  | 3279 (3281) | 15041 (14570) | 534.0 | 4.59x |
+
+  All within 3.2%, both ways; FB4's +3.2% is the most and may be the
+  bench atoms' share of the code cache.
+- MEMORY LEVELS (`.pb`, per pattern of load-ref + getr/setr + drop,
+  fast-RAM code): pool (fast RAM) getr 115 cycles, setr 131; arena
+  (L1) 122, 140; window 123, 146; IMAGE getr 118.  So an arena access
+  costs ~7-9 cycles (~6%) over a pool access, much as a native byte
+  load (L1 6.7, fast RAM 5.4).  Not worth moving the arena.
+- CLASS OPS (fast-RAM code, net of their loadl/drop): is ~135
+  cycles, as ~180, vcall ~180 over a plain call + enter + ret (~160).
+- VM 2 against VM 1's last bench (20261211-035900), cycles per insn L
+  / F: getr1 51.6 / 41.7 (44.3 / 35.7), setr1 60.4 / 49.4 (56.6 /
+  45.2), addr1 91.1 / 79.7 (81.1 / 69.6), base and add unchanged.  A
+  ref access costs ~20 cycles more (getr, addr) or ~12 (setr): the
+  Word A decode and region dispatch.  call + ret ~100, enter ~62
+  (fast RAM): there is no VM 1 figure since 20261127-141156's, too
+  old to compare.  Fodder for the cost passes (OPEN_ISSUES).
+
 ## 2026-12-18  XULAM VM 2 SLICES C-E ON THE QB: THE vm2 PHYS
 
 - 20261218-183759 (c835607, XULAM ce08baf), 23 min at 1350:

@@ -395,8 +395,7 @@ phys to the same behavior as the old one at 1.05x (mix) to 1.65x
 runs XULAM's VM 2 (phase 4 slices a-d; no slowdown on the QB,
 20261218-143809; slice e, classes and virtual calls, proven there by
 the hand-written vm2 phys, 20261218-183759); slice f (the spec,
-XULAM docs/VM.md, and the gate) is built and its QB run of `default`
-with the bench is awaited.  Runs go
+XULAM docs/VM.md) passed the phase 4 gate, 20261218-200209.  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a
