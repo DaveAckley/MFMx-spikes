@@ -171,17 +171,23 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   uses them yet, the Machine did not grow, the EWP image did by 4.5
   KB (167,060 -> 171,572).  physics/phys/vm2 (hand-written bcpasm)
   uses slices c-e on every event: PROVEN ON THE QB, 20261218-183759,
-  physics failures none (CLOSED_ISSUES).  A QB run of
-  `default` (the experiment of 20261218-143809 again) would show
-  whether the bigger image costs anything there.
+  physics failures none (CLOSED_ISSUES).  SLICE F, THE GATE (Liv
+  2026-12-18), BUILT, RUN AWAITED: the spec is XULAM's docs/VM.md
+  (BYTEPHYS.md sections 2-7 moved there); the bench (benchgen.py, 48
+  programs) times one member through WINDOW, POOL and ARENA refs
+  (getrw/getrp/getra, setrw/setrp/setra), an IMAGE read (getri) and
+  is/as/vcall; config/experiment.cmd runs `default` as
+  20261218-143809 did, plus bench atoms.  Wanted: types 16..19 within
+  a few percent of that run (the EWP image grew to 174,004 bytes,
+  slice e and the bench), physics failures none, the `.pb` table.
   Open: EMIT ON THE EWP: emit is dropped there (no kinds defined; a
-  mark per emit could flood the log).  Slice f (the spec and the
-  gate) follows; the gate is MFMx's EWP on VM 2 with no slowdown.
+  mark per emit could flood the log).
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
-  belong to XULAM (its docs); BYTEPHYS.md keeps a banner saying so,
-  but still describes the old compiler (section 13) and the machine at
-  length.  Move the spec to XULAM, trim this to MFMx's record (history,
+  belong to XULAM (its docs).  Sections 2-7 (the machine) MOVED to
+  XULAM's docs/VM.md on 2026-12-18 (VM 2 slice f), leaving MFMx's
+  side.  Left: section 13 still describes the old compiler at length,
+  and sections 8 and 11 VM 1; trim to MFMx's record (history,
   measured cost, the EWP's and host's sides).
 
 The ideas list is DEFERRED_ISSUES.md, 'Moved from OPEN_ISSUES

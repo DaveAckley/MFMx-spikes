@@ -258,8 +258,8 @@ name, a path ending or a file id; docs/MARKS.md);
 color=; getColor calls, cache hit rate, interpreter runs split into
 cold, collision and raced, ns per run) and
 sets getColor's selector, repainting the picture at once
-(before boot: kept for the boot; physics/BYTEPHYS.md section 3
-'Colors').  Script
+(before boot: kept for the boot; physics/BYTEPHYS.md sections 2-7,
+'COLORS, THE HOST'S SIDE').  Script
 lines are echoed after the prompt; ticks run between lines; errors do not stop
 the script.  Test: `python3 mock/selftest.py command_file` (7 older selftests
 already fail at baseline: legacy/guards/slowscan-gate/phase -- stale, not touched).

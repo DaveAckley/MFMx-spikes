@@ -11,8 +11,9 @@ design history, its measured cost on the EWPs, the EWP's and host's
 sides.  Below, BytePhys.h means xulam/vm.h, and section 13 (the old
 xulam dialect, its compiler physics/xulam and assembler
 physics/bcpasm/bcpasm.py) is history: that compiler is at the tag
-old-xulam (7ed810d).  Moving the machine's spec into XULAM's docs and
-trimming this manual is open (evodevo/OPEN_ISSUES.md).
+old-xulam (7ed810d).  SINCE 2026-12-18 (VM 2 slice f) THE MACHINE'S
+SPEC IS XULAM'S docs/VM.md: sections 2-7 here moved there (what stays
+is MFMx's side); trimming the rest is open (evodevo/OPEN_ISSUES.md).
 
 A small, growing reference for BytePhys, the bytecode that MFMx physics
 can be written in and run on the EWPs.  Version 0 is a spike ("pretend
@@ -32,8 +33,8 @@ Where things live:
 
 | What | Where |
 |------|-------|
-| The machine (opcodes, fields, layouts, faults, interpreter) | XULAM src/vm/include/xulam/vm.h (was srcs/shared/include/BytePhys.h) |
-| How to add an opcode | section 4.1 |
+| The machine (opcodes, fields, layouts, faults, interpreter) | XULAM src/vm/include/xulam/vm.h (was srcs/shared/include/BytePhys.h); its spec XULAM docs/VM.md |
+| How to add an opcode | XULAM docs/VM.md section 9; MFMx's part, section 2-7 here |
 | The phys: sources + build.args, one dir each (bfb, dreg, tests, bench) | physics/phys/NAME/ |
 | xulam compiler (sources -> NAME.phys + C++ header; README.md "Building") | XULAM's (python -m xulamc; was physics/xulam/, tag old-xulam) |
 | bcpasm assembler (.bcpasm -> .phys + C++ header) | XULAM src/xulamc/bcpasm.py (was physics/bcpasm/bcpasm.py) |
@@ -67,541 +68,61 @@ hope for winning back speed is RICH primitives (section 11): one
 instruction doing the work of a native loop.
 
 
-## 2. The machine
-
-- **Operand stack:** 16 entries of u32 (`Machine::STACK_SIZE`).
-- **Call stack:** 8 entries (`Machine::CALL_SIZE`), each the return
-  address and the caller's frame.  Bytecode may call and recurse freely
-  within that depth; the interpreter itself is one loop and never
-  recurses natively.
-- **Locals:** 32 u32 slots shared by all frames (`Machine::LOCALS_SIZE`).
-  `enter nargs nlocals` opens a frame of nlocals slots on top of the
-  caller's, moves the top nargs operands into slots 0..nargs-1 (deepest
-  operand first) and zeroes the rest.  `loadl`/`storel n` reach slot n
-  of the current frame only.  `ret` restores the caller's frame, so a
-  callee's locals vanish with it.  Results come back on the operand
-  stack; a function may return any number of them.
-
-  ```
-  func sum n              ; sum(n) = n + sum(n-1), sum(0) = 0
-          loadl n
-          jnz rec
-          push 0
-          ret
-  rec:    loadl n
-          push 1
-          sub
-          call sum        ; ( sum(n-1) )
-          loadl n         ; this frame's n, intact after the call
-          add
-          ret
-  ```
-
-- **Program counter:** a byte offset into the program, starting at 0.
-- **The window:** 41 sites, numbered as everywhere in MFM (MDist.h):
-  sorted by squared distance from the center, site 0 the center, 1-4 the
-  four nearest, 5-8 the four diagonals, out to 40 at Manhattan distance
-  4.  Instructions name a site by its number, taken from the stack.
-- **Fuel:** every instruction executed costs 1; the EWP gives each event
-  `BP_FUEL` = 10,000.  Running out is a fault, so an infinite loop ends
-  the event instead of the tile.
-- **Size:** the Machine object is 360 bytes on the EWP (228 before the
-  dispatch table copy, 84 in version 1) and lives in hart B's fast RAM
-  beside the event window (`Physics::mVM`).  132 of those bytes are the
-  copy of run()'s dispatch table (`mOps`, 32 entries: the 28 handlers
-  and 4 BF_OPCODE fillers, so a masked opcode never jumps wild) and the
-  pointer it came from (`mOpsFrom`), filled by the first run() (EWP
-  fast RAM is zero at reset; nothing calls initB, section 12).  Beside it, the code cache
-  (`Physics::mCodeCache`, ByteCache.h, ~1.1 KB).
-
-An event runs one program from offset 0 until HALT0 or HALT1:
-
-- **HALT1:** commit the window (the event happened).
-- **HALT0:** physics declined; the window is discarded.
-
-Everything else ends the event with a **fault** (section 6).
-
-
-## 3. Encoding
-
-One opcode byte, then its immediates, little-endian.  Binary
-operations pop b, then a, and push (a op b), so `push 7 push 2 sub`
-leaves 5.
-
-**Images, functions, chunks** (since 2026-11-27).  All the code of one
-set of .bcpasm files (one physics) is one Image (BytePhys.h `Image`): its
-FUNCTIONS (each program's entry, every call target, every `func`) cut
-into CHUNKS of at most 256 bytes (CHUNK_MAX), stored back to back, with
-a chunk table and a function table (function -> first chunk).  The
-chunk is the unit the fast-RAM code cache holds, so nothing inside one
-depends on where it sits: jmp/jz/jnz take a u8 offset WITHIN their
-chunk; xjmp/xjz/xjnz (u16 chunk, u8 offset) reach another chunk (bcpasm
-uses them for a jump to a label in another chunk, and appends an xjmp
-where a chunk would fall through into the next); call takes a u16
-FUNCTION index and saves (chunk, return offset, frame), and ret goes
-back through the cache, since the callee may have evicted the caller.
-A Program is a handle: (image, entry function).  Until 2026-11-27 each
-element was its own program with absolute u16 targets.
-
-**BCP blobs** (since 2026-11-28; "BCP" = bytecode physics, the
-format's name).  An image is stored as ONE pointer-free blob, so a
-physics can be chosen at start time instead of compiled in, the analog
-of MFMs loading a .so: `--physics NAME` or the `physics` command writes
-the phys's file, NAME.phys (NAME.bcp until 2026-12-07), after the EWP
-image in L1 (section 9 'Loadable physics').  Layout
-(BytePhys.h 'BCP'; little-endian; every table 4-aligned and found by its
-byte offset from the blob's start):
-
-| bytes | field |
-|---|---|
-| 0 | magic 'BCP1' |
-| 4, 6 | u16 BCP_VERSION (3 since 2026-12-08; 2 had no color functions, 1 no symbols), u16 OP_COUNT |
-| 8 | u32 total size, a multiple of 4 |
-| 12 | u32 checksum: FNV-1a over the blob, these 4 bytes read as 0 |
-| 16..27 | u16 counts: chunks, functions, member refs, member ats, first type, types |
-| 28..51 | u32 offsets: code, chunk starts (u16 x chunks+1), function chunks (u16 x functions), MemberRefs, MemberAts (4 bytes each), type -> entry function (u16 x types, 0xffff = none) |
-| 52 | u32 offset: type -> atom symbol (u32 x types, 0 = none) |
-| 56 | u32 offset: type -> color function, getColor (u16 x types, 0xffff = none; v3) |
-| 60..63 | reserved, 0 |
-| 64.. | the code, then the tables |
-
-**Atom symbols** (BytePhys.h 'SYMBOLS', 2026-12-06).  A type's symbol
-slot holds 1-3 ASCII chars, a variable name ([A-Za-z_][A-Za-z0-9_]*,
-case matters), NUL-padded: byte 3 is always NUL, so one u32 compare
-matches a symbol and a slot also reads as a C string.  Slot 0 = no
-symbol: the type has a number only (fine: template-made families need
-not be named).  Symbols are unique within a blob.  From xulam's
-`@symbol(DR) element DReg {` (section 13).  `symbolWord("DR")`,
-`typeOfSymbol(view, word)`, `symbolOf(view, type)`; the generated
-header has `BP_SYMBOL_<ELEMENT>`.  Costs 4 bytes of L1 per type.
-
-**The appendix.**  A .phys FILE is the blob, then text lines for host
-tools only, never sent to L1 (T6Image::attachPhysics and the mock send
-b[0..size), size from the header; stripping is truncating the file):
-
-    BCP-APPENDIX 1 checksum=0xb59fb8e2
-    type 9 name=DReg symbol=DR
-    type 11 name=TWindow symbol=TW color=0xff8888 doc="window"
-
-The first line carries the blob's checksum, so a reader ignores an
-appendix from another blob.  Values are words or "quoted" strings (JSON
-escapes).  `elements [NAME|PATH]` (mfmxctl, EWD/bcpfile.py) prints
-it with the symbol table: number, symbol (the number again for a
-type without one, since 2026-12-17), name, color, doc.  The host
-draws a type without getColor in its `color` (since 2026-12-08).
-
-**Colors** (BytePhys.h 'COLORS', v3, 2026-12-08).  A type's color
-function is xulam's `ARGB getColor(Unsigned selector)`, run by the HOST
-to draw each atom of that type (srcs/host/include/ByteColor.h
-runColor, HostColors.h): the selector preloaded as the one operand
-(run's nargs), site 0 a copy of the atom and no other site, no random
-draws; it ends in halt1 with 0xAARRGGBB on top of the stack (Machine
-mDepth).  xulam makes it a stub, `call m_getColor; halt1` (`colorfunc`
-in bcpasm), so behave() may call getColor too.  `colorFor(view, type)`.
-The host's order: getColor, else the appendix color, else its own
-colors.  mfmxctl `colors N` sets the selector and repaints the picture
-from the host's copy of the grid.  The EWP ignores the table.  Since
-getColor's color depends only on the atom and the selector (it runs on
-a copy of the atom, so its writes to self vanish, and xulam keeps
-`ew[...]` and random draws out of it), whole atom -> color is cached in
-ONE lock-free table every decoder thread shares, 64K sets of 4 (8 MB;
-SharedColorTable.h, a sequence number per entry, chess-engine style;
-HostColors.h 'THE CACHE'), so an atom runs once for the whole grid.
-`colors` shows the calls, the hit rate, the runs (misses) split into
-cold (the grid's first sight of an atom), collision (its set was full
-of current atoms: one evicted) and raced (a writer was in the entry),
-and the interpreter's ns per run.  The shutdown writes the same
-figures as a COLORS record (docs/MARKS.md sec 5), which runsum shows
-as 'host getColor'.
-
-`verifyBCP(bytes, size)` checks the header (BCP_BAD_SIZE, _MAGIC,
-_VERSION, _CHECKSUM, _TABLE, _LAYOUT, _TYPES, _SYMBOL) and then the code exactly
-as before (reporting the Fault a bad instruction would cause); it reads
-bytes only, so it is constexpr and every generated header
-static_asserts it.  `openBCP(bytes, room, view)` runs it again and fills
-a `BCPView` (plain pointers into the blob) for run() and the code cache;
-the EWP opens its blobs at the first event that needs one
-(Physics::openImages; nothing calls initB; a failure marks `BCPBAD` and
-runs no bytecode; `.bv:TRIED:OPEN:BENCH:TYPES:LOADED:SUM.` with the
-100k-event marks).  `entryFor(view, type)` replaces
-the old generated programFor table.
-
-Stack effects below are written `( before -- after )`, top of stack on
-the right.
-
-
-## 4. Instruction reference
-
-| Hex | Mnemonic | Immediate | Stack effect | Notes |
-|-----|----------|-----------|--------------|-------|
-| 00 | halt0 | | ( -- ) | End: discard the window |
-| 01 | halt1 | | ( -- ) | End: commit the window |
-| 02 | push8 | u8 | ( -- v ) | `push N` assembles to this when N < 256 |
-| 03 | push32 | u32 | ( -- v ) | `push N` for larger N |
-| 04 | dup | | ( a -- a a ) | |
-| 05 | drop | | ( a -- ) | |
-| 06 | swap | | ( a b -- b a ) | |
-| 07 | over | | ( a b -- a b a ) | |
-| 08 | add | | ( a b -- a+b ) | saturates at 2^32-1 |
-| 09 | sub | | ( a b -- a-b ) | saturates at 0 |
-| 0a | eq | | ( a b -- a==b ) | 1 or 0 |
-| 0b | lt | | ( a b -- a<b ) | unsigned; 1 or 0 |
-| 0c | jmp | u8 offset | ( -- ) | in this chunk |
-| 0d | jz | u8 offset | ( x -- ) | jump if x == 0, in this chunk |
-| 0e | jnz | u8 offset | ( x -- ) | jump if x != 0, in this chunk |
-| 0f | call | u16 function | ( -- ) | saves (chunk, return offset) and the caller's frame |
-| 10 | ret | | ( -- ) | restores them |
-| 11 | getf | u8 field | ( sn -- value ) | read a RAW field of atom sn (section 5.3) |
-| 12 | setf | u8 field | ( sn value -- ) | write a RAW field of atom sn |
-| 13 | copy | | ( src dst -- ) | atom dst = atom src (whole atom) |
-| 14 | empty | | ( sn -- ) | atom sn = the empty atom |
-| 15 | between | | ( lo hi -- r ) | uniform random in [lo, hi] |
-| 16 | onein | | ( n -- flag ) | 1 with probability 1/n, else 0 |
-| 17 | getm | u16 member | ( sn -- value ) | read a declared member of atom sn (section 5) |
-| 18 | setm | u16 member | ( sn value -- ) | write it, saturated to the member's width |
-| 19 | enter | u8 nargs, u8 nlocals | ( a1 .. an -- ) | open a frame; args to slots 0..n-1 |
-| 1a | loadl | u8 slot | ( -- v ) | push local slot |
-| 1b | storel | u8 slot | ( v -- ) | pop into local slot |
-| 1c | xjmp | u16 chunk, u8 offset | ( -- ) | to another chunk |
-| 1d | xjz | u16 chunk, u8 offset | ( x -- ) | to another chunk if x == 0 |
-| 1e | xjnz | u16 chunk, u8 offset | ( x -- ) | to another chunk if x != 0 |
-| 1f | new | u16 type | ( sn -- ) | atom sn = a new atom of that type (verify refuses INACCESSIBLE); `new NAME` or `new N` |
-| 20 | getel | u8 w, u8 n | ( arr i -- e ) | element i of arr, n elements of w bits, element 0 the most significant; i >= n faults BF_INDEX; verify wants w, n >= 1, w * n <= 32 |
-| 21 | setel | u8 w, u8 n | ( arr i v -- arr' ) | arr with element i = v, saturated to w bits |
-| 22 | mul | | ( a b -- a*b ) | saturates at 2^32-1 |
-| 23 | div | | ( a b -- a/b ) | unsigned; b == 0 faults BF_DIVZERO |
-| 24 | mod | | ( a b -- a%b ) | unsigned; b == 0 faults BF_DIVZERO |
-| 25 | bind | u16 path | ( sn -- ref ) | a ref to that member (or whole element or quark) of atom sn (section 5.4); none there: an invalid ref; `cast PATH` (id bit 15 set) faults BF_TYPE instead |
-| 26 | getr | u8 off, u8 w | ( ref -- v ) | w bits at the ref's first bit + off; BF_TYPE if the atom's type is not the ref's, BF_REF past bit 79 |
-| 27 | setr | u8 off, u8 w | ( ref v -- ) | write them, saturated to w bits; the same checks |
-| 28 | addr | u8 off, u8 w, s8 d | ( ref -- ) | field += d (-128..127), saturating at 0 and 2^w - 1; the same checks |
-| 29 | refl | u8 slot | ( -- ref ) | a ref to that local slot of the current frame (section 5.4 'Local refs'); outside the frame BF_LOCAL; verify wants slot < 32 |
-| 2a | fit | u8 w \| mode | ( v -- v' ) | clamp v to w bits (1..32): `fit W` unsigned (2^w - 1), `fit W ss` signed to [-2^(w-1), 2^(w-1) - 1], `fit W su` a signed value to unsigned (negatives 0), `fit W us` an unsigned value to signed; mode bits FIT_FROM_SIGNED 0x80, FIT_TO_SIGNED 0x40; verify wants w 1..32 (BF_INDEX) |
-| 2b | ext | u8 k | (k's) | the EXT page below: one more dispatch and byte; verify wants k < X_COUNT (BF_OPCODE) |
-
-**The EXT page** (Int slice 1, 2026-12-11; BytePhys.h 'EXT', enum
-ExtOp).  `ext k` runs extended operation k, for operations too rare to
-spend a primary slot on (Liv: keep those for specialized ops such as
-window scans).  bcpasm writes each by its own mnemonic, two bytes.
-Numbers are the ISA: append only.  Dispatch: the primary dispatch to
-`ext` (a byte, a mask, a fast-RAM load, an indirect jump), then k
-masked to EXT_SLOTS (8) and a load from the page's table, kept in
-read-only data (L1), and a second indirect jump; the pair counts as one
-instruction.  Slots past X_COUNT hold L_BADOP, so code corrupted after
-verify faults BF_OPCODE there, as in the primary table.
-
-| k | Mnemonic | Stack effect | Notes |
-|---|----------|--------------|-------|
-| 0 | sadd | ( a b -- a+b ) | signed (two's complement), saturating at the s32 range |
-| 1 | ssub | ( a b -- a-b ) | the same |
-| 2 | smul | ( a b -- a*b ) | the same |
-| 3 | sdiv | ( a b -- a/b ) | truncates toward 0; INT_MIN / -1 gives INT_MAX; b == 0 faults BF_DIVZERO |
-| 4 | smod | ( a b -- a%b ) | the dividend's sign (as C); b == 0 faults BF_DIVZERO |
-| 5 | slt | ( a b -- a<b ) | signed; 1 or 0 (eq serves both) |
-
-Notes:
-- Every jump, call and return target is checked against the program
-  length; every site number against 41; every member against the
-  atom's type.
-- **Arithmetic saturates** (version 1): add and sub clamp instead of
-  wrapping, and setm clamps to the member's declared width (a 4-bit
-  member given 200 stores 15).  eq and lt are unchanged.
-- The random draws (between, onein) use the EWP's PRNG; the host test
-  replays the same stream through native and bytecode code and checks
-  the draws come in the same order.
-
-### 4.1 Adding an opcode
-
-The steps, in order (worked out adding `new`, 2026-11-28; ffa15bf is
-a complete example to diff against).  BytePhys.h's `enum Op` points
-here.
-
-**First, the slot limit.**  DONE 2026-12-05 (Liv, aed3cd1): the first
-option below, `OPS_SLOTS` = 64, mask 6 bits, slots 32..63 fault
-BF_OPCODE, so opcodes 32..63 can be added with no further change
-(bytephys_test checks the faulting slots).  Before that the table had
-32 entries, all opcodes since `new`, and the next opcode needed one of:
-- 64 slots: `OPS_SLOTS = 64`.  The Machine's copy of the table (mOps,
-  hart B fast RAM) grows by 128 bytes, and the mask widens to 6 bits.
-  Entries 32..63 get L_BADOP, so a masked corrupt byte can fault
-  BF_OPCODE again.
-- an escape opcode whose next byte selects one of a second table:
-  fast RAM stays the same, but each instruction it covers costs an
-  extra byte and dispatch.
-
-Both exist now: since Int slice 1 (2026-12-11) `ext` (0x2b) is that
-escape, and opcodes 0..43 leave 20 primary slots (44..63).  A RARE
-operation goes onto the EXT page instead (append to `enum ExtOp` and
-`kExt` in run(), which pads with L_BADOP to EXT_SLOTS, growing that
-power of two when needed; the handler; bcpasm reads the mnemonics from
-the enum; verify already bounds k); a primary slot is for one that must be
-fast (Liv 2026-12-11: e.g. window scans).
-
-Then:
-
-1. **srcs/shared/include/BytePhys.h**
-   - Append the name to `enum Op`, just before `OP_COUNT`.  The numbers
-     are the ISA: never insert or reorder.
-   - Add `&&L_NAME` at the same position in `kOps` (in run()); a
-     static_assert checks the count.
-   - Write the `L_NAME:` handler in run(): `BP_NEED(n)` before popping,
-     `env.fault(BF_...)` for run-time checks, end with `BP_NEXT`.
-     Immediates: read with `BP_IMM16` / `code[pc++]`, then advance pc.
-   - Immediates: add it to `immBytes()`.
-   - Anything about an immediate that can be checked once goes into
-     verifyBCP's instruction loop (as `new`'s type), not the handler.
-   - A new `Fault` only if no existing one fits (append; section 6).
-2. **XULAM's src/xulamc/bcpasm.py** (since slice g; was
-   physics/bcpasm/bcpasm.py): the opcode numbers are read from the
-   enum, so a plain opcode needs nothing.  One with immediates needs a
-   case in `insn_size()` and in `encode()`.
-3. **XULAM's compiler** (src/xulamc: ir.py, lower.py, emit.py; was
-   physics/xulam/xulamc/): whatever syntax emits it.
-4. **physics/bcpasm/benchgen.py** (optional): a timing pattern in
-   the list, if one can run in a loop without wrecking the window
-   (`empty` and `new` have none).
-5. **Rebuild the phys**: the cross build does it (BytePhys.h is a
-   dependency of every phys); by hand, xulam @build.args in each
-   phys directory (README.md "Building").  The
-   blob header records OP_COUNT, so every old .phys is refused from now
-   on (nothing generated is committed, so there is nothing stale to
-   chase).
-6. **srcs/host/tools/tests/bytephys_test.cpp**: a run test, a fault test for
-   each run-time check (`faultOf`), a verify test for each immediate
-   check (`RawImage(...).bad`); and recheck the dispatch-mask tests in
-   testCodeCache, whose static_assert fails when the slot count
-   changes.
-7. **BYTEPHYS.md**: a row in the section 4 table, an entry in section
-   12; section 13 if xulam got syntax for it.
-8. **Check**: `srcs/host/tools/tests/run_native_tests.sh` (its first test,
-   physics_build, builds every phys); a cross build (`__fastram_b_end`
-   must leave 2 KB of hart B stack; _BUD.ld.in fails the link if not).
-   On the QB it needs `build_all.sh` (shared headers changed), and
-   expected checksums in experiment.cmd change with the blobs.
-
-
-## 5. Atom data: declared members (getm / setm)
-
-### 5.1 State bits
-
-A P4Atom (12 bytes, locked for this round) has a 16-bit type-and-parity
-word and 80 **state bits**, numbered for members as:
-
-| State bits | Storage |
-|------------|---------|
-| 0..31 | `P4Atom::mStg[0]` |
-| 32..63 | `P4Atom::mStg[1]` |
-| 64..79 | `P4Atom::mData0` |
-
-A member may straddle a storage boundary (e.g. bits 28..35).  The type
-is never a member: atoms change type only by `copy` and `empty`.
-
-### 5.2 Elements, quarks and members
-
-Declared in .bcpasm source (section 7), in the spirit of ulam: an
-**element** is an atom type with named members; a **quark** is a named
-bundle of members that elements (and other quarks) can include.
-Members pack in declaration order from state bit 0.
-
-```
-quark Aging                 ; physics/bcpasm/hand/aging.bcpasm
-  unsigned fuse 32          ; bits 0..31 of whoever holds it
-  unsigned age 32           ; bits 32..63
-
-element BFB4 8              ; atom type 8
-  Aging a                   ; a.fuse = bits 0..31, a.age = bits 32..63
-```
-
-Member types today: `unsigned N` (1..32 bits), `bool` (1 bit), and a
-quark by name.  An element must fit in 80 bits.
-
-getm/setm name a member by **path**:
-
-- `BFB4.a.age`: that element only.  The site must hold a BFB4.
-- `Aging.age`: through the quark.  The site may hold ANY element that
-  includes an Aging (once), wherever that element keeps it.
-
-The assembler gives each distinct path a u16 **member id** and writes
-one Layout table for all programs: per id, the list of (element type,
-first bit, width) where it lives.  At run time getm/setm look up the
-site's type in that list; no entry is a fault (BF_TYPE), so reading a
-member of the wrong kind of atom can never silently read other bits.
-An element path's list has one entry; a quark path's has one per
-element holding the quark (scanned in order, so a little slower).
-
-`bcpasm.py --list DIR` prints every element's bit map and every member id.
-
-### 5.3 Raw fields (getf / setf)
-
-The version 0 access, still there for odd jobs: getf/setf name a whole
-storage word, untyped and unchecked against the atom's type.
-
-| Number | Name | Meaning | Writable |
-|--------|------|---------|----------|
-| 0 | type | the atom's type | NO (its parity would need redoing; use copy or empty) |
-| 1 | data0 | `P4Atom::mData0`, u16 | yes (low 16 bits stored) |
-| 2 | stg0 | `P4Atom::mStg[0]`, u32 | yes |
-| 3 | stg1 | `P4Atom::mStg[1]`, u32 | yes |
-
-`getf type` is how a program asks what is at a site before touching its
-members.
-
-### 5.4 References (bind / getr / setr / addr)
-
-Since 2026-12-10 (xulam references, slice 2) compiled code reaches
-members through **refs**, not getm/setm.  A ref is one u32, so it lives
-on the operand stack and in locals like any value:
-
-```
-bits 0..8    the type it was bound against (P4Atom's 9 type bits)
-bit 9        INVALID: bind found no such member there
-bits 10..15  the window site, 0..40
-bits 16..    the first state bit it names (0..79)
-```
-
-The type sits lowest so that **self's ref is its type number**: site
-0, first bit 0, valid.  xulam reads `a.age` of a BFB4 (type 8) as
-`push 8; getr BFB4.a.age`, the same two instructions and five bytes
-as the old `push 0; getm BFB4.a.age`, without getm's Layout scan.
-(Section 11 sketched the first bit lowest; it moved up for this.)  A
-sub-ref, a ref to a member inside what a ref names, is `push OFF << 16;
-add`.
-
-- `bind PATH` ( sn -- ref ) does getm's Layout lookup once.  PATH may
-  name a whole element or quark (`bind BFB4`, `bind Aging`): bcpasm
-  gives those Layout entries width 0, which bind accepts and verify
-  refuses for getm/setm.  No such member at sn: the ref comes back
-  INVALID.  `cast PATH` assembles to bind with bit 15 of the id set,
-  and faults BF_TYPE instead: xulam's checked cast `(TYPE &) ew[i]`.
-- `getr`, `setr` and `addr` take OFF W (and addr a signed byte D): the
-  bits first + OFF .. first + OFF + W - 1.  bcpasm also takes a path,
-  ROOT.member..., counted from ROOT's first bit (`getr BFB4.a.age`;
-  `getr Aging.age` through a ref to an Aging).  Each access checks the
-  site's atom still has the ref's type (BF_TYPE: one compare, which an
-  INVALID ref always fails) and that the bits end by bit 79 (BF_REF;
-  only a hand-made ref can get there).  So getm's promise holds: after
-  `ew[i] = Empty.instanceof;` a ref into site i faults instead of
-  reading the new atom's bits.
-- verify: getr/setr/addr with OFF over 79, W outside 1..32 or OFF + W
-  over 80 is BF_REF; bind of no member id is BF_MEMBER.
-
-**Local refs** (slice 4, 2026-12-10).  `refl N` ( -- ref ) makes a ref
-to slot N of the current frame: site 63 (REF_SITE_LOCAL, never a window
-site), type bits 0, and as its first bit the slot's absolute index in
-the local slots times 32, so a sub-ref is `push OFF << 16; add` as
-before.  getr/setr/addr through one act on that slot's bits: BF_REF if
-they would leave the slot (a local quark is at most 32 bits), BF_LOCAL
-if the slot is no longer in a live frame (its frame returned).  A
-callee given such a ref reaches its caller's slot, which lies below
-its own frame.  The window path pays nothing: the local case sits in
-the `site >= 41` branch that used to fault at once (any other site
-41..62 still faults BF_SITE).
-
-**Int fields** (Int slice 1, 2026-12-11).  The top bit of getr, setr
-and addr's OFF byte, REF_OFF_SIGNED (0x80), marks an Int(w) field, two's
-complement in its w bits: getr sign-extends it to an s32, setr clamps
-the s32 it stores to [-2^(w-1), 2^(w-1) - 1], and addr adds its D
-saturating in that range.  Atom fields and local slots alike.  bcpasm
-sets the bit for a path to an `int NAME BITS` member, or for a raw
-`sOFF W`.  (getm and setm know nothing of signs: they read an int
-member's bits unsigned.)
-
-
-## 6. Faults
-
-Any violation calls the environment's fault handler, which never
-returns.  On the EWP it FAILs into the physics RecoverPoint: the event is
-undone (the window is committed with its center erased) and the tile
-logs `.pf` (what failed) and `.pw` (file and line).  Each fault has its
-own FAIL line, so `.pw` names the fault.
-
-| Code | Name | Cause |
-|------|------|-------|
-| 1 | BF_STACK_OVER | pushed past 16 operands |
-| 2 | BF_STACK_UNDER | popped an empty operand stack |
-| 3 | BF_CALL_OVER | call nested deeper than 8 (e.g. runaway recursion) |
-| 4 | BF_CALL_UNDER | ret with no call |
-| 5 | BF_OPCODE | not an opcode (verify: ext of no ExtOp) |
-| 6 | BF_PC | ran off the end, a truncated immediate, or a bad target |
-| 7 | BF_SITE | site number 41 or more (a ref's site 41..62; 63 is a local ref) |
-| 8 | BF_FIELD | unknown field, or a write to `type` |
-| 9 | BF_FUEL | more than the event's fuel (10,000 instructions) |
-| 10 | BF_MEMBER | getm/setm/bind member id not in the Layout (or no Layout); getm/setm of a whole (verify) |
-| 11 | BF_TYPE | getm/setm on a site whose type does not have that member; cast to a type the site's atom is not; getr/setr/addr through a ref whose atom changed type, or an invalid ref |
-| 12 | BF_FRAME | enter: nargs > nlocals, or not enough free local slots |
-| 13 | BF_LOCAL | loadl/storel/refl slot outside the current frame (or no frame); a local ref whose frame returned (verify: refl past slot 31) |
-| 14 | BF_INDEX | getel/setel index past the array (verify: a bad w or n; fit with w not 1..32) |
-| 15 | BF_DIVZERO | div, mod, sdiv or smod by 0 |
-| 16 | BF_REF | getr/setr/addr bits past state bit 79, or out of a local ref's slot (verify: a bad OFF or W) |
-
-Since 2026-11-27 (VERIFY ONCE, section 12) the verifier (verifyBCP
-since 2026-11-28) checks an image before it runs (at compile time for
-the generated ones, and again when a blob is opened) and run() trusts
-it; the run-time checks that remain are the ones only the run
-can decide.
-
-
-## 7. Assembler (.bcpasm files)
-
-`physics/bcpasm/bcpasm.py` (bpasm.py until 2026-11-28) assembles every
-`*.bcpasm` (`.bp` until 2026-12-07) of one phys into ONE image: a
-.phys file and a C++ header (for bfb, BytePrograms.h) holding the
-same BCP blob as `BP_BCP` (section
-3; static_assert(verifyBCP(BP_BCP, sizeof(BP_BCP)) == 0)), one
-`BP_FUNC_<NAME>` (its entry function) per file (bfb1.bcpasm ->
-BP_FUNC_BFB1), `BP_PROG_FUNCS` / `BP_PROG_NAMES` in source order, and
-`BP_TYPE_<ELEMENT>`, `BP_FIRST_TYPE`, `BP_TYPE_COUNT`; the layout and
-the type table live inside the blob.  A file's functions are its first
-instruction, each call target and each `func`; each runs to the next.
-bcpasm cuts a function
-into chunks of at most 256 bytes, preferring a cut at a label, and picks
-the short jump form when the target is in the same chunk.
-A file holding only declarations (aging.bcpasm) makes no program.
-Declarations are global: every file sees every other file's.
-
-Syntax:
-- One instruction per line; `;` starts a comment.
-- `name:` defines a label (may share a line with an instruction).
-- Mnemonics are the opcode names in lower case, without `OP_`.
-- `push N` takes decimal or 0x hex and picks push8 or push32.
-- `jmp jz jnz call` take a label.
-- `getf setf` take a raw field name: type, data0, stg0, stg1.
-- `getm setm` take a member path: `ELEMENT.member[.member...]` or
-  `QUARK.member[...]`.
-- `call` takes a label of this file, or FILE.LABEL of another file of
-  the set (a quark's methods, from xulam); that label then starts a
-  function there.  A file named after a quark is no program.
-- `bind cast` take a member path or a bare ELEMENT or QUARK; `getr
-  setr` a path (bits from its root's first bit) or OFF W; `addr` a path
-  and D, or OFF W D (section 5.4); a path to an int member, or `sOFF`,
-  sets REF_OFF_SIGNED.
-- `fit W [uu|ss|su|us]` (section 4); `sadd ssub smul sdiv smod slt`
-  assemble to `ext K` (the EXT page).
-- `func NAME ARG... [| LOCAL...]` defines label NAME and assembles to
-  `enter nargs nlocals`; until the next func, the names stand for slots
-  0, 1, ... in loadl/storel (numbers work too).  `enter N M` is the raw
-  form.  The program starts at offset 0, so its first func is the
-  entry; a program with no locals needs no enter.
-- `quark NAME` and `element NAME TYPE` start a declaration; the member
-  lines after it (`unsigned NAME BITS`, `int NAME BITS`, `bool NAME`,
-  `QUARKNAME NAME`)
-  belong to it, and the first other line ends it.
-- Errors: unknown names, a member declared twice, an element over 80
-  bits, a quark that contains itself, two elements with one type number,
-  a quark path no element holds, or an element holding the quark twice
-  (name the member through the element instead).
-
-Commands (from the repo root):
-- `physics/xulam/xulam [options] SOURCE...`: build a phys
-  (physics/README.md "Building"); the cross build and
-  run_native_tests.sh run it for the in-tree phys themselves.
-- `physics/bcpasm/bcpasm.py --list DIR`: the image listing of the
-  .bcpasm files in DIR (e.g. build_cross/physics/gen/bfb, or xulam's -S DIR),
-  chunk by chunk, with offsets and bytes.
-
-After editing a phys: `srcs/host/tools/tests/run_native_tests.sh bytephys`
-(bytecode must still match native), then `make` (scripts/build_all.sh)
-on the QB.
+## 2-7. The machine, its encoding, instructions, refs, faults, bcpasm
+
+MOVED TO XULAM (2026-12-18, VM 2 slice f): the machine's spec is
+XULAM's docs/VM.md (the machine and its limits, the engine interface,
+code and chunks, every instruction and EXT op, refs and the POOL,
+ARENA and IMAGE, classes and virtual calls, faults, the BCP blob,
+changing the VM), and bcpasm's syntax is in XULAM's
+src/xulamc/bcpasm.py.  These sections described VM 1 (16 operands, 8
+calls, 32 locals, one-word refs with the type lowest); read them as
+they were with `git show a831445:physics/BYTEPHYS.md`.  What stays
+here is MFMx's side:
+
+- THE EWP'S MACHINE: `Physics::mVM`, 932 bytes in hart B fast RAM
+  beside the event window (360 in VM 1), and the code cache
+  `Physics::mCodeCache` (ByteCache.h, 12 x 256 B).  Hart B budget
+  (Liv): ~2 KB stack reserve + ~3 KB cache + ~1 KB other; _BUD.ld.in
+  fails the link under 2 KB of stack.  The ARENA is the top 16 KB of
+  the L1 phys room (Physics.cpp openImages; the host's T6Image keeps a
+  phys out of it).  Each event gets BP_FUEL = 10,000.
+- THE EWP'S ENV (Physics.cpp EwpPhysEnv): random32 = createByMail,
+  live = not INACCESSIBLE, emit dropped (OPEN_ISSUES 'EMIT ON THE
+  EWP'), fault FAILs into the physics RecoverPoint: the event is
+  undone, the center erased, and the tile logs `.pf` (what failed)
+  and `.pw` (file and line; each fault has its own FAIL line).
+  Physics.cpp maps the VM's faults to MFM's failure codes (BF_CLASS
+  and BF_AMBIGUOUS to BAD_VIRTUAL_CALL, BF_PURE to
+  PURE_VIRTUAL_CALLED).
+- COLORS, THE HOST'S SIDE (since 2026-12-08).  The host runs a
+  type's getColor to draw each atom of it (srcs/host/include/
+  ByteColor.h runColor, with a thread_local arena; HostColors.h).  Its
+  order: getColor, else the appendix color, else its own colors (a
+  bytecode type darkened, tintBytecode).  `colors N` sets the selector
+  and repaints from the host's copy of the grid.  The EWP ignores the
+  table.  getColor's color depends only on the atom and the selector
+  (it runs on a copy of the atom, with no draws), so whole atom ->
+  color is cached in ONE lock-free table every decoder thread shares,
+  64K sets of 4 (8 MB; SharedColorTable.h, a sequence number per
+  entry, chess-engine style; HostColors.h 'THE CACHE'): an atom runs
+  once for the whole grid.  `colors` shows the calls, the hit rate,
+  the runs split into cold, collision and raced, and ns per run; the
+  shutdown writes them as a COLORS record (docs/MARKS.md sec 5),
+  runsum's 'host getColor'.
+- THE APPENDIX: a .phys file's text lines after the blob (VM.md
+  section 8), host tools only; T6Image::attachPhysics and the mock
+  send just the blob.  `elements [NAME|PATH]` (EWD/bcpfile.py) prints
+  it with the symbol table: number, symbol (the number again for a
+  type without one), name, color, doc.
+- ADDING AN OPCODE, MFMx's part (after XULAM's, VM.md section 9):
+  rebuild the phys (the cross build does; the native tests'
+  physics_build too), a test in srcs/host/tools/tests/bytephys_test.cpp
+  for each run-time check and each verify check, a timing pattern in
+  physics/bcpasm/benchgen.py if one can loop without wrecking the
+  window, and a run of run_native_tests.sh and a cross build
+  (`__fastram_b_end` must leave 2 KB of hart B stack).  On the QB:
+  `make` (scripts/build_all.sh), with ../XULAM fetched first.
 
 
 ## 8. An example: FB4
@@ -758,6 +279,15 @@ The base event also times 64 native byte loads from each place.  After
 L, F, or N for a probe); runsum.py's 'bytecode microbenchmark' section
 tabulates them.  bytephys_test checks every bench program commits,
 touches only the center's state, and runs base + whole pattern copies.
+SINCE 2026-12-18 (XULAM VM 2 slice f): 48 programs.  The frame is
+`enter 0 6` and puts four refs in locals 2..5 (a 12-byte POOL value,
+a 12-byte ARENA value, self's WINDOW ref, its Word B), so getrw,
+getrp, getra (and setrw, setrp, setra) read (write) the same member
+through a WINDOW, POOL and ARENA ref, the ref from a local each time:
+the MEMORY LEVELS comparison (XULAM PLAN.md; fast RAM vs L1).  getri
+reads an IMAGE constant; is, as and vcall time slice e's ops (vcall's
+callee is `enter 2 2; ret`: compare enter).  The frame's extra setup
+runs once per program, outside the loop, so base still cancels it.
 
 RESULT (about 62 runs per program and place; cycles per instruction,
 code in L1 / in fast RAM): the cheapest ops cost 42-48 / 36-40 (swap,

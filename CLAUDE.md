@@ -160,9 +160,10 @@ OPEN_ISSUES.md etc. anywhere means these):
   first; add a line when something works for the first time.
 
 Reference docs:
-- physics/BYTEPHYS.md  bcp, the physics bytecode: machine, instruction
-  set, chunks and images, code cache, xulam compiler, measured cost,
-  change log.  physics/README.md: the phys words, layout and border.
+- physics/BYTEPHYS.md  bcp, the physics bytecode on MFMx: the EWP's
+  and host's sides, code cache, measured cost (the `.pb` bench),
+  change log; the machine's spec is XULAM's docs/VM.md (since
+  2026-12-18).  physics/README.md: the phys words, layout and border.
 - docs/GEOMETRY.md  how the grid is tiled onto the box: cells, rings, bands,
   T6Grid map, caching policies and event bounds, dead bands, permanent
   edges, EW lattice tilings (sec 10), what a geometry change touches.
@@ -393,8 +394,9 @@ phys to the same behavior as the old one at 1.05x (mix) to 1.65x
 (dreg) the instructions (XULAM's gate3).  Since 2026-12-18 the EWP
 runs XULAM's VM 2 (phase 4 slices a-d; no slowdown on the QB,
 20261218-143809; slice e, classes and virtual calls, proven there by
-the hand-written vm2 phys, 20261218-183759); slice f waits for a
-go-ahead.  Runs go
+the hand-written vm2 phys, 20261218-183759); slice f (the spec,
+XULAM docs/VM.md, and the gate) is built and its QB run of `default`
+with the bench is awaited.  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a

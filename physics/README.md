@@ -21,7 +21,7 @@ the tag old-xulam (7ed810d).
 
 - **bcp**: Byte Code Physics, the format: a pointer-free blob with a
   header (magic 'BCP1', ISA version, size, checksum) and its code and
-  tables (xulam/vm.h 'BCP', BYTEPHYS.md section 3).
+  tables (xulam/vm.h 'BCP'; XULAM docs/VM.md section 8).
 - **phys** (say "fizz"): one complete physics, compiled together with
   its own type numbering, in physics/phys/NAME/.  "Try the dreg phys"
   means physics/phys/dreg/, which builds to **dreg.phys**: the phys's
@@ -151,7 +151,7 @@ bench stays compiled in.
   tables, every instruction) and checks that it fits between the end of
   the image and the top of the L1 the images may use (0x120000).  A
   missing, refused or too-big file stops the run there.  The file's
-  APPENDIX (names, colors, docs after the blob; BYTEPHYS.md section 3)
+  APPENDIX (names, colors, docs after the blob; XULAM docs/VM.md sec 8)
   stays on the host: only the blob goes to L1.
 - `elements [NAME|PATH]` (`physics types` until 2026-12-07; any time,
   also after `start`) lists a phys's element types from its .phys file:

@@ -932,6 +932,7 @@ void testBench() {
   using xulam::vm::Machine;
   namespace BB = xulam::vm::Bench;
   const u32 per = 50u * 8u;             // benchgen PASSES * COPIES
+  static u32 arena[Machine::ARENA_BYTES / 4u];  // the frame allocs one
   u32 base = 0u;
   printf("bench insns:");
   for (u32 i = 0; i < BB::BP_PROG_COUNT; ++i) {
@@ -941,6 +942,7 @@ void testBench() {
     e.mW[0].mData0 = (u16) (1234u + i);
     const Env before = e;
     Machine vm{};
+    vm.setArena(arena);
     try {
       check(vm.run(benchProg(BB::BP_PROG_FUNCS[i]), e, 10'000u), "bench commits");
     } catch (const Fault & f) {
