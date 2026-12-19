@@ -162,9 +162,11 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   atomout take a window ref: the in-tree phys run the same, at more
   instructions (XULAM gate3 against the old compiler: dreg and bfb
   1.68x, were 1.51x and 1.45x; mix 1.11x, was 1.05x); EWP image
-  174,132 bytes (was 174,004).  The next MFMx build picks them up;
-  config/experiment.cmd (Liv 2026-12-19) runs `default` with bench
-  atoms as 20261218-200209 did, to put cycles on it: RUN AWAITED.
+  174,132 bytes (was 174,004).  MEASURED in 20261219-011843
+  (CLOSED_ISSUES): cycles/event +10% DReg, +31% Res, +26% FB1, +25%
+  FB4 (bytecode / native now 6.09x, 4.60x, 4.60x, 5.72x).  Targets
+  for the passes: the call + ret per event, and atomout's EXT dispatch
+  and window checks on every self-copy (FB4: ~40 an event).
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

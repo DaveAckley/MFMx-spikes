@@ -31,6 +31,8 @@
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
 # Needs build_all.sh, with ../XULAM fetched to 702f1df first (an older
 # XULAM builds the old code: nothing new to measure).
+# DONE: 20261219-011843 ran this (from 19fb76a, the same commands):
+# +10% DReg, +31% Res, +26% FB1, +25% FB4 cycles/event (CLOSED_ISSUES).
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy bigsnap

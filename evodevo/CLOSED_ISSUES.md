@@ -11,6 +11,34 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-19  XULAM PHASE 5 A1+A3 ON THE QB: WHAT UNIFORM SELF COSTS
+
+- 20261219-011843 (19fb76a, the 20261218-200209 experiment; built on
+  XULAM 702f1df: every function takes self as a ref, behave too, and
+  self-copies are atomout from a window ref).  27 min at 1350:
+  physics failures none, 0 bolt timeouts, 0 torn, 0 uncorrected FEC,
+  every seed batch full, trouble 0.  Stack high water 880 B, headroom
+  2352 B (unchanged).
+- Cycles/event, insns/event (20261218-200209 in parentheses):
+
+  | type | bytecode           | was            | ratio to native |
+  |------|--------------------|----------------|-----------------|
+  | DReg | 2025, 52.3         | 1841, 48.3     | 6.09x (5.59x)   |
+  | Res  | 945, 17.8          | 720, 13.8      | 4.60x (3.54x)   |
+  | FB1  | 2212, 43.2         | 1757, 35.7     | 4.60x (3.71x)   |
+  | FB4  | 18749, 617.0       | 15041, 534.0   | 5.72x (4.59x)   |
+
+  So +10% DReg, +31% Res, +26% FB1, +25% FB4: more than the header
+  guessed (~5-15%).  The added instructions cost 45-60 cycles each
+  (a call and ret ~100 together; FB4's ~40 self-copies per event, 2
+  more instructions each, the EXT atomout and its window checks over
+  copy).  Native types unchanged (333, 205, 481, 3277); the bench, the
+  control, matches 20261218-200209 (base 37.5 / 21.3, call 57.9 /
+  50.3, getr1 51.6 / 41.7).  Code cache misses 1.96 per million
+  events (1.05): the code grew.
+- Liv chose the uniform rule (2026-12-19); the cost goes to the cost
+  passes (OPEN_ISSUES), not back to a special case.
+
 ## 2026-12-18  XULAM VM 2 GATE PASSED (SLICE F; PHASE 4 DONE)
 
 - 20261218-200209 (61b8f78, XULAM 66e87ae), 27 min at 1350: the
