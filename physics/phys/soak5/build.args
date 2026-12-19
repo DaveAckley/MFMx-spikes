@@ -1,0 +1,12 @@
+# soak5: default (bfb and dreg) plus Wisp, the element that runs XULAM
+# phase 5's new things (Wisp.xulam says which), for the long soak in
+# config/experiment.cmd (Liv 2026-12-19).  Numbered in order of name,
+# so BFB1 16, BFB4 17, DReg 18, Res 19 as in default, and Wisp 20.
+# No start element, as default.
+# xulam arguments, read from this directory (physics/README.md).
+--name soak5
+--no-start
+../bfb
+../dreg
+.
+-I ../../stdlib  # quark Aging (physics/stdlib), found by its name

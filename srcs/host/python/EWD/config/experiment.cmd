@@ -1,9 +1,15 @@
-# EXPERIMENT: XULAM phase 5 soak: default, 3 rounds of DReg 20 min, FB1 20 min, FB4 20 min (native vs bytecode), bench atoms in round 1, at 1350, policy bigsnap, shortcut (sAER_HD), ~3 h
+# EXPERIMENT: XULAM phase 5 soak: soak5 (default + Wisp), 3 rounds of DReg, FB1, FB4 and Wisp, 20 min each (native vs bytecode), bench atoms in round 1, at 1350, policy bigsnap, shortcut (sAER_HD), ~4 h
 # Why (Liv 2026-12-19, "a good long run to soak"): since 20261219-011843
 # XULAM's a2-a5 changed what the EWP runs: self-copies are EXT acopy
 # (VM 2's atom operands: getf takes refs too), every blob carries class
-# records, Bool(n)/Unary members and constants compile.  Three hours
-# of default soak those on hardware, and give the first cycles/event
+# records, Bool(n)/Unary members and constants compile.  The phys is
+# soak5 (physics/phys/soak5): default's four types at their numbers
+# (16..19) plus Wisp (type 20, symbol Wp), an element that runs the
+# rest of phase 5 on every event: Atom and element values, `as` and
+# `is` through VM 2, Unary and Bool(3) members, a Bool(3) item by
+# ref, a constant array in the IMAGE (in getColor: on the host too).
+# On XULAM's xgrid it ran ~7.8 M events with 0 faults.  Four hours
+# soak all of it on hardware, and give the first cycles/event
 # since a2 to set beside 20261219-011843's (+10% DReg, +31% Res, +26%
 # FB1, +25% FB4 over 20261218-200209):
 #
@@ -19,13 +25,16 @@
 # bolt body checksum, OPEN_ISSUES, wants clean long runs); stack
 # headroom ~2.3 KB.  The bench (round 1 only; bench atoms erase
 # themselves after 4 rounds of programs) is a control: hand-written,
-# unchanged.
-# DISK: the feed's local .flv (/data/ackley/AV/MFMX-STREAMS) grew at
-# ~22 Mbit/s in 20261218-200209, about 10 GB an hour: ~30 GB for this
-# run.  The run's own logs are ~0.25 GB an hour (ptrace off).  To save
-# the 30 GB, delete the `feed on` line (and leave `-c feed on` off the
-# command line); everything measured here is in the logs.
-# Read runsum 'run' (XULAM built: should be c45685d or later),
+# unchanged.  WISP (type 20): fills the grid in a few minutes, then
+# shimmers (hues spread from Wisp to Wisp, brightness flips at every
+# touch); the few DRegs seeded with it get eaten.  Its row in 'physics
+# timing' is new: no native twin, no earlier number.  A fault in it
+# shows in 'physics failures' (xgrid: none in ~7.8 M events).
+# DISK: the feed stays on (Liv: to watch it).  Its local .flv
+# (/data/ackley/AV/MFMX-STREAMS) grew ~10 GB an hour in
+# 20261218-200209: ~40 GB for these 4 hours.  The run's own logs are
+# ~0.25 GB an hour (ptrace off).
+# Read runsum 'run' (XULAM built: should be c86cc1a or later),
 # 'physics timing' (its per-window table shows the rounds), 'physics
 # failures', 'bolts', 'torn bolts', 'code cache and stack', 'cards'.
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
@@ -45,7 +54,7 @@ grid crosses tiny
 autoseed off
 decay DR
 dwell 2 4
-physics default
+physics soak5
 clock busy
 start
 feed on
@@ -86,6 +95,15 @@ seed 3 BF4
 wait 1150
 status
 zhd
+echo ROUND 1 WISP: clear the grid, then Wisps (bytecode only) and a few DRegs
+nuke 959 540 1150
+wait 30
+seed 5 Wp
+seed 3 DR
+wait 20
+seed 5 Wp
+wait 1150
+zhd
 echo ROUND 2 DREG
 nuke 959 540 1150
 wait 30
@@ -117,6 +135,15 @@ seed 3 BF4
 wait 1150
 status
 zhd
+echo ROUND 2 WISP: clear the grid, then Wisps (bytecode only) and a few DRegs
+nuke 959 540 1150
+wait 30
+seed 5 Wp
+seed 3 DR
+wait 20
+seed 5 Wp
+wait 1150
+zhd
 echo ROUND 3 DREG
 nuke 959 540 1150
 wait 30
@@ -147,5 +174,13 @@ seed 3 5
 seed 3 BF4
 wait 1150
 zhd
+echo ROUND 3 WISP: clear the grid, then Wisps (bytecode only) and a few DRegs
+nuke 959 540 1150
+wait 30
+seed 5 Wp
+seed 3 DR
+wait 20
+seed 5 Wp
+wait 1150
 status
 quit close

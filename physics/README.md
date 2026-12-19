@@ -53,6 +53,11 @@ the tag old-xulam (7ed810d).
                        g only what MFMx's machinery needs: the language
                        is XULAM's to test)
         bench/         the per-opcode microbenchmark (Bench, type 7: an EWP internal type)
+        soak5/         default's four (16..19) plus Wisp (20), the element
+                       that runs XULAM phase 5's new things (Atom and
+                       element values, as/is, Bool(n), Unary, IMAGE
+                       constants; Wisp.xulam lists them), for the long
+                       soak (config/experiment.cmd, 2026-12-19)
         vm2/           V2, W2 (types 16, 17), hand-written bcpasm that
                        runs XULAM VM 2's pool, atom values, IMAGE
                        constants, classes, vcall, is and as on the EWP

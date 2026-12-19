@@ -170,8 +170,10 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   (2026-12-19) made self-copies `acopy` (2 instructions shorter: gate3
   bfb and default 1.47x/1.48x, were 1.68x; Flash 1.89x, its Atom&
   builds refs) and gave every phys class records; EWP image 177,092
-  bytes (was 174,132).  config/experiment.cmd (2026-12-19) is a ~3 h
-  soak of `default` (3 rounds of DReg, FB1, FB4): RUN AWAITED.
+  bytes (was 174,132).  config/experiment.cmd (2026-12-19) is a ~4 h
+  soak of soak5 (default + Wisp, physics/phys/soak5: Wisp runs phase
+  5's new things on every event; 3 rounds of DReg, FB1, FB4, Wisp):
+  RUN AWAITED.
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

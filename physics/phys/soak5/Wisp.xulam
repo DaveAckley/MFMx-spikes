@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Wisp.xulam -- the soak element for XULAM phase 5 (Liv 2026-12-19: the
+// 3-hour soak should run the new things too).  Every event of a Wisp
+// goes through what XULAM phase 5 slice a built, on the EWP:
+//   Atom a = ew[n]       an Atom value (acopy, window to the arena)
+//   Wisp w = self        an element value; w.grow(), a method on it
+//   ew[n] = w            the value back out (acopy, arena to window)
+//   r as Wisp            VM 2's `as` on an Atom& (the class records)
+//   a is WispHue         VM 2's `is` against a quark base
+//   mAge, mBright        Unary(6) and Bool(3) members (bit by bit)
+//   mSeen[n - 1u]        a Bool(3) array item by ref, index checked
+//   cGlow[mHue]          a constant array in the IMAGE, run-time index
+//                        (getColor, so on the host too)
+// What it does: a Wisp spreads into empty neighbors (moving or
+// copying), its copies age now and then and end when their Unary is
+// full, and it hands its hue to a Wisp beside it, which flickers.  It
+// eats anything else, rarely.
+quark WispHue {
+  Unsigned(3) mHue;
+}
+
+@symbol(Wp)
+element Wisp : WispHue {
+  typedef EventWindow.SiteNum SiteNum;
+  typedef ColorUtils.Byte Byte;
+  EventWindow ew;
+  Random random;
+  constant Unsigned(8) cGlow[8] = { 60, 90, 120, 150, 180, 210, 235, 255 };
+  Unary(6) mAge;
+  Bool(3) mBright;
+  Bool(3) mSeen[4];
+
+  ARGB getColor(Unsigned s) {
+    ColorUtils cu;
+    Unsigned g = cGlow[mHue];
+    Unsigned d = mBright ? g : g / 2u;
+    return cu.color((Byte) d, (Byte) (40u * (Unsigned) mAge),
+                    (Byte) (255u - g));
+  }
+
+  Void grow() {
+    if (random.oneIn(30)) mAge++;
+  }
+
+  Void behave() {
+    SiteNum n = (SiteNum) random.between(1, 4);
+    if (!ew.isAccessible(n)) return;
+    Atom a = ew[n];
+    if (a is Empty) {
+      Wisp w = self;
+      w.grow();
+      if (w.mAge == 6u) {               // a full Unary: this copy ends
+        ew[0] = Empty.instanceof;
+        return;
+      }
+      if (random.oneIn(20)) w.mAge = (Unary(6)) 0u;   // a fresh start
+      ew[n] = w;
+      if (random.oneIn(2)) ew[0] = Empty.instanceof;  // moved, else spread
+      return;
+    }
+    mSeen[n - 1u] = true;
+    Atom & r = ew[n];
+    if (r as Wisp) {                    // r is a Wisp& here
+      r.mHue = mHue;
+      r.mBright = !r.mBright;
+    } else if (a is WispHue) {          // not a Wisp, yet a WispHue: never
+      ew[n] = Empty.instanceof;
+    } else if (random.oneIn(30)) {      // eat anything else
+      ew[n] = self.atomof;
+      ew[0] = Empty.instanceof;
+      return;     // self is Empty now: a write to it would fault BF_TYPE
+    }
+    if (random.oneIn(500)) mHue = (Unsigned(3)) random.between(0, 7);
+  }
+}
