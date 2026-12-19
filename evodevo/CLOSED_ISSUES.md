@@ -11,6 +11,27 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-18  XULAM VM 2 SLICES C-E ON THE QB: THE vm2 PHYS
+
+- 20261218-183759 (c835607, XULAM ce08baf), 23 min at 1350:
+  physics/phys/vm2, hand-written bcpasm that uses the pool, arena,
+  IMAGE, is/as and a virtual call on every event.  Physics failures
+  none (any failed check divides by zero on purpose), 0 bolt timeouts
+  (444 cycles, consensus 0.030 s), 0 torn, 0 uncorrected FEC, every
+  seed 5/5, trouble 0.
+- The virtual call shows in the census.  Mover.step calls `pick` on
+  its self.  V2's override picks sites 1..4, so V2 alone fills 93.7%
+  (oneIn 16 death).  W2's override picks sites 5..12 (Manhattan
+  distance 2), which never change x+y parity, so W2 alone fills one
+  checkerboard color: 46.9%, half of V2's.  Together: W2 62%, V2 31%.
+- Cycles/event, insns/event: V2 (16) 3640, 49.6; W2 (17) 2246, 32.6.
+  That is about 73 and 69 cycles an insn (DReg 38): the pool copies,
+  atomin/atomout and the class lookups cost more than plain insns.
+  Hart B stack high water 816 B, headroom 2416 B (min).  Code cache
+  0.60 misses per million events.
+- PTRACE OFF (73fa7f0, first run with it): the quietbox log was 95M at
+  the end (20261218-143809, 27 min with the packet marks: 508M).
+
 ## 2026-12-18  XULAM VM 2 SLICES A-D ON THE QB
 
 - 20261218-143809 (c574e62, XULAM 557bc5b): the experiment of

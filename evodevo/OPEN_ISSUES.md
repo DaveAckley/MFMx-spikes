@@ -79,11 +79,13 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   `.pr` 38% (EP_InterHub.cpp shipTC/recvTC), `.pcs` 6% and `.pcr` 5%
   (InterHub.cpp, corner cars), ~50 a second each, since 19feefb
   (2026-11-12).  They stop with the cycle, so the logs filled the
-  disk while it cycled: ~2.8 GiB per hour for the box.  BUILT
-  2026-12-18, awaiting a QB run: `ptrace on|off`, default off; the
+  disk while it cycled: ~2.8 GiB per hour for the box.  FIXED
+  2026-12-18 (73fa7f0): `ptrace on|off`, default off; the
   HBF_STAG_PTRACE gate now covers only those four (CrossUtils.cpp
-  isPacketTraceTag), so a run should log ~0.3 GiB an hour (check the
-  tiles/ size and that runsum still finds .pt .pe .pf).  Still open:
+  isPacketTraceTag).  First run with it, 20261218-183759 (23 min):
+  the console's quietbox log ended at 95M (508M in 27 min before) and
+  runsum still found .pt .pf .cp .ck .bc .sw in all tile logs; a du
+  of tiles/ after the next long run would confirm the rate.  Still open:
   the freeze itself, and a warning at `start` when /tmp's free space
   covers less than some hours.  Before the
   run was healthy: 0 bolt timeouts, consensus 0.040 s, 0 torn bolts,
@@ -167,9 +169,9 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   2026-12-18): classes, vcall, is, as (BCP version 8, a 72-byte
   header; Physics.cpp maps BF_CLASS, BF_PURE, BF_AMBIGUOUS); no phys
   uses them yet, the Machine did not grow, the EWP image did by 4.5
-  KB (167,060 -> 171,572).  physics/phys/vm2 (2026-12-18, hand-written
-  bcpasm) uses slices c-e on every event; config/experiment.cmd runs
-  it (RUN AWAITED): physics failures must be none.  A QB run of
+  KB (167,060 -> 171,572).  physics/phys/vm2 (hand-written bcpasm)
+  uses slices c-e on every event: PROVEN ON THE QB, 20261218-183759,
+  physics failures none (CLOSED_ISSUES).  A QB run of
   `default` (the experiment of 20261218-143809 again) would show
   whether the bigger image costs anything there.
   Open: EMIT ON THE EWP: emit is dropped there (no kinds defined; a
