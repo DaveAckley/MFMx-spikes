@@ -391,17 +391,20 @@ Hub diagnostics and analysis scripts:
 - Claude's own memory notes live outside the repo
   (~/.claude/projects/.../memory/); the repo docs are the durable record.
 
-## 4. WHERE THINGS STAND (2026-12-15)
+## 4. WHERE THINGS STAND (2026-12-19)
 
 The work is xulam physics on the EWPs: every run loads a phys
-(`default` unless `physics NAME`).  Since 2026-12-17 MFMx builds with
-XULAM (../XULAM): its VM and its compiler, which compiles every in-tree
-phys to the same behavior as the old one at 1.05x (mix) to 1.65x
-(dreg) the instructions (XULAM's gate3).  Since 2026-12-18 the EWP
-runs XULAM's VM 2 (phase 4 slices a-d; no slowdown on the QB,
-20261218-143809; slice e, classes and virtual calls, proven there by
-the hand-written vm2 phys, 20261218-183759); slice f (the spec,
-XULAM docs/VM.md) passed the phase 4 gate, 20261218-200209.  Runs go
+(`default` unless `physics NAME`).  MFMx builds with XULAM (../XULAM,
+since 2026-12-17): its VM 2 (phase 4, gate passed 20261218-200209)
+and its compiler, now in phase 5, the language (XULAM MASTERPLAN):
+every function takes self as a ref, element and Atom values live in
+the arena, atoms move by acopy.  The in-tree phys behave the same at
+1.10x (mix) to 1.89x (flash) the old compiler's instructions (XULAM
+gate3); 20261219-011843 measured uniform self at +10% (DReg) to +31%
+(Res) cycles/event, before a2's acopy won some back (not yet run on
+the QB).  Every run's banner says which XULAM its build compiled
+(`XULAM built:`).  Next in XULAM: the Place refactor of lower.py, the
+bitwise EXT ops, then slice b (fat quark refs, virtual calls).  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a
