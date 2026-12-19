@@ -163,7 +163,8 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   instructions (XULAM gate3 against the old compiler: dreg and bfb
   1.68x, were 1.51x and 1.45x; mix 1.11x, was 1.05x); EWP image
   174,132 bytes (was 174,004).  The next MFMx build picks them up;
-  a QB run of `default` would put cycles on it (not asked for yet).
+  config/experiment.cmd (Liv 2026-12-19) runs `default` with bench
+  atoms as 20261218-200209 did, to put cycles on it: RUN AWAITED.
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is
