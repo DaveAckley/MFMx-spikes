@@ -102,6 +102,12 @@ def head_info(out, cmdline=None, elapsed=None):
         if l.startswith("mfmxctl HEAD:"):
             r.append(cut(l.strip(), 160))
             break
+    # which XULAM the build compiled (mfmxctl's banner since 2026-12-19;
+    # an older run's console has none: say so, don't guess)
+    xl = [l.strip() for l in out[:40]
+          if l.startswith(("XULAM built:", "XULAM checkout now:"))]
+    r += [cut(l, 160) for l in xl] or \
+        ["XULAM built: not recorded (a run from before 2026-12-19)"]
     if elapsed is None:
         for l in reversed(out):
             m = re.search(r"Elapsed ([0-9.]+) sec", l)

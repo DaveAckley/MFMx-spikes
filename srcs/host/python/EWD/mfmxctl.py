@@ -30,18 +30,56 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TT_SMI_DEFAULT = "/opt/tenstorrent/pipx/bin/tt-smi"
 
 
-def _git_version():
-    """Return a brief git status string for the startup banner, or '' on failure."""
+def _git_version(where=HERE):
+    """Return a brief git status string for the startup banner ("HASH
+    SUBJECT", + " [dirty]"), or '' on failure."""
     try:
         log = subprocess.check_output(
-            ["git", "-C", HERE, "log", "-1", "--format=%h %s"],
+            ["git", "-C", where, "log", "-1", "--format=%h %s"],
             stderr=subprocess.DEVNULL, text=True).strip()
         dirty = subprocess.call(
-            ["git", "-C", HERE, "diff", "--quiet", "HEAD"],
+            ["git", "-C", where, "diff", "--quiet", "HEAD"],
             stderr=subprocess.DEVNULL)
         return log + (" [dirty]" if dirty else "")
     except Exception:
         return ""
+
+
+def _xulam_lines(module):
+    """The banner's XULAM lines (Liv 2026-12-19: every run says which
+    XULAM it used).  'XULAM built:' is what the build compiled the EWP
+    image and phys with: BuildInfo.py beside the MFMx module, written at
+    build time (cmake/WriteBuildInfo.cmake; MFMX_BUILDINFO, if set,
+    wins: the selftest).  'XULAM checkout now:' follows when the XULAM
+    checkout has moved since (a fetch without a rebuild), or when the
+    build left no BuildInfo.py (one from before 2026-12-19)."""
+    built, xdir = None, None
+    path = os.environ.get("MFMX_BUILDINFO") or os.path.join(
+        os.path.dirname(getattr(module, "__file__", "") or ""),
+        "BuildInfo.py")
+    if os.path.isfile(path):
+        scope = {}
+        try:
+            with open(path) as f:
+                exec(compile(f.read(), path, "exec"), scope)
+            built, xdir = scope.get("XULAM"), scope.get("XULAM_DIR")
+        except Exception:
+            pass
+    if not xdir:
+        xdir = os.environ.get("XULAM_DIR") or os.path.normpath(
+            os.path.join(HERE, "..", "..", "..", "..", "..", "XULAM"))
+    now = _git_version(xdir) if os.path.isdir(xdir) else ""
+    if built:
+        lines = [f"XULAM built: {built}"]
+        if now and now != built:
+            lines.append(f"XULAM checkout now: {now} (NOT what this "
+                         "build compiled: rebuild to run it)")
+    else:
+        lines = ["XULAM built: unknown (no BuildInfo.py beside the MFMx "
+                 "module: a build from before 2026-12-19)"]
+        if now:
+            lines.append(f"XULAM checkout now: {now}")
+    return lines
 
 
 class Queued(argparse.Action):
@@ -300,6 +338,8 @@ def main(argv=None):
     _ver = _git_version()
     if _ver:
         sh.say(f"mfmxctl HEAD: {_ver}")
+    for line in _xulam_lines(MFMx):     # beside it, as FileIDs.py
+        sh.say(line)
     cfg = Config.Config(os.path.join(HERE, "mfmxctl.py"), args.config)
     m = Machine(MFMx, cfg, sh.say, script_dir=HERE, logprefix=args.log_prefix,
                 t6s_per_chip=args.t6s_per_chip, verbose=args.verbose,

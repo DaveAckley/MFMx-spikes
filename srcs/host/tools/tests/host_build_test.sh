@@ -44,4 +44,11 @@ cmake --build "$OUT/b" -j "$(nproc)" > "$OUT/build.log" 2>&1 || {
     grep -E "error|Error" "$OUT/build.log" | head -20; exit 1; }
 
 MOD=$(dirname "$(ls "$OUT"/b/srcs/host/MFMx*.so)")
+
+# the build says which XULAM it compiled (cmake/WriteBuildInfo.cmake),
+# beside the module, where mfmxctl looks
+grep -q '^XULAM = "[0-9a-f]\{7,\} ' "$MOD/BuildInfo.py" 2>/dev/null || {
+    echo "no BuildInfo.py naming a XULAM commit beside the module ($MOD)"
+    exit 1; }
+
 "$PY" -I "$HERE/host_module_check.py" "$MOD"

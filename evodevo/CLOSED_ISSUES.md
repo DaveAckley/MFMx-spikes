@@ -14,7 +14,8 @@ read any with `git show pre-cleanup:PATH`.
 ## 2026-12-19  XULAM PHASE 5 A1+A3 ON THE QB: WHAT UNIFORM SELF COSTS
 
 - 20261219-011843 (19fb76a, the 20261218-200209 experiment; built on
-  XULAM 702f1df: every function takes self as a ref, behave too, and
+  XULAM 702f1df, INFERRED from its insns/event: the run predates the
+  `XULAM built:` banner; every function takes self as a ref, behave too, and
   self-copies are atomout from a window ref).  27 min at 1350:
   physics failures none, 0 bolt timeouts, 0 torn, 0 uncorrected FEC,
   every seed batch full, trouble 0.  Stack high water 880 B, headroom

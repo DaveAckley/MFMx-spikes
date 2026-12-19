@@ -1561,19 +1561,34 @@ def scenario_hubgeom():
 
 
 def banner_free(out):
-    """out without the 'mfmxctl HEAD: <git subject>' banner line, whose
-    subject may contain any word (a commit message once said 'superseded')."""
+    """out without the banner lines that carry git subjects ('mfmxctl
+    HEAD:', and since 2026-12-19 'XULAM built:', 'XULAM checkout
+    now:'), which may contain any word (a commit message once said
+    'superseded')."""
     return "\n".join(l for l in out.split("\n")
-                     if not l.startswith("mfmxctl HEAD:"))
+                     if not l.startswith(("mfmxctl HEAD:", "XULAM built:",
+                                          "XULAM checkout now:")))
 
 
 def scenario_runsum():
     """mfmxctl leaves runsum.txt and send-RUNDIR.tgz in the run directory."""
     import re
     import tarfile
+    import tempfile
+    # the build's BuildInfo.py (cmake/WriteBuildInfo.cmake): its XULAM
+    # reaches the banner and runsum's 'run' section; a XULAM_DIR with no
+    # checkout adds no 'checkout now' line
+    binfo = os.path.join(tempfile.mkdtemp(prefix="binfo"), "BuildInfo.py")
+    with open(binfo, "w") as f:
+        f.write('XULAM = "abc1234 a test subject"\n'
+                'XULAM_DIR = "/nonexistent/XULAM"\nMFMX = "x"\n')
     rc, out = run(FAST + "start\nshoot HOLD_AT_BIRTH 0\nwaitbolt\n"
                   "shoot NEW_LEADER 2 1\nwaitbolt\nquit\n",
-                  extra_args=("--boot",))
+                  extra_args=("--boot",),
+                  env_extra={"MFMX_BUILDINFO": binfo})
+    check("runsum: the banner names the XULAM the build compiled",
+          "XULAM built: abc1234 a test subject" in out
+          and "XULAM checkout now:" not in out, out[:600])
     m = re.search(r"run summary: (\S+/runsum\.txt); send (\S+/send-[^/\s]+\.tgz)", out)
     check("runsum: shutdown reports the files", rc == 0 and m is not None,
           out[-500:])
@@ -1616,6 +1631,8 @@ def scenario_runsum():
     text = open(m.group(1)).read()
     check("runsum: summary has consensus times and the command line",
           "NEW_LEADER" in text and "mfmxctl.py --mock" in text, text[:600])
+    check("runsum: the 'run' section names the build's XULAM",
+          "XULAM built: abc1234 a test subject" in text, text[:600])
     check("runsum: a healthy run has no trouble records, no crash lines",
           "trouble records: 0\n" in text
           and "crash lines in the console: 0" in text,

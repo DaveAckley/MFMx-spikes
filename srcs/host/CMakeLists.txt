@@ -71,6 +71,19 @@ target_compile_options(MFMx PRIVATE
 install(FILES "${FILE_IDS_HEADER_DIR_FOR_THIS_BUILD}/FileIDs.py"
   DESTINATION mfmx)
 
+# Which XULAM (and MFMx) commit this build compiled, rewritten at every
+# build (cmake/WriteBuildInfo.cmake), installed beside the module: each
+# run prints it and runsum shows it (Liv 2026-12-19)
+add_custom_target(mfmx_buildinfo ALL
+  COMMAND ${CMAKE_COMMAND}
+    -DOUT=${CMAKE_CURRENT_BINARY_DIR}/BuildInfo.py
+    -DXULAM_DIR=${XULAM_DIR}
+    -DMFMX_DIR=${CMAKE_SOURCE_DIR}
+    -P ${CMAKE_SOURCE_DIR}/cmake/WriteBuildInfo.cmake
+  BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/BuildInfo.py
+  COMMENT "Recording which XULAM this build compiled")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/BuildInfo.py" DESTINATION mfmx)
+
 # The `mfmxctl` command (pyproject.toml [project.scripts]): a launcher
 # that runs this checkout's EWD/mfmxctl.py (ctl.py.in says why)
 configure_file(python/ctl.py.in "${CMAKE_CURRENT_BINARY_DIR}/ctl.py" @ONLY)

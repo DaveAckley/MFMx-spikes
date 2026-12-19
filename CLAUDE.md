@@ -194,6 +194,12 @@ Running experiments [ONE SCRIPT, ONE FILE BACK; RUN SUMMARIES]:
   send-MFMX-<date>-<time>.tgz (runsum.txt + console + misc/*.txt and
   *.mfmk (logs with records, docs/MARKS.md) + all-tail.mfmk, the tail of
   all.mfmk); it lands in /data/claude/CLAUDES_PLACE/.
+  WHICH XULAM (Liv 2026-12-19): the host build writes BuildInfo.py
+  (cmake/WriteBuildInfo.cmake: XULAM's and MFMx's `git log -1` at build
+  time) beside the module; mfmxctl's banner says `XULAM built: HASH
+  SUBJECT` under `mfmxctl HEAD:`, plus `XULAM checkout now:` when
+  ../XULAM moved since the build; runsum's 'run' section repeats them
+  ('not recorded' for older runs).
   runsum.txt sections: bolts, torn bolts (T6 BOLTR_TORN marks; BOLTR_BADSUM
   body checksum waits, PHASER.h), feed,
   AER, cards (clock, temp, power, VCORE every 5 min), eth links
