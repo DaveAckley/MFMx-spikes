@@ -26,6 +26,22 @@ read any with `git show pre-cleanup:PATH`.
   with a hand `pip install -e XULAM` should `pip uninstall xulam`
   first.  Docs: physics/README.md, HANDOFF.md, CLAUDE.md.
 
+## 2026-12-19  SOAK5: XULAM PHASE 5 (A2 + WISP), 4 h CLEAN
+
+- 20261219-124145 (7bfcb32, XULAM c86cc1a, config/experiment.cmd:
+  soak5 = default + Wisp, 3 rounds of DReg, FB1, FB4, Wisp, 20 min
+  each), 4.01 h at 1350: 4,639 bolts, 0 timeouts, consensus mean
+  0.038 s (max 0.081), 0 torn, 0 BADSUM waits, physics failures
+  none, 0 uncorrected FEC, trouble 0; 38.7 G events, sAER_HD 8.20
+  over the run.  Wisp (phase 5's atom and element values, as/is,
+  Bool(n), Unary, IMAGE constants) ran 10.6 G events with no fault,
+  5862 cycles/event at 123.9 insns.  Stack high water 880 B (headroom
+  2352 B); code cache 0.41 misses per million events.
+- a2's acopy won back cycles (20261219-011843 in parentheses):
+  DReg 1978 (2025), 50.9 insns (52.3), 5.95x native (6.09x); Res 880
+  (945), 16.3 (17.8), 4.36x (4.60x); FB1 2148 (2212), 39.9 (43.2),
+  4.39x (4.60x); FB4 17767 (18749), 537.0 (617.0), 5.41x (5.72x).
+
 ## 2026-12-19  XULAM PHASE 5 A1+A3 ON THE QB: WHAT UNIFORM SELF COSTS
 
 - 20261219-011843 (19fb76a, the 20261218-200209 experiment; built on
