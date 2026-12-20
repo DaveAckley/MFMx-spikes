@@ -116,8 +116,15 @@ name), -o, --name, --start / --no-start, --header,
 - srcs/host/tools/tests/run_native_tests.sh builds the phys in its
   temporary directory first (test `physics_build`), for bytephys_test.
 - Out-of-tree phys: a directory with .xulam sources and a build.args,
-  built with XULAM's xulam; `physics PATH/NAME.phys` in mfmxctl.  (The
-  old `mfmx-xulam --init` scaffold went with the old compiler.)
+  built there with `xulam @build.args`; `physics PATH/NAME.phys` in
+  mfmxctl.  The `xulam` command comes with the mfmx wheel (`make`,
+  i.e. build_all.sh, installs it in the venv beside `mfmxctl`; since
+  2026-12-20): a launcher (srcs/host/python/xulam.py.in) that runs
+  the compiler of the XULAM the build used (XULAM_DIR), so the phys
+  matches the EWP image's VM.  Nothing else to install; do NOT also
+  `pip install` XULAM into that venv (its own `xulam` script would
+  fight the wheel's over venv/bin/xulam).  (The old `mfmx-xulam
+  --init` scaffold went with the old compiler.)
 
 To add an in-tree phys: a new directory with its .xulam files and a
 build.args (--name, --start or --no-start, --header,

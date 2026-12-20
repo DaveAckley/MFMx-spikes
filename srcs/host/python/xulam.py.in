@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""xulam, as installed by the mfmx wheel (pyproject.toml [project.scripts]).
+
+GENERATED from srcs/host/python/xulam.py.in by CMake (srcs/host/
+CMakeLists.txt).  `xulam ARGS` runs the compiler of the XULAM checkout
+this wheel was built against (XULAM_DIR, ../XULAM by default), exactly
+as `PYTHONPATH=XULAM/src python -m xulamc ARGS` would, from the current
+directory.  So an out-of-tree phys (physics/README.md) builds with the
+same compiler, and for the same VM, as the EWP image and the in-tree
+phys (physics.cmake) of that build, with nothing else to install
+(Liv 2026-12-20: a fresh QB had no `xulam` after slice g).
+
+It replaces this process (exec), as ctl.py does for mfmxctl.  XULAM is
+not pip-installed: its compiler finds xulam/vm.h and its lib/ in the
+checkout.  Edits there take effect at once; moving that checkout means
+rebuilding the wheel.
+"""
+import os
+import sys
+
+XULAM_DIR = "@XULAM_DIR@"
+SRC = os.path.join(XULAM_DIR, "src")
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if not os.path.isfile(os.path.join(SRC, "xulamc", "__main__.py")):
+        sys.exit(f"xulam: no compiler in {SRC}; this wheel was built "
+                 f"against the XULAM at {XULAM_DIR}.\n  Rebuild the wheel "
+                 "(build_all.sh) with the XULAM checkout you want "
+                 "(../XULAM, or XULAM_DIR).")
+    env = dict(os.environ)
+    old = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = SRC + (os.pathsep + old if old else "")
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execve(sys.executable, [sys.executable, "-m", "xulamc"] + argv, env)
+
+
+if __name__ == "__main__":
+    main()

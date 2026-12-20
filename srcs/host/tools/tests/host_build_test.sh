@@ -51,4 +51,11 @@ grep -q '^XULAM = "[0-9a-f]\{7,\} ' "$MOD/BuildInfo.py" 2>/dev/null || {
     echo "no BuildInfo.py naming a XULAM commit beside the module ($MOD)"
     exit 1; }
 
+# the `xulam` launcher (xulam.py.in), configured with this build's
+# XULAM_DIR, runs that checkout's compiler
+"$PY" -I "$MOD/xulam.py" --help 2>&1 | grep -q -- '--depfile' || {
+    echo "xulam.py beside the module ($MOD) does not run XULAM's compiler"
+    "$PY" -I "$MOD/xulam.py" --help 2>&1 | head -5
+    exit 1; }
+
 "$PY" -I "$HERE/host_module_check.py" "$MOD"

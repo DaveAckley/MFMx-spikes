@@ -11,6 +11,21 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2026-12-20  `xulam` COMES WITH THE WHEEL (PROVISIONAL)
+
+- A fresh QB had no `xulam` (Liv, an out-of-tree Flash project:
+  `make: xulam: No such file or directory`): slice g (61990dc) took
+  the wheel's `mfmx-xulam` away and nothing installed XULAM's.  Now
+  the mfmx wheel ships `xulam` (srcs/host/python/xulam.py.in, as
+  ctl.py.in for mfmxctl), which execs XULAM_DIR's `python -m xulamc`
+  (Liv's choice over build_all.sh pip-installing XULAM: it always
+  matches the build's VM).  Checked by selftest installed_command
+  (an out-of-tree phys built from elsewhere, --help, a XULAM that is
+  gone) and host_build_test.sh (the configured launcher runs).
+  PROVISIONAL until a fresh QB `make` gives a working `xulam`; a venv
+  with a hand `pip install -e XULAM` should `pip uninstall xulam`
+  first.  Docs: physics/README.md, HANDOFF.md, CLAUDE.md.
+
 ## 2026-12-19  XULAM PHASE 5 A1+A3 ON THE QB: WHAT UNIFORM SELF COSTS
 
 - 20261219-011843 (19fb76a, the 20261218-200209 experiment; built on

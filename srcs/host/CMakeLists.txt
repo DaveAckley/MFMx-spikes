@@ -89,6 +89,12 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/BuildInfo.py" DESTINATION mfmx)
 configure_file(python/ctl.py.in "${CMAKE_CURRENT_BINARY_DIR}/ctl.py" @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/ctl.py" DESTINATION mfmx)
 
+# The `xulam` command (pyproject.toml [project.scripts]): a launcher
+# that runs XULAM_DIR's compiler, for out-of-tree phys (xulam.py.in)
+configure_file(python/xulam.py.in "${CMAKE_CURRENT_BINARY_DIR}/xulam.py"
+  @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/xulam.py" DESTINATION mfmx)
+
 # The host ARC tools (arcclk for `clock`), installed beside the module
 add_subdirectory(arc)
 

@@ -27,6 +27,8 @@ classifiers = [
 [project.scripts]
 # the controller: runs the checkout's EWD/mfmxctl.py (srcs/host/python/ctl.py.in)
 mfmxctl = "mfmx.ctl:main"
+# the compiler: runs XULAM_DIR's xulamc (srcs/host/python/xulam.py.in)
+xulam = "mfmx.xulam:main"
 
 [dependency-groups]
 test = ["pytest"]

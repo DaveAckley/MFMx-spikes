@@ -291,7 +291,9 @@ Physics on the EWP (physics/README.md, physics/BYTEPHYS.md):
   srcs/shared/include/BytePhys.h, the same but for names), MFM::P4Atom
   IS xulam::P4Atom, and the compiler is XULAM's `xulam` (python -m
   xulamc).  The old compiler and dialect (physics/xulam, bcpasm.py,
-  `mfmx-xulam`) are gone: tag old-xulam (7ed810d).
+  `mfmx-xulam`) are gone: tag old-xulam (7ed810d).  The wheel's
+  `xulam` command (xulam.py.in, 2026-12-20) runs XULAM_DIR's compiler,
+  for out-of-tree phys.
 - A phys = one complete compiled physics, physics/phys/NAME/ (bfb:
   types 16, 17 = FB1, FB4, native twins 4, 5 in NativeFB.h, compiled
   into the EWP; dreg: 16, 17 = DReg, Res; mix: 16, 17 = Mixer,

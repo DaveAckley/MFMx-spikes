@@ -2260,6 +2260,36 @@ def scenario_installed_command():
     check("installed: a checkout that is gone says so",
           rc != 0 and "was built from" in out and "Rebuild" in out, out)
 
+    # `xulam` (pyproject.toml: xulam = "mfmx.xulam:main"): XULAM_DIR's
+    # compiler, for an out-of-tree phys (srcs/host/python/xulam.py.in)
+    xdir = os.environ.get("XULAM_DIR") or os.path.join(root, "..", "XULAM")
+    xdir = os.path.abspath(xdir)
+    with open(os.path.join(root, "srcs", "host", "python",
+                           "xulam.py.in")) as f:
+        xtext = f.read()
+    for tree, name in ((xdir, "xulam.py"),
+                       (os.path.join(d, "gone"), "oldx.py")):
+        with open(os.path.join(pkg, name), "w") as f:
+            f.write(xtext.replace("@XULAM_DIR@", tree))
+    proj = os.path.join(work, "MyProj")
+    os.makedirs(proj)
+    with open(os.path.join(proj, "Spot.xulam"), "w") as f:
+        f.write("element Spot {\n  Void behave() { }\n}\n")
+    with open(os.path.join(proj, "build.args"), "w") as f:
+        f.write("--name myproj\n--start Spot\n.\n")
+    work0, work = work, proj
+    rc, out = launch("xulam", "@build.args")
+    check("installed: xulam builds an out-of-tree phys from elsewhere",
+          rc == 0 and os.path.isfile(os.path.join(proj, "myproj.phys"))
+          and "start Spot" in out, f"rc={rc} {out[-600:]}")
+    work = work0
+    rc, out = launch("xulam", "--help")
+    check("installed: xulam --help is the compiler's",
+          rc == 0 and "--start" in out and "--depfile" in out, out[-300:])
+    rc, out = launch("oldx")
+    check("installed: a XULAM that is gone says so",
+          rc != 0 and "built" in out and "Rebuild" in out, out)
+
 
 def scenario_wait_quiet():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))

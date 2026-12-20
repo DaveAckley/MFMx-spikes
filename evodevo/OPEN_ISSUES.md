@@ -59,24 +59,6 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 
 ## Bugs
 
-- NO `xulam` COMMAND ON A FRESH QB (Liv 2026-12-20, an out-of-tree
-  Flash project: `make: xulam: No such file or directory`).  Until
-  slice g (61990dc, 2026-12-17) the mfmx wheel carried the compiler
-  and the `mfmx-xulam` command (tag old-xulam: pyproject.toml,
-  CMakeLists.txt 'mfmx/xulam/'), so build_all.sh's pip install made
-  it.  Slice g removed both and put nothing in their place: in-tree
-  phys never need a command (physics.cmake runs `python -m xulamc`
-  with PYTHONPATH=XULAM/src), and XULAM's pyproject declares `xulam`
-  but nothing installs it (a plain pip install would not work either:
-  bcpasm finds vm.h and lib/ in the tree; only `pip install -e` does).
-  physics/README.md's 'Out-of-tree phys' says "XULAM's xulam" without
-  saying how to get it.  Workaround: `pip install -e ../XULAM` in the
-  venv, or call `PYTHONPATH=XULAM/src python3 -m xulamc`.  Fix wants
-  Liv's choice: build_all.sh runs `pip install -e "$XULAM_DIR"` into
-  the MFMx venv, or the mfmx wheel ships a `xulam` wrapper that runs
-  the configured XULAM_DIR's compiler (as mfmx.ctl runs the
-  checkout's mfmxctl.py); then the README says it.
-
 - DISK FULL FREEZES THE CYCLE, QUIETLY (20261218-034539, e5dfea0,
   Liv's Flash phys from XULAM-spikes, autonuke, 10.54 h): at 16594 s
   the QB's disk filled.  The `cycle` tick threw OSError ENOSPC three

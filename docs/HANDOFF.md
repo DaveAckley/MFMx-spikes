@@ -20,6 +20,9 @@ the EWD/mfmxctl.py of the checkout the wheel was built from, so edits
 there take effect at once, as before; --config, -s files and other paths
 are relative to the current directory (--config also next to the
 script).  Moving or deleting that checkout means rebuilding the wheel.
+The wheel also installs `xulam` (srcs/host/python/xulam.py.in), the
+compiler of the XULAM the build used, for out-of-tree phys
+(physics/README.md).
 
 COMMAND LINES (typed, in command files, `-c`, `source`, remote): a line
 is split at each `;` into commands, run in order, stopping at the
