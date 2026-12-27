@@ -7,8 +7,10 @@ Runs are named by their full YYYYMMDD-HHMMSS id (the MFMX-<id>
 directory); never by the time alone, which is not unique.  Fixes, tunings, soaks and
 tool features do not go here: they live in evodevo/CLOSED_ISSUES.md, the git
 log, evodevo/CLAUDE_ARCHIVE.md section 4, docs/ERISC_NOTES.md section 9 and
-physics/BYTEPHYS.md.  Before 2026-11-13 the only source is the git
-log, so that part is thin.
+physics/BYTEPHYS.md.  Before 2026-11-13 the sources are Liv's dated
+notes (evodevo/notes/) and the git log; those lines were added
+retroactively on 2026-12-27.  Before the eth seams (2026-11-16) the
+QB's four chips ran as separate cards.
 
 Add a line when something important works for the first time
 (DEFINITION OF DONE in CLAUDE.md; Claude suggests, Liv decides).
@@ -43,9 +45,62 @@ Add a line when something important works for the first time
 - 2026-11-16  First T6 -> T6 transfer across an eth seam, 17/17 steps first try (out13)
 - 2026-11-16  First gcc-built E1 (ERISC) image running on hardware (e1fwd11, ethfwd13)
 - 2026-11-12  First mfmxctl: a single-thread command-line controller, with a mock MFMx
+- 2026-11-08  First supercycle phases agreed by all 140 hubs (consensus on the first two bolts)
 
-## Earlier (git log only)
+## 2026-10
 
+- 2026-10-12  First complete packet delivered around a corner, through a corner hub
 - 2026-10-04  First CacheLoaders demonstrated
-- 2026-09-30  First PHASER bolt responder ("kind of working", T6BoltResponder)
+- 2026-10-02  First full supercycle of PHASER bolts run end to end (cache moves still stubbed)
+
+## 2026-09
+
+- 2026-09-30  First bolts that suspend and resume the EWPs ("kind of working", T6BoltResponder)
+
+## 2026-08
+
+- 2026-08-31  First events run past a hub's own borders, scheduled by a leader hub
+- 2026-08-27  First synchronized start: every tile held at birth, then released by one broadcast
+- 2026-08-22  First PHASER bolts answered by all 140 T6s of each chip and counted by the host
+- 2026-08-02  First live atoms on the video stream (4.9M atom reports in 51 MB, no errors)
+
+## 2026-07
+
+- 2026-07-29  First compressed atom updates round-tripping between hubs and host
+
+## 2026-05
+
+- 2026-05-04  First on-chip physics shown live on video
+- 2026-05-03  First physics run in the hubs' own grids, on all four chips (forkbomb)
+
+## 2026-04
+
+- 2026-04-28  First packets moving between neighboring hubs, persistently
+- 2026-04-11  First event windows round-tripping between a hub and its EWP: 3M+ trips
+
+## 2026-01
+
+- 2026-01-27  First T6 reads a neighbor T6's memory directly ("INTER-L1 DATA HAS BEEN READ!")
+- 2026-01-25  First chip running two programs side by side (hubs + event processors), forkbomb
+
+## 2025-12
+
+- 2025-12-22  First T6-to-T6 messages without the host: token rings between neighbor tiles
+- 2025-12-10  First 3-card run: 4K grid at ~250K good updates/s (~115 mAER_HD)
+- 2025-12-06  First live video stream of a running sim (3 h, two viewers at once)
+
+## 2025-11
+
+- 2025-11-10  First live display of a running sim, with pause and panning
+- 2025-11-03  First events on Blackhole: forkbomb, 52,472 event windows returned to the host
+
+## 2025-09
+
+- 2025-09-28  First data pushed from Tensix cores to host memory, from all 140 tiles
 - 2025-09-28  First commit: import of bud10, then the bud/mud/umd spikes
+- 2025-09-21  First own code multicast to all 140 Tensix cores of a chip, verified by readback
+
+## 2025-08
+
+- 2025-08-29  First own bare-metal image (no tt-metal) run on all five cores of a Tensix
+- 2025-08-24  First own code run on a Blackhole chip (a modified tt-metal example)
