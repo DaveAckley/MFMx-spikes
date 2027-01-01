@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** 
     A fully-bounded pocket has four HC3 atoms, one in each ew quadrant
     and none directly on an axis.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Parameters for ALife Challenge Physics.  Default parameter values
     need to be best for T2 tile use (since they can't be changed
     there), but may be modified during mfms use for development

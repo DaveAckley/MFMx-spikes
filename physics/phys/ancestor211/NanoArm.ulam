@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 transient NanoArmState : CodonState {
   Bool mHasDown;                //< head or middle
   Bool mHasUp;                  //< tail or middle

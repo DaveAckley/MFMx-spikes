@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 quark QStance + DTU {
   typedef Unsigned(2) Caring;
   Caring mCares[10]; // 0W+ 1W- 2N+ 3N- 4S+ 5S- 6E+ 7E- 8G+ 9G-

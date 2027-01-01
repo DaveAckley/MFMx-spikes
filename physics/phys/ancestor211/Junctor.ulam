@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** An abstraction for configuring a DiamondStance based on local
     information
  */

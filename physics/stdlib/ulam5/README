@@ -1,5 +1,6 @@
 Classes of ulam 5's library (ULAM share/ulam/stdlib and core, as in Liv's
 Ancestor211.zip; GPL-3.0-or-later, ULAM's README: Regents of the University of
-New Mexico, David H. Ackley, Elena S. Ackley), unchanged, for the phys written
+New Mexico, David H. Ackley, Elena S. Ackley; some say LGPL themselves),
+unchanged, for the phys written
 in ulam 5 (--ulam5 in their build.args).  Only those XULAM's own library
 (../XULAM/src/xulamc/lib/Xulam) does not have: add others as a phys needs them.

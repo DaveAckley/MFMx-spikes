@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
    Iterate over a rectangle of C2Ds in row-major order, given
    NON-INCLUSIVE min and max bounds.  E.g. 

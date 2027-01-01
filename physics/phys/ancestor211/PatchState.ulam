@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 transient PatchState + DTU + QDebugUtils + Fail {
   Bool mValid;                  // true if patch relaxed and all accessible and not weird
   Bool mComplex[PocketDir.maxof + 1u]; // true if any non-Segment or more than 1 Segment

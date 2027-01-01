@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 quark SW3Cmdr + DTU + QDebugUtils {
   //// SW3Cmdr SERVICES
   Bool inject(SW3Cmd cmd) {

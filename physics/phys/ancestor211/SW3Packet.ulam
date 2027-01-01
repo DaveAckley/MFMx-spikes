@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 quark SW3CmdInfo + DTU {
   typedef Bits(2) BodyDirFlag;
   typedef BodyDirFlag ExecWant;

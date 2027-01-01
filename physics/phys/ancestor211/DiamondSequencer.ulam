@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** An 8 bit map from processor unit type to pocket direction relative
  * to the processor. ProcUnits may appear any number of times in a
  * map; getQuadrantOfPU selects a matching quadrant at random if any

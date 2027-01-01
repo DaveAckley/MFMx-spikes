@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** MCSandWorm. Representing a demo four-cell multicellular organism,
     with limited offspring and a symmetric final form
 

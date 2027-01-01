@@ -71,7 +71,7 @@ the tag old-xulam (7ed810d).
                        symmetries) and ClassUtils the same way; the whole
                        phys goes through a symmetry (2027-01-01)
         ancestor211/   Liv's Ancestor211 in ulam 5, its sources as they
-                       are: 63 elements (16..78), 197 KB of bytecode;
+                       were but for SPDX lines: 63 elements (16..78), 197 KB of bytecode;
                        one S grows a diamond.  Uses stdlib/ulam5, the few
                        classes of ulam's library XULAM's own lacks
                        (2027-01-01)

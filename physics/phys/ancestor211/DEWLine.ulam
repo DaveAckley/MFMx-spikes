@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 /** Diamond matrix API for signaling non-self detections
  */

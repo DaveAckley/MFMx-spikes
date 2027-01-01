@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Kill and perhaps init pockets, with optional regrip and
     optional killing of the DS
 

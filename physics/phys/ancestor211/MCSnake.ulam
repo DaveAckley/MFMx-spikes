@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** MCSnake. A repeating pattern creature (same as SW except uniform
     size segments)
 

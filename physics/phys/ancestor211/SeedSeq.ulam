@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 element SeedSeq : XTimer(3u,6u,4u) + DTU + QDebugUtils {
   EventWindow ew;
   Bool mPhase2 = false;

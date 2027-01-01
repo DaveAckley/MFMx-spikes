@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Summarization of the state of an HC3 neighbor. Focus is on
  * providing useful information for the default case, plus access to
  * the underlying grid atom, when present, so caller can do whatever

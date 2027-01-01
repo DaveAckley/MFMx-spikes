@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 transient Intention + DTU + QDebugUtils {
   //// Intention API
   /** initialize self however necessary, generally without looking at

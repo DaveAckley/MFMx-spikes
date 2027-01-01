@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Summarization of the state of an HC3 .
  */
 transient HC3State + DTU + QDebugUtils {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 quark Membrane : D1Pocketable + DEWLine + DTU {
   typedef ClassUtils.ClassId ClassId;
 

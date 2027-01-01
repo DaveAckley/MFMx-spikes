@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 transient PocketChainState : SegmentState + Fail {
   Bool mGrowTemp = false;
 
