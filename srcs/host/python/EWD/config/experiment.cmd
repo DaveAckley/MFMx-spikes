@@ -50,8 +50,10 @@ zhd
 cycle repeat on
 cycle start
 wait 30
-echo ONE: a single S in the middle
-seed at 959 540 S
+# (1027, 486): mid-hub, never cached.  959 540 is the corner of four hubs,
+# and an atom the host writes into a cached band can be lost.
+echo ONE: a single S near the middle
+seed at 1027 486 S
 wait 120
 status
 wait 180

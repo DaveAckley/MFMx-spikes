@@ -110,6 +110,14 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   first try ran `default`, empty.  Wanted: those three (at least) end a
   script under --abort-on-error.
 
+- SEEDS IN CACHED BANDS CAN VANISH, SILENTLY (suspected 2027-01-01): the host
+  writes a seed into the owner hub's T6Grid only, so a neighbor that has the
+  band cached can SAVE its Empty over it.  `seed at 959 540 S` (the corner of
+  four hubs: 7 x 137, 5 x 108) said Seed@959,540 and the grid stayed empty;
+  not proven to be why.  Only ~28% of sites are in no band
+  (HubGeometry.hub_uncached_rect), so `seed N` loses some too.  Wanted: `seed
+  at` says when a site is in a band; maybe `seed N` picks only uncached ones.
+
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
   run_native_tests.sh while two -j8 cross builds ran beside it, two
   tests failed that pass alone, on the same tree and on a clean
