@@ -11,6 +11,34 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2027-01-01  XULAM'S BCP VERSION 9: A 2048-BIT COPY IS 27x FASTER
+
+- 20270101-100617 (1be1a5b, XULAM 3365dad: `bcopy`, atom values at any bit,
+  a 64 KB arena), 22 min at 1350: physics failures none, 0 bolt timeouts, 0
+  torn, 0 BADSUM, 0 uncorrected FEC, trouble 0, every seed batch full.
+  XVirt, XStore (refs to atoms off a 32-bit word too) and the copy pair
+  checked 2.4 G timed events.
+- Cycles and insns an event (before: 20270101-091519, the XCopys
+  20270101-081133):
+
+  | type   | now            | before          |
+  |--------|----------------|-----------------|
+  | XCopy1 | 7048, 122.0    | 31352, 795.0    |
+  | XCopy3 | 8951, 144.0    | 82956, 2164.0   |
+  | XStore | 100281, 2734.6 | 107344, 2933.8  |
+  | XVirt  | 29455, 642.6   | 28858, 642.6    |
+  | DReg   | 2126, 53.6     | 2095, 53.6      |
+  | Res    | 953, 17.3      | 944, 17.3       |
+
+- ONE 2048-BIT COPY: (8951 - 7048) / 2 = 950 cycles, ~15 a 32-bit word (was
+  25,800, ~400).  Bench `bcopy` (96 bits, arena to pool): 110 cycles/insn F
+  over a pattern of 3.
+- THE SAME BYTECODE COSTS 1 TO 2% MORE (DReg, Res, XVirt): bench `call` is
+  53.6 F (was 49.8), `enter` 55.8 (53.9); `is` 43.0 (47.9), `as` 41.0 (45.1)
+  and `vcall` 73.3 (76.3) are faster.  CALL and RET convert the arena's
+  bump pointer to words and back since this version (OPEN_ISSUES).
+- Code cache 0.53 misses an event, all XStore's.  Stack headroom 2288 B.
+
 ## 2027-01-01  THE CODE CACHE PACKS SMALL FUNCTIONS: XVirt 40% FASTER
 
 - Every chunk took one of 12 slots of 256 bytes, so small functions

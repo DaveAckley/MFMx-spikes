@@ -53,7 +53,8 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   uncorrected FEC.  Second: 20261214-001859 (Flash, 25.1 h): 158,678
   bolts, 0 timeouts, consensus mean 0.045 s, max 0.124, 0 torn, 0
   BADSUM waits.  Also clean: 20261219-124145 (4 h), 20270101-031432
-  (31 min), 20270101-081133 (30 min), 20270101-091519 (17 min).  Then watch a few more
+  (31 min), 20270101-081133 (30 min), 20270101-091519 (17 min),
+  20270101-100617 (22 min).  Then watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
@@ -186,10 +187,10 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   slices b (virtual calls) and c (transients, arrays) ran clean
   (CLOSED_ISSUES).
 
-- XULAM'S BCP VERSION 9 (10 by now, see below): BUILT 2027-01-01, NOT YET RUN ON THE QB (XULAM
-  VM.md): `bcopy`, atom values at any bit, and a 64 KB arena (was 16;
-  T6Image::EWP_ARENA_BYTES).  A 2048-bit copy was 25,800 cycles and 685
-  insns; now 11 insns.  AWAITED: config/experiment.cmd (soak7, ~23 min).
+- CALL AND RET COST ~4 CYCLES MORE EACH SINCE XULAM'S BCP VERSION 9
+  (20270101-100617, bench `call`; 1 to 2% on DReg, Res and XVirt).  The
+  likely cause: the arena's bump pointer is kept in bytes and saved in
+  words.  Idea: keep it in words in the Machine too (vm.h mArenaTop).
 
 - A CODE CACHE MISS BY WORDS: BUILT 2027-01-01, NOT YET RUN ON THE QB.  A
   miss cost ~13 cycles a byte (20270101-081133 against 20270101-091519):
