@@ -21,10 +21,11 @@ SORTS = ("occupancy", "name", "type")
 ORDERS = ("down", "up")
 DEFAULT_ORDER = {"occupancy": "down", "name": "up", "type": "up"}
 EMPTY_SYMBOL = "___"
-DEFAULT_MAX = 12
 # lines that fit above the logo block's LIVE line at 1080 high (RTMPFeed13:
 # LIVE sits 94 + 2 lines of 20 px up, so ~46 lines remain; keep a margin)
 MAX_LINES = 44
+# all that fit (Liv 2027-01-01, for Ancestor211's ~20 elements; was 12)
+DEFAULT_MAX = MAX_LINES
 EVERY_SECS = 1.0                # the live census: one scan a second
 LOG_SECS = 60.0                 # a CENSUS record this often (and at the end)
 

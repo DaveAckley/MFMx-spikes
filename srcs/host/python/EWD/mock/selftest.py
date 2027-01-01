@@ -1959,7 +1959,7 @@ def scenario_records():
     check("records: the census command (report, sort, max, off, refusals)",
           "2071440 sites, 571440 occupied (27.59%)" in out
           and "BFB1 (type 16)" in out and "Empty (type 0)" in out
-          and "sorted by type down, at most 12 lines" in out
+          and "sorted by type down, at most 44 lines" in out
           and "sorted by type down, at most 2 lines" in out
           and "census off (no scan, no records), shown, sorted by type "
           "down" in out

@@ -5,8 +5,9 @@
 # grows a diamond that moves, grows and copies its loop.  The first Ancestor
 # to run on the QB (20270101-132357).
 # The few classes of ulam's library that XULAM's own does not have are in
-# physics/stdlib/ulam5: first, for its Drawable uses C2D, whose file is where
-# HCPoint's C2DT is.  The build's warnings (a missing ',', two symbols given
+# physics/stdlib/ulam5, given as sources (not by -I) so that its elements
+# Wall and Ulam5StdlibControl are in and the numbers stay.  The build's
+# warnings (a missing ',', two symbols given
 # twice) are the sources' own, harmless.
 # xulam arguments, read from this directory (physics/README.md).
 --name ancestor211

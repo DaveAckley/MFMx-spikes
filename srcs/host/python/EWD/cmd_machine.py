@@ -304,7 +304,8 @@ def c_census(ctx, a):
     scan once a second and write CENSUS records, or not at all (Liv
     2026-12-09); census show|hide: draw it above the logo block or not,
     scanned and logged either way; census sort occupancy|name|type
-    [down|up]; census max N: at most N lines, the last one the rest."""
+    [down|up]; census max N: at most N lines (default all that fit), the
+    last one the rest."""
     import census
     m = ctx.m
     c = m.census
