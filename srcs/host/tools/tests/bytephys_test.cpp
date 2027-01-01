@@ -1510,6 +1510,21 @@ void testInts() {
   check(x(X_SMOD, 1u, 0u) == (0xdead0000u | BF_DIVZERO), "ints: smod by 0");
   check(x(X_SLT, neg(-1), 0u) == 1u && x(X_SLT, 0u, neg(-1)) == 0u,
         "ints: slt");
+  // the bitwise ops (2027-01-01): whole words, never saturating
+  check(x(X_AND, 0xff00ff0fu, 0x0ff0f0ffu) == 0x0f00f00fu, "bits: and");
+  check(x(X_OR, 0xff000001u, 0xf0u) == 0xff0000f1u, "bits: or");
+  check(x(X_XOR, 0x0f0f0f0fu, 0xffffffffu) == 0xf0f0f0f0u, "bits: xor");
+  check(x(X_SHL, 0xc0000003u, 1u) == 0x80000006u &&
+        x(X_SHL, 3u, 31u) == 0x80000000u && x(X_SHL, 1u, 32u) == 0u,
+        "bits: shl, 32 or more gives 0");
+  check(x(X_SHR, 0x80000000u, 31u) == 1u && x(X_SHR, MINI, 32u) == 0u &&
+        x(X_SHR, MINI, 0xffffffffu) == 0u,
+        "bits: shr is logical, 32 or more gives 0");
+  check(top({OP_EXT, X_POPCOUNT, OP_HALT1}, {0x80010100u}) == 3u &&
+        top({OP_EXT, X_POPCOUNT, OP_HALT1}, {0xffffffffu}) == 32u,
+        "bits: popcount");
+  check(top({OP_EXT, X_POPCOUNT, OP_HALT1}, {}) ==
+        (0xdead0000u | BF_STACK_UNDER), "bits: popcount needs an operand");
   check(top({OP_EXT, X_SADD, OP_HALT1}, {1u}) ==
         (0xdead0000u | BF_STACK_UNDER), "ints: sadd needs two operands");
   {

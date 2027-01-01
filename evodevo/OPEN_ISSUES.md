@@ -174,6 +174,14 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   (CLOSED_ISSUES 2026-12-19): a2 won back 2-13% of the cycles; now
   bytecode / native 5.95x DReg, 4.36x Res, 4.39x FB1, 5.41x FB4.
 
+- BITWISE EXT OPS, NOT YET RUN ON THE QB (XULAM, 2027-01-01): `and or
+  xor shl shr popcount`; EWP image 178,180 bytes (was 177,092).  bfb's
+  three color masks are `push 255; and` now, were `push 256; mod`; dreg
+  is the same code, mix and flash one needless `fit` shorter.  The
+  bench (`seed 3 7`) has new patterns: `and`, `shl`, `popcnt`, and
+  `modmask`, the old mask: if `mod` is cheaper than an EXT `and`, the
+  compiler should go back to it for masks.
+
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is
   dropped there (no kinds defined; a mark per emit could flood the

@@ -393,7 +393,7 @@ Hub diagnostics and analysis scripts:
 - Claude's own memory notes live outside the repo
   (~/.claude/projects/.../memory/); the repo docs are the durable record.
 
-## 4. WHERE THINGS STAND (2026-12-19)
+## 4. WHERE THINGS STAND (2027-01-01)
 
 The work is xulam physics on the EWPs: every run loads a phys
 (`default` unless `physics NAME`).  MFMx builds with XULAM (../XULAM,
@@ -405,8 +405,9 @@ the arena, atoms move by acopy.  The in-tree phys behave the same at
 gate3); 20261219-011843 measured uniform self at +10% (DReg) to +31%
 (Res) cycles/event, before a2's acopy won some back (not yet run on
 the QB).  Every run's banner says which XULAM its build compiled
-(`XULAM built:`).  Next in XULAM: the Place refactor of lower.py, the
-bitwise EXT ops, then slice b (fat quark refs, virtual calls).  Runs go
+(`XULAM built:`).  Built in XULAM 2027-01-01, not yet run on the QB:
+the Place refactor and the bitwise EXT ops; next is slice b (fat
+quark refs, virtual calls).  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a
