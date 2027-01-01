@@ -273,6 +273,8 @@ def add_ticks(sh, m, cyc, args):
     m.start_scan_ticks = start_scan_ticks
     sh.add_tick("zhd", 1.0, m.tick_zhd, True,
                 "say/log when the set of desynced report streams changes")
+    sh.add_tick("prints", 1.0, m.tick_prints, True,
+                "what the phys prints, on the console (`prints on|off`)")
     sh.add_tick("frame", 1 / 5.1, m.tick_frame, m.feed is not None,
                 "graphics frame to the feed")
     from machine_clock import SENSOR_SECS, SENSOR_AFTER_START

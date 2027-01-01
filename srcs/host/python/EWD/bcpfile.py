@@ -93,6 +93,27 @@ def _appendix(text, out):
                 t[key] = val
 
 
+def strings(path):
+    """The phys's Strings: a function from a String's value, a word
+    offset (XULAM's strs.py), to its text, or None if it is no String's."""
+    b = open(path, "rb").read()
+    if len(b) < HEADER or rd32(b, 0) != MAGIC:
+        raise ValueError(f"{path}: not a BCP file")
+    m = re.search(rb"^strings (\d+) (\d+)$", b[rd32(b, 8):], re.M)
+    at, words = (int(m[1]), int(m[2])) if m else (0, 0)
+
+    def text(v):
+        if not 0 < v < words:
+            return None
+        head = rd32(b, at + 4 * v)
+        n = head & 0xffff
+        if head >> 16 != n ^ 0xffff or v + 1 + (n + 3) // 4 > words:
+            return None
+        i = at + 4 * (v + 1)
+        return b[i:i + n].decode("latin-1")
+    return text
+
+
 def type_number(path, word):
     """word -> its type number in the phys at path: a symbol (DR), else
     an element name (DReg).  Exact and case sensitive, like the symbols

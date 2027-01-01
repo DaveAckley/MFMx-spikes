@@ -323,7 +323,8 @@ Physics on the EWP (physics/README.md, physics/BYTEPHYS.md):
   Hart B budget (Liv): ~2 KB stack reserve + ~3 KB cache + ~1 KB other;
   _BUD.ld.in fails the link under 2 KB of stack.  P4Atom (12 B) is locked.
 - Marks: `.pt` physics time per type, `.pb` microbenchmark, `.bc` code
-  cache, `.sw` hart B stack, `.pf`/`.pw` recovered physics failures
+  cache, `.sw` hart B stack, `.em` what the phys prints (MARKS.md;
+  live on the console, `prints on|off`), `.pf`/`.pw` recovered physics failures
   [PHYSICS FAILURE MARKS].  Bench atoms: type 7 (`seed 3 7`).
 
 Grid, caching and display:

@@ -102,6 +102,9 @@ class Machine(BootMixin, ClockMixin, SeamMixin, WatchMixin, FrameMixin,
         self.notch = NotchWatch()       # `notch on`: corner notch detector
         from census import Census
         self.census = Census()          # `census`: the live census (census.py)
+        self.prints_shown = True        # `prints on|off`: on the console
+        self.prints_follow = None       # prints.Follower, from `start` on
+        self.prints_phys = None         # prints.Phys of the phys it loaded
         self.overlay_dim = OVERLAY_DIM_DEFAULT  # `overlay dim N`: % the
                                         # logo block's backing darkens
         self.notch_hold_fn = None       # callback: pause the cycle (mfmxctl)

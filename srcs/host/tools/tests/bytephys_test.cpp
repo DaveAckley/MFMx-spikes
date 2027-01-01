@@ -1809,6 +1809,14 @@ void testStorage() {
                 OP_HALT1}}, e) == (0xdead0000u | BF_REF),
           "storage: atomin wants the pool or the arena");
   }
+  // SITENUM (BCP version 13): (1, 0) is 4, east; (0, 1) is 3, south; (3, 3)
+  // is outside
+  check(top({P8, 1, OP_SITENUM, OP_HALT1}) == 4u &&
+        top({P8, 1, P8, 16, OP_EXT, X_SHL, OP_SITENUM, OP_HALT1}) == 3u &&
+        top({P8, 3, P8, 3, P8, 16, OP_EXT, X_SHL, OP_ADD, OP_SITENUM,
+             OP_HALT1}) == 41u,
+        "sitenum");
+
   // SYMMAP (BCP version 11): east (4) turned is south (3); symmetry 0, and
   // a site number that is none, as they are; no symmetry 8
   check(top({P8, 4, P8, 1, OP_SYMMAP, OP_HALT1}) == 3u &&

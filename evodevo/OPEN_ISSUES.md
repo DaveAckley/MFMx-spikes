@@ -100,15 +100,9 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   mock dry run): `physics NAME` with no such file prints `physics: no
   file ...` and the usage as an ordinary answer, so the script goes on
   and the whole experiment runs `default`.  A build that is behind the
-  .cmd does this.  `seed N TYPE` with an unknown type is the same.
+  .cmd does this.  `seed N TYPE` and `decay TYPE` with an unknown type are
+  the same.  (Ancestor211's first try on the QB ran `default`, empty.)
   Want: both count as failed lines, so --abort-on-error ends the run.
-
-- --abort-on-error MISSES REFUSALS (found 2027-01-01): a command that
-  answers with a refusal instead of raising counts as a success, so a
-  script runs on.  `physics NAME` with no such file keeps the default phys,
-  and `decay` and `seed` with a type it lacks do nothing: Ancestor211's
-  first try ran `default`, empty.  Wanted: those three (at least) end a
-  script under --abort-on-error.
 
 - SEEDS IN CACHED BANDS CAN VANISH, SILENTLY (suspected 2027-01-01): the host
   writes a seed into the owner hub's T6Grid only, so a neighbor that has the
@@ -212,9 +206,11 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   words.  Idea: keep it in words in the Machine too (vm.h mArenaTop).
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
-  (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is
-  dropped there (no kinds defined; a mark per emit could flood the
-  log).
+  (CLOSED_ISSUES; XULAM phase 4).
+
+- PRINTS FROM THE EWPS (`.em`, 2027-01-01) have not run on the QB yet:
+  experiment.cmd's Ancestor211 prints as each S starts and at each
+  division (ROOT SPLIT).
 
 - BYTEPHYS.md AFTER SLICE G: the machine's spec and the language now
   belong to XULAM (its docs).  Sections 2-7 (the machine) MOVED to

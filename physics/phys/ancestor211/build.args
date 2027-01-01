@@ -1,6 +1,7 @@
 # ancestor211: Liv's Ancestor211 (T2Demos demos/Ancestor211, version 213 in
 # S.ulam), ulam 5, its sources as they are in Liv's Ancestor211.zip but for
-# the SPDX lines (GPL-3.0-or-later, Liv 2027-01-01).  63
+# the SPDX lines (GPL-3.0-or-later, Liv 2027-01-01) and one print, ROOT
+# SPLIT (DiamondCutter.ulam).  63
 # elements, numbered from 16 in order of name; 197 KB of bytecode.  One S
 # grows a diamond that moves, grows and copies its loop.  The first Ancestor
 # to run on the QB (20270101-132357).

@@ -515,6 +515,7 @@ transient DiamondCutterSeedNewRoot : DiamondCutterBase {
 
     mD&&pR("DCSNR16");
     ew[p.mCoords[newrootpd]] = newroot.atomof;  // YOUR JOB HAS JUST BEGUN
+    { DebugUtils du; du.print("ROOT SPLIT"); }  // (MFMx: once a division)
     mD&&pR(ew[p.mCoords[newrootpd]]);
 
     dc.adoptNewIntention(DiamondCutter.cDCS_DELIVER_DISEQ);  // AND I MUST MOVE ON

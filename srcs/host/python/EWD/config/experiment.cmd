@@ -1,32 +1,29 @@
-# EXPERIMENT: ANCESTOR211 ON THE QB (its classidof bug fixed): one S for 20 min, then a dozen more for 10 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~33 min
-# Why (Liv 2027-01-01): "I have to see how slow/fast this goes!"  Liv's
-# Ancestor211, compiled by xulam: 63 elements, 197 KB of bytecode.  In the
-# simulator one S grows a diamond that keeps moving and growing, ~1,000 atoms
-# by 1,000 events a site, with a second sequencer loop.  (20270101-132357's
-# froze: XULAM had a class id wrong.)
+# EXPERIMENT: ANCESTOR211 INLINED, AND PRINTING (XULAM's BCP version 13): one S for 90 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~93 min
+# Why (Liv 2027-01-01): Ancestor211 reproduced on the QB, grandchildren too.
+# How much sooner now?  The compiler inlines small functions, and the VM has
+# `sitenum` (a coordinate's site: 33 instructions, 29 times an event).
 #
-# THE PHYS IS IN THE TREE now (physics/phys/ancestor211): the build makes it,
-# nothing to copy.
+# In the simulator, an event (the same grid, bit for bit):
+#     instructions 19,491 -> 13,693; code cache misses 290 -> 127
+# 20270101-132357 had: Antenna 788,160 cycles, 16,737 insns; HardCellG
+# 1,705,817 and 32,089; MBase 636,541 and 12,501; all, 0.72 ms an event.
 #
-# WHAT ITS EVENTS TAKE (simulator, instructions): half at most 17,500, 99% at
-# most 133,750, the longest 467,000; at ~50 cycles each that is 0.6 ms, 5 ms
-# and 17 ms.  An event may run 500,000 now (10,000 before), and the VM has
-# 252 local slots and 32 calls (64 and 16): hart B has 880 bytes less for its
-# stack.
+# PRINTS, new: what the phys prints comes to the console as `[print] ...`.
+#   At once, for the S:          [print] atCXY S: [[S STARTUP: Max Class Id: 685]]
+#   At each division, once:      [print] atCXY DiamondCutter: ROOT SPLIT ...
+#   (the rest of that line, and some after it, is Ancestor211's own debug
+#   output, which it turns on for the cut).  `prints off` hides them all.
 #
-# 1. DOES IT GROW?  Watch the feed; census: HG (hard cells), MB (membrane),
-#    Aa (antennae).  A whole diamond takes ~250 events a site.
-# 2. HOW SLOW?  'physics timing': cycles and insns an event, by type.
-# 3. 'physics failures': the simulator has none now, so any is news.
-# 4. THE CODE CACHE: misses an event, and bytes.  197 KB through 3 KB.
-# 5. THE STACK: headroom was 2288 B; expect ~1400.
-# 6. BOLTS: consensus waits for the longest event; it was ~0.03 s.
+# 1. 'physics timing': cycles and insns an event, by type, against the above.
+# 2. WHEN does the first ROOT SPLIT come, and the next ones (the grandchildren)?
+# 3. 'prints': every kind of thing printed; 'more not logged' should be 0 or
+#    small.
+# 4. 'code cache and hart B stack': misses; headroom (it was 1472 B).
+# 5. 'physics failures': none expected.
 #
-# Read runsum 'run' (XULAM built: the hash sent with this), 'physics timing',
-# 'physics failures', 'code cache and hart B stack', 'bolts', 'census'.
-# Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
-# every `seeded` line N/N.
-# DISK: the feed's local .flv, ~10 GB an hour: ~6 GB.
+# LONGER: type `source FILE` during a wait, FILE holding a line `wait 7200`:
+# it runs before the rest of this script.
+# DISK: ~1 GB an hour while the grid is mostly empty.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
 # Needs build_all.sh with BOTH repos fetched: a phys runs only on the VM
@@ -58,18 +55,18 @@ echo ONE: a single S near the middle
 seed at 1027 486 S
 wait 120
 status
-wait 180
+wait 480
 status
-wait 300
-status
-wait 600
+wait 1200
 zhd
 status
-echo MORE: a dozen more, anywhere
-seed 12 S
-wait 300
+wait 1200
+zhd
 status
-wait 300
+wait 1200
+zhd
+status
+wait 1200
 zhd
 status
 quit close

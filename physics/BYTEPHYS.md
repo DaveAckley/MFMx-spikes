@@ -94,8 +94,9 @@ here is MFMx's side:
   phys out of it).  Each event gets BP_FUEL = 500,000 (10,000 until
   2027-01-01).
 - THE EWP'S ENV (Physics.cpp EwpPhysEnv): random32 = createByMail,
-  live = not INACCESSIBLE, emit dropped (OPEN_ISSUES 'EMIT ON THE
-  EWP'), fault FAILs into the physics RecoverPoint: the event is
+  live = not INACCESSIBLE, emit kept until the event ends and then
+  logged, `.em` marks, within a limit (Physics.cpp 'PRINTS'; the host's
+  EWD/prints.py reads them; 1 KB of L1), fault FAILs into the physics RecoverPoint: the event is
   undone, the center erased, and the tile logs `.pf` (what failed)
   and `.pw` (file and line; each fault has its own FAIL line).
   Physics.cpp maps the VM's faults to MFM's failure codes (BF_CLASS

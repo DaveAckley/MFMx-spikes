@@ -55,6 +55,73 @@ namespace MFM {
      slowscan's HostBlock ring dump). */
   static constexpr u32 PT_EVENTS_PER_MARK = 1u << 12;
 
+  /* PRINTS (2027-01-01, Liv): a phys's emits (vm.h EmitWhat), kept here, in
+     L1, while the event runs (the VM's run is deep in hart B's stack, and
+     most events print nothing) and logged once it has ended, a failed one's
+     too, its last words:
+
+       `.em:TYPE:END:I:N:KIND:VALUE[:KIND:VALUE[:KIND:VALUE]].`  (hex)
+         emits I.. of the N this event of a TYPE made; END its
+         GuardedResult
+       `.ed:EVENTS.`  events whose emits were not logged since the last `.em`
+
+     The host makes text of them (EWD/prints.py).  A LIMIT, or a phys that
+     prints at every event would fill the disk: each EWP may log
+     PRINT_BURST emits at once, and gains one back every
+     PRINT_REFILL_EVENTS events.  An event is logged whole or not at all.
+     (Liv's Ancestor211: ~0.7 ms an event, so ~1.4 emits a second.) */
+  enum : u32 {
+    PRINT_MOST = 128,                   //< emits kept of one event
+    PRINT_BURST = 512,
+    PRINT_REFILL_EVENTS = 1024,
+    PRINT_A_MARK = 3,                   //< emits (a mark holds 63 characters)
+  };
+  struct PhysPrints {
+    struct Emit {
+      u32 mKind;
+      u32 mValue;
+    };
+    Emit mEmits[PRINT_MOST];
+    u32 mCount;                         //< this event's; may pass PRINT_MOST
+    u32 mSpent;                         //< of PRINT_BURST
+    u32 mRefilled;                      //< mEWsAttempted when last refilled
+    u32 mDropped;                       //< events not logged
+
+    void log(u32 type, u32 end, u32 attempted) {
+      const u32 back = (attempted - mRefilled) / PRINT_REFILL_EVENTS;
+      mRefilled += back * PRINT_REFILL_EVENTS;
+      mSpent = mSpent > back ? mSpent - back : 0u;
+      const u32 n = mCount < PRINT_MOST ? mCount : (u32) PRINT_MOST;
+      mCount = 0u;
+      if (mSpent + n > PRINT_BURST) {
+        ++mDropped;
+        return;
+      }
+      mSpent += n;
+      char buf[60];
+      if (mDropped != 0u) {
+        snprintf(buf, sizeof(buf), "%x.", (unsigned) mDropped);
+        LOGPTAG(.ed,buf);
+        mDropped = 0u;
+      }
+      for (u32 i = 0u; i < n; i += PRINT_A_MARK) {
+        u32 at = (u32) snprintf(buf, sizeof(buf), "%x:%x:%x:%x",
+                                (unsigned) type, (unsigned) end, (unsigned) i,
+                                (unsigned) n);
+        for (u32 k = i; k < n && k < i + PRINT_A_MARK; ++k)
+          at += (u32) snprintf(buf + at, sizeof(buf) - at, ":%x:%x",
+                               (unsigned) mEmits[k].mKind,
+                               (unsigned) mEmits[k].mValue);
+        snprintf(buf + at, sizeof(buf) - at, ".");
+        LOGPTAG(.em,buf);
+      }
+    }
+  };
+  // (L1 .bss: hart B zeroes it at start)
+  static PhysPrints thePrints;
+  static_assert(4u + 15u + PRINT_A_MARK * 13u + 2u <= 64u,
+                "an .em mark fits a mark's buffer");
+
   /* What NativeFB.h and xulam/vm.h need from the EWP.  xulam/vm.h's
      ENGINE INTERFACE (VM 2 slice a, 2026-12-18): atom, live, random32,
      emit, fault; the VM draws between and oneIn itself from random32
@@ -70,9 +137,11 @@ namespace MFM {
       return mEW.mAtoms[sn].getType() != P4Atom::INACCESSIBLE_TYPE;
     }
     u32 random32() { return createByMail(); }
-    // dropped for now: no emit kinds are defined yet, and a mark per
-    // emit could flood the log (OPEN_ISSUES 'EMIT ON THE EWP')
-    void emit(u32, u32) { }
+    void emit(u32 kind, u32 value) {    // ('PRINTS')
+      PhysPrints & p = thePrints;
+      if (p.mCount < PRINT_MOST) p.mEmits[p.mCount] = {kind, value};
+      ++p.mCount;
+    }
     u32 between(u32 lo, u32 hi) { return MFM::between(lo, hi); }
     bool oneIn(u32 n) { return MFM::oneIn(n); }
     void splat() { EACH(1,LOGPTAG(SPLAT!,__EACHNUM__)); }
@@ -348,6 +417,8 @@ namespace MFM {
       const u32 ptStart = *PT_WALL_CLOCK_LO;
       GuardedResult gr = guardedPhysics();
       notePhysicsTime(ptType, *PT_WALL_CLOCK_LO - ptStart);
+      if (__builtin_expect(thePrints.mCount != 0u, 0))
+        thePrints.log(ptType, gr, mEWsAttempted);
       if (gr == GR_TRUE) {
         ret = true;
         ewFastToL1(ewt.mNew);

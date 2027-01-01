@@ -1267,7 +1267,7 @@ def scenario_settings():
               "bolt diagnose off\nbolt dump lamers\nzoom 3\nzoom shrink off\n"
               "grid edges on\nnotch hold on\nzhd restart off\nfeed off\n"
               "tick slowscan on\ntick sensors period 120\nboot\ngrid off\n"
-              "grid crosses tiny\n"
+              "grid crosses tiny\nprints off\n"
               "autonuke on 10 20 50 60\ncycle holdat NEW_LEADER 5\n")
     rc, out = run(change + "settings\n" + f"settings {f}\nquit\n")
     first = out.split("mfmx> settings\n")[1].split("mfmx> ")[0]
@@ -1280,7 +1280,7 @@ def scenario_settings():
               "bolt dump lamers", "zoom 3", "zoom shrink off",
               "grid edges on", "notch hold on", "zhd restart off",
               "feed off", "tick slowscan on", "tick sensors period 120",
-              "grid off", "grid crosses tiny",
+              "grid off", "grid crosses tiny", "prints off",
               "autonuke on 10 20 50 60")), first)
     check("settings: start-time ones first, state as a comment",
           first.index("physics dreg") < first.index("# any time:")
@@ -1797,6 +1797,47 @@ def scenario_runsum():
           "2 .pf marks on 1 tiles" in pf and
           f".pf:{pfv} x2: FAIL BAD_CAST, center type 11" in pf and
           f"Physics.cpp:{line}  <- {want}" in pf, pf)
+
+    # what the phys prints (prints.py): a String, an Int, a text over two
+    # marks, an object; a failed event's; a torn one; the EWP's own limit;
+    # and the same as a run goes on, a mark cut in the middle of its line
+    import prints
+    em = tempfile.mkdtemp(prefix="runsum-em-")
+    os.mkdir(os.path.join(em, "tiles"))
+    log = os.path.join(em, "tiles", "at1c6.mfmk")
+    mark = "{{13:99 1 0 10,6 hb .{}.}}\n".format
+    text = (mark("em:10:1:0:2:100:5:220:fffffffd") + "---12.500---\n"
+            + mark("em:11:2:0:4:820:6c6c6548:820:6f77206f:818:646c72")
+            + mark("em:11:2:3:4:922:220010") + mark("ed:7")
+            + mark("em:10:1:0:2:320:9"))
+    with open(log, "w") as f:
+        f.write(text[:90])
+    phys = prints.Phys(None, {16: "Foo", 17: "Bar"})
+    phys.strings = {5: "hi\nthere"}.get
+    live = prints.Follower(em)
+    got = live.new()
+    with open(log, "a") as f:
+        f.write(text[90:])
+    got += live.new()
+    check("prints: followed live, whatever the reads cut",
+          [e.line(phys) for e in got] == [
+              "at1c6 Foo: hi\\nthere -3", "at1c6 Bar (FAILED): Hello world"]
+          and live.new() == [] and live.dropped() == 7,
+          repr([e.line(phys) for e in got]))
+    with open(log, "a") as f:
+        f.write(mark("em:10:1:0:1:501:1") + mark("em:11:0:0:2:922:30010:a20:2a"))
+    got = live.new()
+    check("prints: a torn event is left out, an object whole",
+          [e.line(phys) for e in got] == [
+              "at1c6 Foo: true", "at1c6 Bar (no change): Foo{0x2a}"],
+          repr([e.line(phys) for e in got]))
+    ts = runsum.scan_tiles(em)
+    em_lines = "\n".join(runsum.physics_prints(ts, em))
+    check("runsum: lists what the phys printed",
+          "4 events printed, on 1 tiles; 7 more not logged" in em_lines
+          and ts.prints_torn == 1 and "(String 5) -3" in em_lines, em_lines)
+    check("runsum: says so when nothing printed",
+          runsum.physics_prints(runsum.scan_tiles(pfd), pfd)[-1] == "none")
 
     # physics timing: any type, named from the run's ELEMENT records
     # (Liv 2026-12-07: test10's DR, type 9, had no timing); a run with

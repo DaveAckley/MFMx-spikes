@@ -540,7 +540,7 @@ def grep(outpath, rundir, pat, mx):
 # BOLTR_BADSUM:SEQ and BOLTR_SUMOK:SEQ:FAILS (hex, since 2026-12-12):
 # the markers were complete but the body's checksum failed, so the T6
 # waited; SUMOK when it passed after FAILS failed checks (PHASER.h).
-TILE_TAG = re.compile(r" (?:\.(pt|bc|sw|bv|pb|cp|ct|ck|pf|pw)|"
+TILE_TAG = re.compile(r" (?:\.(pt|bc|sw|bv|pb|cp|ct|ck|pf|pw|em|ed)|"
                       r"(BOLTR_TORN|BOLTR_BADSUM|BOLTR_SUMOK)):")
 PT_WINDOW_SECS = 300            # the physics timing table's time step
 
@@ -576,6 +576,13 @@ class TileScan:
         self.pf = {}                            # `.pf:` value -> marks
         self.pw = {}                            # `.pw:` value -> marks
         self.pf_tiles = set()
+        self.prints = []                        # prints.Event, as logged
+        self.prints_more = 0                    # ... past PRINTS_KEPT a file
+        self.prints_dropped = 0
+        self.prints_torn = 0
+
+
+PRINTS_KEPT = 5000              #< a tile log's events with prints, at most
 
 
 # The tile logs are read in parallel worker processes when there are many
@@ -658,14 +665,21 @@ def _merge(s, t):
     s.sumok += t.sumok
     s.sumok_fails.extend(t.sumok_fails)
     s.pf_tiles |= t.pf_tiles
+    s.prints.extend(t.prints)
+    s.prints_more += t.prints_more
+    s.prints_dropped += t.prints_dropped
+    s.prints_torn += t.prints_torn
 
 
 def _scan_files(files, window):
+    import prints
     s = TileScan(window)
     s.files = len(files)
     for path in files:
         first = {}
         now = None
+        log = prints.Log(path)
+        kept = 0
         try:
             with open(path, "r", errors="replace") as f:
                 for l in f:
@@ -679,6 +693,16 @@ def _scan_files(files, window):
                     if m is None:
                         continue
                     tag = m.group(1)
+                    if tag == "em" or tag == "ed":
+                        log.now = now
+                        e = log.feed(l)
+                        if e is not None:
+                            kept += 1
+                            if kept <= PRINTS_KEPT:
+                                s.prints.append(e)
+                            else:
+                                s.prints_more += 1
+                        continue
                     v = l[m.end():].strip().rstrip("}")
                     if m.group(2) == "BOLTR_BADSUM":
                         v = v.rstrip(".")
@@ -723,6 +747,8 @@ def _scan_files(files, window):
             pass
         for key, v in first.items():
             s.hub[key].append(v)
+        s.prints_dropped += log.dropped
+        s.prints_torn += log.torn + (log.part is not None)
     return s
 
 
@@ -880,6 +906,18 @@ def physics_failures(s, rundir, misc):
         r.append(f"  .pw:{v} x{n}: at {p or 'file ' + str(fid)}:{line}"
                  f"{source_line(p, line)}")
     return r
+
+
+def physics_prints(s, misc):
+    """What the phys printed (EWP `.em` marks; prints.py)."""
+    if not s.files:
+        return []
+    import prints
+    r = section("prints (EWP .em marks, tiles/*.mfmk)")
+    phys = prints.Phys(prints.phys_path(misc), element_names(misc))
+    events = sorted(s.prints, key=lambda e: e.when or 0.0)
+    return r + prints.section(events, s.prints_dropped + s.prints_more,
+                              s.prints_torn, phys)
 
 
 TREE = os.path.normpath(os.path.join(
@@ -1430,7 +1468,8 @@ def summarize(out, rundir, cmdline=None, elapsed=None, pat=None, mx=60,
                  notches(misc),
                  hub_marks(tiles), host_aiclk(rundir),
                  physics_timing(tiles, misc),
-                 physics_failures(tiles, rundir, misc), host_colors(misc),
+                 physics_failures(tiles, rundir, misc),
+                 physics_prints(tiles, misc), host_colors(misc),
                  host_census(misc),
                  cache_and_stack(tiles),
                  bench_timing(tiles),

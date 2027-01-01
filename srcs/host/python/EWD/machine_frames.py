@@ -102,6 +102,23 @@ class FrameMixin:
                      ("t", f"{self._run_secs():.0f}s"),
                      *c.record_fields())
 
+    PRINT_LINES = 6                     #< on the console each time, at most
+
+    def tick_prints(self):
+        """What the phys printed since the last tick, on the console
+        (`prints off` hides it; the tile logs have it all the same)."""
+        if not self.prints_shown or self.prints_phys is None:
+            return
+        import prints
+        if self.prints_follow is None:
+            self.prints_follow = prints.Follower(self.simDir)
+        new = self.prints_follow.new()
+        for e in new[:self.PRINT_LINES]:
+            self.say(f"[print] {e.line(self.prints_phys)[:200]}")
+        if len(new) > self.PRINT_LINES:
+            self.say(f"[print] ... and {len(new) - self.PRINT_LINES} more "
+                     "events (`prints off` hides these)")
+
     def census_scanner_stop(self):
         """Stop the scan thread and wait out a scan in progress: before
         the QuietBox shuts down.  -> a word for the shutdown list."""

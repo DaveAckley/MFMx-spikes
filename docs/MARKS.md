@@ -265,3 +265,17 @@ COMPAT(keytext)).
 The bundle's tail of all.mfmk is all-tail.mfmk (was all.mfmk.tail).  console.txt in the tgz drops every
 line starting with `{` (runsum.write_bundle), so a record that only
 went to the console would not come back.
+
+
+## What a phys prints: `.em` and `.ed` (2027-01-01)
+
+`.em:TYPE:END:I:N:KIND:VALUE[:KIND:VALUE[:KIND:VALUE]].` (hex; LOG only, so
+in tiles/ and all.mfmk): emits I.. of the N one event made, TYPE its element,
+END 1 for an event that ended well, 0 for one that changed nothing, 2 for one
+that failed.  KIND is XULAM's vm.h EmitWhat << 8 | bits.  `.ed:EVENTS.`: so
+many events' prints were not logged since (each EWP may log 512 emits at once,
+and gains one back every 1,024 events; Physics.cpp 'PRINTS').  Strings are
+places in the .phys, so reading them takes that file.
+
+EWD/prints.py reads both: on the console as they come (`[print] at1c6 S: ...`,
+at most 6 events a second; `prints off` hides them), and in runsum's 'prints'.

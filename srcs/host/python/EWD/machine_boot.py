@@ -235,6 +235,8 @@ class BootMixin:
         except (OSError, ValueError) as e:
             self.say(f"physics: no ELEMENT records ({e})")
             return
+        import prints
+        self.prints_phys = prints.Phys(path)
         self.census.set_types((t["type"], t["symbol"], t["name"])
                               for t in p["types"])
         for t in p["types"]:

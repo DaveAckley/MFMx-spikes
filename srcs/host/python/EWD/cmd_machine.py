@@ -520,6 +520,21 @@ def c_seed(ctx, a):
     return f"seeded {n - len(bad)}/{n} type {t}" + (f"; failed: {bad[:3]}" if bad else "")
 
 
+def c_prints(ctx, a):
+    """prints [on|off]: show what the phys prints on the console."""
+    m = ctx.m
+    if a:
+        m.prints_shown = kw(a[0], ("on", "off"), "prints option") == "on"
+    f = m.prints_follow
+    got = "" if f is None else (
+        f"; {f.count} events have printed"
+        + (f", {f.dropped()} more were not logged (each EWP's limit)"
+           if f.dropped() else ""))
+    return (f"prints: {'on' if m.prints_shown else 'off'} the console"
+            if m.prints_shown else "prints: off the console (the tile logs "
+            "and runsum have them)") + got
+
+
 def register(ctx):
     m, sh, cyc = ctx.m, ctx.sh, ctx.cyc
     sh.command("boot", lambda a: m.boot(),
@@ -549,6 +564,10 @@ def register(ctx):
         "compiled-in bfb "
         "(before 'start'); bare: what is chosen.  The argument is a name, "
         "never abbreviated.  Its elements: the `elements` command")
+    sh.command("prints", partial(c_prints, ctx),
+        "prints [on|off]: show what the phys prints (DebugUtils, a Fail's "
+        "last words) on the console as it comes; off or on, the tile logs "
+        "keep it and runsum lists it")
     sh.command("elements", partial(c_elements, ctx),
         "elements [NAME|PATH]: a phys's element types: number, symbol, name "
         "(and color, doc), read from its .phys file, any time (default: the "
@@ -628,7 +647,7 @@ MAXARGS = {
     "seams": 0, "stop": 0, "close": 0, "status": 0, "where": 0, "frame": 0,
     "step": 1, "decay": 1, "autoseed": 1, "physics": 1, "elements": 1,
     "clock": 1, "events": 1, "elide": 1, "ptrace": 1, "policy": 1,
-    "quit": 1, "scan": 1,
+    "quit": 1, "scan": 1, "prints": 1,
     "tlbi": 1, "colors": 1,
     "grid": 2,                          # grid edges on|off
     "census": 3,                        # census sort KEY ORDER
