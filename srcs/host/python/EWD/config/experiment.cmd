@@ -1,11 +1,11 @@
-# EXPERIMENT: ANCESTOR211 INLINED, AND PRINTING (XULAM's BCP version 13): one S for 90 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~93 min
+# EXPERIMENT: ANCESTOR211 OPTIMIZED, AND PRINTING (XULAM's BCP version 14): one S for 90 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~93 min
 # Why (Liv 2027-01-01): Ancestor211 reproduced on the QB, grandchildren too.
 # How much sooner now?  The compiler inlines small functions and works nothing
 # out twice (`mD&&pR(..)` with mD false was ~12% of all it ran), and the VM has
 # `sitenum` (a coordinate's site: 33 instructions, 29 times an event).
 #
 # In the simulator, an event (the same grid, bit for bit):
-#     instructions 19,491 -> 11,961; code cache misses 290 -> 124
+#     instructions 19,491 -> 10,808; code cache misses 290 -> 121
 # 20270101-132357 had: Antenna 788,160 cycles, 16,737 insns; HardCellG
 # 1,705,817 and 32,089; MBase 636,541 and 12,501; all, 0.72 ms an event.
 #

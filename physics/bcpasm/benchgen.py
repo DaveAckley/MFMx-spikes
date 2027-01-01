@@ -135,6 +135,8 @@ PATTERNS = [
     ("symmap0", ["push 7", "push 0", "symmap", "drop"]),
     # sitenum (BCP version 13): the site at (1, 0)
     ("sitenum", ["push 1", "sitenum", "drop"]),
+    # sitexy (BCP version 14), and setrl and getrl, as `getr` and `setr`
+    ("sitexy", ["push 1", "sitexy", "drop"]),
     # the code cache's MISS (2027-01-01): 16 functions of 248 bytes in
     # turn, 4 KB through a 3 KB cache, so in the F column every call misses
     # (and some returns: the caller goes too).  L runs in place: F cyc - L

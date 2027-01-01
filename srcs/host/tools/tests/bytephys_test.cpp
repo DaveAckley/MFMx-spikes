@@ -1817,6 +1817,12 @@ void testStorage() {
              OP_HALT1}) == 41u,
         "sitenum");
 
+  // SITEXY (BCP version 14), the other way
+  check(top({P8, 4, OP_SITEXY, OP_HALT1}) == 1u &&
+        top({P8, 3, OP_SITEXY, OP_HALT1}) == 0x10000u &&
+        top({P8, 41, OP_SITEXY, OP_HALT1}) == (0xdead0000u | BF_INDEX),
+        "sitexy");
+
   // SYMMAP (BCP version 11): east (4) turned is south (3); symmetry 0, and
   // a site number that is none, as they are; no symmetry 8
   check(top({P8, 4, P8, 1, OP_SYMMAP, OP_HALT1}) == 3u &&
