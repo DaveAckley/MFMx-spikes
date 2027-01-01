@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// XStore.xulam -- checks XULAM's stored values ON THE EWP (2027-01-01;
+// XULAM MASTERPLAN phase 5 c): transients and arrays, which live in the
+// VM's arena.  Each event runs one of six checks on random values, and
+// each value read back is compared with one worked out or kept another
+// way.  ONE WRONG VALUE FAULTS: wrong() divides by zero, so runsum's
+// 'physics failures' names it (BF_DIVZERO, a ZERO FAIL) and the atom
+// goes.  deep() fills most of the arena: no room is BF_ALLOC (OUT_OF_ROOM).
+// What it looks like: as XBits, colored static in clumps.
+@symbol(XS)
+element XStore {
+  typedef EventWindow.SiteNum SiteNum;
+  typedef ColorUtils.Byte Byte;
+  EventWindow ew;
+  Random random;
+  Bits mWord;
+  Unsigned(8) mTag;
+
+  ARGB getColor(Unsigned s) {
+    ColorUtils cu;
+    return cu.color((Byte) (mWord >> 16), (Byte) (mWord >> 8),
+                    (Byte) mWord);
+  }
+
+  Unsigned draw(Unsigned top) {
+    return (Unsigned) random.between(0, (Int) top);
+  }
+
+  Bits word() {                         // never 0: xorshift stays there
+    Unsigned hi = draw(65535u);
+    return (Bits) (hi * 65536u + draw(65534u) + 1u);
+  }
+
+  Void wrong() {
+    Unsigned zero = 0u;
+    zero = 1u / zero;
+  }
+
+  XBag made(Bits seed) {
+    XBag b;
+    b.fill(seed);
+    return b;
+  }
+
+  Bool spoiled(XBag b, Bits seed) {     // its own copy: the caller's stays
+    Bool ok = b.holds(seed);
+    b.fill(~seed);
+    b.mTail = 99;
+    return ok;
+  }
+
+  // a transient made, copied, passed and returned
+  Void bags(Bits seed) {
+    XBag a = made(seed);
+    XBag b = a;
+    if (!spoiled(b, seed)) wrong();
+    if (!b.holds(seed)) wrong();
+    Int at = (Int) draw(11u);
+    b.mWords[at] ^= 0x10u;
+    if (b.holds(seed)) wrong();
+    if (!a.holds(seed)) wrong();
+    b = a;
+    if (!b.holds(seed)) wrong();
+  }
+
+  // packed items against a plain copy of each
+  Void items() {
+    Unsigned(5) packed[20];
+    Bool(3) flags[20];
+    Unsigned plain[20];
+    for (Int i = 0; i < 24; ++i) {
+      Unsigned at = draw(19u);
+      Unsigned v = draw(31u);
+      packed[at] = (Unsigned(5)) v;
+      flags[at] = v > 15u;
+      plain[at] = v;
+    }
+    for (Int j = 0; j < 20; ++j) {
+      if (packed[j] != plain[j]) wrong();
+      if (flags[j] != (plain[j] > 15u)) wrong();
+    }
+  }
+
+  // atoms in a transient, and into the window and back
+  Void atoms(Bits seed) {
+    XCarry c;
+    c.mAtom = self.atomof;
+    XStore one;
+    one.mWord = seed;
+    one.mTag = 77;
+    c.mOne = one;
+    XCarry d = c;
+    one.mTag = 78;
+    XStore back = (XStore) d.mAtom;
+    if (back.mWord != mWord || back.mTag != mTag) wrong();
+    if (d.mOne.mWord != seed || d.mOne.mTag != 77u || !d.mPad) wrong();
+    if (!(d.mAtom is XStore)) wrong();
+  }
+
+  Void put(Int(4) & r, Int v) { r = (Int(4)) v; }
+
+  // refs to a narrow local (it read -13 for 3 before XULAM 3dcc685), and
+  // `(c ? x : y) = v`
+  Void narrow() {
+    Int v = random.between(-8, 7);
+    Int(4) x = -1;
+    Int(4) y = -2;
+    put(x, v);
+    if (x != v || y != -2) wrong();
+    Int(4) two[2] = { -3, -4 };
+    Bool first = random.oneIn(2);
+    (first ? two[0] : two[1]) = (Int(4)) v;
+    if (two[0] != (first ? v : -3)) wrong();
+    if (two[1] != (first ? -4 : v)) wrong();
+  }
+
+  // most of the arena at once: 15 arrays of 1 KB, 8 here and 7 below
+  Void deep(Bits seed) {
+    Bits a[256];
+    Bits b[256];
+    Bits c[256];
+    Bits d[256];
+    Bits e[256];
+    Bits f[256];
+    Bits g[256];
+    Bits h[256];
+    Int at = (Int) draw(255u);
+    a[at] = seed;
+    d[at] = ~seed;
+    h[at] = seed;
+    h[255] ^= 1u;
+    Bits under = deeper(~seed, at);
+    if (under != seed) wrong();
+    if (a[at] != seed || d[at] != ~seed) wrong();
+    if (b[at] != (Bits) 0u || c[at] != (Bits) 0u) wrong();
+    if (e[at] != (Bits) 0u || f[at] != (Bits) 0u) wrong();
+    if (g[at] != (Bits) 0u) wrong();
+    if (at == 255 ? h[at] != (seed ^ 1u) : h[at] != seed) wrong();
+  }
+
+  Bits deeper(Bits seed, Int at) {
+    Bits a[256];
+    Bits b[256];
+    Bits c[256];
+    Bits d[256];
+    Bits e[256];
+    Bits f[256];
+    Bits g[256];
+    a[at] = seed;
+    g[at] = seed;
+    b[255 - at] = ~seed;
+    if (c[at] != (Bits) 0u || d[at] != (Bits) 0u) wrong();
+    if (e[at] != (Bits) 0u || f[at] != (Bits) 0u) wrong();
+    if (a[at] != g[at]) wrong();
+    return b[255 - at];
+  }
+
+  Void check() {
+    Bits seed = word();
+    Unsigned pick = draw(5u);
+    if (pick < 2u) bags(seed);
+    else if (pick == 2u) items();
+    else if (pick == 3u) atoms(seed);
+    else if (pick == 4u) narrow();
+    else deep(seed);
+    mWord ^= seed;
+    mTag = (Unsigned(8)) draw(255u);
+  }
+
+  Void behave() {
+    check();
+    SiteNum n = (SiteNum) random.between(1, 4);
+    if (!ew.isAccessible(n)) return;
+    Atom a = ew[n];
+    if (a is Empty) {
+      ew[n] = self.atomof;              // spread, or else move
+      if (!random.oneIn(4)) ew[0] = Empty.instanceof;
+    } else if (random.oneIn(12)) {
+      ew[n] = Empty.instanceof;         // thin the crowd
+    }
+  }
+}

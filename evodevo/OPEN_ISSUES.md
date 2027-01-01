@@ -182,9 +182,12 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   (CLOSED_ISSUES 2026-12-19): a2 won back 2-13% of the cycles; now
   bytecode / native 5.95x DReg, 4.36x Res, 4.39x FB1, 5.41x FB4.
   20270101-031432 (XULAM e5cedd8, 31 min): 5.85x, 4.54x, 4.26x, 4.96x.
-  XULAM's slice b (fat quark refs, virtual calls; 2027-01-01) has NOT run
-  on the QB yet: dreg and flash cost ~3% more instructions, the rest the
-  same (XULAM gate3).
+  XULAM's slices b (fat quark refs, virtual calls) and c (transients,
+  arrays; 2027-01-01) have NOT run on the QB yet: dreg and flash cost ~3%
+  more instructions, the rest the same (XULAM gate3).  AWAITED:
+  config/experiment.cmd (soak7, ~31 min) checks both on the EWP, measures
+  a 2048-bit copy before XULAM's VM gets a bulk copy op (Liv said yes to
+  the op, AFTER this run), and looks again at FB4's unexplained 8%.
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

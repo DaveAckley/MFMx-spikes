@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// XCarry.xulam -- XStore's: atoms inside a transient, off a 32-bit word
+transient XCarry {
+  Bool mPad = true;
+  Atom mAtom;
+  XStore mOne;
+}

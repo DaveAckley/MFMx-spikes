@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// XVirt.xulam -- checks XULAM's virtual calls and fat quark refs ON THE
+// EWP (2027-01-01; XULAM MASTERPLAN phase 5 b).  Each event calls f and g
+// through a VBase & to something picked at random (a local quark of each
+// class, a member, a transient, this atom, a neighbor in the window), and
+// works each answer out again from the members alone.  ONE WRONG ANSWER
+// FAULTS: wrong() divides by zero, so runsum's 'physics failures' names
+// it (BF_DIVZERO, a ZERO FAIL) and the atom goes.
+// What it looks like: as XBits, clumps that wander and die back, each
+// atom colored by its last answers.
+@symbol(XV)
+element XVirt : VBoth {
+  typedef EventWindow.SiteNum SiteNum;
+  typedef ColorUtils.Byte Byte;
+  EventWindow ew;
+  Random random;
+  VRight mPart;
+  Unsigned(8) mHue;
+  Unsigned(8) mLast;
+
+  ARGB getColor(Unsigned s) {
+    ColorUtils cu;
+    return cu.color((Byte) mHue, (Byte) 90u, (Byte) mLast);
+  }
+
+  // over VRight's f, which is over VBase's
+  virtual Unsigned f(Unsigned k) { return k * 5u + mD; }
+
+  Void wrong() {
+    Unsigned zero = 0u;
+    zero = 1u / zero;
+  }
+
+  Unsigned draw(Unsigned top) {
+    return (Unsigned) random.between(0, (Int) top);
+  }
+
+  // the calls under test: q's class is not known here
+  Unsigned askF(VBase & q, Unsigned k) { return q.f(k); }
+  Unsigned askG(VBase & q, Unsigned k) { return q.g(k); }
+
+  Void expect(VBase & q, Unsigned k, Unsigned f, Unsigned g) {
+    if (askF(q, k) != f) wrong();
+    if (askG(q, k) != g) wrong();
+    if (q.callF(k) != f) wrong();       // f called on q's own self
+    mLast = (Unsigned(8)) (g % 256u);
+  }
+
+  Void check() {
+    Unsigned k = draw(1000u);
+    Unsigned b = draw(63u);
+    Unsigned x = draw(255u);
+    Unsigned y = draw(255u);
+    Unsigned d = draw(15u);
+    Unsigned pick = draw(5u);
+
+    if (pick == 0u) {                   // VBase's own f and g
+      VBase q;
+      q.mB = (Unsigned(6)) b;
+      expect(q, k, k + b, k + b + 1u);
+    } else if (pick == 1u) {            // g overridden, over super's
+      VLeft q;
+      q.mB = (Unsigned(6)) b;
+      q.mL = (Unsigned(8)) x;
+      expect(q, k, k + b, (k + b + 1u) * 3u + x);
+    } else if (pick == 2u) {            // f overridden; a member of self
+      mPart.mB = (Unsigned(6)) b;
+      mPart.mR = (Unsigned(8)) y;
+      expect(mPart, k, k * 2u + y, k * 2u + y + 1u);
+    } else if (pick == 3u) {            // a shared base, one of each
+      VBoth q;
+      q.mB = (Unsigned(6)) b;
+      q.mL = (Unsigned(8)) x;
+      q.mR = (Unsigned(8)) y;
+      q.mD = (Unsigned(4)) d;
+      expect(q, k, k * 2u + y, (k * 2u + y + 1u) * 3u + x);
+      if (q.viaLeft(k) != k * 2u + y) wrong();
+      VBoth copy = q;                   // the bases' bits come along
+      VLeft & left = copy;
+      left.mL = (Unsigned(8)) y;
+      if (copy.mL != y || q.mL != x || copy.mR != y || copy.mB != b) wrong();
+    } else if (pick == 4u) {            // a transient, two deep
+      VTran t;
+      t.mL = (Unsigned(8)) x;
+      t.mFar = x + 7u;
+      t.mB = (Unsigned(6)) b;
+      expect(t, k, k + x + 7u, (k + x + 8u) * 3u + x);
+    } else {                            // this atom
+      mL = (Unsigned(8)) x;
+      mD = (Unsigned(4)) d;
+      mB = (Unsigned(6)) b;
+      mR = (Unsigned(8)) y;
+      expect(self, k, k * 5u + d, (k * 5u + d + 1u) * 3u + x);
+    }
+  }
+
+  // the neighbor's own f and g, through a ref into the window
+  Void checkThere(SiteNum n) {
+    Atom & a = ew[n];
+    if (a as XVirt) {
+      Unsigned k = draw(1000u);
+      Unsigned f = k * 5u + a.mD;
+      expect(a, k, f, (f + 1u) * 3u + a.mL);
+    }
+  }
+
+  Void behave() {
+    check();
+    SiteNum n = (SiteNum) random.between(1, 4);
+    if (!ew.isAccessible(n)) return;
+    Atom a = ew[n];
+    if (a is Empty) {
+      ew[n] = self.atomof;              // spread, or else move
+      if (random.oneIn(4)) return;
+      ew[0] = Empty.instanceof;
+      return;
+    }
+    checkThere(n);
+    if (random.oneIn(40)) mHue = (Unsigned(8)) draw(255u);
+    if (random.oneIn(12)) ew[n] = Empty.instanceof;     // thin the crowd
+  }
+}

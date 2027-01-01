@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// VTran.xulam -- XVirt's: a transient over a quark, with a member past
+// what an atom has room for
+transient VTran : VLeft {
+  Bits mPad[4];
+  Unsigned mFar;
+  virtual Unsigned f(Unsigned k) { return k + mFar; }
+}

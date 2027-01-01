@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// XBlock.xulam -- XCopy1's and XCopy3's transient: 2048 bits to copy
+transient XBlock {
+  Bits mWords[64];
+}

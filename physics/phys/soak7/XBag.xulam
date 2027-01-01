@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// XBag.xulam -- XStore's transient: words that start 3 bits in, so that
+// every one of them crosses a 32-bit word
+transient XBag {
+  Unsigned(3) mSmall = 5;
+  Bits mWords[12];
+  Int(11) mTail = -7;
+
+  Void fill(Bits seed) {
+    for (Int i = 0; i < 12; ++i) {
+      seed = next(seed);
+      mWords[i] = seed;
+    }
+  }
+
+  Bool holds(Bits seed) {               // what fill(seed) left, and no more
+    for (Int i = 0; i < 12; ++i) {
+      seed = next(seed);
+      if (mWords[i] != seed) return false;
+    }
+    return mSmall == 5u && mTail == -7;
+  }
+
+  Bits next(Bits x) {                   // Marsaglia's xorshift32
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    return x;
+  }
+}

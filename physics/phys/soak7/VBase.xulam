@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// VBase.xulam -- the root of XVirt's classes: f and g, and g calls f
+quark VBase {
+  Unsigned(6) mB;
+  virtual Unsigned f(Unsigned k) { return k + mB; }
+  virtual Unsigned g(Unsigned k) { return f(k) + 1u; }
+  Unsigned callF(Unsigned k) { return f(k); }
+}

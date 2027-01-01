@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// VRight.xulam -- XVirt's: overrides f
+quark VRight : VBase {
+  Unsigned(8) mR;
+  virtual Unsigned f(Unsigned k) { return k * 2u + mR; }
+}

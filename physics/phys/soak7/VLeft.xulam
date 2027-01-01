@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// VLeft.xulam -- XVirt's: overrides g, and calls the one it overrides
+quark VLeft : VBase {
+  Unsigned(8) mL;
+  virtual Unsigned g(Unsigned k) { return super.g(k) * 3u + mL; }
+  Unsigned viaLeft(Unsigned k) { return f(k); }
+}

@@ -1,0 +1,13 @@
+# soak7: default's bfb and dreg plus the elements that check XULAM's
+# slices b and c on every event (2027-01-01): XVirt (virtual calls and
+# quark refs) and XStore (transients and arrays), and XCopy1 and XCopy3,
+# which time copying 2048 bits.  Numbered in order of name: BFB1 16, BFB4
+# 17, DReg 18, Res 19, XCopy1 20, XCopy3 21, XStore 22, XVirt 23.
+# No start element, as default.
+# xulam arguments, read from this directory (physics/README.md).
+--name soak7
+--no-start
+../bfb
+../dreg
+.
+-I ../../stdlib  # quark Aging (physics/stdlib), found by its name

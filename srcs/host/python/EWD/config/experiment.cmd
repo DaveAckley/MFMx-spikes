@@ -1,53 +1,54 @@
-# EXPERIMENT: XULAM bitwise ops on the EWP: soak6 (soak5 + XBits), DReg with bench atoms 7 min, FB1, FB4, Wisp 5 min each, XBits 7 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~31 min
-# Why (Liv 2027-01-01, "a ~30min experiment for QB next"): XULAM
-# 1ff5bf5 adds six EXT ops (and or xor shl shr popcount) and the
-# compiler uses them; its Place refactor and five bug fixes come along.
-# Three questions:
+# EXPERIMENT: XULAM virtual calls and stored values on the EWP: soak7 (default + XVirt, XStore, XCopy1, XCopy3), DReg with bench atoms 7 min, FB4 5 min, XVirt 5 min, XStore 6 min, XCopy1 and XCopy3 6 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~31 min
+# Why (Liv 2027-01-01, before the bulk copy op goes into the VM): XULAM's
+# slices b (fat quark refs, virtual calls) and c (transients, arrays; in
+# the VM's 16 KB arena, which is in L1) have only run on our simulators.
+# No other phys of ours uses them.  Four questions:
 #
-# 1. ARE THE OPS RIGHT ON THE EWP?  XBits (type 21, symbol XB) runs all
-#    six on random words every event and works each answer out again by
-#    plain arithmetic; one wrong bit divides by zero.  So: 'physics
-#    failures' must be none.  On XULAM's xgrid it ran 20.9 M events
-#    with 0 faults, and each op broken on purpose faulted at once.
-#    No other phys of ours runs and, or or shr in behave: Wisp's does
-#    xor, shl and popcount, and the masks are getColor's (the host).
+# 1. ARE THEY RIGHT ON THE EWP?  XVirt (type 23, symbol XV) and XStore
+#    (22, XS) work every answer out a second way, and the copy pair looks
+#    for a random word in what it copied; one wrong value divides by
+#    zero.  So: 'physics failures' must be none.  No failure is put there
+#    on purpose.  XStore's deep() takes 15,372 of the arena's 16,384
+#    bytes: OUT_OF_ROOM would be news.  On XULAM's xgrid and xsim: no
+#    faults, and generated code broken on purpose faulted.
 #
-# 2. `and` OR `mod` FOR A MASK?  In the microbenchmark compare L/insn
-#    and F/insn of `and` (push 255; and: an EXT op, one more dispatch)
-#    with `modmask` (push 256; mod: a primary op that divides).  The
-#    compiler masks with `and` since 1ff5bf5; if modmask is the
-#    cheaper, it should go back to mod.  `shl` and `popcnt` are new
-#    too; compare sadd (an EXT op) and add.
+# 2. WHAT DOES A COPY COST?  XCopy1 (20, C1, blue) copies 2048 bits once
+#    an event, XCopy3 (21, C3, orange) three times, and nothing else
+#    differs.  So (XCopy3 - XCopy1) / 2, in cycles/event, is one copy
+#    (685 insns now).  This is the 'before' for the bulk copy op.
 #
-# 3. DID ANYTHING ELSE MOVE?  Against 20261219-124145 (soak5, XULAM
-#    c86cc1a):
+# 3. WHAT DO VIRTUAL CALLS AND THE ARENA COST?  cycles per insn of XVirt
+#    and XStore, against DReg's and FB4's.
 #
-#   type   native  bytecode cycles/event, insns/event
-#   DReg   333     1978, 50.9     the same code: a control
-#   Res    205     880, 16.3      the same code: a control
-#   FB1    481     2148, 39.9     behave the same
-#   FB4    3277    17767, 537.0   behave the same
-#   Wisp   --      5862, 123.9    should DROP: its Unary(6) and Bool(3)
-#                                 members took 2 to 5 ops a BIT
-#   XBits  --      new: two loops, ~750 insns (xsim), so a slow crowd
+# 4. DOES FB4'S 8% REPEAT?  20270101-031432 had FB4 at 16274
+#    cycles/event, 20261219-124145 at 17767, at the same insns/event.
 #
-# The EWP image grew 1,088 bytes (178,180) and vm.h's run() has six more
-# handlers, so look at 'code cache and stack' too (headroom was 2352 B).
-# XBits looks like colored static in clumps: each atom's color is its
-# last random word.
-# Read runsum 'run' (XULAM built: e5cedd8 or later), 'physics failures',
-# 'bytecode microbenchmark', 'physics timing', 'bolts', 'torn bolts'
-# (the body checksum wants more clean runs), 'code cache and stack'.
+#   type    native  cycles/event, insns/event (20270101-031432)
+#   DReg    345     2019, 51.5    the same code: a control
+#   Res     208     945, 17.1     the same code: a control
+#   FB4     3284    16274, 537.0  the same code: question 4
+#   XVirt   --      new: ~690 insns (xsim), at most ~830
+#   XStore  --      new: ~2940 insns, at most ~5630: the slowest yet
+#   XCopy1  --      new: ~790 insns
+#   XCopy3  --      new: ~2160 insns
+#
+# Look at 'code cache and stack' too (headroom was 2352 B; XStore's code is
+# the largest yet).
+# What it looks like: XVirt clumps of purples, XStore colored static,
+# the copy pair blue and orange, all thinned as they crowd.
+# Read runsum 'run' (XULAM built: the hash sent with this, or later),
+# 'physics failures', 'physics timing', 'bytecode microbenchmark',
+# 'bolts', 'torn bolts', 'code cache and stack'.
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
 # every `seeded` line N/N.  The grid nukes (radius 1150) clear it
 # between phases.
-# IF IT SAYS `physics: no file ...soak6.phys`, STOP IT: the build is
+# IF IT SAYS `physics: no file ...soak7.phys`, STOP IT: the build is
 # old, and the run goes on with `default` (OPEN_ISSUES).
 # DISK: the feed's local .flv, ~10 GB an hour: ~5 GB.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh with ../XULAM fetched first (e5cedd8 or later:
-# an older one does not compile with this MFMx).
+# Needs build_all.sh with ../XULAM fetched first: an older XULAM either
+# refuses soak7 or has the Int(n) array bug that XStore checks for.
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy bigsnap
@@ -58,7 +59,7 @@ grid crosses tiny
 autoseed off
 decay DR
 dwell 2 4
-physics soak6
+physics soak7
 clock busy
 start
 feed on
@@ -78,16 +79,6 @@ seed 5 DR
 wait 400
 zhd
 status
-echo FB1: clear the grid, then native type 4 vs bytecode BF1
-nuke 959 540 1150
-wait 30
-seed 3 4
-seed 3 BF1
-wait 20
-seed 3 4
-seed 3 BF1
-wait 270
-zhd
 echo FB4: clear the grid, then native type 5 vs bytecode BF4
 nuke 959 540 1150
 wait 30
@@ -98,22 +89,33 @@ seed 3 5
 seed 3 BF4
 wait 270
 zhd
-echo WISP: clear the grid, then Wisps (bytecode only)
+echo XVIRT: clear the grid, then XVirt (bytecode only), virtual calls
 nuke 959 540 1150
 wait 30
-seed 8 Wp
+seed 10 XV
 wait 20
-seed 8 Wp
-wait 270
+seed 10 XV
+wait 250
 zhd
 status
-echo XBITS: clear the grid, then XBits (bytecode only), the bitwise check
+echo XSTORE: clear the grid, then XStore (bytecode only), stored values
 nuke 959 540 1150
 wait 30
-seed 10 XB
+seed 20 XS
 wait 20
-seed 10 XB
-wait 380
+seed 20 XS
+wait 310
+zhd
+status
+echo XCOPY: clear the grid, then XCopy1 and XCopy3, one copy and three
+nuke 959 540 1150
+wait 30
+seed 10 C1
+seed 10 C3
+wait 20
+seed 10 C1
+seed 10 C3
+wait 310
 zhd
 status
 quit close

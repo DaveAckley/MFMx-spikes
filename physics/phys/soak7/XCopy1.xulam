@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// XCopy1.xulam -- what does copying a transient cost? (2027-01-01)
+// XCopy1 copies 2048 bits once an event, XCopy3 three times, and nothing
+// else differs: half the difference of their cycles/event is one copy.
+// Keep the two alike.  (For XULAM's bulk copy op: before, and after.)
+@symbol(C1)
+@color(0xff44bbff)
+element XCopy1 {
+  typedef EventWindow.SiteNum SiteNum;
+  EventWindow ew;
+  Random random;
+  Bits mWord;
+
+  Void wrong() {
+    Unsigned zero = 0u;
+    zero = 1u / zero;
+  }
+
+  Void check() {
+    XBlock a;
+    XBlock b;
+    Int at = random.between(0, 63);
+    Bits x = (Bits) ((Unsigned) random.between(1, 1000000) * 4294u);
+    a.mWords[at] = x;
+    b = a;
+    if (b.mWords[at] != x) wrong();
+    mWord ^= x;
+  }
+
+  Void behave() {
+    check();
+    SiteNum n = (SiteNum) random.between(1, 4);
+    if (!ew.isAccessible(n)) return;
+    Atom a = ew[n];
+    if (a is Empty) {
+      ew[n] = self.atomof;              // spread, or else move
+      if (!random.oneIn(4)) ew[0] = Empty.instanceof;
+    } else if (random.oneIn(12)) {
+      ew[n] = Empty.instanceof;         // thin the crowd
+    }
+  }
+}

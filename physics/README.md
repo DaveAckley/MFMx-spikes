@@ -61,6 +61,11 @@ the tag old-xulam (7ed810d).
         soak6/         soak5's (16..20) plus XBits (21), which checks
                        XULAM's bitwise ops against arithmetic on every
                        event and faults on a wrong bit (2027-01-01)
+        soak7/         default's (16..19) plus XVirt (23) and XStore (22),
+                       which check XULAM's virtual calls and its
+                       transients and arrays the same way, and XCopy1
+                       and XCopy3 (20, 21), which time copying 2048 bits
+                       (2027-01-01)
         vm2/           V2, W2 (types 16, 17), hand-written bcpasm that
                        runs XULAM VM 2's pool, atom values, IMAGE
                        constants, classes, vcall, is and as on the EWP
