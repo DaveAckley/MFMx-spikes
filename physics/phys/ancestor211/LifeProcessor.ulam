@@ -1,0 +1,19 @@
+transient LifeProcessor {
+  /** LifePlanOp codes
+
+      ----DI OPS----
+      'j' - Deploy Junctors
+      'k' - Wait for DJ to return
+      'w', 'n', 's', 'e' - Try to move once in dir
+      'p' - Set RG OC to cORCM_PASS
+      'd' - erase the root to destroy this Di only
+
+      ----ORG OPS----
+      'W', 'N', 'S', 'E' - Set OrgCom to cORCM_GO_W .. _E
+      '4', '5', '6', '7' - Set change of walkies threshold to 4..7
+      'P' - Set OrgCom to cORCM_PASS
+      'D' - Release MCKiller to attempt to destroy whole Org
+
+   */
+}
+

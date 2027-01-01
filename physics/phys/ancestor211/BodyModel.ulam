@@ -1,0 +1,1020 @@
+transient BodyModelState : D1PocketableState
+  + Fail
+{
+  Bool mSeenAllEdges;
+
+  //// Intention API
+  @Override
+  virtual Bool init(Intender & in) {
+    BodyModel & em = (BodyModel&) in;
+    if (super.init(in)) {
+      if (em.mInitWatchdog.countAlarm()) {
+        DebugUtils du;
+        du.printContext();
+        du.print("EM CAN'T INIT DYING");
+        EventWindow ew;
+        ew[0] = Empty.instanceof;
+        return true;
+      }
+    } else em.mInitWatchdog.reset();
+
+    Bool sae = em.resetIfSeenAllSelfEdges();
+    if (!sae && em.mMissingEdgesTimer.countAlarm()) {
+      DebugUtils du;
+      du.printContext();
+      du.print("[MISSINGEDGESTIMER WATCHDOG TIMEOUT]");
+      if (em.onMissingEdgeTimeout()) {
+        EventWindow ew;
+        ew[0] = MCKiller.instanceof;
+        return true;
+      }
+      du.print("[IGNORED]");
+    }
+    
+    return false;
+  }
+
+  @Override
+  virtual Bool stabilize(Intender & in) {
+
+    BodyModel & em = (BodyModel&) in;
+    if (maybeNukeTheRoot(em)) return true; // move root nuking earlier
+    mD&&pR("CMSAa12");
+
+    mD&&pR("CMSSTB10");
+    if (super.stabilize(in)) return true;
+
+    Bool ret = false;
+
+    if (ret) return ret;
+
+    //// ENSURE DEPLOYED ARE CLOSE TO ROOT
+   
+    return ret;
+  }
+
+  Bool maybeNukeTheRoot(BodyModel & dm) {
+    mD&&pR("MBNKRT10");
+    if (!dm.mIsHead) return false;
+
+    mD&&pR("MBNKRTa10");
+    if (!dm.mMOKiller) return false;
+
+    mD&&pR("MBNKRTa11");
+    if (dm.mEventCounter-- > 0u) // not yet time
+      return false;
+
+    mD&&pR("MBNKRT11");
+
+    //// TIME TO NUKE THE ROONUTS
+    PocketHC3 & p = mPocket;
+    PocketDir rootpd;
+    Bool atroot =  rootAdjacent(rootpd);
+    if (!atroot) fail(__FILE__,__LINE__);
+    C2D rootc = p.mCoords[rootpd];
+    EventWindow ew;
+    Atom & a = ew[rootc];
+    if (!(a is QHardCell)) fail(__FILE__,__LINE__);
+    ew[rootc] = Empty.instanceof;   // THE ROOT IS (QUIETLY) NUKED
+    ew[0] = Empty.instanceof;
+    //// AS ARE WE
+    return true;
+  }
+
+  @Override
+  virtual Bool act(Intender & in) {
+    mD&&pR("CMSA10");
+    if (super.act(in)) return true;
+
+    mD&&pR("CMSAa10");
+    BodyModel & cm = (BodyModel&) in;
+    if (cm.mIsHead) {
+      mD&&pR("CMSAa11");
+
+      if (cm.actLifePlan(self))
+        return true;
+
+      /*
+      if (deployPhaseTwo(cm)) return true;
+      mD&&pR("CMSAa13");
+
+      if (closeBodyModel(cm)) return true;
+      mD&&pR("CMSAa14");
+
+      SN downsn = mEWSNMate[cBODY_DOWN];
+      if (downsn == SN.maxof) return false;
+      mD&&pR("CMSA11");
+      EventWindow ew;
+      Atom & a = ew[downsn];
+      mD&&pR(a);
+
+      // Push away ECs so EMs crowd in
+      if (a as EmptyCodon) {
+        mD&&pR("CMSA12");
+        if (a.mDSType != cDS_DOWN) {
+          mD&&pR("CMSA13");
+          a.mDSType = cDS_DOWN;
+          return cm.diffuse(self);
+        }
+      }
+      */
+    }
+
+    mD&&pR("CMSA14");
+
+    mD&&pR("CMSA210");
+
+    mD&&pR("CMSA299");
+    //// CHECK FOR XD PICKUPS
+    if (actCheckForXD(cm)) return true;
+
+    mD&&pR("CMSA3100");
+
+    //// XXX NO: THIS IS HANDLED BY DEPLOYJUNCTORS NOW
+    //    //// CHECK FOR JUNCTION ANCHORING
+    //    if (actCheckJunction(cm)) return true;
+    
+    mD&&pR("CMSA3101");
+    return cm.diffuse(self);
+  }
+
+  Bool actCheckJunction(BodyModel & dm) {
+    mD&&pR("EMSACCHJU10");
+    if (!dm.mIsDeployed) return false;
+    
+    HCPoint minhc, maxhc;
+    if (2u != getHCMinMax(minhc,maxhc))
+      return false;
+
+    C2D maxc;
+    if (!maxhc.hcPoint2C2D(maxc)) fail(__FILE__,__LINE__);
+    EventWindow ew;
+    Atom & a = ew[maxc];
+    mD&&pR("EMSACCHJU11");
+    mD&&pR(maxc);
+    mD&&pR(a);
+
+    if (a as StandardJunction) {
+      mD&&pR("EMSACCHJU12");
+      XZone xz = c2D2XZone(maxc);
+      if (xz == cXZONE_CT) return false; // or fail?
+      PocketDir ourpd;
+      if (!zone2PocketDir((Zone) xz, ourpd)) return false; // ditto?
+
+      DiSequence ourdiseq = dm.mDiSequence;
+      mD&&pR("EMSACCHJU13");
+      mD&&pR(ourpd);
+      mD&&pR(ourdiseq);
+      
+      Bool ret = false;
+      DiSeqInfo dsinfo = dm.getDiSeqInfo(ourdiseq);
+      StandardJunctorConfig sjc = dsinfo.getSJCForEdge(ourpd);
+      mD&&pR("EMSACCHJU14");
+      mD&&pR(sjc);
+
+      
+      // XXXX NO: This is wrong: We need to be an anchor even when
+      // XXXXXXX !hasEdgeControl (mET == 0), so we don't soak up
+      // XXXXXXX junction info from the ngbs.
+      //      if (!sjc.hasEdgeControl())             // No edge control, no anchor
+      //        ret = a.setIsJunctionAnchor(false);
+      //      else {
+      mD&&pR("EMSACCHJU15");
+      ret = a.setIsJunctionAnchor(true);
+      if (a.setSJC(sjc)) ret = true;
+      //      }
+      mD&&pR("EMSACCHJU16");
+      mD&&pR(ret);
+      return ret;
+    }
+
+    mD&&pR("EMSACCHJU17");
+    return false;
+  }
+
+  Bool actCheckForXD(BodyModel & dm) {
+    EventWindow ew;
+    Unsigned xdcount = 0u;
+    SN xdsns[2];
+    SN xdseqsn = SN.maxof;
+    SN rgsn = SN.maxof;
+    mD&&pR("DMAC4XD10");
+
+    if (!dm.mIsHead) return false;
+    for (SN sn = 1u; sn < 41u; ++sn) {
+      if (!ew.isAccessible(sn)) continue;
+      Atom & a = ew[sn];
+      if (a as XCutDiamond) {
+        if (a.getIntentionClass() == DiamondCutterFindOldRoot.classidof) {
+          if (xdcount < 2u)
+            xdsns[xdcount] = sn;
+          ++xdcount;
+        } else if (a.getIntentionClass() == DiamondCutterDeliverDiSeq.classidof) {
+          xdseqsn = sn; // hmm taking last :(
+        }
+      } else if (a is RootHardCellG) {
+        rgsn = sn;
+      }
+    }
+    mD&&pR("DMAC4XD11");
+    if (xdcount > 1u && rgsn != SN.maxof) {
+      RootHardCellG & rootg = (RootHardCellG&) ew[rgsn];
+
+      //// TAKE IT OVER
+      rootg.setCmdPhase(RootHardCellG.cCMD_WAIT);
+
+      //// IS THE GRID ALL SETTLED?
+      if (!rootg.stableToEdge()) return true; // XXX localDiffuse(true); // no, block
+      //// THE GRID IS ALL SETTLED
+
+      //// GET PARAMETERS
+      Unsigned oldmaxgoal = rootg.getMaxHopsGoal();
+      HardCellG.HopCount newmaxg = (HardCellG.HopCount) (oldmaxgoal/2u+0u); // we shall see
+      DiSequence kidSeq[2];
+      if (dm.mDiSequence == 0u) { // If you're still fresh like from the loader at this point
+        dm.mDiSequence = 1u;      // You're a #1
+        dm.mLifePC = dm.mLifePC.maxof; // And we don't want to run your boot code
+      }
+
+      kidSeq[0] = dm.getChildDiSeq(true);
+      kidSeq[1] = dm.getChildDiSeq(false);
+
+      setDebugOutputEnabled(true);
+      mD&&pR("DMAC4XD12 DOING STUFF");
+      mD&&pR(newmaxg);
+      mD&&pR(kidSeq[0]);
+      mD&&pR(kidSeq[1]);
+
+      //// CONFIGURE XD
+      for (Unsigned i = 0u; i < 2u; ++i) {
+        SN dcsn = xdsns[i];
+        AxialDir dcad = i == 0u ? cW : cE; // W even, E odd
+        Unsigned extrahop = 0; // Nobody gets extra hop
+        //XXX        Unsigned extrahop = i == 0u ? 1u : 0u; // W gets extra hop
+        XCutDiamond xd;
+        xd.mNewMaxGoalHops = (HardCellG.HopCount) (newmaxg + extrahop);
+        xd.mOriginalAxialDir = dcad;
+        xd.mEventCounter = xd.mEventCounter.maxof;
+
+        xd.mDeliveredDiSequence = kidSeq[i];
+        xd.adoptNewIntention(DiamondCutter.cDCS_SEED_NEW_ROOT);
+        mD&&pR("DMAC4XD13");
+        mD&&pR(xd);
+        ew[dcsn] = xd.atomof;     // DEPLOY: Overwrite with new intention
+      }
+
+      mD&&pR("DMAC4XD14");
+
+      /// OK, our last job: Wait and kill the root
+      dm.mMOKiller = true;
+      dm.mEventCounter = DiamondCutter.cMOTHER_LINGER_DELAY_TIME; // set bogus timer to bogus value
+
+      return true;
+    }
+    
+    // If we think we're in a daughter and see XD
+    if (!dm.mMOKiller &&
+        dm.mIsDeployed &&
+        dm.mIsHead &&
+        xdseqsn != SN.maxof) {
+      XCutDiamond & dc = (XCutDiamond&) ew[xdseqsn];
+      dm.mDiSequence = dc.mDeliveredDiSequence; // Pick up our destiny
+      {                          // init leader status now
+        DiSeqInfo info = dm.getDiSeqInfo(dm.mDiSequence);
+        dm.mLeadWalker = info.isLeader();
+      }
+      ew[xdseqsn] = Empty.instanceof;           // and shoot the messenger
+      return true;
+    }
+
+    return false;
+  }
+}
+
+/** BodyModel. Represent somatic properties of a diamond edge within a
+    multicellular body.
+ */
+quark BodyModel : D1Pocketable
+  + DTU
+  + DiamondController
+  + QDiamondStance
+  + QDebugUtils
+  + Fail
+{
+  typedef EdgeCoord.EdgeTag EdgeTag;
+
+  //// BODYMODEL API
+  /** \returns true to go ahead and die; or false to ignore (caller to
+     reset timer if continuing) */
+  virtual Bool onMissingEdgeTimeout() { 
+    return true;
+  }
+
+  //// QSTANCE API
+  @Override
+  virtual Bool mergeStance(QStance & other) {
+    mD&&pR("BMMRST10");
+    mD&&pR(self);
+    mD&&pR("BMMRSTo10");
+    mD&&pR(other);
+    Bool ret = self.QDiamondStance.mergeStance(other);
+    if (other as DiamondStance) {
+      mD&&pR("BMMRST11");
+      if (other.mHasUpstreamOrgCom) {
+        mD&&pR("BMMRST12");
+        OrgCommand oc = other.getOC();
+        OrgCommand usoc = getOC();
+        mD&&pR(oc);
+        mD&&pR(usoc);
+        if (!mLeadWalker) {
+          resetCoW();           // new or not, follower is getting upstream OC
+          if (oc != usoc) {     // more work if new
+            mD&&pR("BMMRST13");
+            DCReport dcr;
+            dcr.printf("[FOLLOW:%d->%d]",usoc,oc);
+            dcr.sendReport();
+            setOC(oc);
+            mD&&pR(self);
+            ret = true;
+          }
+        }
+      }
+      mD&&pR("BMMRST14");
+    }
+    mD&&pR("BMMRST15");
+    return ret;
+  }
+
+
+  @Override
+  virtual Void resetStance() {
+    DiSeqInfo dinf = getDiSeqInfo(mDiSequence);
+    TQMap seenSelfEdges = getEdgeMatesSeen();
+    Bool seenall = resetIfSeenAllSelfEdges();
+    self.QDiamondStance.resetStance(); // clears seen edges (among other things)
+    if (!seenall)
+      setEdgeMatesSeen(seenSelfEdges); // restore seen edges
+  }
+
+  Bool resetIfSeenAllSelfEdges() {
+    Bool ret = seenAllSelfEdges();
+    if (ret && mMissingEdgesTimer.count() > 0u) { // leave edges seen until clock ticks
+      mMissingEdgesTimer.reset(); 
+      resetEdgeMatesSeen();
+    }
+    return ret;
+  }
+
+  Bool seenAllSelfEdges() {
+    mD&&pR("SNALSE10");
+    mD&&pR(mDiSequence);
+    DiSeqInfo dinf = getDiSeqInfo(mDiSequence);
+    TQMap planSelfEdges = dinf.getSelfEdges();
+    TQMap seenSelfEdges = getEdgeMatesSeen();
+    mD&&pR((Unsigned) planSelfEdges);
+    mD&&pR((Unsigned) seenSelfEdges);
+    Bool ret = ((seenSelfEdges & planSelfEdges) == planSelfEdges);
+    mD&&pR(ret);
+    return ret;
+  }
+
+ //// URSELF API
+  @Override
+  virtual Void renderGraphics() {
+    Drawable drawable;
+    if (!drawable.canDraw()) return;
+    super.renderGraphics();
+
+    ColorUtils cu;
+
+    ARGB col = getColor(2u);
+
+    constant C2D.Coord side = Drawable.cUNITS_PER_SITE;
+    constant C2D.Coord halfSide = side/2;
+    constant C2D.Coord thick = 400;
+    constant C2D.Coord len = halfSide;
+    constant C2D lo = { .x = 0, .y = -thick/2};
+
+    // DRAW LINES
+    C2D c;
+    for (Int i = 0; i < 2; ++i) {
+      c.set(100,180*i-90); // Slightly squished on y
+      C2D start = -c*halfSide/100;
+      C2D end = c*halfSide/100;
+      drawable.drawMaskedLine(start+lo, end+lo, col, col, (Bits) 0xffffffff, thick);
+    }
+  }
+
+  //// BodyModel API
+  virtual HopCount getMaxSizeForDiSeq(DiSequence diseq) {
+    DiSeqInfo dinf = getDiSeqInfo(diseq);
+    return dinf.getMaxSize();
+  }
+  virtual Bool getGrowIncompleteForDiSeq(DiSequence diseq) {
+    DiSeqInfo dinf = getDiSeqInfo(diseq);
+    return dinf.mGrowIncomplete;
+  }
+  virtual DiSequence getMaxEmbodiedDiSeq() ;
+  virtual DiSeqInfo getDiSeqInfo(DiSequence diseq) ;
+
+  virtual DiSequence getChildDiSeq(Bool leftKid) {
+    if (mDiSequence==0u)
+      fail(__FILE__,__LINE__);
+    DiSeqInfo info = getDiSeqInfo(mDiSequence);
+    return info.getKidDiSeq(leftKid);
+  }
+
+  //// BodyModel SERVICES
+
+  typedef XTimer(3u, 7u, 250u) MissingEdgesTimer;
+  MissingEdgesTimer mMissingEdgesTimer;
+
+  Bool mLeadWalker;
+
+  typedef XTimer(3u, 7u, 2u) ChangeOfWalkiesTimer;
+  ChangeOfWalkiesTimer mChangeOfWalkiesTimer;
+  typedef Unsigned(2) OffsetTimerThreshold;
+  OffsetTimerThreshold mChangeOfWalkiesTimerLimit = 2u;
+  Void setCoWTimerLimit(ASCII op) {
+    mChangeOfWalkiesTimerLimit = (OffsetTimerThreshold) ((op-'0')/2u); 
+  }
+  Unsigned getCoWTimerLimit() {
+    return mChangeOfWalkiesTimerLimit * 2u + 1u;
+  }
+  Bool countAlarmCoW() {
+    return mChangeOfWalkiesTimer.count() >= getCoWTimerLimit();
+  }
+  Void resetCoW() {
+    mChangeOfWalkiesTimer.reset();
+  }
+
+  //  AxialDir getDynamicVector(RootHardCellG & root, QHardCellState & qcs, DCReport & dcr) {
+  Void maybeChangeWalkiesDir(DCReport & dcr) {
+
+    if (!mLeadWalker) return;
+    ASCII op = lifePlanOp();
+
+    Bool randomdir = false;
+    Bool count = false;
+    Bool advance = false;
+    OrgCommand old = getOC();
+    OrgCommand oc = old;
+    which (op) {
+    case 'P': { oc = cORCM_PASS; } // indefinite pause
+    case 'H': { oc = cORCM_PASS; count = true; } // timed hold
+    case 'r': { randomdir = true; advance = true; } // snap randomization
+    case '*': { randomdir = true; count = true; }   // timed randomization
+    }
+
+    if (count && countAlarmCoW()) {
+      dcr.printf("!");
+      advance = true;
+    }
+
+    if (advance) {
+      dcr.printf("+%c",op);
+      ++mLifePC;
+      resetCoW();
+    }
+
+    if (advance && randomdir) {
+      Random random;
+      oc = (OrgCommand) random.between(AxialDir.minof,AxialDir.maxof);
+    }
+
+    if (oc != old) {
+      dcr.printf("[LDOC:%d->%d]",old,oc);
+      setOC(oc);
+    }
+  }
+
+  ASCII lifePlanOp() {
+    DiSeqInfo dinf = getDiSeqInfo(mDiSequence);
+    return dinf.lifePlanOp(mLifePC);
+  }
+
+  Void advanceLifePlanPC() {
+    DiSeqInfo dinf = getDiSeqInfo(mDiSequence);
+    if (mLifePC < dinf.getLifePlanLength()) 
+      ++mLifePC;
+  }
+
+  Bool actLifePlan(BodyModelState & ems) {
+    if (!mIsHead || !mIsDeployed || mDiSequence == 0u) return false;
+    mD&&pR(__FILE__,__LINE__,"AcBoCo");
+    ASCII op = lifePlanOp();
+    if (op == 'j') {
+      mD&&pR(__FILE__,__LINE__,"DEPLOYDeployJunctor");
+      mD&&pR(ems);
+      if (!ems.mAllPocketsGood || ems.mPocketFull[0] > 1u)
+        return false;
+      mD&&pR("DEPDepJun11");
+      DeployJunctors dj;
+      DiSeqInfo dinf = getDiSeqInfo(mDiSequence);
+      dj.init(dinf.mEdgeSJCs,ems);
+      //      dj.mDeliverToPocket = false;
+      mD&&pR(dj);
+      EventWindow ew;
+      SN djsn = ems.mEmptySNs[0].pick();
+      ew[djsn] = dj.atomof;
+      advanceLifePlanPC();
+      return true;
+    } else if (op == 'k') {
+      mD&&pR(__FILE__,__LINE__,"COLLECTDeployJunctor");
+      EventWindow ew;
+      for (SN sn = 1u; sn < 25u; ++sn) { // radius 3
+        if (!ew.isAccessible(sn)) continue;
+        Atom & a = ew[sn];
+        if (a as DeployJunctors) {
+          mD&&pR("DEPColJun11");
+          if (a.mState > 3u) {
+            mD&&pR("DEPColJun12");
+            ew[sn] = Empty.instanceof;
+            advanceLifePlanPC();
+            return true;
+          }
+        }
+      }
+      return true;              // else block
+    }
+    return false;
+  }
+
+  DiSequence mDiSequence = 0u; //< 0 -> Uninitted
+
+  //  typedef Unsigned(HardCellG.HopCount.sizeof + 4u) EventCounter; // Four bits bigger than HopCount..
+  typedef Unsigned(5) EventCounter; // Supports 0..31 LINGER
+  EventCounter mEventCounter; // For simulating XD's DELETE_OLD_ROOT
+
+  typedef XTimer(3u, 7u, 8u) InitWatchdog;
+  InitWatchdog mInitWatchdog;
+
+  typedef Unsigned(5) LifePC;
+  LifePC mLifePC;               // 0..31 Current life code position
+
+  Bool mMOKiller = false;
+
+  constant Bool mIsHead = true;      //< true if we're the head of the EM loop
+  constant Bool mIsTail = false;      //< true if we're the tail of the EM loop
+
+  constant Bool mIsDeployed = true; //< true if we're deployed out of the germline
+
+  //// Intender API
+  @Override
+  virtual ClassId getIntentionClass() {
+    BodyModelState s; // Ensure concrete
+    return s.classidof;
+  }
+
+  //// DiamondController API
+  virtual Bool couldAdvise(RootHardCellG & root,
+                          QHardCellState & qcs)
+  {
+    return mIsHead; // only head can advise at this point
+  }
+
+  virtual Bool adviseRoot(RootHardCellG & root,
+                          QHardCellState & qcs,
+                          DCReport & dcr)
+  {
+    mD&&pR(__FILE__,__LINE__);
+    if (!couldAdvise(root,qcs)) fail(__FILE__,__LINE__);
+
+    dcr.printf("#%d", mDiSequence);
+
+    if (adviseLimitSize(root,qcs,dcr))
+      return true;
+
+    // Everything else is only when moving
+    if (root.mCmdPhase != root.cCMD_MOVE) return false;
+    
+    if (adviseEmergencyMoves(root,qcs,dcr))
+      return true;
+
+    mD&&pR(__FILE__,__LINE__);
+
+    // Everything else is only when moving
+    if (root.mCmdPhase != root.cCMD_MOVE) return false;
+
+    mD&&pR("BMARMV15");
+    mD&&pR(self);
+    mD&&pR(root);
+
+    if (adviseLifeOps(root,qcs,dcr))
+      return true;
+
+    mD&&pR("BMARMV16");
+    mD&&pR(self);
+    mD&&pR(root);
+
+    if (adviseToOrgCom(root,qcs,dcr)) // leader drives orgcom
+      return true;
+
+    mD&&pR("BMARMV17");
+    mD&&pR(self);
+    mD&&pR(root);
+
+    if (adviseFromOrgCom(root,qcs,dcr)) // all respond to orgcom
+      return true;
+
+    mD&&pR("BMARMV18");
+    mD&&pR(self);
+    mD&&pR(root);
+
+    if (adviseFromStance(root, qcs, dcr))
+      return true;
+
+    mD&&pR("BMARMV19");
+    mD&&pR(self);
+    mD&&pR(root);
+
+    if (adviseFromDefault(root,qcs,dcr))
+      return true;
+
+    mD&&pR("BMARMV210");
+    return false;
+  }
+
+  Bool adviseToOrgCom(RootHardCellG & root,
+                      QHardCellState & qcs,
+                      DCReport & dcr)
+  {
+    mD&&pR("AD2OC10");
+    if (!mLeadWalker) return false;
+    OrgCommand oldoc = root.getOC();
+
+    ASCII op = lifePlanOp();
+    mD&&pR("AD2OC11");
+    mD&&pR(op);
+    
+    Bool forceAdvance = false;
+    which (op) {
+    case '\0':
+    case 'P': { root.setOC(cORCM_PASS); }
+    case 'W': { root.setOC(cORCM_GO_W); }
+    case 'N': { root.setOC(cORCM_GO_N); }
+    case 'S': { root.setOC(cORCM_GO_S); }
+    case 'E': { root.setOC(cORCM_GO_E); }
+    case '1': 
+    case '2': case '3': 
+    case '4': case '5': 
+    case '6': case '7': {
+      setCoWTimerLimit(op);
+      dcr.printf("[CTL%d]",getCoWTimerLimit());
+      forceAdvance = true;
+    }
+    case 'D':
+      {
+        DebugUtils du;
+        du.printContext();
+        du.print("[LEADER EXECUTING OP D]");
+        EventWindow ew;
+        ew[0] = MCKiller.instanceof;
+        return true;
+      }
+    }
+    
+    if (oldoc != root.getOC())
+      dcr.printf("[LOC:%c:%d->%d]",op==0u? '.' : op,oldoc,root.getOC());
+
+    Bool cowto = countAlarmCoW();
+    if (forceAdvance || cowto) {
+      resetCoW();
+      advanceLifePlanPC();
+      if (cowto) dcr.printf("CoWTO:");
+      dcr.printf("[LADV%d]",mLifePC);
+      return true;
+    }
+
+    return false;
+  }
+
+  Bool adviseFromOrgCom(RootHardCellG & root,
+                        QHardCellState & qcs,
+                        DCReport & dcr)
+  {
+    OrgCommand oc = mOCS.getOC();
+    OrgCommand roc = root.getOC();
+    mD&&pR("ADFMOC10");    
+    mD&&pR(oc);
+    mD&&pR(roc);
+    mD&&pR(mLeadWalker);
+
+    if (mLeadWalker) oc = roc;
+    else {
+      ASCII op = lifePlanOp();
+      if (op == 'p') {
+        roc = oc = cORCM_PASS;
+        mHasUpstreamOrgCom = true;
+        root.setOC(roc);
+        mOCS.setOC(oc);
+        advanceLifePlanPC();
+        dcr.printf("[LOPp!]");
+        setCoWTimerLimit('7');
+        resetCoW();
+      } else if (countAlarmCoW() && roc != cORCM_PASS) { // expire non-PASS in followers
+        oc = cORCM_PASS;
+        mHasUpstreamOrgCom = true;
+        dcr.printf("[CoWTO!%d->%d]",roc,oc);
+        root.setOC(oc);         // deal with this ourselves
+        roc = oc;               // don't block
+      }
+      if (mHasUpstreamOrgCom && oc != roc) {
+        mD&&pR("ADFMOC11");    
+        mD&&pR(root);
+        root.setOC(oc);
+        mD&&pR("ADFMOC12");    
+        mD&&pR(root);
+        dcr.printf("[ROC:%d->%d]",roc,oc);
+        return true;
+      }
+    }
+
+    mD&&pR("ADFMOC13");    
+    if (oc <= cORCM_GO_E) 
+      return adviseTryMove((AxialDir) oc, root, qcs, dcr);
+
+    // No non-move ORCMs to do?
+    mD&&pR("ADFMOC14");    
+    
+    return false;
+  }
+
+  Bool adviseTryMove(AxialDir dir,
+                     RootHardCellG & root,
+                     QHardCellState & qcs,
+                     DCReport & dcr)
+  {
+    if (!boundedCaring(1u,1u))  // proxy for 'locked onto ngb'
+      return false;
+
+    C2D def = axialDir2C2D(dir);
+
+    dcr.printf("[WLK:ad%d]",dir);
+    resetStance(); // seeing boundedCaring means we used the stance
+
+    mD&&pR("ADFMSPa10");    
+    mD&&pR(def);
+    mD&&pR(self);
+
+    MaxPick dirs;
+    Random random;
+    dirs.update((SN) random.between(0,4), 1u, 1u); // doing random stay+WNSE gets 1 vote
+    for (Unsigned i = 0u; i < 4u; ++i) {
+      AxialDir ad = (AxialDir) i;
+      C2D adc = axialDir2C2D(ad);
+      Int len = def.dot(adc);
+      mD&&pR("ADFMSP11");
+      mD&&pR(adc);
+      mD&&pR(len);
+      if (len > 0)
+        dirs.update((SN) (ad+1u), 1u, 20u); // 20 votes if compatible
+    }
+    mD&&pR("ADFMSPx12");
+    mD&&pR(dirs);
+
+    if (!dirs.hasPick()) fail(__FILE__,__LINE__);
+    SN movesn = (SN) dirs.getIdx();
+
+    if (movesn > 0u) {          // if dir picked
+      mD&&pR("ADFMSPx13");
+      mD&&pR(movesn);
+      dcr.printf("[MCSafoc:%d]",movesn);
+      return executeMove(movesn, root, qcs, dcr); // try the move
+    }
+    mD&&pR("ADFMSPx14");
+    return true;                // Otherwise block other options
+  }
+
+  Bool adviseLifeOps(RootHardCellG & root,
+                     QHardCellState & qcs,
+                     DCReport & dcr)
+  {
+    mD&&pR("ADLOPS10");
+    //// CONSIDER LIFE PC OPS
+    ASCII op = lifePlanOp();
+    Unsigned dir = Unsigned.maxof;
+    which (op) {
+      case 'w': { dir = cW; }
+      case 'n': { dir = cN; }
+      case 's': { dir = cS; }
+      case 'e': { dir = cE; }
+    }
+    mD&&pR("ADLOPS11");
+    mD&&pR(op);
+    mD&&pR(dir);
+    if (dir != Unsigned.maxof) {
+      mD&&pR("ADLOPS12");
+      AxialDir ad = (AxialDir) dir;
+      if (root.mDefCons[ad] <= 1u) {
+        mD&&pR("ADLOPS13");
+        dcr.printf("[EMpc%d%c:%dad]",mLifePC,op,ad); 
+        advanceLifePlanPC();          // 'whether it works or not'
+        return executeMove((SN) (ad+1u), root, qcs, dcr);
+      }
+    }
+    mD&&pR("ADLOPS14");
+    return false;
+  }
+  
+  Bool adviseEmergencyMoves(RootHardCellG & root,
+                            QHardCellState & qcs,
+                            DCReport & dcr)
+  {
+    //// CONSIDER EMERGENCY MOVES AGAINST DAMAGE
+    MaxPick bd;  // bad dir
+    MinPick gd;  // good dir
+    for (Unsigned i = 0u; i < 4u; ++i) {
+      bd.update((SN) i, root.mDefCons[i]);
+      gd.update((SN) i, root.mDefCons[i]);
+    }
+    if (!bd.hasPick() || !gd.hasPick()) fail(__FILE__,__LINE__);
+    if (bd.getX() >= 3u) { // If bd has damage, just pick
+      AxialDir gad = (AxialDir) gd.getIdx(); // best dir (unless
+      if (gd.getX() <= 2u) {                 // it's damg too),
+        dcr.printf("[EMgdam:%dad]",gad);     // and do that
+        return executeMove((SN) (gad+1u), root, qcs, dcr);
+      }
+    }
+    return false;
+  }
+
+
+  Bool adviseLimitSize(RootHardCellG & root,
+                       QHardCellState & qcs,
+                       DCReport & dcr)
+  {
+    /// DON'T LET OUT GENERATIONS GROW TOO BIG
+    Unsigned maxsize = getMaxSizeForDiSeq(mDiSequence);
+    if (root.mMaxHops >= maxsize) {    // If I say you too big then
+      root.reportProductivity();       // you get free productivity
+      if (root.mCmdPhase == root.cCMD_STOP) { // but if you try grow then
+        dcr.printf("[EM2B%d>=%d->MOVE]",root.mMaxHops,maxsize);
+        root.setCmdPhase(root.cCMD_MOVE); // I say no, go back to moving
+        return true;
+      }
+    }
+
+    /// DON'T LET INCOMPLETE DIS GROW UNLESS REQUESTED WITH MGROWINCOMPLETE
+    mD&&pR("MCSALSb10");
+    if (!seenAllSelfEdges() && !getGrowIncompleteForDiSeq(mDiSequence)) {
+      mD&&pR("MCSALSb11");
+      mD&&pR(self);
+      if (root.mCmdPhase == root.cCMD_STOP) { // if you try to grow 
+        mD&&pR("MCSALSb12");
+        root.reportProductivity();       // you get free productivity
+        dcr.printf("[EMINC%d->MOVE]",root.mMaxHops);
+        root.setCmdPhase(root.cCMD_MOVE); // but I say no, go back to moving
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  Bool adviseFromStance(RootHardCellG & root, QHardCellState & qcs, DCReport & dcr) {
+    mD&&pR("MCSAFS10");
+    if (!hasCares()) return false;
+    mD&&pR("MCSAFS11");
+    MaxPick dirpick;
+    Unsigned maxbad = 0u, totalbad = 0u;
+    Unsigned maxgood = 0u, totalgood = 0u;
+    for (Unsigned i = cW; i <= cE; ++i) {
+      AxialDir ad = (AxialDir) i;
+      Unsigned goodidx = 2u*ad, badidx = 2u*ad + 1u;
+      Unsigned good = mCares[goodidx];
+      Unsigned bad = mCares[badidx];
+
+      totalgood += good;
+      if (good > maxgood) maxgood = good;
+      totalbad += bad;
+      if (bad > maxbad) maxbad = bad;
+
+      if (bad > 1u) continue; // call it a veto
+      Unsigned votes = good;
+      if (mCares[badidx] == 0u) ++votes; // Anything unopposed gets a boost
+      dirpick.update(ad+1u,votes); // ad+1 == sn
+    }
+    mD&&pR("MCSAFS12");
+    mD&&pR(dirpick);
+
+    // CONSIDER GROW
+    Bool tryGrow = false;
+    {
+      Unsigned growgood = mCares[8], growbad = mCares[9];
+      if (growgood > 0u && growbad == 0u &&
+          maxgood < 3u &&
+          maxbad < 2u && totalbad < 3u) {
+        Random random;
+        tryGrow = random.oddsOf(3u,4u);
+      }
+    }
+
+    dcr.printf("MCS<>");
+    reportDiamondStance(dcr);
+    { // XXXXXX HACK DON'T CLEAR SEEN EDGES HERE
+      TQMap seenSelfEdges = getEdgeMatesSeen();
+      resetStance(); // whether we'll 'use' it or not
+      setEdgeMatesSeen(seenSelfEdges); // restore seen edges
+    }
+    //    reportDiamondStance(dcr);
+
+    if (tryGrow) {
+      if (root.mCmdPhase == RootHardCellG.cCMD_MOVE) {
+        dcr.printf("[MCSafs:STOP]");
+        root.setCmdPhase(RootHardCellG.cCMD_STOP);
+        root.setAllowDefcon1(); // SPECIAL TOP-DOWN CAUSALITY
+        return true;
+      }
+      if (root.mCmdPhase == RootHardCellG.cCMD_STOP &&
+          root.stableToEdge()) {
+        dcr.printf("[MCSafs:GROW]");
+        root.setCmdPhase(RootHardCellG.cCMD_GROW);
+      }
+      return true;              // grow or block
+    }
+
+    if (!dirpick.hasPick()) {
+      dcr.printf("X.");
+      return false;
+    }
+
+    SN movesn = (SN) dirpick.getIdx();
+    mD&&pR("MCSAFS13");
+    mD&&pR(movesn);
+
+    dcr.printf("[MCSafs]");
+    return executeMove(movesn, root, qcs, dcr);
+  }
+
+  Bool adviseFromDefault(RootHardCellG & root, QHardCellState & qcs, DCReport & dcr) {
+    mD&&pR("MCSAFDF10");
+
+    DiSeqInfo info = getDiSeqInfo(mDiSequence);
+    C2D def = info.getDefaultVector();
+    Bool wehaveconcerns = hasCares();
+
+    /*
+    if (mDiSequence == 5u) {    // SPECIAL GROWNUP GO WALKIES 
+      // run timer on walkies whether we use it or not, so
+      // we'll give up on being blocked
+      C2D walkies = getDynamicVector(root, qcs, dcr); 
+      if (boundedCaring(1u,1u)) { // proxy for 'locked onto ngb'
+        wehaveconcerns = false;   // wave away your minor concerns if any
+        def = walkies;            // and WALK LIKE THIS!
+        dcr.printf("[WLK:%d,%d]",def.x,def.y);
+      }
+    }
+    */
+
+    if (wehaveconcerns) return false;
+
+    mD&&pR("MCSAFDFa10");    
+
+    mD&&pR(info);
+    mD&&pR(def);
+    MaxPick dirs;
+    dirs.update((SN) 0u, 1u, 32u); // doing nothing gets 32 votes
+    Random random;
+    dirs.update((SN) random.between(1,4), 1u, 2u); // doing random WNSE gets 2 votes
+    for (Unsigned i = 0u; i < 4u; ++i) {
+      AxialDir ad = (AxialDir) i;
+      C2D adc = axialDir2C2D(ad);
+      Int len = def.dot(adc);
+      mD&&pR("MCSAFDF11");
+      mD&&pR(adc);
+      mD&&pR(len);
+      if (len > 0)
+        dirs.update((SN) (ad+1u), 1u, (Unsigned) len); // pick weighted by len
+    }
+    mD&&pR("MCSAFDF12");
+    mD&&pR(dirs);
+
+    if (!dirs.hasPick()) fail(__FILE__,__LINE__);
+    SN movesn = (SN) dirs.getIdx();
+
+    if (movesn > 0u) {
+      dcr.printf("[MCSafdf:%d]",movesn);
+      return executeMove(movesn, root, qcs, dcr);
+    }
+    return false;
+  }
+
+  Bool executeMove(SN movesn, RootHardCellG & root, QHardCellState & qcs, DCReport & dcr) {
+    dcr.printf("[EMxm:->%d]",movesn);
+
+    HC3State &hcs = qcs.getHC3State();
+    qcs.resetSettledDownHops(root, hcs);
+    root.resetWatchdog();    // If we force a move, call it productive
+    root.mMovementWatchdog.reset(); // as well as a movement.
+    root.moveEntourage(qcs,movesn);
+    return true; // yes
+  }
+
+  //// URSELF API
+  @Override
+  Void behave() {
+    pursueIntention();
+  }
+}
+

@@ -98,7 +98,7 @@ if { build_phys bfb && build_phys dreg && build_phys mix &&
      build_phys bench "$PHYS_OUT/gen/benchsrc" &&
      build_phys default && build_phys vm2 && build_phys soak5 &&
      build_phys soak6 && build_phys soak7 &&
-     build_phys soak8; } \
+     build_phys soak8 && build_phys ancestor211; } \
     > "$OUT/physics.log" 2>&1
 then
   echo "PASS  physics_build   $(grep -c '^phys ' "$OUT/physics.log") phys built"

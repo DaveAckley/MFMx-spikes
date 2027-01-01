@@ -1,0 +1,15 @@
+# ancestor211: Liv's Ancestor211 (T2Demos demos/Ancestor211, version 213 in
+# S.ulam), ulam 5, its sources as they are in Liv's Ancestor211.zip.  63
+# elements, numbered from 16 in order of name; 197 KB of bytecode.  One S
+# grows a diamond that moves, grows and copies its loop.  The first Ancestor
+# to run on the QB (20270101-132357).
+# The few classes of ulam's library that XULAM's own does not have are in
+# physics/stdlib/ulam5: first, for its Drawable uses C2D, whose file is where
+# HCPoint's C2DT is.  The build's warnings (a missing ',', two symbols given
+# twice) are the sources' own, harmless.
+# xulam arguments, read from this directory (physics/README.md).
+--name ancestor211
+--ulam5
+--start S       # what a run seeds unless decay says
+../../stdlib/ulam5
+.

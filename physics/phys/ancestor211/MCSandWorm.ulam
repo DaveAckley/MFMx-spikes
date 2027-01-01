@@ -1,0 +1,130 @@
+/** MCSandWorm. Representing a demo four-cell multicellular organism,
+    with limited offspring and a symmetric final form
+
+    \symbol SW
+    \color #993
+ */
+element MCSandWorm : BodyModel
+  + QDiamondStance
+{
+  //// Intender API
+  virtual ClassId getIntentionClass() {
+    BodyModelState s; // Ensure concrete
+    return s.classidof;
+  }
+
+  //// QDiamondStance API
+  @Override
+  virtual Bool isStanceSink() { return mIsDeployed && mIsHead; } // When I'm in charge I consume all stances that find me
+
+  typedef BodyPlanStg(6u) MCSandWormBodyPlan;
+  constant MCSandWormBodyPlan cMCSANDWORM_BODYPLAN = {
+    .mDiSeqInfoMap = {
+      // DiSeq#1 no junctions
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW
+                             {.mET = 0u}, // NE
+                             {.mET = 0u}, // SE
+                             {.mET = 0u}  // SW
+          } },
+        .mDVec = {.x = 0, .y =  0},              // DiSeq#1 no drift
+        .mLifePlan = "jkwwww",                   // DiSeq#1 W to clear a bit, in out generations
+        .mKidDiSeqs = { 3u, 2u },                // DiSeq#1 L, R
+      },
+
+      // DISEQ#2: TAIL/ANCHOR
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 2u, .mGH = cHABIT_AEQBO2}, // NW flw, A (us) == B/2 (them)
+                             {.mET = 0u}, // NE
+                             {.mET = 0u}  // SE
+                             {.mET = 0u}, // SW
+          } },
+        .mDVec = {.x = -3, .y = -3},      // DiSeq#2 drift NW
+        .mLifePlan = "jksewewewewewewewp",// DiSeq#2 E, S+, W, then dvec
+        .mKidDiSeqs = { 0u, 0u },         // DiSeq#2 2 no kids
+        .mLeader = false,                 // DiSeq#2 is a follower
+        .mMaxSize = 8u,                   // DiSeq#2 stay small in mature form
+      },
+      // DISEQ#3: UPPER GROWTH FRINGE
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = {
+            {.mET = 0u}, // NW
+            {.mET = 0u}, // NE
+            {.mET = 1u, .mGH = cHABIT_AEQBO2}, // SE ldr, A (them) should == B/2 (us)
+            {.mET = 0u}, // SW
+        } },
+        .mDVec = {.x = 5, .y =  5},        // DiSeq#3 drift SE
+        .mLifePlan = "jkwnnnnnnnnnnnnnnnn4EP",// DiSeq#3 E, N+, W, then dvec
+        .mKidDiSeqs = { 4u, 5u },          // DiSeq#3 lower growth fringe, upper body part
+        .mLeader = true,                   // DiSeq#3 growth fringes are leaders
+        .mMaxSize = 20u,                   // DiSeq#3 grow for split
+      },
+
+      // DISEQ#4 LOWER GROWTH FRINGE
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW 
+                             {.mET = 3u, .mGH = cHABIT_AEQBO2}, // NE ldr, A (them) should == B/2 (us)
+                             {.mET = 0u}, // SE
+                             {.mET = 0u}, // SW
+          } },
+        .mDVec = {.x = 5, .y = -5},      // DiSeq#4 NE to upper body part
+        .mLifePlan = "jkwssssssssssssssss4EP",// DiSeq#4
+        .mKidDiSeqs = { 3u, 6u },        // DiSeq#4 upper growth fringe, lower body part
+        .mLeader = true,                 // DiSeq#4 growth fringe is leader
+        .mMaxSize = 20u,                 // DiSeq#4 go for split
+      },
+
+      // DISEQ#5 UPPER BODY PART
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW
+                             {.mET = 0u}, // NE
+                             {.mET = 1u, .mGH = cHABIT_AEQBM1}, // SE ldr, A (them) should == B-1 (us)
+                             {.mET = 4u, .mGH = cHABIT_AUNRLB}, // SW flw, A (us) unrelated to B (them)
+          } },
+        .mDVec = {.x = 0, .y = 15},       // DiSeq#5 drift S to close with lower body parts
+        .mLifePlan = "jkppnn",            // DiSeq#5 pause? then slight n? N to get over 4
+        .mKidDiSeqs = { 0u, 0u },         // DiSeq#5 body parts are set
+        .mMaxSize = 17u,                  // DiSeq#5 big as possible w/o split
+      },
+
+      // DISEQ#6 LOWER BODY PART
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 2u, .mGH = cHABIT_AUNRLB}, // NW flw, A (us) unrelated to B (them)
+                             {.mET = 3u, .mGH = cHABIT_AEQBM1}, // NE ldr, A (them) should == B-1 (us)
+                             {.mET = 0u}, // SE
+                             {.mET = 0u},  // SW
+          } },
+        .mDVec = {.x = 0, .y = -15},     // DiSeq#6 drift N to close to #3 and #5s
+        .mLifePlan = "jkppss",           // DiSeq#6 E to clear, S to get up under 3
+        .mKidDiSeqs = { 0u, 0u },        // DiSeq#6 no kids
+        .mMaxSize = 17u,                 // DiSeq#6 big as possible w/o split
+      },
+    }
+  };
+
+  //// BodyModel API
+  /*
+  @Override
+  virtual DiSequence getChildDiSeq(Bool leftKid) {
+    if (mDiSequence == 2u)
+      //      return leftKid ? 1u : 5u; //1KID VERSION: GO STRAIGHT TO #5
+      return leftKid ? 1u : 4u; //2KID VERSION: LD is first new MC/, RD becomes 2nd gen #2
+    if (mDiSequence == 4u)
+      return leftKid ? 1u : 5u; // LD is second new MC/, RD switches type
+    return super.getChildDiSeq(leftKid); //(probably never reached)
+  }
+  */
+
+  @Override
+  virtual DiSequence getMaxEmbodiedDiSeq() {
+    return cMCSANDWORM_BODYPLAN.cDISEQ_COUNT;
+  }
+
+  @Override
+  virtual DiSeqInfo getDiSeqInfo(DiSequence diseq) {
+    MCSandWormBodyPlan bp = cMCSANDWORM_BODYPLAN;
+    return bp.getDiSeqInfo(diseq);
+  }
+
+}
+

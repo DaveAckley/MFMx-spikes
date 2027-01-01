@@ -1,0 +1,229 @@
+
+/** 
+
+   \symbol RM
+   \color #0da
+*/
+element LXRemapLoop : LX + QLabelMark
+{
+
+  typedef HardCellG.HopCount HopCount;
+  TQMap mConfigTQMap;           //< Configured TQMap to set
+  HopCount mConfigMaxDSHops;    //< Configured maxds to get under
+
+  Bool mTQDSCmdAndValValid;
+  TQMap mNgbTQMapValue;
+  HopCount mNgbMaxDSHopsValue;
+
+  typedef Unsigned(3) RMPhase;
+  constant RMPhase cRM_INIT  = 0u;    //< wait for perform to kick us
+  constant RMPhase cRM_RESET = 1u;    //< force map to 0, wait for propagation
+  constant RMPhase cRM_COMPRESS = 2u; //< set requested map, wait for condition
+  constant RMPhase cRM_TESTLOCK = 3u; //< lock down and check for condition failures
+  constant RMPhase cRM_LOOSEN = 4u;   //< loosen up and wait for timeout
+  constant RMPhase cRM_SUCCESS = 5u;  //< perform should reset and rotate out
+
+  RMPhase mRMPhase = cRM_INIT;
+
+  typedef XTimer(3u,7u,4u) PhaseTimer;
+  PhaseTimer mPhaseTimer;
+  constant PhaseTimer.Counter cRM_PHASE_TIMEOUTS[] = {
+    0u,     // cRM_INIT
+    0u,     // cRM_RESET
+    7u,     // cRM_COMPRESS
+    5u,     // cRM_TESTLOCK
+    3u,     // cRM_LOOSEN
+    0u,     // cRM_SUCCESS
+  };
+
+  Bool switchPhase(RMPhase newphase) {
+    mPhaseTimer.reset();
+    mRMPhase = newphase;
+    return true;
+  }
+
+  //// LX API
+  @Override
+  virtual Bool perform(DiamondSequencerState & dss) {
+    mD&&pR(__FILE__,__LINE__);
+    /// 1: if intention = RemapLoopInit, switch to
+    ///    RemapLoopReset, and block
+    if (mRMPhase == cRM_INIT) 
+      return switchPhase(cRM_RESET);
+
+    /// 2: if intention != success, block
+    if (mRMPhase != cRM_SUCCESS) return true;
+
+    /// 5: switch to intention RemapLoopInit, and mark
+    ///    current instruction for rotation
+    markCurrentInstructionForRotation(dss, 0u); // move on
+    return switchPhase(cRM_INIT);
+  }
+
+  //// URSELF API
+  Void behave() {
+
+    if (pursueIntention())
+      return;
+
+    SegmentState ss;
+    if (ss.init(self)) return;
+
+    if (cRM_PHASE_TIMEOUTS[mRMPhase] != 0u) {
+      mPhaseTimer.count();
+      if (mPhaseTimer.current() >= cRM_PHASE_TIMEOUTS[mRMPhase])
+        return phaseTimeout();
+    }
+    return phaseAct(ss);
+  }
+
+  Void phaseTimeout() {
+    mD&&pR(__FILE__,__LINE__);
+    which (mRMPhase) {
+      case cRM_INIT: { /* no timeout */ }
+      case cRM_RESET: { /* no timeout */ }
+      case cRM_COMPRESS: { switchPhase(cRM_LOOSEN); return; }
+      case cRM_TESTLOCK: { switchPhase(cRM_SUCCESS); return; }
+      case cRM_LOOSEN: { switchPhase(cRM_COMPRESS); return; }
+      case cRM_SUCCESS: { /* no timeout */ }
+      otherwise: { fail(__FILE__,__LINE__); }
+    }
+  }
+
+  Void maybeFlipEC(SN sn, DriveStatusCode sc) {
+    EventWindow ew;
+    Random random;
+    if (!ew.isAccessible(sn)) return;
+    Atom & a = ew[sn];
+    if (a as EmptyCodon) {
+      if (a.mDSType != sc && random.oneIn(2))
+        a.mDSType = sc;
+    }
+  }
+
+  Void keepCirculatingTheECs(SegmentState & ss) {
+    Segment.MateStatus ms = findMates(ss);
+    if (ms != cMATE_OK) return;
+    maybeFlipEC(ss.mEWSNMate[cBODY_UP],cDS_UP);
+    maybeFlipEC(ss.mEWSNMate[cBODY_DOWN],cDS_DOWN);
+  }
+
+  Void phaseAct(SegmentState & ss) {
+    mD&&pR(__FILE__,__LINE__);
+    mD&&pR(mRMPhase);
+    keepCirculatingTheECs(ss);
+    which (mRMPhase) {
+      case cRM_INIT: { diffuseInPocket(ss); }  // waiting for perform kick
+      case cRM_RESET: { return phaseReset(ss); }
+      case cRM_COMPRESS: { return phaseCompress(ss); }
+      case cRM_TESTLOCK: { return phaseTestLock(ss); }
+      case cRM_LOOSEN: { return phaseLoosen(ss); }
+      case cRM_SUCCESS: { diffuseInPocket(ss); } // just waiting on perform now
+      otherwise: { fail(__FILE__,__LINE__); }
+    }
+  }
+
+  Void phaseReset(SegmentState & ss) {
+    mD&&pR(__FILE__,__LINE__);
+    /// 1:sets base class TQDS tqmap to zero, and sets 
+    ///   mTQDSCmdAndValValid to false;
+    setTQDSTQMapCommand(0u); 
+    mTQDSCmdAndValValid = false; 
+    setTQDSLockedDown(false); // Need to relock down after reset
+    setTQDSECsGood(false);    // and not time to be spewing ECs
+
+    /// 2: Checks for max value ngb
+    EventWindow ew;
+    SN maxngbsn = getMaxValueNgb(ss);
+    if (maxngbsn == SN.maxof) fail(__FILE__,__LINE__);
+    TQDSControl & ngb = (TQDSControl &) ew[maxngbsn];
+
+    /// 3: If max value ngb command != 0, block
+    TQMap ngbmapcmd = ngb.getTQDSTQMapCommand();
+    if (ngbmapcmd != 0u) return;
+
+    /// Once 0 has propagated,
+    
+    /// 4: copies mTQDSCmdAndVal command stuff to base
+    ///    class TQDS command
+    setTQDSTQMapCommand(mConfigTQMap);
+
+    switchPhase(cRM_COMPRESS);  
+  }
+
+  Void phaseCompress(SegmentState & ss) {
+    mD&&pR(__FILE__,__LINE__);
+
+    setTQDSLockedDown(false);   // Can reorg
+    setTQDSECsGood(false);      // but time to squeeze out the ECs
+
+    /// 1: Checks for max value ngb
+    EventWindow ew;
+    SN maxngbsn = getMaxValueNgb(ss);
+    if (maxngbsn == SN.maxof) return; // block
+    TQDSControl & ngb = (TQDSControl &) ew[maxngbsn];
+
+    /// 2: If max ngb cmd != ours, block
+    if (ngb.getTQDSTQMapCommand() != getTQDSTQMapCommand()) {
+      diffuseInPocket(ss);
+      return;
+    }
+
+    /// 3: Copy max ngb map and ds vals to mTQDSCmdAndVal
+    mNgbTQMapValue = ngb.getTQDSTQMapValue();
+    mNgbMaxDSHopsValue = ngb.getTQDSMaxDSHopsValue();
+
+    /// 4: set mTQDSCmdAndValValid to true
+    mTQDSCmdAndValValid = true;
+
+    ///    = If goal achieved, go to LOCK. 
+    if (mNgbMaxDSHopsValue <= mConfigMaxDSHops)
+      switchPhase(cRM_TESTLOCK);
+  }
+
+  Void phaseLoosen(SegmentState & ss) {
+    setTQDSLockedDown(false); // Unlock again
+    setTQDSECsGood(true);     // loosen up
+    /// Wait for timeout
+    diffuseInPocket(ss);
+  }
+
+  Void phaseTestLock(SegmentState & ss) {
+    mD&&pR(__FILE__,__LINE__);
+
+    /// 0: Lock down 
+    setTQDSLockedDown(true);
+
+    /// 1: Checks for max value ngb
+    EventWindow ew;
+    SN maxngbsn = getMaxValueNgb(ss);
+    if (maxngbsn == SN.maxof) return; // block
+    TQDSControl & ngb = (TQDSControl &) ew[maxngbsn];
+
+    /// 2: If max ngb cmd != ours, block
+    if (ngb.getTQDSTQMapCommand() != getTQDSTQMapCommand()) {
+      diffuseInPocket(ss);
+      return;
+    }
+
+    /// 3: Copy max ngb map and ds vals to mTQDSCmdAndVal
+    mNgbTQMapValue = ngb.getTQDSTQMapValue();
+    mNgbMaxDSHopsValue = ngb.getTQDSMaxDSHopsValue();
+
+    /// 4: set mTQDSCmdAndValValid to true
+    mTQDSCmdAndValValid = true;
+
+    ///   = If goal violated, go to LOOSEN
+    if (mNgbMaxDSHopsValue > mConfigMaxDSHops) 
+      switchPhase(cRM_LOOSEN);
+  }
+
+  SN getMaxValueNgb(SegmentState & ss) {
+
+    Segment.MateStatus ms = findMates(ss);
+    if (ms != cMATE_OK) return SN.maxof;
+
+    return ss.mEWSNMate[cBODY_UP];
+  }
+
+}

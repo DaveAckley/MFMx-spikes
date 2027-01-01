@@ -1,0 +1,157 @@
+transient MCBigDiState : BodyModelState {
+  @Override
+  //// Intention API
+  virtual Bool stabilize(Intender & in) {
+    mD&&pR("MCSISTB10");
+    if (super.stabilize(in)) return true;
+    MCBigDi & ld = (MCBigDi&) in;
+    mD&&pR(ld);
+    return false;
+  }
+}
+
+
+/** MCBigDi. Representing a demo four-cell multicellular organism,
+    with limited offspring and a symmetric final form, that grows but
+    does not reproduce
+
+    \symbol BD
+    \color #8f5
+ */
+element MCBigDi : BodyModel
+  + QDiamondStance
+{
+  //// Intender API
+  virtual ClassId getIntentionClass() {
+    MCBigDiState s; // Ensure concrete
+    return s.classidof;
+  }
+
+  //// QDiamondStance API
+  @Override
+  virtual Bool isStanceSink() { return mIsDeployed && mIsHead; } // When I'm in charge I consume all stances that find me
+
+  typedef BodyPlanStg(7u) MCBigDiBodyPlan;
+  constant MCBigDiBodyPlan cMCBIGDI_BODYPLAN = {
+    .mDiSeqInfoMap = {
+      // DiSeq#1 no junctions
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW
+                             {.mET = 0u}, // NE
+                             {.mET = 0u}, // SE
+                             {.mET = 0u}  // SW
+          } },
+        .mDVec = {.x = 0, .y =  0},              // DiSeq#1 no drift
+        .mLifePlan = "jkwwww",                   // DiSeq#1 W to clear a bit, in out generations
+        .mKidDiSeqs = { 3u, 2u },                // DiSeq#1 L, R
+      },
+
+      // DiSeq#2 tag 1 (leader of 2) to SW
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW
+                             {.mET = 0u}, // NE
+                             {.mET = 0u}  // SE
+                             {.mET = 1u, .mGH = cHABIT_AEQBM1}, // SW ldr, A (them) should == B-1 (us) (so we grow on ==)
+          } },
+        .mDVec = {.x = -40, .y = 20},     // DiSeq#2 drift SSW (@4x SSE of #3)
+        //        .mLifePlan = "jkenennnnwnwnr**",  // DiSeq#2 W, S+, E, random+2 walkies, then dvec
+        .mLifePlan = "jkenennnnwnwnP",    // DiSeq#2 E, N+, W, then dvec
+        .mKidDiSeqs = { 4u, 5u },         // DiSeq#2 2 kids for #2!
+        .mLeader = true,                  // DiSeq#2 Is (an) MC leader!
+        .mGrowIncomplete = true,          // DiSeq#2 Can grow even with edges missing
+      },
+
+      // DiSeq#3 tag 2 (follower of 1) to NE
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW
+                             {.mET = 2u, .mGH = cHABIT_AEQB}, // NE flw, A (us) should == B (them)
+                             {.mET = 0u}, // SE
+                             {.mET = 0u}, // SW
+          } },
+        .mDVec = {.x =10, .y = -5},       // DiSeq#3 drift NNE
+        .mLifePlan = "jkwswsssseses",     // DiSeq#3 E, N+, W, then dvec
+        .mKidDiSeqs = { 6u, 7u },         // DiSeq#3 2 kids for #3!
+        .mGrowIncomplete = true,          // DiSeq#3 Can grow even with edges missing
+      },
+
+      // DiSeq#4 tag 3 to SW tag 5 to SE
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW
+                             {.mET = 0u}, // NE
+                             {.mET = 3u, .mGH = cHABIT_AEQB}, // SE ldr, A (them) should == B (us) 
+                             {.mET = 5u, .mGH = cHABIT_AEQB}, // SW ldr, A (them) should == B (us) 
+          } },
+        .mDVec = {.x = 0, .y = 5},       // DiSeq#4 drift slightly S to close LilDi
+        .mLifePlan = "jkwnwnnnnenen5WSWSNNP", // DiSeq#4 
+        .mKidDiSeqs = { 0u, 0u },         // DiSeq#4 no next gen support for little di
+        .mLeader = true,                  // DiSeq#4 Is (an) MC leader!
+        .mMaxSize = 16u,                  // DiSeq#4 stay small in mature form
+      },
+
+      // DiSeq#5 tag 6 to NW tag 7 to SW
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 4u, .mGH = cHABIT_AEQB}, // NW flw, A (us) should == B (them)
+                             {.mET = 0u}, // NE
+                             {.mET = 0u}, // SE
+                             {.mET = 9u, .mGH = cHABIT_AEQB},  // SW ldr, A (them) should == B (us)
+          } },
+        .mDVec = {.x = -5, .y = 0},       // DiSeq#5 drift W to close LilDi
+        .mLifePlan = "jkeessswsws",       // DiSeq#5 E to clear, S to get under 4
+        .mKidDiSeqs = { 0u, 0u },         // DiSeq#5 no kids
+        .mMaxSize = 16u,                  // DiSeq#5 stay small in mature form
+      },
+
+      // DiSeq#6 tag 4 to NE tag 9 to SE
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW
+                             {.mET = 6u, .mGH = cHABIT_AEQB}, // NE flw, A (us) should == B (them)
+                             {.mET = 7u, .mGH = cHABIT_AEQB}, // SE ldr, A (them) should == B (us)
+                             {.mET = 0u},  // SW
+          } },
+        .mDVec = {.x = 5, .y = 0},       // DiSeq#6 drift E to close LilDi
+        .mLifePlan = "jkwwnnnnnneneneep",// DiSeq#6 W to clear, N to get up under 4
+        .mKidDiSeqs = { 0u, 0u },        // DiSeq#6 no kids
+        .mMaxSize = 16u,                 // DiSeq#6 stay small in mature form
+      },
+
+      // DiSeq#7 tag 10 to NW tag 8 to NE
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 8u, .mGH = cHABIT_AEQBP1}, // NW flw, A (us) should == B + 1 (them)
+                             {.mET = 10u, .mGH = cHABIT_AEQBP1}, // NE flw, A (us) should == B + 1 (them)
+                             {.mET = 0u}, // SE
+                             {.mET = 0u},  // SW
+          } },
+        .mDVec = {.x = 0, .y = -5},       // DiSeq#7 drift N to close LilDi
+        .mLifePlan = "jkeesssssswswswwp", // DiSeq#7 SE to clear, W to get between 6 and 5
+        .mKidDiSeqs = { 0u, 0u },         // DiSeq#7 no kids
+        .mMaxSize = 16u,                  // DiSeq#7 stay small in mature form
+      },
+
+    }
+  };
+
+  //// BodyModel API
+  /*
+  @Override
+  virtual DiSequence getChildDiSeq(Bool leftKid) {
+    if (mDiSequence == 2u)
+      //      return leftKid ? 1u : 5u; //1KID VERSION: GO STRAIGHT TO #5
+      return leftKid ? 1u : 4u; //2KID VERSION: LD is first new MC/, RD becomes 2nd gen #2
+    if (mDiSequence == 4u)
+      return leftKid ? 1u : 5u; // LD is second new MC/, RD switches type
+    return super.getChildDiSeq(leftKid); //(probably never reached)
+  }
+  */
+
+  @Override
+  virtual DiSequence getMaxEmbodiedDiSeq() {
+    return cMCBIGDI_BODYPLAN.cDISEQ_COUNT;
+  }
+
+  @Override
+  virtual DiSeqInfo getDiSeqInfo(DiSequence diseq) {
+    MCBigDiBodyPlan bp = cMCBIGDI_BODYPLAN;
+    return bp.getDiSeqInfo(diseq);
+  }
+
+}

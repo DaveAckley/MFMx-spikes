@@ -1,0 +1,112 @@
+/** Multicellular organism killer.
+    \symbol Mk
+    \color #000
+*/
+element MCKiller
+  + DTU
+  + QDebugUtils
+  + Fail
+{
+  EventWindow ew;
+
+  typedef Unary(2) Mode;
+  constant Mode cINTRA_DI_MODE = 0u;
+  constant Mode cINTER_DI_MODE = 1u;
+  Mode mMode = cINTRA_DI_MODE;
+
+  EdgeTag mFromEdgeTag;
+  PocketDir mOpenDir;
+
+  typedef Unsigned(5) InterDiDist;
+  constant InterDiDist cMAX_KILL_RANGE = 28u;
+  InterDiDist mDistanceTraveled = 0u;
+
+  Bool killQHC(QHardCellG & q, SN sn) {
+    ew[sn] = Self.instanceof;   // whole new me
+    return true;
+  }
+
+  Bool killEGIntra(EdgeHG & eg, SN sn) {
+
+    EdgeTag et = eg.getJunctionEdgeTag();
+    if (et == 0u) return killQHC(eg, sn); // then whatevs
+
+    HCPoint ehp = eg.getHCPoint();
+    Zone zone;
+    if (!ehp.hcPoint2Zone(zone)) return killQHC(eg, sn); // foo on you
+
+    PocketDir pds[2];
+    Unsigned pdcount = zone2PocketDirs(zone, pds[0], pds[1]);
+    if (pdcount != 1u) return killQHC(eg,sn); // ditts
+
+    // Replace ew[sn] with configure INTER_DI_MODE
+    Self s;
+    s.mMode = cINTER_DI_MODE;
+    s.mOpenDir = pds[0];
+    s.mFromEdgeTag = et;
+    s.mDistanceTraveled = 0u;
+    ew[sn] = s.atomof;
+    return true;
+  }
+
+  Void behaveIntra() {
+    Unsigned hit = 0u;
+    for (SN sn = 1u; sn < 41u; ++sn) {
+      if (!ew.isAccessible(sn)) continue;
+      Atom & a = ew[sn];
+      if (a as QHardCellG) {
+        if (a as EdgeHG) {
+          if (killEGIntra(a, sn)) ++hit;
+        } else if (killQHC(a,sn)) ++hit;
+      }
+    }
+    if (hit == 0u)
+      ew[0] = Empty.instanceof;
+  }
+
+  Bool killEGInter(EdgeHG & eg, SN sn) {
+    EdgeTag et = eg.getJunctionEdgeTag();
+    Int edgerel = edgeTagRelation(et, mFromEdgeTag);
+    if (edgerel != 0) killQHC(eg,sn); 
+    return true;
+  }
+
+  Void behaveInter() {
+    Unsigned hit = 0u;
+    MaxPick dstomp;
+    C2D odc = pocketDir2C2D(mOpenDir);
+    for (SN sn = 1u; sn < 41u; ++sn) {
+      if (!ew.isAccessible(sn)) continue;
+      C2D c = ew.getCoord(sn);
+      if (abs(c.x) == abs(c.y)) {
+        if (odc.dot(c) > 0u) {
+          if (ew[c] is Empty || ew[c] is Antenna)
+            dstomp.update(sn);
+        }
+      }
+      Atom & a = ew[sn];
+      if (a as QHardCellG) {
+        if (a as EdgeHG) {
+          if (killEGInter(a, sn)) ++hit;
+        } else if (killQHC(a,sn)) ++hit;
+      }
+    }
+    if (hit == 0u) {
+      if (mDistanceTraveled < cMAX_KILL_RANGE &&
+          dstomp.hasPick()) {
+        C2D destc = dstomp.getIdxC2D();
+        mDistanceTraveled += (InterDiDist) destc.length();
+        ew.swap(C2D.instanceof, destc);
+        return;
+      }
+    }
+    ew[0] = Empty.instanceof;
+  }
+
+  Void behave() {
+    if (mMode == cINTRA_DI_MODE)
+      return behaveIntra();
+    return behaveInter();
+  }
+
+}

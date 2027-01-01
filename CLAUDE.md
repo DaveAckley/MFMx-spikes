@@ -304,7 +304,8 @@ Physics on the EWP (physics/README.md, physics/BYTEPHYS.md):
   into the EWP; dreg: 16, 17 = DReg, Res; mix: 16, 17 = Mixer,
   MixerU; elements numbered from 16 by name, always; 0..15 are the
   EWP's internal types (natives, 7 Bench; Liv 2026-12-18);
-  tests (bytephys_test only); bench).  .xulam -> XULAM's xulam ->
+  tests (bytephys_test only); bench; ancestor211, Liv's, in ulam 5).
+  .xulam -> XULAM's xulam ->
   NAME.phys (a BCP blob) + a C++ header (bfb: BytePrograms.h, BP_BCP,
   namespace xulam::vm).  Each in-tree phys keeps its arguments in
   phys/NAME/build.args; shared classes (Aging) in physics/stdlib, by
@@ -417,7 +418,7 @@ packs small functions since 20270101-091519.  XULAM's BCP version 9
 (bcopy, atoms at any bit, a 64 KB arena) ran clean in 20270101-100617;
 version 10 (chunks in words, a cache miss ~4x cheaper) in
 20270101-103542, version 11 (`symmap`; soak8) in 20270101-121700.  Liv's
-Ancestor211 (out of tree: ancestor211b.phys) grew its first
+Ancestor211 (physics/phys/ancestor211) grew its first
 diamonds in 20270101-132357, ~0.72 ms an event.  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for

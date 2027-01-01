@@ -1,0 +1,116 @@
+transient MCBackslash11State : BodyModelState {
+  @Override
+  //// Intention API
+  virtual Bool stabilize(Intender & in) {
+    mD&&pR("MCSISTB10");
+    if (super.stabilize(in)) return true;
+    MCBackslash11 & ld = (MCBackslash11&) in;
+    mD&&pR(ld);
+    return false;
+  }
+}
+
+
+/** MCBackslash11. Representing a demo two-cell multicellular organism,
+    with limited offspring and a symmetric final form
+
+    \symbol BS
+    \color #85f
+ */
+element MCBackslash11 : BodyModel
+{
+  //// Intender API
+  virtual ClassId getIntentionClass() {
+    MCBackslash11State s; // Ensure concrete
+    return s.classidof;
+  }
+
+  //// QDiamondStance API
+  @Override
+  virtual Bool isStanceSink() { return mIsDeployed && mIsHead; } // When I'm in charge I consume all stances that find me
+
+  typedef BodyPlanStg(5u) MCBackslash11BodyPlan;
+  constant MCBackslash11BodyPlan cMCBACKSLASH11_BODYPLAN = {
+    .mDiSeqInfoMap = {
+      // DiSeq#1 no junctions
+      { .mEdgeSJCs =             
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW
+                             {.mET = 0u}, // NE
+                             {.mET = 0u}, // SE
+                             {.mET = 0u}  // SW
+          } },
+        .mDVec = {.x = 0, .y =  0},              // DiSeq#1 no drift
+        .mLifePlan = "jkeesee",                  // DiSeq#1 ESE to clear a bit, in out generations
+        .mKidDiSeqs = { 3u, 2u },                // DiSeq#1 L, R
+      },
+
+      // DiSeq#2 tag 1 (leader of 2) to NW
+      { .mEdgeSJCs =             
+        { .mEdgeSJCArray = { {.mET = 1u, .mGH = cHABIT_AEQBO2}, // NW ldr, A (them) should == B (us) / 2
+                             {.mET = 0u}, // NE
+                             {.mET = 0u}, // SE
+                             {.mET = 0u}, // SW
+          } },
+        .mDVec = {.x = -20, .y = -20},    // DiSeq#2 drift NW
+        .mLifePlan = "jkesesssswswsP",     // DiSeq#2 E, S+, W, then dvec
+        .mKidDiSeqs = { 4u, 1u },         // DiSeq#2 L, R
+        .mLeader = true,                  // DiSeq#2 Is (an) MC leader!
+      },
+
+      // DiSeq#3 tag 2 (follower of 1) to SE
+      { .mEdgeSJCs =             
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW
+                             {.mET = 0u}, // NE
+                             {.mET = 2u, .mGH = cHABIT_AEQB},  // SE flw, A (us) should == B (them)
+                             {.mET = 0u}, // SW
+          } },
+        .mDVec = {.x =10, .y = 5},        // DiSeq#3 drift ESE
+        .mLifePlan = "jkwnwnnnnenen",     // DiSeq#3 W, N+, E, then dvec
+        .mKidDiSeqs = { 0u, 0u },         // DiSeq#3 L, R
+        .mMaxSize = 10u,                  // DiSeq#3 stay small
+      },
+
+      // DiSeq#4 tag 1 (leader of 2) to NW (Copy of #2)
+      { .mEdgeSJCs =             
+        { .mEdgeSJCArray = { {.mET = 1u, .mGH = cHABIT_AEQBO2}, // NW ldr, A (them) should == B (us) / 2
+                             {.mET = 0u}, // NE
+                             {.mET = 0u}, // SE
+                             {.mET = 0u}, // SW
+          } },
+        .mDVec = {.x = -20, .y = -20},    // DiSeq#4 drift NW
+        .mLifePlan = "jkesesssswswsP",     // DiSeq#4 E, S+, W, then dvec
+        .mKidDiSeqs = { 5u, 1u },         // DiSeq#4 L, R
+        .mLeader = true,                  // DiSeq#4 Is the MC leader!
+      },
+
+      // DiSeq#5 tag 1 (leader of 2) to NW (Symmetric modification of #2)
+      { .mEdgeSJCs =             
+        { .mEdgeSJCArray = { {.mET = 1u, .mGH = cHABIT_AEQB}, // NW ldr, A (them) should == B (us)
+                             {.mET = 0u}, // NE
+                             {.mET = 0u}, // SE
+                             {.mET = 0u}, // SW
+          } },
+        .mDVec = {.x = -20, .y = -20},    // DiSeq#5 drift NW
+        .mLifePlan = "jkeennn6r*******D", // DiSeq#5 E to clear, N to realign with #3, wander+die
+        .mKidDiSeqs = { 1u, 1u },         // DiSeq#5 L, R
+        .mLeader = true,                  // DiSeq#5 Is the MC leader!
+      },
+
+    }
+  };
+
+  //// BodyModel API
+
+  @Override
+  virtual DiSequence getMaxEmbodiedDiSeq() {
+    return cMCBACKSLASH11_BODYPLAN.cDISEQ_COUNT;
+  }
+
+  @Override
+  virtual DiSeqInfo getDiSeqInfo(DiSequence diseq) {
+    MCBackslash11BodyPlan bp = cMCBACKSLASH11_BODYPLAN;
+    return bp.getDiSeqInfo(diseq);
+  }
+
+}
+

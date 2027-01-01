@@ -1,12 +1,12 @@
-# EXPERIMENT: ANCESTOR211B ON THE QB (its classidof bug fixed): one S for 20 min, then a dozen more for 10 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~32 min
+# EXPERIMENT: ANCESTOR211 ON THE QB (its classidof bug fixed): one S for 20 min, then a dozen more for 10 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~33 min
 # Why (Liv 2027-01-01): "I have to see how slow/fast this goes!"  Liv's
 # Ancestor211, compiled by xulam: 63 elements, 197 KB of bytecode.  In the
 # simulator one S grows a diamond that keeps moving and growing, ~1,000 atoms
-# by 1,000 events a site, with a second sequencer loop.  (ancestor211.phys,
-# the first build, froze: XULAM had a class id wrong.)
+# by 1,000 events a site, with a second sequencer loop.  (20270101-132357's
+# froze: XULAM had a class id wrong.)
 #
-# THE PHYS IS NOT IN THE REPOSITORY (it is Liv's own physics): put the file
-# ancestor211b.phys (beside the bundles) into this EWD directory first.
+# THE PHYS IS IN THE TREE now (physics/phys/ancestor211): the build makes it,
+# nothing to copy.
 #
 # WHAT ITS EVENTS TAKE (simulator, instructions): half at most 17,500, 99% at
 # most 133,750, the longest 467,000; at ~50 cycles each that is 0.6 ms, 5 ms
@@ -39,7 +39,7 @@ elide on
 grid off
 grid crosses tiny
 autoseed off
-physics ancestor211b
+physics ancestor211
 decay S
 dwell 2 4
 clock busy
@@ -50,7 +50,8 @@ zoom shrink on
 zhd
 cycle repeat on
 cycle start
-wait 30
+# time for the feed to settle
+wait 90
 # (1027, 486): mid-hub, never cached.  959 540 is the corner of four hubs,
 # and an atom the host writes into a cached band can be lost.
 echo ONE: a single S near the middle

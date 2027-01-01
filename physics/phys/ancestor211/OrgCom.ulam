@@ -1,0 +1,24 @@
+quark OrgCom
+  + DTU
+{
+  //// ORGGOM API
+  virtual OrgCommand getOC() ;
+}
+
+quark OrgComStg : OrgCom {
+  OrgCommand mOC = cORCM_PASS;
+
+  //// ORGGOM API
+  virtual OrgCommand getOC() {
+    return mOC;
+  }
+
+  //// ORGCOMSTG SERVICES
+  Bool setOC(OrgCommand newoc) {
+    if (newoc != mOC) {
+      mOC = newoc;
+      return true;
+    }
+    return false;
+  }
+}

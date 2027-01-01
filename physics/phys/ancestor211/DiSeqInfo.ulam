@@ -1,0 +1,70 @@
+quark EdgeSJCs
+  + DTU
+{
+  typedef StandardJunctorConfig EdgeSJCArray[PocketDir.cQUAD_SW+1u];
+  EdgeSJCArray mEdgeSJCArray;
+
+  StandardJunctorConfig getSJC(PocketDir pd) { return mEdgeSJCArray[pd]; }
+
+  TQMap getSelfEdges() {
+    TQMap ret;
+    for (Unsigned i = 0u; i < mEdgeSJCArray.lengthof; ++i) {
+      StandardJunctorConfig sjc = getSJC((PocketDir) i);
+      if (sjc.hasEdgeControl())
+        ret |= (TQMap) (1u<<i);
+    }
+    return ret;
+  }
+}
+
+transient DiSeqInfo
+  + DTU
+{
+  StandardJunctorConfig getSJCForEdge(PocketDir pd) {
+    return mEdgeSJCs.mEdgeSJCArray[pd];
+  }
+
+  HopCount getMaxSize() {
+    return mMaxSize;
+  }
+
+  C2D getDefaultVector() {
+    C2D c(mDVec.x,mDVec.y);
+    return c;
+  }
+  String getLifePlan() {
+    return mLifePlan;
+  }
+  Unsigned getLifePlanLength() {
+    return mLifePlan.lengthof;
+  }
+
+  ASCII lifePlanOp(Unsigned idx) {
+    if (!(Bool) mLifePlan) return 0u;  // No life plan, no ops
+    if (idx >= mLifePlan.lengthof) return 0u; // EOJ
+    return mLifePlan[idx];
+  }
+
+  DiSequence getKidDiSeq(Bool leftKid) {
+    return mKidDiSeqs[leftKid ? 0 : 1];
+  }
+
+  Bool isLeader() {
+    return mLeader;
+  }
+
+  TQMap getSelfEdges() {
+    return mEdgeSJCs.getSelfEdges();
+  }
+
+  EdgeSJCs mEdgeSJCs;           //< ngb Di tags sought
+  HopCount mMaxSize = HopCount.maxof; //< (0..31) max desired size of DiSeq#
+  typedef C2DT(8) B2D;          //< (-128..127,-128..127)
+  B2D mDVec;                    //< default vector if no other advice
+  String mLifePlan;             //< Operating insns for new MC Di
+  typedef DiSequence KidDiSeqs[2];
+  KidDiSeqs mKidDiSeqs;         //< DiSeq# for LD [0] and RD [1]
+  Bool mLeader;                 //< This DiSeq# originates movements
+  Bool mGrowIncomplete;         //< This DiSeq# can grow even with missing edges
+}
+
