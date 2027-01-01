@@ -1,37 +1,44 @@
-# EXPERIMENT: the packed code cache: soak7 again, DReg with bench atoms 5 min, XVirt 5 min, XStore 6 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~18 min
-# Why (Liv 2027-01-01): 20270101-081133 missed the code cache ~7 times an
-# event, because every function, however small, took one of its 12 slots
-# of 256 bytes.  Chunks are now packed in 64-byte units in the same 3 KB
-# (ByteCache.h).  The EWP image changed; the phys and the VM did not.
+# EXPERIMENT: the packed code cache and XULAM's BCP version 9 (bcopy, atoms at any bit, a 64 KB arena): soak7 again, DReg with bench atoms 5 min, XVirt, XStore, XCopy1 and XCopy3 5 min each, at 1350, policy bigsnap, shortcut (sAER_HD), ~23 min
+# Why (Liv 2027-01-01): two changes since 20270101-081133, and the phases
+# tell them apart.
 #
-# 1. HOW MUCH FASTER IS XVirt (type 23, XV)?  Its misses should go from
-#    27.7 an event to 0, and XStore's (22, XS) from 9.7 to ~2.6 (its code
-#    is bigger than the cache).  In 20270101-081133:
+# THE CODE CACHE packs small functions (ByteCache.h).  XVirt shows it:
+# its bytecode is the same as then.  DReg and Res fitted before: controls.
 #
-#   type    cycles/event  insns/event  cycles/insn
-#   XVirt   48158         642.7        74.9
-#   XStore  114299        2933.8       39.0
-#   DReg    2095          53.4         39.2   a control: fitted before
-#   Res     944           17.0         55.5   a control
+# BCP VERSION 9: `bcopy` copies bits in bulk; an atom value may start at any
+# bit; the arena is 64 KB, so a phys has 48 KB less room (of ~962).  XCopy1
+# and XCopy3 show bcopy, XStore checks it all.
 #
-# 2. DOES A HIT COST THE SAME?  Bench `call` was 57.9 L, 49.8 F, `enter`
-#    62.6, 53.9, `vcall` 87.7, 76.3.
+#   type    20270101-081133: cycles, insns    now: insns (xsim)
+#   DReg    2095, 53.4                        the same
+#   Res     944, 17.0                         the same
+#   XVirt   48158, 642.7                      the same
+#   XStore  114299, 2933.8                    ~2740
+#   XCopy1  31352, 795.0                      ~120
+#   XCopy3  82956, 2164.0                     ~142
 #
-# Expect runsum's 'code cache and hart B stack' misses far under last
-# time's 6.9 an event (XStore's are what is left), and its stack headroom
-# ~70 bytes under 2352.  'physics failures' must be none: XVirt and XStore
-# check every answer, so they check the new cache too.
-# Read runsum 'run' (mfmxctl HEAD: the hash sent with this, or later),
-# 'physics failures', 'physics timing', 'code cache and hart B stack',
-# 'bytecode microbenchmark', 'bolts'.
+# 1. HOW MUCH FASTER IS XVirt?  It missed the cache 27.7 times an event;
+#    it should miss 0 times now.
+# 2. WHAT DOES A 2048-BIT COPY COST?  (XCopy3 - XCopy1) / 2 in cycles/event;
+#    it was 25,800.  (An `insn` is now also 256 bits of a bcopy.)
+# 3. DOES A CACHE HIT COST THE SAME?  Bench `call` was 57.9 L, 49.8 F, `enter`
+#    62.6, 53.9, `vcall` 87.7, 76.3.  `bcopy` is a new pattern.
+#
+# 'physics failures' must be none: XVirt, XStore and the XCopys check every
+# answer, now with refs to atoms off a 32-bit word too.  Cache misses
+# should be far under last time's 6.9 an event; stack headroom ~70 bytes
+# under 2352.
+# Read runsum 'run', 'physics failures', 'physics timing', 'code cache and
+# hart B stack', 'bytecode microbenchmark', 'bolts'.
 # The prompts show the time since launch now: '12:34 mfmx> '.
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
 # every `seeded` line N/N.  The grid nukes (radius 1150) clear it
 # between phases.
-# DISK: the feed's local .flv, ~10 GB an hour: ~3 GB.
+# DISK: the feed's local .flv, ~10 GB an hour: ~4 GB.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh (the EWP image changed).
+# Needs build_all.sh with BOTH repos fetched: MFMx does not compile with
+# a XULAM of the other arena size.
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy bigsnap
@@ -77,6 +84,17 @@ wait 30
 seed 20 XS
 wait 20
 seed 20 XS
+wait 280
+zhd
+status
+echo XCOPY: clear the grid, then XCopy1 and XCopy3, one copy and three
+nuke 959 540 1150
+wait 30
+seed 10 C1
+seed 10 C3
+wait 20
+seed 10 C1
+seed 10 C3
 wait 280
 zhd
 status

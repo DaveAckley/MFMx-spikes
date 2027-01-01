@@ -95,6 +95,12 @@ element XStore {
     if (back.mWord != mWord || back.mTag != mTag) wrong();
     if (d.mOne.mWord != seed || d.mOne.mTag != 77u || !d.mPad) wrong();
     if (!(d.mAtom is XStore)) wrong();
+    Atom & r = d.mAtom;                 // refs to both, off a 32-bit word
+    r = one;
+    XStore & s = d.mOne;
+    s.mTag = 79;
+    back = (XStore) d.mAtom;
+    if (back.mWord != seed || back.mTag != 78u || d.mOne.mTag != 79u) wrong();
   }
 
   Void put(Int(4) & r, Int v) { r = (Int(4)) v; }

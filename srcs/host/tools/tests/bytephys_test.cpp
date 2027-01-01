@@ -1246,7 +1246,7 @@ void testCodeCache() {
           == 0u, "ext mask: a byte above the mask runs the masked op");
   }
   printf("code cache: %u scans, %u misses, %u bytes copied; "
-         "cache<12> %zu bytes\n",
+         "cache<3072> %zu bytes\n",
          (unsigned) cache.mScans, (unsigned) cache.mMisses,
          (unsigned) cache.mBytesCopied, sizeof(cache));
 }
@@ -1717,11 +1717,16 @@ void testStorage() {
         (0xdead0000u | BF_REF), "storage: past the bump pointer");
   check(top({OP_ALLOC, 1, 0, OP_GETR, 8, 24, OP_HALT1}) == 0u,
         "storage: alloc rounds up to 4 bytes");
-  // full: the pool's 128 bytes, the arena's 16 KB, and no arena at all
+  // full: the pool's 128 bytes, the arena's 64 KB, and no arena at all
   check(top({OP_ALLOC, 128, 0, OP_ALLOC, 1, 0, OP_HALT1}) ==
         (0xdead0000u | BF_ALLOC), "storage: the pool is full");
-  check(top({OP_ALLOC, 0x00, 0x40 | ARENA, OP_ALLOC, 1, ARENA, OP_HALT1})
-        == (0xdead0000u | BF_ALLOC), "storage: the arena is full");
+  // (0x7fff bytes at a time, rounded up to 32 KB)
+  const u8 MOST = 0x7f | ARENA;
+  check(top({OP_ALLOC, 0xff, MOST, OP_ALLOC, 0xff, MOST, OP_GETR, 0, 8,
+             OP_HALT1}) == 0u, "storage: all of the arena");
+  check(top({OP_ALLOC, 0xff, MOST, OP_ALLOC, 0xff, MOST, OP_ALLOC, 1, ARENA,
+             OP_HALT1}) == (0xdead0000u | BF_ALLOC),
+        "storage: the arena is full");
   check(top({OP_ALLOC, 4, ARENA, OP_HALT1}, false) ==
         (0xdead0000u | BF_ALLOC), "storage: an engine gave no arena");
   // a callee's allocations die at its RET, and alloc zeroes what it
@@ -1757,20 +1762,34 @@ void testStorage() {
                  P8, 2, EXT, (u8) X_ATOMOUT, OP_HALT1});
     check(run({c}, e) == (0xdead0000u | BF_TYPE),
           "storage: atomout of INACCESSIBLE");
-    check(run({{P8, 1, OP_ALLOC, 16, 0, P8, 8, OP_ADD,
+    check(run({{P8, 1, OP_ALLOC, 16, 0, OP_DUP, OP_ENTER, 3, 3,
+                OP_LOADL, 0, OP_LOADL, 1, P8, 9, OP_ADD,
+                EXT, (u8) X_ATOMIN, OP_LOADL, 1, OP_GETR, 9 + 20, 8,
+                OP_HALT1}}, e) == 0x67u, "storage: an atom value at any bit");
+    check(run({{P8, 1, OP_ALLOC, 12, 0, P8, 8, OP_ADD,
                 EXT, (u8) X_ATOMIN, OP_HALT1}}, e) == (0xdead0000u | BF_REF),
-          "storage: an atom value off a 32-bit boundary");
+          "storage: an atom value past what was allocated");
+    // BCOPY: the window's state to storage at bit 5, its key checked
+    const std::vector<u8> self = push32(makeRef(20u, 1u, 0u));
+    c = cat(cat({OP_ALLOC, 16, 0, OP_ENTER, 1, 1}, self),
+            {OP_LOADL, 0, P8, 5, OP_ADD, OP_BCOPY, 80, 0,
+             OP_LOADL, 0, OP_GETR, 5 + 36, 32, OP_HALT1});
+    check(run({c}, e) == ((0x9abcdef0u >> 4) | (0x4321u << 28)),
+          "storage: bcopy, the window to storage");
+    c[c.size() - 8u] = 81;              // (bcopy's count: 80 + 1)
+    check(run({c}, e) == (0xdead0000u | BF_REF),
+          "storage: bcopy past the state");
     check(run({{P8, 1, OP_REFL, 0, EXT, (u8) X_ATOMIN, OP_HALT1}}, e) ==
           (0xdead0000u | BF_LOCAL), "storage: refl outside a frame");
     check(run({{OP_ENTER, 0, 3, P8, 1, OP_REFL, 0, EXT, (u8) X_ATOMIN,
                 OP_HALT1}}, e) == (0xdead0000u | BF_REF),
           "storage: atomin wants the pool or the arena");
   }
-  // verify: 0 bytes, or more than the region holds
+  // verify: 0 bytes, or more than the pool holds (the arena holds any)
   check(top({OP_ALLOC, 0, 0, OP_HALT1}) == (0xdead0000u | BF_ALLOC) &&
         top({OP_ALLOC, 129, 0, OP_HALT1}) == (0xdead0000u | BF_ALLOC) &&
-        top({OP_ALLOC, 1, 0x40 | ARENA, OP_HALT1}) ==
-          (0xdead0000u | BF_ALLOC), "storage: verify: alloc sizes");
+        top({OP_BCOPY, 0, 0, OP_HALT1}) == (0xdead0000u | BF_REF),
+        "storage: verify: alloc and bcopy sizes");
   printf("storage: pool and arena, %u + %u bytes, Machine %u bytes here\n",
          (unsigned) Machine::POOL_BYTES, (unsigned) Machine::ARENA_BYTES,
          (unsigned) sizeof(Machine));

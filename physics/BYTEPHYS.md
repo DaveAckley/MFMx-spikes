@@ -86,7 +86,8 @@ here is MFMx's side:
   in 64-byte units since 2027-01-01, before that one to each of 12
   slots of 256 B).  Hart B budget
   (Liv): ~2 KB stack reserve + ~3 KB cache + ~1 KB other; _BUD.ld.in
-  fails the link under 2 KB of stack.  The ARENA is the top 16 KB of
+  fails the link under 2 KB of stack.  The ARENA is the top 64 KB (16
+  until 2027-01-01) of
   the L1 phys room (Physics.cpp openImages; the host's T6Image keeps a
   phys out of it).  Each event gets BP_FUEL = 10,000.
 - THE EWP'S ENV (Physics.cpp EwpPhysEnv): random32 = createByMail,
@@ -196,7 +197,7 @@ saturation on its own.
   file stops the run before any code is sent), then writes it at the
   end of the bin file rounded up to 16; the bin file and HostBlock are
   unchanged.  The EWP looks at `__hostblock_end` rounded up to 16 (room
-  up to `__l1_image_limit`, 0x120000, less the top 16 KB, the VM's
+  up to `__l1_image_limit`, 0x120000, less the top 64 KB, the VM's
   arena since XULAM VM 2 slice c): a nonzero magic is a loaded blob,
   opened (verified again) once; zero means the compiled-in BP_BCP.
   `.bv` LOADED = 1 and SUM = the blob's checksum say which ran.  The

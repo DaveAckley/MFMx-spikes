@@ -230,7 +230,7 @@ namespace MFM {
        the top EWP_ARENA_BYTES below L1_IMAGE_LIMIT (Physics.cpp
        openImages), so a phys must end below it.  Machine::ARENA_BYTES;
        T6Image.cpp static_asserts it. */
-    static constexpr u32 EWP_ARENA_BYTES = 16384u;
+    static constexpr u32 EWP_ARENA_BYTES = 65536u;
 
   private:
     u32 physicsAddr() const { return ((u32) mBinFileSize + 15u) & ~15u; }

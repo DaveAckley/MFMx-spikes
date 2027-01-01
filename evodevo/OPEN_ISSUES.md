@@ -186,16 +186,19 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   slices b (virtual calls) and c (transients, arrays) ran clean
   (CLOSED_ISSUES).
 
-- CODE CACHE, PACKED: BUILT 2027-01-01, NOT YET RUN ON THE QB.  A chunk
-  took a whole 256-byte slot of 12, however small, so small functions
-  evicted each other: in 20270101-081133 XVirt missed 27.7 times an event
-  and XStore 9.7 (modeled; the run's total agreed within 6%), and XVirt
-  ran at 75 cycles/insn against 30 to 39 for the rest.  Now chunks are
-  packed in 64-byte units in the same 3 KB (ByteCache.h).  The same model
-  with the new cache: XVirt 0 misses, XStore 2.6 (its code is over 3 KB),
-  the others 0 as before.  AWAITED: config/experiment.cmd (soak7 again,
-  ~18 min): how far XVirt's 48158 cycles/event falls (the rest of its 75
-  is vcall and addr), and that a cache hit costs the same (bench `call`).
+- PACKED CODE CACHE, AND XULAM'S BCP VERSION 9: BUILT 2027-01-01, NOT YET
+  RUN ON THE QB.  AWAITED: config/experiment.cmd (soak7 again, ~23 min).
+  * The cache: a chunk took a whole 256-byte slot of 12, however small, so
+    small functions evicted each other: in 20270101-081133 XVirt missed
+    27.7 times an event and XStore 9.7 (modeled; the run's total agreed
+    within 6%), and XVirt ran at 75 cycles/insn against 30 to 39 for the
+    rest.  Now chunks are packed in 64-byte units in the same 3 KB
+    (ByteCache.h).  Modeled: XVirt 0 misses, XStore 1.7 (its code is over
+    3 KB).  How far XVirt's 48158 cycles/event falls is the question (the
+    rest of its 75 is vcall and addr), and that a hit costs the same.
+  * BCP version 9 (XULAM VM.md): `bcopy`, atom values at any bit, and a 64
+    KB arena (was 16; T6Image::EWP_ARENA_BYTES).  A 2048-bit copy was
+    25,800 cycles and 685 insns; now 11 insns.
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

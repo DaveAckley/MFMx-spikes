@@ -413,8 +413,9 @@ Every run's banner says which XULAM its build compiled
 (`XULAM built:`).  The Place refactor and the bitwise EXT ops ran clean
 in 20270101-031432, XULAM's slices b (fat quark refs, virtual calls) and
 c (transients, arrays) in 20270101-081133 (soak7).  That run's small
-functions thrashed the code cache, which packs them now (not yet on the
-QB; OPEN_ISSUES).  Runs go
+functions thrashed the code cache, which packs them now; that, and
+XULAM's BCP version 9 (bcopy, atoms at any bit, a 64 KB arena), have
+not run on the QB (OPEN_ISSUES).  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a
