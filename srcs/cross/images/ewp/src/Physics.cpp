@@ -27,7 +27,7 @@ namespace MFM {
   static constexpr u32 PHY_BENCH = 7u;
   static constexpr u32 BENCH_ROUNDS = 4u;
   static constexpr u32 BENCH_PROBE_LOADS = 64u;
-  static_assert(PHY_BENCH == xulam::vm::Bench::BP_TYPE_BENCH,
+  static_assert(PHY_BENCH == xulam::vm::Bench::BP_TYPE_Bench,
                 "benchgen.py BENCH_TYPE and PHY_BENCH disagree");
 
   // The EWP's INTERNAL types (Liv 2026-12-18): everything this switch

@@ -35,7 +35,7 @@
 # handlers, so look at 'code cache and stack' too (headroom was 2352 B).
 # XBits looks like colored static in clumps: each atom's color is its
 # last random word.
-# Read runsum 'run' (XULAM built: 1ff5bf5 or later), 'physics failures',
+# Read runsum 'run' (XULAM built: e5cedd8 or later), 'physics failures',
 # 'bytecode microbenchmark', 'physics timing', 'bolts', 'torn bolts'
 # (the body checksum wants more clean runs), 'code cache and stack'.
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
@@ -46,7 +46,8 @@
 # DISK: the feed's local .flv, ~10 GB an hour: ~5 GB.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh with ../XULAM fetched first (1ff5bf5 or later).
+# Needs build_all.sh with ../XULAM fetched first (e5cedd8 or later:
+# an older one does not compile with this MFMx).
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy bigsnap

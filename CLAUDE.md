@@ -42,6 +42,10 @@ unless the user asks for a rename.
 
 - Never reuse tool or image names: give every new version a new name.
 
+- NAMES KEEP THE CASE THEY WERE GIVEN (Liv 2027-01-01): never fold,
+  lower or upper a user's name (a class, an element, a file) in code or
+  generated text, and compare names exactly.
+
 ## 2. WORKFLOW RULES
 
 - Claude commits on LOCAL branch `develop` (Liv 2026-11-28: the line

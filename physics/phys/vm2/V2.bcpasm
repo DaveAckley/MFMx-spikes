@@ -9,7 +9,7 @@ element V2 16
   meta doc "VM 2 test: spreads to a nearest neighbor"
   Mover m
 class V2 Mover@16
-  virtual pick v2.pick
+  virtual pick V2.pick
 
 data magic 32 0x600dd00d
 data near 8 1 2 3 4             ; the four nearest sites
@@ -39,7 +39,7 @@ data near 8 1 2 3 4             ; the four nearest sites
         pushclass V2 16
         as Mover
         jz bad
-        call mover.step         ; ... for the quark's own method
+        call Mover.step         ; ... for the quark's own method
         push 16                 ; churn: one event in 16, die
         onein
         jz done

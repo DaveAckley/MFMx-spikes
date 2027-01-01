@@ -75,8 +75,8 @@ def main():
             ("Beta", ""),
             ("Gamma", "@symbol(g_2)")])
         check(blob != b"", "xulam compiles the three elements")
-        check('BP_SYMBOL_ALPHA = 0x00006c41u' in text and
-              "BP_SYMBOL_BETA" not in text, "header: symbol constants")
+        check('BP_SYMBOL_Alpha = 0x00006c41u' in text and
+              "BP_SYMBOL_Beta" not in text, "header: symbol constants")
         size = int.from_bytes(blob[8:12], "little")
         check(blob[size:].startswith(b"BCP-APPENDIX 1 checksum=0x"),
               "file: the appendix follows the blob")

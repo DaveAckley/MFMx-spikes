@@ -846,14 +846,14 @@ void testTestPhys() {
   {
     Env e(1u, 0);
     fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TLOOPS), BP_TYPE_TLOOPS, e);
+    const P4Atom a = runTest(testProg(BP_FUNC_TLoops), BP_TYPE_TLoops, e);
     check(getBits(a, 0u, 16u) == 55u, "loops: 1 + ... + 10");
   }
   {
     // longer than a chunk (testCodeCache evicts in the middle of it)
     Env e(1u, 0);
     fillWindow(e, 1u);
-    const P4Atom a = runTest(testProg(BP_FUNC_TLONG), BP_TYPE_TLONG, e);
+    const P4Atom a = runTest(testProg(BP_FUNC_TLong), BP_TYPE_TLong, e);
     check(getBits(a, 0u, 16u) == 121u && getBits(a, 16u, 16u) == 2500u,
           "long: 40 steps of a += 3, b += a");
   }
@@ -862,12 +862,12 @@ void testTestPhys() {
     // after the atom changed type (the VM checks at every access)
     Env e(1u, 0);
     fillWindow(e, 1u);
-    e.mW[0] = P4Atom::makeAtom(BP_TYPE_TCASTFAIL);
-    e.mW[1] = P4Atom::makeAtom(has ? BP_TYPE_TREFS : BP_TYPE_TMETHODS);
+    e.mW[0] = P4Atom::makeAtom(BP_TYPE_TCastFail);
+    e.mW[1] = P4Atom::makeAtom(has ? BP_TYPE_TRefs : BP_TYPE_TMethods);
     u32 f = 0u;
     xulam::vm::Machine vm{};
     try {
-      vm.run(testProg(BP_FUNC_TCASTFAIL), e, 10'000u);
+      vm.run(testProg(BP_FUNC_TCastFail), e, 10'000u);
     } catch (const ::Fault & x) {
       f = x.code;
     }
@@ -880,7 +880,7 @@ void testTestPhys() {
     Machine vm{};
     u32 argb = 0u;
     u32 why = 0u;
-    P4Atom c = P4Atom::makeAtom(BP_TYPE_TCOLOR);
+    P4Atom c = P4Atom::makeAtom(BP_TYPE_TColor);
     check(runColor(vm, g_tests, c, 0u, argb, &why) && argb == 0xff000000u,
           "getColor of a fresh atom");
     setBits(c, 0u, 24u, 0x204060u);
@@ -888,8 +888,8 @@ void testTestPhys() {
           "getColor(0): 0xff000000 + hue");
     check(runColor(vm, g_tests, c, 5u, argb, &why) && argb == 0xff150505u,
           "getColor(5): the fixed color");
-    P4Atom l = P4Atom::makeAtom(BP_TYPE_TLOOPS);
-    check(colorFor(g_tests, BP_TYPE_TLOOPS) == NO_FUNC &&
+    P4Atom l = P4Atom::makeAtom(BP_TYPE_TLoops);
+    check(colorFor(g_tests, BP_TYPE_TLoops) == NO_FUNC &&
           !runColor(vm, g_tests, l, 0u, argb, &why) && why == 0u,
           "no getColor: runColor says no, no fault");
   }
@@ -901,9 +901,9 @@ void testTestPhys() {
     std::vector<u32> words((sizeof(Tests::BP_BCP) + 3u) / 4u);
     memcpy(words.data(), Tests::BP_BCP, sizeof(Tests::BP_BCP));
     hc.setSelector(0u);
-    hc.load(words, "type " + std::to_string(BP_TYPE_TLOOPS) +
+    hc.load(words, "type " + std::to_string(BP_TYPE_TLoops) +
             " name=TLoops color=0x123456\n");
-    P4Atom g = P4Atom::makeAtom(BP_TYPE_TCOLOR);
+    P4Atom g = P4Atom::makeAtom(BP_TYPE_TColor);
     setBits(g, 0u, 24u, 0x204060u);               // hue
     u32 argb = 0u;
     const bool c1 = hc.colorOf(g, argb);
@@ -933,10 +933,10 @@ void testTestPhys() {
     check(s.mCalls == 7u && s.mHits == 1u && s.mRuns == 6u &&
           s.mCollisions == 1u && s.mRaced == 0u,
           "HostColors: 7 calls, 1 hit, 6 runs, 1 of them a collision");
-    P4Atom l = P4Atom::makeAtom(BP_TYPE_TLOOPS);
+    P4Atom l = P4Atom::makeAtom(BP_TYPE_TLoops);
     check(hc.colorOf(l, argb) && argb == 0xff123456u,
           "HostColors: the appendix color without getColor");
-    P4Atom m = P4Atom::makeAtom(BP_TYPE_TMETHODS);
+    P4Atom m = P4Atom::makeAtom(BP_TYPE_TMethods);
     check(!hc.colorOf(m, argb), "HostColors: no color at all");
     check(hc.describe().find("cache hits 14.3%, runs 6 (cold 5, "
                              "collision 1, raced 0)") != std::string::npos,
@@ -960,7 +960,7 @@ void testBench() {
   for (u32 i = 0; i < BB::BP_PROG_COUNT; ++i) {
     Env e(7u + i, 0);
     fillWindow(e, i);
-    e.mW[0] = P4Atom::makeAtom(BB::BP_TYPE_BENCH);
+    e.mW[0] = P4Atom::makeAtom(BB::BP_TYPE_Bench);
     e.mW[0].mData0 = (u16) (1234u + i);
     const Env before = e;
     Machine vm{};
@@ -976,7 +976,7 @@ void testBench() {
     check(memcmp(&e.mW[1], &before.mW[1],
                  sizeof(P4Atom) * (xulam::vm::SITES - 1u)) == 0,
           "bench leaves the neighbors alone");
-    check(e.mW[0].getType() == BB::BP_TYPE_BENCH &&
+    check(e.mW[0].getType() == BB::BP_TYPE_Bench &&
           e.mW[0].mData0 == before.mW[0].mData0,
           "bench keeps the center's type and idx");
     if (i == 0u) base = vm.mExecuted;
@@ -1292,8 +1292,8 @@ void testBCP() {
    repeated slots are refused. */
 void testSymbols() {
   using namespace xulam::vm;
-  static_assert(symbolWord("DR") == DReg::BP_SYMBOL_DREG, "DR");
-  static_assert(symbolWord("l_9") == Tests::BP_SYMBOL_TLOOPS, "l_9");
+  static_assert(symbolWord("DR") == DReg::BP_SYMBOL_DReg, "DR");
+  static_assert(symbolWord("l_9") == Tests::BP_SYMBOL_TLoops, "l_9");
   static_assert(symbolWord("_l9") == 0x00396c5fu, "_l9: a leading _");
   static_assert(symbolWord("") == NO_SYMBOL &&
                 symbolWord("ABCD") == NO_SYMBOL &&
@@ -1304,14 +1304,14 @@ void testSymbols() {
                 !symbolSlotOk(0x00520044u) &&       // "D\0R": a hole
                 !symbolSlotOk(0x44434241u) &&       // 4 chars
                 !symbolSlotOk((u32) '9'), "symbolSlotOk");
-  check(typeOfSymbol(g_dreg, symbolWord("DR")) == DReg::BP_TYPE_DREG &&
-        typeOfSymbol(g_dreg, symbolWord("Re")) == DReg::BP_TYPE_RES &&
+  check(typeOfSymbol(g_dreg, symbolWord("DR")) == DReg::BP_TYPE_DReg &&
+        typeOfSymbol(g_dreg, symbolWord("Re")) == DReg::BP_TYPE_Res &&
         typeOfSymbol(g_dreg, symbolWord("re")) == NO_TYPE &&
         typeOfSymbol(g_dreg, NO_SYMBOL) == NO_TYPE,
         "symbols: typeOfSymbol in dreg (case matters)");
-  check(symbolOf(g_tests, Tests::BP_TYPE_TCOLOR) == symbolWord("TC") &&
-        symbolOf(g_tests, Tests::BP_TYPE_TLOOPS) == symbolWord("l_9") &&
-        symbolOf(g_tests, Tests::BP_TYPE_TMETHODS) == NO_SYMBOL &&
+  check(symbolOf(g_tests, Tests::BP_TYPE_TColor) == symbolWord("TC") &&
+        symbolOf(g_tests, Tests::BP_TYPE_TLoops) == symbolWord("l_9") &&
+        symbolOf(g_tests, Tests::BP_TYPE_TMethods) == NO_SYMBOL &&
         symbolOf(g_tests, 3u) == NO_SYMBOL &&
         symbolOf(g_phys, BP_TYPE_BFB1) == symbolWord("BF1"),
         "symbols: symbolOf, and unsymboled types");
@@ -1396,9 +1396,9 @@ bool nativeRes(Env & ew) {
 void testDReg() {
   namespace D = xulam::vm::DReg;
   xulam::vm::Machine vm{};
-  const xulam::vm::Program progs[2] = {{&g_dreg, D::BP_FUNC_DREG},
-                                      {&g_dreg, D::BP_FUNC_RES}};
-  const u16 kinds[6] = {0u, 0u, D::BP_TYPE_DREG, D::BP_TYPE_RES, 4u,
+  const xulam::vm::Program progs[2] = {{&g_dreg, D::BP_FUNC_DReg},
+                                      {&g_dreg, D::BP_FUNC_Res}};
+  const u16 kinds[6] = {0u, 0u, D::BP_TYPE_DReg, D::BP_TYPE_Res, 4u,
                         P4Atom::INACCESSIBLE_TYPE};
   long runs = 0;
   u32 news = 0;
@@ -1417,15 +1417,15 @@ void testDReg() {
           // native swap moves the empty atom, bytecode makes a new one)
           if (kinds[s % 6u] != 0u) n.mW[i].mStg[0] = s;
         }
-        n.mW[0] = P4Atom::makeAtom(k == 0 ? D::BP_TYPE_DREG
-                                          : D::BP_TYPE_RES);
+        n.mW[0] = P4Atom::makeAtom(k == 0 ? D::BP_TYPE_DReg
+                                          : D::BP_TYPE_Res);
         n.mW[0].mStg[1] = seed;
         memcpy(b.mW, n.mW, sizeof(n.mW));
         u32 resBefore = 0;
         for (u32 i = 1; i <= 4u; ++i)
-          resBefore += n.mW[i].getType() == D::BP_TYPE_RES;
-        const bool rn = k == 0 ? nativeDReg(n, D::BP_TYPE_DREG,
-                                            D::BP_TYPE_RES)
+          resBefore += n.mW[i].getType() == D::BP_TYPE_Res;
+        const bool rn = k == 0 ? nativeDReg(n, D::BP_TYPE_DReg,
+                                            D::BP_TYPE_Res)
                                : nativeRes(n);
         bool rb = false;
         vm.mDraws = xulam::vm::Draws{};
@@ -1441,7 +1441,7 @@ void testDReg() {
         check(sameDraws(n, b, vm), "DReg/Res: draws differ");
         u32 resAfter = 0;
         for (u32 i = 1; i <= 4u; ++i)
-          resAfter += b.mW[i].getType() == D::BP_TYPE_RES;
+          resAfter += b.mW[i].getType() == D::BP_TYPE_Res;
         news += k == 0 && resAfter > resBefore;
         ++runs;
       }
@@ -1832,7 +1832,7 @@ void testArrays() {
    draws always the lowest (mode 1: between gives lo, oneIn true), so
    n = 1.  Hue r, g, b are bits 0..7, 8..15, 16..23. */
 P4Atom mixer(u32 r, u32 g, u32 b,
-             u32 type = xulam::vm::Mix::BP_TYPE_MIXER) {
+             u32 type = xulam::vm::Mix::BP_TYPE_Mixer) {
   P4Atom a = P4Atom::makeAtom(type);
   a.mStg[0] = r | g << 8 | b << 16;
   return a;
@@ -1842,8 +1842,8 @@ P4Atom mixer(u32 r, u32 g, u32 b,
    answers as Mixer's, at both ends of the step's clamp. */
 void testMixU() {
   using namespace xulam::vm;
-  const u32 types[2] = {Mix::BP_TYPE_MIXER, Mix::BP_TYPE_MIXERU};
-  const u16 funcs[2] = {Mix::BP_FUNC_MIXER, Mix::BP_FUNC_MIXERU};
+  const u32 types[2] = {Mix::BP_TYPE_Mixer, Mix::BP_TYPE_MixerU};
+  const u16 funcs[2] = {Mix::BP_FUNC_Mixer, Mix::BP_FUNC_MixerU};
   for (u32 k = 0u; k < 2u; ++k) {
     const Program p = {&g_mix, funcs[k]};
     const u32 t = types[k];
@@ -1873,7 +1873,7 @@ void testMixU() {
 
 void testMix() {
   using namespace xulam::vm;
-  const Program p = {&g_mix, Mix::BP_FUNC_MIXER};
+  const Program p = {&g_mix, Mix::BP_FUNC_Mixer};
   {
     // a Mixer at ew[1]: sums 301, 100, 101; self gets the halves
     // rounded up (151, 50, 51), the neighbor rounded down (150, 50, 50),
@@ -1908,7 +1908,7 @@ void testMix() {
     } catch (const ::Fault & f) {
       check(false, "mix: growth faulted");
     }
-    check(e.mW[1].getType() == Mix::BP_TYPE_MIXER &&
+    check(e.mW[1].getType() == Mix::BP_TYPE_Mixer &&
           e.mW[1].mStg[0] == 0u,
           "mix: the copy's hue, from a local Hue through a cast");
     check(e.mW[0].mStg[0] == (100u | 0u << 8 | 50u << 16),
@@ -1943,7 +1943,7 @@ void testMix() {
     for (u32 i = 0u; i < SITES; ++i) {
       const u32 t = before.mW[i].getType();
       if (memcmp(&e.mW[i], &before.mW[i], sizeof(P4Atom)) == 0) continue;
-      check(t == Mix::BP_TYPE_MIXER || t == 0u,
+      check(t == Mix::BP_TYPE_Mixer || t == 0u,
             "mix: only Mixers and empty sites change");
       if (t == 0u) ++grew;
     }

@@ -7,7 +7,7 @@ element W2 17
   meta doc "VM 2 test: spreads two sites away"
   Mover m
 class W2 Mover@16
-  virtual pick w2.pick
+  virtual pick W2.pick
 
 data far 8 5 6 7 8 9 10 11 12   ; the eight sites at distance 2
 
@@ -19,7 +19,7 @@ data far 8 5 6 7 8 9 10 11 12   ; the eight sites at distance 2
         pushclass W2 16
         as Mover
         jz bad
-        call mover.step         ; ... for the quark's own method
+        call Mover.step         ; ... for the quark's own method
         push 16                 ; churn: one event in 16, die
         onein
         jz done
