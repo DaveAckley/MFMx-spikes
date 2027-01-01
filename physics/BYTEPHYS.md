@@ -80,7 +80,9 @@ calls, 32 locals, one-word refs with the type lowest); read them as
 they were with `git show a831445:physics/BYTEPHYS.md`.  What stays
 here is MFMx's side:
 
-- THE EWP'S MACHINE: `Physics::mVM`, 932 bytes in hart B fast RAM
+- THE EWP'S MACHINE: `Physics::mVM`, 1812 bytes in hart B fast RAM
+  (932 before XULAM's BCP version 12: 252 local slots and 32 calls, were
+  64 and 16)
   beside the event window (360 in VM 1), and the code cache
   `Physics::mCodeCache` (ByteCache.h: 3 KB, chunks packed
   in 64-byte units since 2027-01-01, before that one to each of 12
@@ -89,7 +91,8 @@ here is MFMx's side:
   fails the link under 2 KB of stack.  The ARENA is the top 64 KB (16
   until 2027-01-01) of
   the L1 phys room (Physics.cpp openImages; the host's T6Image keeps a
-  phys out of it).  Each event gets BP_FUEL = 10,000.
+  phys out of it).  Each event gets BP_FUEL = 500,000 (10,000 until
+  2027-01-01).
 - THE EWP'S ENV (Physics.cpp EwpPhysEnv): random32 = createByMail,
   live = not INACCESSIBLE, emit dropped (OPEN_ISSUES 'EMIT ON THE
   EWP'), fault FAILs into the physics RecoverPoint: the event is

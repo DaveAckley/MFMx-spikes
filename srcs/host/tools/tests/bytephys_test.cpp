@@ -956,7 +956,7 @@ void testTestPhys() {
 }
 
 /* The microbenchmark programs, as the EWP's runBench runs them: Bench
-   atom at the center, BP_FUEL 10,000. */
+   atom at the center, fuel 10,000. */
 void testBench() {
   using xulam::vm::Machine;
   namespace BB = xulam::vm::Bench;

@@ -1,31 +1,35 @@
-# EXPERIMENT: XULAM's BCP version 11 (symmap): soak8, DReg with bench atoms 5 min, XSym (symmetries, swap, class ids) 5 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~13 min
-# Why (Liv 2027-01-01): a phys that changes the event's symmetry maps every
-# ew[n] through it, by the VM's new `symmap`.  XSym checks the event window
-# and ClassUtils a second way on every event and FAULTS on a wrong answer.
+# EXPERIMENT: ANCESTOR211 ON THE QB (XULAM's BCP version 12): one S for 10 min, then a dozen more for 10 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~22 min
+# Why (Liv 2027-01-01): "I have to see how slow/fast this goes!"  Liv's
+# Ancestor211, compiled by xulam: 63 elements, 197 KB of bytecode.  In the
+# simulator one S grows a diamond of ~400 to 600 atoms, then holds.
 #
-# 1. IS EVERY ANSWER RIGHT?  'physics failures' must be none.
-# 2. WHAT DOES symmap COST?  Bench `symmap` and `symmap0` (symmetry 0), each
-#    with three cheap ops around it: compare `over`, `push8`.
-# 3. WHAT DOES A PHYS WITH SYMMETRIES PAY?  DReg and Res here go through
-#    one; they never use it.
+# THE PHYS IS NOT IN THE REPOSITORY (it is Liv's own physics): put the file
+# ancestor211.phys (beside the bundles) into this EWD directory first.
 #
-#   type   before: cycles, insns (20270101-103542)   now: insns (xsim)
-#   DReg   2170, 53.6                                ~65
-#   Res    1004, 17.3                                ~24
-#   XSym   new                                       ~2200
+# WHAT ITS EVENTS TAKE (simulator, instructions): half at most 17,500, 99% at
+# most 133,750, the longest 467,000; at ~50 cycles each that is 0.6 ms, 5 ms
+# and 17 ms.  An event may run 500,000 now (10,000 before), and the VM has
+# 252 local slots and 32 calls (64 and 16): hart B has 880 bytes less for its
+# stack.
 #
-# Code cache: does XSym (a few KB of code; the cache holds 3) miss?
-# Read runsum 'run' (XULAM built: the hash sent with this), 'physics failures',
-# 'physics timing', 'code cache and hart B stack', 'bytecode
-# microbenchmark', 'bolts'.
+# 1. DOES IT GROW?  Watch the feed; census: HG (hard cells), MB (membrane),
+#    Aa (antennae).  A whole diamond takes ~250 events a site.
+# 2. HOW SLOW?  'physics timing': cycles and insns an event, by type.
+# 3. 'physics failures': a few ZERO FAILs (its own fail()) are expected, one
+#    or so a diamond; any other kind is news.
+# 4. THE CODE CACHE: misses an event, and bytes.  197 KB through 3 KB.
+# 5. THE STACK: headroom was 2288 B; expect ~1400.
+# 6. BOLTS: consensus waits for the longest event; it was ~0.03 s.
+#
+# Read runsum 'run' (XULAM built: the hash sent with this), 'physics timing',
+# 'physics failures', 'code cache and hart B stack', 'bolts', 'census'.
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
-# every `seeded` line N/N.  The grid nukes (radius 1150) clear it
-# between phases.
-# DISK: the feed's local .flv, ~10 GB an hour: ~2 GB.
+# every `seeded` line N/N.
+# DISK: the feed's local .flv, ~10 GB an hour: ~4 GB.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh with BOTH repos fetched: soak8 does not compile with
-# an older XULAM.
+# Needs build_all.sh with BOTH repos fetched: a phys runs only on the VM
+# version it was made for.
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy bigsnap
@@ -34,9 +38,9 @@ elide on
 grid off
 grid crosses tiny
 autoseed off
-decay DR
+physics ancestor211
+decay S
 dwell 2 4
-physics soak8
 clock busy
 start
 feed on
@@ -46,23 +50,20 @@ zhd
 cycle repeat on
 cycle start
 wait 30
-echo DREG: native type 2 vs bytecode DR, and bench atoms
-seed 5 2
-seed 5 DR
-seed 10 7
-wait 20
-seed 5 2
-seed 5 DR
-wait 280
+echo ONE: a single S in the middle
+seed at 959 540 S
+wait 120
+status
+wait 180
+status
+wait 300
 zhd
 status
-echo XSYM: clear the grid, then XSym (bytecode only), the event window
-nuke 959 540 1150
-wait 30
-seed 10 XY
-wait 20
-seed 10 XY
-wait 280
+echo MORE: a dozen more, anywhere
+seed 12 S
+wait 300
+status
+wait 300
 zhd
 status
 quit close

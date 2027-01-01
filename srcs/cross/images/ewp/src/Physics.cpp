@@ -42,7 +42,8 @@ namespace MFM {
   static_assert(xulam::vm::BP_FIRST_TYPE > PHY_LAST_INTERNAL,
                 "compiled types must start above the internal ones");
 
-  static constexpr u32 BP_FUEL = 10'000u; // instructions per event
+  static constexpr u32 BP_FUEL = 500'000u; // instructions per event (~20 ms;
+                                          // 10'000 until 2027-01-01)
 
   // The tile's wall clock, AI clock cycles (as FastT0.cpp reads it); the
   // low word is enough for one event.
