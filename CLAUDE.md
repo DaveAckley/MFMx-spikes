@@ -416,7 +416,9 @@ c (transients, arrays) in 20270101-081133 (soak7).  The code cache
 packs small functions since 20270101-091519.  XULAM's BCP version 9
 (bcopy, atoms at any bit, a 64 KB arena) ran clean in 20270101-100617;
 version 10 (chunks in words, a cache miss ~4x cheaper) in
-20270101-103542, version 11 (`symmap`; soak8) in 20270101-121700.  Runs go
+20270101-103542, version 11 (`symmap`; soak8) in 20270101-121700.  Liv's
+Ancestor211 (out of tree: ancestor211b.phys) grew its first
+diamonds in 20270101-132357, ~0.72 ms an event.  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a

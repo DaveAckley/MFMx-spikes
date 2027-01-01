@@ -116,7 +116,8 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   four hubs: 7 x 137, 5 x 108) said Seed@959,540 and the grid stayed empty
   for all of 20270101-131551 (Ancestor211's first QB run, ~5 min after the
   seed): 0 events committed, no physics failures, no bolt trouble, so the S
-  never ran an event.  Not proven to be why.  Only ~28% of sites are in no band
+  never ran an event.  20270101-132357 fits: of 13 seeds, 4 on sites in no
+  band and 9 in bands, 8 grew.  Not proven to be why.  Only ~28% of sites are in no band
   (HubGeometry.hub_uncached_rect), so `seed N` loses some too.  Wanted: `seed
   at` says when a site is in a band; maybe `seed N` picks only uncached ones.
 

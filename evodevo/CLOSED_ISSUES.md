@@ -11,6 +11,36 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2027-01-01  ANCESTOR211 GROWS ON THE QB, THEN FREEZES: OUR COMPILER'S BUG
+
+- 20270101-132357 (f1e1228, XULAM 39e8002, ancestor211.phys: 263 KB, 197 KB
+  of it code), 12 min at 1350, stopped early: one S grew a whole diamond in
+  under a minute, 452 of its atoms in the four commonest types, and stood
+  still.  Then 12 more S: 8 diamonds at the end.
+- FROZEN by a wrong class id (XULAM 5daef0f fixes it; the phys built since is
+  ancestor211b): 7 physics failures, all ZERO, all in a DiamondSequencer, as
+  in the simulator.
+- COST: mean 969,000 cycles (0.72 ms) and 19,500 insns an event, ~50 cycles
+  an insn; 4.1 M timed events, by type (the commonest, and the root):
+
+  | type               | cycles    | insns  | events |
+  |--------------------|-----------|--------|--------|
+  | Antenna            | 788,160   | 16,737 | 2.31 M |
+  | HardCellG          | 1,705,817 | 32,089 | 0.80 M |
+  | MBase              | 636,541   | 12,501 | 0.57 M |
+  | EdgeHG             | 1,390,331 | 26,035 | 0.25 M |
+  | MTip               | 369,980   | 9,415  | 0.17 M |
+  | RootHardCellG      | 2,451,566 | 50,045 | 2,321  |
+
+- CODE CACHE: 287 misses an event, 83 bytes each.  At 3.2 cycles a byte to
+  ~800 a miss (20270101-103542's bench) that is 8% to 24% of the time: most
+  of it is instructions run, not code fetched.
+- An S event took 36 M cycles (27 ms) for 5,964 insns, 22 events on 22
+  tiles: likely each EWP's one openBCP, which checks the whole phys.
+- sAER_HD 96 over 3 occupied hubs, 93 over 21.  Consensus max 0.051 s, 0 bolt
+  timeouts, 0 torn.  Stack headroom 1472 B (2288 before the VM grew).
+  getColor 2.4 us a run, 0 faults.
+
 ## 2027-01-01  XULAM'S symmap AND EVENT WINDOW RUN RIGHT (BCP VERSION 11)
 
 - 20270101-121700 (531a2a8, XULAM 827d057), soak8, 12 min at 1350: physics
