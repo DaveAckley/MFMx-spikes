@@ -1,10 +1,12 @@
-# EXPERIMENT: ANCESTOR211 ON THE QB (XULAM's BCP version 12): one S for 10 min, then a dozen more for 10 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~22 min
+# EXPERIMENT: ANCESTOR211B ON THE QB (its classidof bug fixed): one S for 20 min, then a dozen more for 10 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~32 min
 # Why (Liv 2027-01-01): "I have to see how slow/fast this goes!"  Liv's
 # Ancestor211, compiled by xulam: 63 elements, 197 KB of bytecode.  In the
-# simulator one S grows a diamond of ~400 to 600 atoms, then holds.
+# simulator one S grows a diamond that keeps moving and growing, ~1,000 atoms
+# by 1,000 events a site, with a second sequencer loop.  (ancestor211.phys,
+# the first build, froze: XULAM had a class id wrong.)
 #
 # THE PHYS IS NOT IN THE REPOSITORY (it is Liv's own physics): put the file
-# ancestor211.phys (beside the bundles) into this EWD directory first.
+# ancestor211b.phys (beside the bundles) into this EWD directory first.
 #
 # WHAT ITS EVENTS TAKE (simulator, instructions): half at most 17,500, 99% at
 # most 133,750, the longest 467,000; at ~50 cycles each that is 0.6 ms, 5 ms
@@ -15,8 +17,7 @@
 # 1. DOES IT GROW?  Watch the feed; census: HG (hard cells), MB (membrane),
 #    Aa (antennae).  A whole diamond takes ~250 events a site.
 # 2. HOW SLOW?  'physics timing': cycles and insns an event, by type.
-# 3. 'physics failures': a few ZERO FAILs (its own fail()) are expected, one
-#    or so a diamond; any other kind is news.
+# 3. 'physics failures': the simulator has none now, so any is news.
 # 4. THE CODE CACHE: misses an event, and bytes.  197 KB through 3 KB.
 # 5. THE STACK: headroom was 2288 B; expect ~1400.
 # 6. BOLTS: consensus waits for the longest event; it was ~0.03 s.
@@ -25,7 +26,7 @@
 # 'physics failures', 'code cache and hart B stack', 'bolts', 'census'.
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
 # every `seeded` line N/N.
-# DISK: the feed's local .flv, ~10 GB an hour: ~4 GB.
+# DISK: the feed's local .flv, ~10 GB an hour: ~6 GB.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
 # Needs build_all.sh with BOTH repos fetched: a phys runs only on the VM
@@ -38,7 +39,7 @@ elide on
 grid off
 grid crosses tiny
 autoseed off
-physics ancestor211
+physics ancestor211b
 decay S
 dwell 2 4
 clock busy
@@ -59,6 +60,8 @@ status
 wait 180
 status
 wait 300
+status
+wait 600
 zhd
 status
 echo MORE: a dozen more, anywhere
