@@ -53,7 +53,7 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   uncorrected FEC.  Second: 20261214-001859 (Flash, 25.1 h): 158,678
   bolts, 0 timeouts, consensus mean 0.045 s, max 0.124, 0 torn, 0
   BADSUM waits.  Also clean: 20261219-124145 (4 h), 20270101-031432
-  (31 min).  Then watch a few more
+  (31 min), 20270101-081133 (30 min).  Then watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
@@ -182,12 +182,23 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   (CLOSED_ISSUES 2026-12-19): a2 won back 2-13% of the cycles; now
   bytecode / native 5.95x DReg, 4.36x Res, 4.39x FB1, 5.41x FB4.
   20270101-031432 (XULAM e5cedd8, 31 min): 5.85x, 4.54x, 4.26x, 4.96x.
-  XULAM's slices b (fat quark refs, virtual calls) and c (transients,
-  arrays; 2027-01-01) have NOT run on the QB yet: dreg and flash cost ~3%
-  more instructions, the rest the same (XULAM gate3).  AWAITED:
-  config/experiment.cmd (soak7, ~31 min) checks both on the EWP, measures
-  a 2048-bit copy before XULAM's VM gets a bulk copy op (Liv said yes to
-  the op, AFTER this run), and looks again at FB4's unexplained 8%.
+  20270101-081133 (soak7, XULAM 5c7efe7): 6.07x, 4.54x, --, 4.95x; XULAM's
+  slices b (virtual calls) and c (transients, arrays) ran clean
+  (CLOSED_ISSUES).
+
+- CODE CACHE: SMALL FUNCTIONS WASTE THEIR SLOTS (found in
+  20270101-081133: 6.9 misses an EVENT; it was ~2 per million events).
+  The cache (ByteCache.h) is 12 slots of 256 B, one chunk each, and a
+  function starts its own chunk, so a 50-byte function takes a whole slot.
+  XVirt's event uses 20 chunks (at most 22) and misses 27.7 times, XStore
+  13.3 (at most 16) and 9.7 (XULAM's xsim built on ByteCache.h; that
+  predicts 29.9 G misses for the run, the QB counted 28.4 G).  XVirt ran at
+  75 cycles/insn against 30 to 39 for the rest; how much of that is misses
+  and how much vcall and addr is not separated.  Slots needed for none:
+  XVirt 24, XStore 32.  Code made of small virtual functions, as
+  Ancestor211's is, will do this everywhere.  Idea (ByteCache.h's header
+  has it): pack chunks in units of 64 bytes in the same 3 KB.  XVirt's 20
+  chunks are ~1 KB together.  No VM, .phys or compiler change.
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

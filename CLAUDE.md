@@ -411,9 +411,9 @@ gate3); 20261219-011843 measured uniform self at +10% (DReg) to +31%
 (Res) cycles/event; a2's acopy won some back (20261219-124145).
 Every run's banner says which XULAM its build compiled
 (`XULAM built:`).  The Place refactor and the bitwise EXT ops ran clean
-in 20270101-031432.  Built in XULAM 2027-01-01, not yet run on the QB:
-slices b (fat quark refs, virtual calls) and c (transients, arrays);
-experiment.cmd's soak7 checks both, and is awaited.  Runs go
+in 20270101-031432, XULAM's slices b (fat quark refs, virtual calls) and
+c (transients, arrays) in 20270101-081133 (soak7).  Open from that run:
+small functions thrash the code cache (OPEN_ISSUES).  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a

@@ -11,6 +11,36 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2027-01-01  VIRTUAL CALLS AND STORED VALUES ARE RIGHT ON THE EWP
+
+- 20270101-081133 (6e963c7, XULAM 5c7efe7, config/experiment.cmd: soak7 =
+  default + XVirt, XStore, XCopy1, XCopy3), 30 min at 1350: physics
+  failures none, 1,166 bolts, 0 timeouts (consensus max 0.074 s), 0 torn,
+  0 BADSUM waits, 0 uncorrected FEC, trouble 0, every seed batch full.
+- XVirt (0.74 G timed events) and XStore (0.95 G) check each answer a
+  second way, XStore with up to 15,372 of the arena's 16,384 bytes, and
+  the copy pair (0.94 G) what it copied: 0 faults.
+- Cycles and bytecode insns an event (20270101-031432 in parentheses):
+
+  | type   | cycles         | insns         | cycles/insn |
+  |--------|----------------|---------------|-------------|
+  | DReg   | 2095 (2019)    | 53.4 (51.5)   | 39.2        |
+  | Res    | 944 (945)      | 17.0 (17.1)   | 55.5        |
+  | FB4    | 16270 (16274)  | 537.0 (537.0) | 30.3        |
+  | XCopy1 | 31352          | 795.0         | 39.4        |
+  | XCopy3 | 82956          | 2164.0        | 38.3        |
+  | XStore | 114299         | 2933.8        | 39.0        |
+  | XVirt  | 48158          | 642.7         | 74.9        |
+
+- ONE 2048-BIT COPY: (82956 - 31352) / 2 = 25,800 cycles (19 us), 685
+  insns, ~400 cycles a 32-bit word: the 'before' for XULAM's bulk copy op.
+- XVirt's 74.9 cycles/insn: the code cache thrashes (OPEN_ISSUES 'CODE
+  CACHE: SMALL FUNCTIONS').
+- FB4's 16270 is 20270101-031432's 16274 again, so its 8% against
+  20261219-124145 (17767) is real, not noise; still NOT EXPLAINED (it came
+  with XULAM c86cc1a..e5cedd8 or MFMx of those days).
+- Stack headroom 2352 B, unchanged.
+
 ## 2027-01-01  THE BITWISE OPS ARE RIGHT ON THE EWP
 
 - 20270101-031432 (a31f0ee, XULAM e5cedd8, config/experiment.cmd:
