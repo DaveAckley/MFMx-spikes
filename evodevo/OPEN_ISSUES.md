@@ -54,7 +54,7 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   bolts, 0 timeouts, consensus mean 0.045 s, max 0.124, 0 torn, 0
   BADSUM waits.  Also clean: 20261219-124145 (4 h), 20270101-031432
   (31 min), 20270101-081133 (30 min), 20270101-091519 (17 min),
-  20270101-100617 (22 min).  Then watch a few more
+  20270101-100617 (22 min), 20270101-103542 (22 min).  Then watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
@@ -191,15 +191,6 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   (20270101-100617, bench `call`; 1 to 2% on DReg, Res and XVirt).  The
   likely cause: the arena's bump pointer is kept in bytes and saved in
   words.  Idea: keep it in words in the Machine too (vm.h mArenaTop).
-
-- A CODE CACHE MISS BY WORDS: BUILT 2027-01-01, NOT YET RUN ON THE QB.  A
-  miss cost ~13 cycles a byte (20270101-081133 against 20270101-091519):
-  chunks started at any byte, so memcpy went by bytes.  Chunks are
-  whole words now (XULAM's BCP version 10, which also allows 256 KB of
-  code, was 64) and ByteCache.h copies words, four loads at a time.  The new bench pattern `miss` measures it: 800 calls that
-  each miss 248 bytes; by bytes that was ~3,200 cycles a miss.  AWAITED:
-  the same config/experiment.cmd.  It matters for code bigger than the 3
-  KB cache: XStore (1.7 misses an event), Ancestor211 surely.
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

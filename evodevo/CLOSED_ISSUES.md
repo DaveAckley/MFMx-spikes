@@ -11,6 +11,36 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2027-01-01  A CODE CACHE MISS COSTS A QUARTER OF WHAT IT DID
+
+- A miss cost ~13 cycles a byte (20270101-081133 against 20270101-091519):
+  chunks started at any byte, so memcpy went by bytes.  Since 6b135ea
+  (XULAM's BCP version 10: chunks are whole words, and 256 KB of code may
+  be used, was 64) ByteCache.h copies words, four loads at a time.
+- 20270101-103542 (6b135ea, XULAM 620644d), soak7, 22 min at 1350: physics
+  failures none, 0 bolt timeouts, 0 torn, 0 BADSUM, 0 uncorrected FEC,
+  trouble 0, every seed batch full.
+- Bench `miss` (800 calls that each miss 248 bytes): (766,813 - 123,958) /
+  800 = ~800 cycles a miss, 3.2 a byte; by bytes that was ~3,200.
+- Cycles an event (before: 20270101-100617; the same insns):
+
+  | type   | now   | before |
+  |--------|-------|--------|
+  | XStore | 98014 | 100281 |
+  | XVirt  | 29355 | 29455  |
+  | XCopy1 | 7012  | 7048   |
+  | XCopy3 | 8886  | 8951   |
+  | DReg   | 2170  | 2126   |
+  | Res    | 1004  | 953    |
+
+- XStore has all the misses (~1.7 an event, ~113 bytes each): 2,267 cycles
+  less an event is ~1,300 a miss.  The others' loops fit the cache.
+- DReg (+2%) and Res (+5%) are slower, NOT EXPLAINED: their insns are the
+  same and no bench pattern got slower; the native pair moved too (344 and
+  210, were 341 and 206).  They had half the tiles and events of the run
+  before (a slower start), so another neighborhood may be all it is.
+- Code cache 0.55 misses an event over all types.  Stack headroom 2288 B.
+
 ## 2027-01-01  XULAM'S BCP VERSION 9: A 2048-BIT COPY IS 27x FASTER
 
 - 20270101-100617 (1be1a5b, XULAM 3365dad: `bcopy`, atom values at any bit,

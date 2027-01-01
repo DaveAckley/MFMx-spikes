@@ -415,8 +415,8 @@ in 20270101-031432, XULAM's slices b (fat quark refs, virtual calls) and
 c (transients, arrays) in 20270101-081133 (soak7).  The code cache
 packs small functions since 20270101-091519.  XULAM's BCP version 9
 (bcopy, atoms at any bit, a 64 KB arena) ran clean in 20270101-100617;
-version 10 (chunks in words, cheaper cache misses) has not run on the QB
-yet (OPEN_ISSUES).  Runs go
+version 10 (chunks in words, a cache miss ~4x cheaper) in
+20270101-103542.  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a
