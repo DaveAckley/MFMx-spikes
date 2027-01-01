@@ -275,7 +275,8 @@ Builds and tests:
   271Gewc' (LiveAER.hub_line: occupied / the layout's hubs, N quiet =
   hubs not reporting, then ewc = event windows committed, the running
   total from the hubs' `.ev` marks; units after the data, attached,
-  Liv 2026-12-18); the overlay's
+  Liv 2026-12-18), then the supercycle, '29scy', in the overlay only
+  (2027-01-01; it was on the LIVE line); the overlay's
   AER line drops the [140/37] bracket.
   Status, the console's 'live AER final' and /state match it
   (LiveAER.status_text: '37/140hubs 271Gewc  sAER_HD: ...'); only the LIVEAER
@@ -410,8 +411,8 @@ gate3); 20261219-011843 measured uniform self at +10% (DReg) to +31%
 (Res) cycles/event, before a2's acopy won some back (not yet run on
 the QB).  Every run's banner says which XULAM its build compiled
 (`XULAM built:`).  Built in XULAM 2027-01-01, not yet run on the QB:
-the Place refactor, the bitwise EXT ops and slice b1 (fat quark refs);
-next are vtables and virtual calls.  Runs go
+the Place refactor, the bitwise EXT ops and slice b (fat quark refs,
+virtual calls).  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a

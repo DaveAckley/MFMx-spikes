@@ -235,7 +235,7 @@ class RTMPFeed:
         self.lastExtra = ""            #< its live-AER line (own line, may be empty)
         self.lastCensus = ()           #< its census lines
         self.lastHubs = ""             #< its hub line
-        self.scyFn = None              #< callable -> supercycle number (or None) for the LIVE line
+        self.scyFn = None              #< callable -> supercycle number (or None) for the hub line
         self.dimPct = self.DIM_DEFAULT #< the logo block's backing (dimBehind); 0 = none
         self.lastRealMono = 0.0        #< monotonic time it arrived
         self.overlayLock = threading.Lock()
@@ -782,23 +782,24 @@ class RTMPFeed:
         if extra:
             lines.append((extra, dickWidth, liveY, live))
             liveY -= lineh
-        # the hub line ('140/140hubs 271Gewc') between AER and LIVE (Liv
-        # 2026-12-14): above the census it widened the census's backing
+        # the hub line ('140/140hubs 271Gewc 29scy') between AER and LIVE
+        # (Liv 2026-12-14): above the census it widened the census's
+        # backing.  The supercycle ends it (Liv 2027-01-01; it was on the
+        # LIVE line), or is all of it before the hubs report
+        if self.scyFn is not None:
+            try:
+                n = self.scyFn()
+                if n:
+                    hubs = f"{hubs} {n}scy" if hubs else f"{n}scy"
+            except Exception:
+                pass                # the overlay must never cost the stream
         if hubs:
             lines.append((hubs, dickWidth, liveY, live))
             liveY -= lineh
 
         if simmsec%13579 > 1234:
             self.magicNum = random.randint(0,50)
-            scy = ""
-            if self.scyFn is not None:
-                try:
-                    n = self.scyFn()
-                    if n:
-                        scy = f"  {n}scy"   # as 140hubs, 271Gewc
-                except Exception:
-                    pass            # the overlay must never cost the stream
-            lines.append((f"LIVE {el}{scy}", dickWidth, liveY, live))
+            lines.append((f"LIVE {el}", dickWidth, liveY, live))
         elif self.magicNum < 4:
             mantras = ("living == trying",
                        "same picture",
