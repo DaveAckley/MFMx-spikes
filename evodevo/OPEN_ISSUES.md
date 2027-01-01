@@ -52,7 +52,8 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   markers, 0 BADSUM waits in 560 tile logs, 0 physics failures, 0
   uncorrected FEC.  Second: 20261214-001859 (Flash, 25.1 h): 158,678
   bolts, 0 timeouts, consensus mean 0.045 s, max 0.124, 0 torn, 0
-  BADSUM waits.  Then watch a few more
+  BADSUM waits.  Also clean: 20261219-124145 (4 h), 20270101-031432
+  (31 min).  Then watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
@@ -180,16 +181,10 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   bytes (was 174,132).  The soak5 soak RAN CLEAN, 20261219-124145
   (CLOSED_ISSUES 2026-12-19): a2 won back 2-13% of the cycles; now
   bytecode / native 5.95x DReg, 4.36x Res, 4.39x FB1, 5.41x FB4.
-
-- BITWISE EXT OPS, NOT YET RUN ON THE QB (XULAM, 2027-01-01): `and or
-  xor shl shr popcount`; EWP image 178,180 bytes (was 177,092).  bfb's
-  three color masks are `push 255; and` now, were `push 256; mod`; dreg
-  is the same code, mix and flash one needless `fit` shorter.  The
-  bench (`seed 3 7`) has new patterns: `and`, `shl`, `popcnt`, and
-  `modmask`, the old mask: if `mod` is cheaper than an EXT `and`, the
-  compiler should go back to it for masks.  RUN AWAITED: config/
-  experiment.cmd (~31 min, phys soak6): XBits, a new element, checks
-  every op against arithmetic on the EWP (any fault = a wrong bit).
+  20270101-031432 (XULAM e5cedd8, 31 min): 5.85x, 4.54x, 4.26x, 4.96x.
+  XULAM's slice b (fat quark refs, virtual calls; 2027-01-01) has NOT run
+  on the QB yet: dreg and flash cost ~3% more instructions, the rest the
+  same (XULAM gate3).
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

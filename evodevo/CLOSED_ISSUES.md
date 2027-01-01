@@ -11,6 +11,38 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2027-01-01  THE BITWISE OPS ARE RIGHT ON THE EWP
+
+- 20270101-031432 (a31f0ee, XULAM e5cedd8, config/experiment.cmd:
+  soak6 = soak5 + XBits), 31 min at 1350: physics failures none, 1,194
+  bolts, 0 timeouts (consensus mean 0.032 s, max 0.071), 0 torn, 0
+  BADSUM waits, 0 uncorrected FEC, trouble 0, every seed batch full.
+- XBits checks and, or, xor, shl, shr and popcount against plain
+  arithmetic in every event: 1.13 G timed events, 0 faults.  21,921
+  cycles/event at 747.0 insns.  It levels off at 73.7% of the grid, as
+  on XULAM's xgrid (74.6%): its own balance, not deaths.
+- `and` OR `mod` FOR A MASK: KEEP `and`.  Cycles per pattern insn, code
+  in L1 and in fast RAM: and 38.4, 27.4; modmask 38.3, 29.6.  Also shl
+  41.4, 29.2; popcnt 41.6, 31.8; sadd (EXT too) 46.5, 35.4.
+- Against 20261219-124145 (soak5, 4 h; in parentheses), cycles and insns
+  an event:
+
+  | type | now           | was             | ratio to native |
+  |------|---------------|-----------------|-----------------|
+  | DReg | 2019, 51.5    | (1978, 50.9)    | 5.85x (5.95x)   |
+  | Res  | 945, 17.1     | (880, 16.3)     | 4.54x (4.36x)   |
+  | FB1  | 2066, 39.7    | (2148, 39.9)    | 4.26x (4.39x)   |
+  | FB4  | 16274, 537.0  | (17767, 537.0)  | 4.96x (5.41x)   |
+  | Wisp | 5675, 118.8   | (5862, 123.9)   | --              |
+
+  DReg and Res are the same code: their 2% and 7% are the noise between
+  a 31 min run and a 4 h one (a crowd still growing: the insns/event
+  moved too; native DReg rose 4%).  So Wisp's 3% (its Unary and Bool(3)
+  members by popcount) is no proof by itself, though its insns fell 4%.
+  FB4's 8% at the same insns/event, native FB4 unchanged (3284), is
+  more than that noise: NOT EXPLAINED.
+- Stack headroom 2352 B (unchanged) with six more handlers in run().
+
 ## 2026-12-20  `xulam` COMES WITH THE WHEEL (PROVISIONAL)
 
 - A fresh QB had no `xulam` (Liv, an out-of-tree Flash project:
