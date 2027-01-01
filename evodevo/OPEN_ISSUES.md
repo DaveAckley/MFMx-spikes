@@ -186,18 +186,19 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   slices b (virtual calls) and c (transients, arrays) ran clean
   (CLOSED_ISSUES).
 
-- XULAM'S BCP VERSION 9: BUILT 2027-01-01, NOT YET RUN ON THE QB (XULAM
+- XULAM'S BCP VERSION 9 (10 by now, see below): BUILT 2027-01-01, NOT YET RUN ON THE QB (XULAM
   VM.md): `bcopy`, atom values at any bit, and a 64 KB arena (was 16;
   T6Image::EWP_ARENA_BYTES).  A 2048-bit copy was 25,800 cycles and 685
   insns; now 11 insns.  AWAITED: config/experiment.cmd (soak7, ~23 min).
 
-- A CODE CACHE MISS COSTS ~13 CYCLES A BYTE (20270101-081133 against
-  20270101-091519), so it probably copies a byte at a time: chunks start
-  at any byte of the .phys, and memcpy wants aligned words.  Idea: bcpasm
-  starts each chunk on a 4-byte boundary (up to 3 bytes more a chunk), and
-  copyInto copies words; a third or less of the cost, if that is why.
-  It matters for code bigger than the 3 KB cache: XStore now (1.7 to 2.6
-  misses an event), Ancestor211 surely.
+- A CODE CACHE MISS BY WORDS: BUILT 2027-01-01, NOT YET RUN ON THE QB.  A
+  miss cost ~13 cycles a byte (20270101-081133 against 20270101-091519):
+  chunks started at any byte, so memcpy went by bytes.  Chunks are
+  whole words now (XULAM's BCP version 10, which also allows 256 KB of
+  code, was 64) and ByteCache.h copies words, four loads at a time.  The new bench pattern `miss` measures it: 800 calls that
+  each miss 248 bytes; by bytes that was ~3,200 cycles a miss.  AWAITED:
+  the same config/experiment.cmd.  It matters for code bigger than the 3
+  KB cache: XStore (1.7 misses an event), Ancestor211 surely.
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

@@ -34,7 +34,9 @@
    bits, or the units were reused) the tags are scanned, out of line; a
    chunk found nowhere is a MISS, copied from L1 into the next units of
    the ring, over whatever was there (FIFO: hits leave no record to
-   choose by).  A chunk does not wrap: one too long for the units left at
+   choose by).  The copy goes by words, which chunks are made of since
+   2027-01-01 (XULAM's BCP version 10; by bytes a miss cost ~13 cycles a
+   byte).  A chunk does not wrap: one too long for the units left at
    the end goes to the start.  A copy of a verified chunk is the same
    verified chunk (xulam/vm.h 'VERIFY ONCE'), and run() uses only the last
    address it was given, so an evicted caller is fetched again on return.
@@ -158,9 +160,31 @@ namespace xulam {
       void copyInto(u32 u, u32 c) {
         const BCPView & img = *mImage;
         const u32 n = chunkLength(img, c);
-        __builtin_memcpy(&mCode[0][0] + u * UNIT_BYTES,
-                         img.mCode + img.mChunkStart[c], n);
+        copyWords(&mCode[0][0] + u * UNIT_BYTES, chunkCode(img, c), n);
         mBytesCopied += n;
+      }
+
+      /* n bytes, a multiple of 4, between 4-aligned places.  Four loads,
+         then four stores, so that the loads (from L1 on the EWP) can
+         overlap. */
+      __attribute__((noinline, optimize("O2")))     // (the EWP builds -Os)
+      static void copyWords(u8 * to, const u8 * from, u32 n) {
+        typedef u32 __attribute__((may_alias)) U32A;
+        U32A * d = (U32A *) to;
+        const U32A * s = (const U32A *) from;
+        for (; n >= 16u; n -= 16u) {
+          const u32 a = s[0];
+          const u32 b = s[1];
+          const u32 c = s[2];
+          const u32 e = s[3];
+          d[0] = a;
+          d[1] = b;
+          d[2] = c;
+          d[3] = e;
+          s += 4;
+          d += 4;
+        }
+        for (; n > 0u; n -= 4u) *d++ = *s++;
       }
     };
 

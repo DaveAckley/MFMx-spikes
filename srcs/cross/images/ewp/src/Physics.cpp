@@ -328,7 +328,7 @@ namespace MFM {
       const xulam::vm::BCPView & img = *p.mImage;
       const u32 c = img.mFuncChunk[p.mFunc];
       if (xulam::vm::chunkLength(img, c) >= 16u) {
-        benchProbeRun("ldL1", img.mCode + img.mChunkStart[c]);
+        benchProbeRun("ldL1", xulam::vm::chunkCode(img, c));
         mCodeCache.bind(img);
         benchProbeRun("ldfast", mCodeCache.chunk(c));
       }

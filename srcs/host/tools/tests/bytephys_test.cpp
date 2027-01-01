@@ -214,13 +214,13 @@ void testEquivalence() {
          (double) insns[1] / (double) runs[1], maxInsns[1]);
   const xulam::vm::BCPView & img = g_phys;
   printf("image: %u bytes, %u chunks, %u functions; machine %zu bytes\n",
-         (unsigned) img.mChunkStart[img.mChunkCount],
+         4u * (unsigned) img.mChunkStart[img.mChunkCount],
          (unsigned) img.mChunkCount, (unsigned) img.mFuncCount,
          sizeof(xulam::vm::Machine));
 }
 
 /* Pack a BCP blob as bcpasm.py's pack_bcp does (xulam/vm.h 'BCP'), from
-   chunks back to back, fchunks[f] = function f's first chunk, a layout
+   chunks back to back (each filled to whole words), fchunks[f] = function f's first chunk, a layout
    (or none) and a type table (first type, entry functions). */
 std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
                          const std::vector<u16> & fchunks,
@@ -243,12 +243,12 @@ std::vector<u32> packBCP(const std::vector<std::vector<u8>> & chunks,
   offs.push_back(BCP_HEADER_BYTES + (u32) body.size());
   u32 at = 0u;
   for (const auto & c : chunks) {
-    starts.push_back((u16) at);
+    starts.push_back((u16) (at / 4u));
     body.insert(body.end(), c.begin(), c.end());
-    at += (u32) c.size();
+    pad();                              // (OP_HALT0 is 0)
+    at += ((u32) c.size() + 3u) & ~3u;
   }
-  starts.push_back((u16) at);
-  pad();
+  starts.push_back((u16) (at / 4u));
   offs.push_back(BCP_HEADER_BYTES + (u32) body.size());
   for (u16 v : starts) put16(v);
   pad();
@@ -409,9 +409,11 @@ void testFaults() {
   over.push_back(OP_HALT1);
   check(faultOf(over) == BF_STACK_OVER, "stack overflow");
   check(faultOf({OP_RET}) == BF_CALL_UNDER, "return with no call");
+  // (a chunk is whole words: what is cut short here ends on one)
   check(faultOf({OP_CALL, 0, 0, OP_HALT1}) == BF_CALL_OVER,
         "runaway recursion");
-  check(faultOf({OP_CALL, 0, 0}) == BF_PC, "call with nothing to return to");
+  check(faultOf({OP_HALT0, OP_CALL, 0, 0}) == BF_PC,
+        "call with nothing to return to");
   // VM 2 slice e: no CLASSES table here, so every class is unknown
   check(faultOf({P8, 0, P8, 0, OP_VCALL, 16, 0, 0, 2, OP_HALT1}) == BF_CLASS &&
         faultOf({P8, 0, P8, 0, OP_IS, 16, 0, OP_HALT1}) == BF_CLASS &&
@@ -419,13 +421,14 @@ void testFaults() {
         "verify: vcall, is, as of a class with no record");
   check(faultOf({OP_JMP, 3, OP_PUSH8, 1, OP_HALT1}) == BF_PC,
         "jump into an immediate");
-  check(faultOf({OP_JZ, 0}) == BF_PC, "jz as the last instruction");
+  check(faultOf({OP_HALT0, OP_HALT0, OP_JZ, 0}) == BF_PC,
+        "jz as the last instruction");
   check(faultOf({}) == BF_PC, "empty program");
   check(faultOf({OP_HALT0, 0xee}) == BF_OPCODE,
         "bad opcode where control never goes");
   check(faultOf({0xee}) == BF_OPCODE, "bad opcode");
   check(faultOf({OP_JMP, 9}) == BF_PC, "jump past the end");
-  check(faultOf({P8, 1}) == BF_PC, "running off the end");
+  check(faultOf({P8, 1, P8, 1}) == BF_PC, "running off the end");
   check(faultOf({OP_PUSH32, 1}) == BF_PC, "truncated immediate");
   check(faultOf({P8, 41, OP_EMPTY, OP_HALT1}) == BF_SITE, "site 41");
   check(faultOf({P8, 0, P8, 5, OP_SETF, F_TYPE, OP_HALT1}) == BF_FIELD,
@@ -443,7 +446,8 @@ void testFaults() {
                 9u) == BF_TYPE, "setm on another element type");
   check(faultOf({P8, 41, OP_GETM, 0, 0, OP_HALT1}) == BF_SITE,
         "getm site 41");
-  check(faultOf({OP_GETM, 0}) == BF_PC, "truncated member id");
+  check(faultOf({OP_HALT0, OP_HALT0, OP_GETM, 0}) == BF_PC,
+        "truncated member id");
   check(faultOf({P8, 0, OP_GETM, 0, 0, OP_HALT1}) == 0u, "a good getm");
   check(faultOf({OP_LOADL, 0, OP_HALT1}) == BF_LOCAL, "loadl, no frame");
   check(faultOf({OP_ENTER, 0, 2, P8, 1, OP_STOREL, 2, OP_HALT1})
@@ -455,7 +459,8 @@ void testFaults() {
         "enter with a missing argument");
   check(faultOf({OP_ENTER, 0, 8, OP_CALL, 0, 0, OP_HALT1}) == BF_FRAME,
         "recursion runs out of locals");
-  check(faultOf({OP_ENTER, 1}) == BF_PC, "truncated enter");
+  check(faultOf({OP_HALT0, OP_HALT0, OP_ENTER, 1}) == BF_PC,
+        "truncated enter");
   // fuel is compared only at backward jumps and calls: a long straight
   // run may overshoot, a loop may not
   check(faultOf({OP_PUSH8, 1, OP_DROP, OP_PUSH8, 1, OP_DROP, OP_HALT1}, 2u)
@@ -624,7 +629,7 @@ void testRefs() {
         "refs: verify: cast of no member");
   check(refFault({P8, 0, OP_GETM, 0, 0, OP_HALT1}) == BF_MEMBER,
         "refs: verify: getm of a whole");
-  check(refFault({P8, 4, OP_ADDR, 0, 4}) == BF_PC,
+  check(refFault({OP_HALT0, OP_HALT0, OP_HALT0, P8, 4, OP_ADDR, 0, 4}) == BF_PC,
         "refs: verify: truncated addr");
   printf("refs: bind, cast, getr, setr, addr and their faults\n");
 }
@@ -997,21 +1002,21 @@ void testPacking() {
   using xulam::vm::BCPView;
   using xulam::vm::CodeCache;
   // chunks of 1, 1, 2, 4, 1, 3, 4, 4, 2, 1 units
-  const u32 len[] = {50, 64, 65, 256, 1, 190, 193, 250, 128, 7};
+  const u32 len[] = {52, 64, 68, 256, 4, 192, 196, 252, 128, 8};
   constexpr u32 N = sizeof(len) / sizeof(len[0]);
   std::vector<u8> bytes;
   std::vector<u16> starts;
   for (u32 c = 0; c < N; ++c) {
-    starts.push_back((u16) bytes.size());
+    starts.push_back((u16) (bytes.size() / 4u));
     for (u32 i = 0; i < len[c]; ++i) bytes.push_back((u8) (c * 31u + i * 7u));
   }
-  starts.push_back((u16) bytes.size());
+  starts.push_back((u16) (bytes.size() / 4u));
   BCPView img = g_phys;
   img.mCode = bytes.data();
   img.mChunkStart = (decltype(img.mChunkStart)) starts.data();
   img.mChunkCount = N;
   auto good = [&](const u8 * p, u32 c) {
-    return memcmp(p, bytes.data() + starts[c], len[c]) == 0;
+    return memcmp(p, bytes.data() + 4u * starts[c], len[c]) == 0;
   };
 
   typedef CodeCache<512> Small;         // 8 units
@@ -1115,6 +1120,27 @@ void testPacking() {
   check(walk(w4, 4u) && walk(w8, 8u) && walk(w13, 13u) && walk(w48, 48u),
         "walk: the ring keeps, evicts and serves what the model does");
   check(w48.mMisses == N, "walk: all ten fit in 3 KB, one miss each");
+
+  // every length a chunk can have: its bytes and no more
+  {
+    alignas(4) u8 from[256];
+    for (u32 i = 0; i < 256u; ++i) from[i] = (u8) (i * 37u + 11u);
+    bool all = true;
+    for (u32 n = 4u; n <= 256u; n += 4u) {
+      const u16 two[2] = {0u, (u16) (n / 4u)};
+      BCPView v = g_phys;
+      v.mCode = from;
+      v.mChunkStart = (decltype(v.mChunkStart)) two;
+      v.mChunkCount = 1u;
+      CodeCache<512> c{};
+      c.reset();
+      memset(c.mCode, 0xee, sizeof(c.mCode));
+      c.bind(v);
+      const u8 * p = c.chunk(0);
+      all = all && memcmp(p, from, n) == 0 && p[n] == 0xee;
+    }
+    check(all, "words: a chunk of whole words, and nothing past it");
+  }
 }
 
 /* ByteCache.h: code run through the chunk cache behaves exactly as in
@@ -1260,8 +1286,7 @@ void testBCP() {
   {
     std::vector<std::vector<u8>> chunks;
     for (u32 c = 0; c < g_phys.mChunkCount; ++c)
-      chunks.emplace_back(g_phys.mCode + g_phys.mChunkStart[c],
-                          g_phys.mCode + g_phys.mChunkStart[c + 1u]);
+      chunks.emplace_back(chunkCode(g_phys, c), chunkCode(g_phys, c + 1u));
     std::vector<u16> fch(g_phys.mFuncChunk,
                          g_phys.mFuncChunk + g_phys.mFuncCount);
     std::vector<u16> tf(g_phys.mTypeFunc,
@@ -1391,8 +1416,7 @@ void testSymbols() {
     const BCPView & d = g_dreg;
     std::vector<std::vector<u8>> chunks;
     for (u32 c = 0; c < d.mChunkCount; ++c)
-      chunks.emplace_back(d.mCode + d.mChunkStart[c],
-                          d.mCode + d.mChunkStart[c + 1u]);
+      chunks.emplace_back(chunkCode(d, c), chunkCode(d, c + 1u));
     std::vector<u16> fch(d.mFuncChunk, d.mFuncChunk + d.mFuncCount);
     std::vector<u16> tf(d.mTypeFunc, d.mTypeFunc + d.mTypeCount);
     std::vector<u32> sy(d.mSymbols, d.mSymbols + d.mTypeCount);
@@ -1665,7 +1689,7 @@ void testInts() {
   check(top({OP_FIT, 0, OP_HALT1}, {1u}) == (0xdead0000u | BF_INDEX) &&
         top({OP_FIT, 33, OP_HALT1}, {1u}) == (0xdead0000u | BF_INDEX),
         "ints: verify: fit width 0 or 33");
-  check(top({OP_FIT}, {1u}) == (0xdead0000u | BF_PC),
+  check(top({OP_HALT0, OP_HALT0, OP_HALT0, OP_FIT}, {1u}) == (0xdead0000u | BF_PC),
         "ints: verify: truncated fit");
   check(refFault({P8, 4, OP_GETR, (u8) (SG | 80u), 1, OP_HALT1}) == BF_REF,
         "ints: verify: a signed off over 79");

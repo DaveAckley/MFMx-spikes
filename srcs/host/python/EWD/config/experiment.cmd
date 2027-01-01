@@ -1,4 +1,4 @@
-# EXPERIMENT: XULAM's BCP version 9 (bcopy, atoms at any bit, a 64 KB arena): soak7 again, DReg with bench atoms 5 min, XVirt, XStore, XCopy1 and XCopy3 5 min each, at 1350, policy bigsnap, shortcut (sAER_HD), ~23 min
+# EXPERIMENT: XULAM's BCP version 10 (bcopy, atoms at any bit, a 64 KB arena): soak7 again, DReg with bench atoms 5 min, XVirt, XStore, XCopy1 and XCopy3 5 min each, at 1350, policy bigsnap, shortcut (sAER_HD), ~23 min
 # Why (Liv 2027-01-01): `bcopy` copies bits in bulk; an atom value may
 # start at any bit; the arena is 64 KB, so a phys has 48 KB less room (of
 # ~962).  XCopy1 and XCopy3 show bcopy; XStore and XVirt check that every
@@ -15,12 +15,16 @@
 # 1. WHAT DOES A 2048-BIT COPY COST?  (XCopy3 - XCopy1) / 2 in cycles/event;
 #    it was 25,800.  (An `insn` is now also 256 bits of a bcopy.)
 # 2. DID ANYTHING GET SLOWER?  The same bytecode (DReg, Res, XVirt) should
-#    cost the same.  Bench `acopy`-like ops have no pattern; `is` was 58.3 L,
+#    cost the same.  Bench `is` was 58.3 L,
 #    47.9 F, `as` 55.2, 45.1, `vcall` 87.8, 76.3.  `bcopy` is a new pattern.
+# 3. WHAT DOES A CODE CACHE MISS COST NOW?  Chunks are whole
+#    words (BCP version 10) and the cache copies words.  The new pattern `miss` is 800
+#    calls that each miss 248 bytes: (F cyc - L cyc) / 800.  It was ~3,200
+#    cycles by bytes (~13 a byte).
 #
 # 'physics failures' must be none.  Cache misses: XStore's, ~1.7 an event.
 # Stack headroom was 2288 B.
-# Read runsum 'run' (XULAM built: 3365dad or later), 'physics failures',
+# Read runsum 'run' (XULAM built: the hash sent with this), 'physics failures',
 # 'physics timing', 'code cache and hart B stack', 'bytecode
 # microbenchmark', 'bolts'.
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
