@@ -263,7 +263,10 @@ cold, collision and raced, ns per run) and
 sets getColor's selector, repainting the picture at once
 (before boot: kept for the boot; physics/BYTEPHYS.md sections 2-7,
 'COLORS, THE HOST'S SIDE').  Script
-lines are echoed after the prompt; ticks run between lines; errors do not stop
+lines are echoed after the prompt, which starts with the time since
+mfmxctl was launched (`12:34 mfmx> `, `1d 12:34:56 mfmx-waiting 1:14> `;
+2027-01-01) as of when it was drawn, so console.txt says when each
+command ran; ticks run between lines; errors do not stop
 the script.  Test: `python3 mock/selftest.py command_file` (7 older selftests
 already fail at baseline: legacy/guards/slowscan-gate/phase -- stale, not touched).
 

@@ -112,6 +112,15 @@ Rules:
 - Can go: when no run from before 2026-12-07 will be summarized again.
 - Tests: none automatic (the mock always prints the line now).
 
+### COMPAT(untimed-prompt)  consoles whose prompts have no time
+- Accepts: command lines in console.txt that start `mfmx> ` (every run
+  before 2027-01-01), beside `12:34 mfmx> `.
+- Why: prompts now start with the time since launch; runsum finds the
+  script's name and the decay, policy, events and elide commands by them.
+- Sites: runsum.PROMPT (its time is optional).
+- Can go: when no run from before 2027-01-01 will be summarized again.
+- Tests: selftest `prompt_time`.
+
 ### COMPAT(trouble-grep)  runs without TROUBLE records
 - Accepts: a run whose misc/ has no `TROUBLE what=open` record (every
   run before 2026-12-07); runsum then greps the console for trouble

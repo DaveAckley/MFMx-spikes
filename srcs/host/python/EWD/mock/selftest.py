@@ -16,6 +16,7 @@ Each scenario pipes commands into 'mfmxctl.py --mock' (so the real select loop,
 tick scheduler, signal handling and teardown are exercised) and checks the
 transcript.  Prints PASS/FAIL per check; exit status is nonzero on any FAIL.
 """
+import io
 import os
 import re
 import signal
@@ -52,7 +53,14 @@ def run(script, extra_args=(), timeout=90, env_extra=None, cwd=None):
     p = subprocess.run([sys.executable, CTL, *MOCK, *extra_args], input=script,
                        capture_output=True, text=True, timeout=timeout, env=env,
                        cwd=cwd)
-    return p.returncode, p.stdout + p.stderr
+    return p.returncode, untimed(p.stdout + p.stderr)
+
+
+def untimed(out):
+    """out without the time since launch that starts every prompt
+    (scenario_prompt_time checks that), so checks can match prompts."""
+    return re.sub(r"(?m)^(\d+d )?[\d:]+s? (?=mfmx(-waiting [^>\n]*)?> )", "",
+                  out)
 
 
 FAST = ("mock delay HOLD_AT_BIRTH 0.05 0.2\nmock delay NEW_LEADER 0.05 0.3\n"
@@ -365,6 +373,48 @@ def run_pty(steps, timeout=60):
     return p.returncode, out.decode("utf-8", "replace"), time.monotonic() - t0
 
 
+def scenario_prompt_time():
+    """Every prompt starts with the time since launch (Liv 2027-01-01)."""
+    sys.path.insert(0, EWD)
+    import runsum
+    from shell import Shell, time_text
+    got = [time_text(s) for s in (0, 59.9, 754, 3725, 86400 + 45296)]
+    check("prompt time: 0s, 59s, 12:34, 1:02:05, 1d 12:34:56",
+          got == ["0s", "59s", "12:34", "1:02:05", "1d 12:34:56"], str(got))
+
+    now = [1000.0]
+    r, w = os.pipe()
+    os.write(w, b"later\n# a comment\n")
+    os.close(w)
+    out = io.StringIO()
+    sh = Shell(fd=r, out=out, clock=lambda: now[0])
+
+    def later(args):
+        now[0] += 131696
+
+    sh.command("later", later, "later: a day and a half goes by", maxargs=0)
+    sh.run()
+    os.close(r)
+    check("prompt time: each prompt has its own, counted from launch",
+          out.getvalue().startswith(
+              "0s mfmx> later\n1d 12:34:56 mfmx> # a comment\n"),
+          repr(out.getvalue()))
+    check("prompt time: the transcript (console.txt) has it too",
+          list(sh.transcript) == ["0s mfmx> later",
+                                  "1d 12:34:56 mfmx> # a comment"],
+          str(list(sh.transcript)))
+
+    old = ["mfmx> # A NAME", "mfmx> decay DR", "mfmx> events shortcut"]
+    times = ("7s ", "12:34 ", "1d 02:03:04 ")
+    a = runsum.head_info(old)
+    b = runsum.head_info([t + ln for t, ln in zip(times, old)])
+    check("prompt time: runsum finds the script's name and settings, with "
+          "times and without",
+          "script: A NAME" in a and "script: A NAME" in b
+          and a[-1] == "script: A NAME" == b[-1]
+          and "12:34 mfmx> decay DR" in b, f"{a}\n{b}")
+
+
 def scenario_wait_typed_input():
     rc, out, dt = run_pty([(1.0, "wait 40\n"), (2.0, "quit\n")])
     check("wait-input: a typed quit ends a long wait early (tty)",
@@ -378,7 +428,8 @@ def scenario_wait_typed_input():
     # four phys first; 1.0 was too little once XULAM's xulam did that)
     rc, out, dt = run_pty([(3.0, "wait 3\n"), (1.0, "echo hi\n")])
     import re
-    left = [int(n) for n in re.findall(r"mfmx-waiting (\d+)s> ", out)]
+    left = [int(n) for n in
+            re.findall(r"\d+s mfmx-waiting (\d+)s> ", out)]
     # the prompt says the wait's time left (Liv 2026-12-07), counting down
     check("wait-input: the wait prompt shows the time left (tty)",
           len(left) >= 2 and left[0] == 3 and left[-1] < left[0]

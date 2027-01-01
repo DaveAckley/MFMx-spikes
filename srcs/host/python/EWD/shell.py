@@ -100,6 +100,16 @@ class Transcript:
         yield from self.tail
 
 
+def time_text(secs):
+    """45s, 33:20, 1:02:05, 1d 12:34:56."""
+    d, s = divmod(int(secs), 86400)
+    h, m, sec = s // 3600, s // 60 % 60, s % 60
+    if d:
+        return f"{d}d {h:02d}:{m:02d}:{sec:02d}"
+    return (f"{h}:{m:02d}:{sec:02d}" if h
+            else f"{m}:{sec:02d}" if m else f"{sec}s")
+
+
 class Shell:
     MAX_TICK_ERRORS = 3
 
@@ -112,6 +122,7 @@ class Shell:
         # everything said or echoed, kept for the summary written at shutdown
         self.transcript = Transcript()
         self.clock = clock
+        self.born = clock()   # every prompt starts with the time since
         self.cmds = {}        # name -> (fn, help)
         self.maxargs = {}     # name -> the most arguments (None: any)
         self.aliases = {}     # name -> its aliases
@@ -253,7 +264,8 @@ class Shell:
             if poll_input:
                 if not self._prompt_up:
                     # say() or a typed command took the prompt away
-                    self.out.write(self.wait_prompt_left(end - self.clock()))
+                    self.out.write(self.up_time() + " " +
+                                   self.wait_prompt_left(end - self.clock()))
                     self.out.flush()
                     self._prompt_up = True
                 self._run_typed()
@@ -268,18 +280,21 @@ class Shell:
             else:
                 self._idle(nap)
 
+    def up_time(self):
+        """Time since launch, which starts every prompt (Liv 2027-01-01):
+        '12:34 mfmx> ', '1d 12:34:56 mfmx-waiting 1:14> '.  As of when the
+        prompt is drawn; the transcript has when the command ran."""
+        return time_text(self.clock() - self.born)
+
     def wait_prompt_left(self, left):
         """The waiting prompt with the wait's time left (Liv 2026-12-07):
         'mfmx-waiting 45s> ', '33:20', '1:02:05'.  It is redrawn whenever
         output moves it, so it stays current while the cycle prints;
         with no output it waits for the next line."""
         s = max(0, int(left + 0.999))         # round up: 0 only at the end
-        h, m, sec = s // 3600, s // 60 % 60, s % 60
-        when = (f"{h}:{m:02d}:{sec:02d}" if h
-                else f"{m}:{sec:02d}" if m else f"{sec}s")
         p = self.wait_prompt
         if p.endswith("> "):
-            return f"{p[:-2]} {when}> "
+            return f"{p[:-2]} {time_text(s)}> "
         return p
 
     def _run_typed(self):
@@ -483,7 +498,7 @@ class Shell:
         while not self._stop:
             try:
                 if self._need_prompt:
-                    self.out.write(self.prompt)
+                    self.out.write(f"{self.up_time()} {self.prompt}")
                     self.out.flush()
                     self._prompt_up, self._need_prompt = True, False
                 # command-file lines take precedence over stdin; they are
@@ -511,7 +526,8 @@ class Shell:
                 if self._echo or from_script:
                     self.out.write(line + "\n")
                     self.out.flush()
-                self.transcript.append(self.prompt + line)
+                self.transcript.append(
+                    f"{self.up_time()} {self.prompt}{line}")
                 ok = self.dispatch(line)
                 self._need_prompt = True
                 if from_script and not ok and self.abort_on_error \

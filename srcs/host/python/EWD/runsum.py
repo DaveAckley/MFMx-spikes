@@ -89,6 +89,11 @@ def section(title):
     return ["", "== " + title]
 
 
+# a command's line in the console.  COMPAT(untimed-prompt): before
+# 2027-01-01 no time since launch ('12:34 ', '1d 12:34:56 ') came first
+PROMPT = r"(?:(?:\d+d )?[\d:]+s? )?mfmx> "
+
+
 def head_info(out, cmdline=None, elapsed=None):
     r = section("run")
     if cmdline:
@@ -117,18 +122,19 @@ def head_info(out, cmdline=None, elapsed=None):
     if elapsed is not None:
         r.append(f"elapsed {elapsed:.0f} s ({elapsed / 3600:.2f} h)")
     for l in out:
-        if re.match(r"mfmx> (events|decay|policy|elide) ", l):
+        if re.match(PROMPT + r"(events|decay|policy|elide) ", l):
             r.append(l.strip())
     for l in out:
-        if l.startswith("mfmx> #"):     # the script's first comment: its name
-            r.append("script: " + cut(l[len("mfmx> #"):].strip(), 160))
+        m = re.match(PROMPT + "#", l)   # the script's first comment: its name
+        if m:
+            r.append("script: " + cut(l[m.end():].strip(), 160))
             break
     # 'start' says what it seeds since 2026-12-07 (decay, or the phys's
     # start element, or the EWP's default); before that, only `decay`
     seeding = [l.strip() for l in out if l.startswith("seeding type: ")]
     if seeding:
         r.append(seeding[-1])
-    elif not any(re.match(r"mfmx> decay ", l) for l in out):
+    elif not any(re.match(PROMPT + "decay ", l) for l in out):
         # COMPAT(no-seeding-line): a console from before 2026-12-07
         r.append("decay: NOT SET (the default autoseed type applies, not 4)")
     return r
