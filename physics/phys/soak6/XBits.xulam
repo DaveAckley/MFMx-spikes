@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// XBits.xulam -- checks XULAM's bitwise ops ON THE EWP (2027-01-01).
+// Each event draws two random words and runs & | ^ ~ << >> and popcount
+// on them, and each answer is worked out again by plain arithmetic
+// (+ - * / %, other instructions).  ONE WRONG BIT FAULTS: wrong() divides
+// by zero, so runsum's 'physics failures' names it (BF_DIVZERO, a ZERO
+// FAIL) and the atom goes.  No failures: every answer was right.
+// What it looks like: clumps that wander and die back, each atom's color
+// its last word, so a healthy crowd is colored static.
+@symbol(XB)
+element XBits {
+  typedef EventWindow.SiteNum SiteNum;
+  typedef ColorUtils.Byte Byte;
+  EventWindow ew;
+  Random random;
+  Bits mWord;
+
+  ARGB getColor(Unsigned s) {
+    ColorUtils cu;
+    return cu.color((Byte) (mWord >> 16), (Byte) (mWord >> 8),
+                    (Byte) mWord);
+  }
+
+  Unsigned word() {
+    Unsigned hi = (Unsigned) random.between(0, 65535);
+    return hi * 65536u + (Unsigned) random.between(0, 65535);
+  }
+
+  Void wrong() {
+    Unsigned zero = 0u;
+    zero = 1u / zero;
+  }
+
+  Void check() {
+    Unsigned a = word();
+    Unsigned b = word();
+    Bits x = (Bits) a;
+    Bits y = (Bits) b;
+
+    // no bit is in both x & y and x ^ y, and together they are x | y
+    Unsigned both = (Unsigned) (x & y);
+    Unsigned one = (Unsigned) (x ^ y);
+    Unsigned any = (Unsigned) (x | y);
+    if (both + one != any) wrong();
+    if (any - a != b - both) wrong();
+    if ((Unsigned) ~x != 4294967295u - a) wrong();
+
+    // a shift by n is * or / by 2 to the n
+    Unsigned n = (Unsigned) random.between(1, 31);
+    Unsigned p = 1u;
+    Unsigned q = 1u;                    // 2 to the (32 - n)
+    for (Unsigned i = 0u; i < n; ++i) p += p;
+    for (Unsigned j = n; j < 32u; ++j) q += q;
+    if ((Unsigned) (x >> n) != a / p) wrong();
+    if ((Unsigned) (x << n) != (a % q) * p) wrong();
+    Unsigned far = n + 31u;             // 32 or more: nothing is left
+    if ((x << far) != (Bits) 0u || (x >> far) != (Bits) 0u) wrong();
+
+    if (random.oneIn(4)) {              // popcount, a bit at a time
+      Unsigned count = 0u;
+      for (Unsigned r = a; r > 0u; r = r / 2u) count += r % 2u;
+      if ((Unsigned) (Unary) x != count) wrong();
+    }
+    mWord ^= x;
+  }
+
+  Void behave() {
+    check();
+    SiteNum n = (SiteNum) random.between(1, 4);
+    if (!ew.isAccessible(n)) return;
+    Atom a = ew[n];
+    if (a is Empty) {
+      ew[n] = self.atomof;              // spread, or else move
+      if (!random.oneIn(4)) ew[0] = Empty.instanceof;
+    } else if (random.oneIn(12)) {
+      ew[n] = Empty.instanceof;         // thin the crowd
+    }
+  }
+}

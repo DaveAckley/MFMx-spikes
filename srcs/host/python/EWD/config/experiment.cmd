@@ -1,49 +1,52 @@
-# EXPERIMENT: XULAM phase 5 soak: soak5 (default + Wisp), 3 rounds of DReg, FB1, FB4 and Wisp, 20 min each (native vs bytecode), bench atoms in round 1, at 1350, policy bigsnap, shortcut (sAER_HD), ~4 h
-# Why (Liv 2026-12-19, "a good long run to soak"): since 20261219-011843
-# XULAM's a2-a5 changed what the EWP runs: self-copies are EXT acopy
-# (VM 2's atom operands: getf takes refs too), every blob carries class
-# records, Bool(n)/Unary members and constants compile.  The phys is
-# soak5 (physics/phys/soak5): default's four types at their numbers
-# (16..19) plus Wisp (type 20, symbol Wp), an element that runs the
-# rest of phase 5 on every event: Atom and element values, `as` and
-# `is` through VM 2, Unary and Bool(3) members, a Bool(3) item by
-# ref, a constant array in the IMAGE (in getColor: on the host too).
-# On XULAM's xgrid it ran ~7.8 M events with 0 faults.  Four hours
-# soak all of it on hardware, and give the first cycles/event
-# since a2 to set beside 20261219-011843's (+10% DReg, +31% Res, +26%
-# FB1, +25% FB4 over 20261218-200209):
+# EXPERIMENT: XULAM bitwise ops on the EWP: soak6 (soak5 + XBits), DReg with bench atoms 7 min, FB1, FB4, Wisp 5 min each, XBits 7 min, at 1350, policy bigsnap, shortcut (sAER_HD), ~31 min
+# Why (Liv 2027-01-01, "a ~30min experiment for QB next"): XULAM
+# 1ff5bf5 adds six EXT ops (and or xor shl shr popcount) and the
+# compiler uses them; its Place refactor and five bug fixes come along.
+# Three questions:
 #
-#   type   native  bytecode cycles/event, insns/event  (20261219-011843)
-#   DReg   333     2025, 52.3
-#   Res    205     945, 17.8
-#   FB1    481     2212, 43.2
-#   FB4    3277    18749, 617.0
+# 1. ARE THE OPS RIGHT ON THE EWP?  XBits (type 21, symbol XB) runs all
+#    six on random words every event and works each answer out again by
+#    plain arithmetic; one wrong bit divides by zero.  So: 'physics
+#    failures' must be none.  On XULAM's xgrid it ran 20.9 M events
+#    with 0 faults, and each op broken on purpose faulted at once.
+#    No other phys of ours runs and, or or shr in behave: Wisp's does
+#    xor, shl and popcount, and the masks are getColor's (the host).
 #
-# Expected: FB4 and FB1 fewer insns/event (each self-copy 2 fewer:
-# gate3 bfb went 1.68x -> 1.47x of the old compiler), DReg/Res about
-# the same; physics failures none; 0 bolt timeouts; 0 torn bolts (the
-# bolt body checksum, OPEN_ISSUES, wants clean long runs); stack
-# headroom ~2.3 KB.  The bench (round 1 only; bench atoms erase
-# themselves after 4 rounds of programs) is a control: hand-written,
-# unchanged.  WISP (type 20): fills the grid in a few minutes, then
-# shimmers (hues spread from Wisp to Wisp, brightness flips at every
-# touch); the few DRegs seeded with it get eaten.  Its row in 'physics
-# timing' is new: no native twin, no earlier number.  A fault in it
-# shows in 'physics failures' (xgrid: none in ~7.8 M events).
-# DISK: the feed stays on (Liv: to watch it).  Its local .flv
-# (/data/ackley/AV/MFMX-STREAMS) grew ~10 GB an hour in
-# 20261218-200209: ~40 GB for these 4 hours.  The run's own logs are
-# ~0.25 GB an hour (ptrace off).
-# Read runsum 'run' (XULAM built: should be c86cc1a or later),
-# 'physics timing' (its per-window table shows the rounds), 'physics
-# failures', 'bolts', 'torn bolts', 'code cache and stack', 'cards'.
+# 2. `and` OR `mod` FOR A MASK?  In the microbenchmark compare L/insn
+#    and F/insn of `and` (push 255; and: an EXT op, one more dispatch)
+#    with `modmask` (push 256; mod: a primary op that divides).  The
+#    compiler masks with `and` since 1ff5bf5; if modmask is the
+#    cheaper, it should go back to mod.  `shl` and `popcnt` are new
+#    too; compare sadd (an EXT op) and add.
+#
+# 3. DID ANYTHING ELSE MOVE?  Against 20261219-124145 (soak5, XULAM
+#    c86cc1a):
+#
+#   type   native  bytecode cycles/event, insns/event
+#   DReg   333     1978, 50.9     the same code: a control
+#   Res    205     880, 16.3      the same code: a control
+#   FB1    481     2148, 39.9     behave the same
+#   FB4    3277    17767, 537.0   behave the same
+#   Wisp   --      5862, 123.9    should DROP: its Unary(6) and Bool(3)
+#                                 members took 2 to 5 ops a BIT
+#   XBits  --      new: two loops, ~750 insns (xsim), so a slow crowd
+#
+# The EWP image grew 1,088 bytes (178,180) and vm.h's run() has six more
+# handlers, so look at 'code cache and stack' too (headroom was 2352 B).
+# XBits looks like colored static in clumps: each atom's color is its
+# last random word.
+# Read runsum 'run' (XULAM built: 1ff5bf5 or later), 'physics failures',
+# 'bytecode microbenchmark', 'physics timing', 'bolts', 'torn bolts'
+# (the body checksum wants more clean runs), 'code cache and stack'.
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
 # every `seeded` line N/N.  The grid nukes (radius 1150) clear it
 # between phases.
+# IF IT SAYS `physics: no file ...soak6.phys`, STOP IT: the build is
+# old, and the run goes on with `default` (OPEN_ISSUES).
+# DISK: the feed's local .flv, ~10 GB an hour: ~5 GB.
 # Always run as:
 #   python mfmxctl.py --layout seam4 --boot -s config/experiment.cmd --script-exit --abort-on-error
-# Needs build_all.sh with ../XULAM fetched to c86cc1a (or c45685d: the
-# same code; later commits there are docs).
+# Needs build_all.sh with ../XULAM fetched first (1ff5bf5 or later).
 # The first comment line above is the experiment's name in runsum.txt.
 tick slowscan off
 policy bigsnap
@@ -54,7 +57,7 @@ grid crosses tiny
 autoseed off
 decay DR
 dwell 2 4
-physics soak5
+physics soak6
 clock busy
 start
 feed on
@@ -64,17 +67,17 @@ zhd
 cycle repeat on
 cycle start
 wait 30
-echo ROUND 1 DREG: native type 2 vs bytecode DR, and bench atoms
+echo DREG: native type 2 vs bytecode DR, and bench atoms
 seed 5 2
 seed 5 DR
 seed 10 7
 wait 20
 seed 5 2
 seed 5 DR
-wait 1150
+wait 400
+zhd
 status
-zhd
-echo ROUND 1 FB1: clear the grid, then native type 4 vs bytecode BF1
+echo FB1: clear the grid, then native type 4 vs bytecode BF1
 nuke 959 540 1150
 wait 30
 seed 3 4
@@ -82,9 +85,9 @@ seed 3 BF1
 wait 20
 seed 3 4
 seed 3 BF1
-wait 1150
+wait 270
 zhd
-echo ROUND 1 FB4: clear the grid, then native type 5 vs bytecode BF4
+echo FB4: clear the grid, then native type 5 vs bytecode BF4
 nuke 959 540 1150
 wait 30
 seed 3 5
@@ -92,95 +95,24 @@ seed 3 BF4
 wait 20
 seed 3 5
 seed 3 BF4
-wait 1150
+wait 270
+zhd
+echo WISP: clear the grid, then Wisps (bytecode only)
+nuke 959 540 1150
+wait 30
+seed 8 Wp
+wait 20
+seed 8 Wp
+wait 270
+zhd
 status
-zhd
-echo ROUND 1 WISP: clear the grid, then Wisps (bytecode only) and a few DRegs
+echo XBITS: clear the grid, then XBits (bytecode only), the bitwise check
 nuke 959 540 1150
 wait 30
-seed 5 Wp
-seed 3 DR
+seed 10 XB
 wait 20
-seed 5 Wp
-wait 1150
+seed 10 XB
+wait 380
 zhd
-echo ROUND 2 DREG
-nuke 959 540 1150
-wait 30
-seed 5 2
-seed 5 DR
-wait 20
-seed 5 2
-seed 5 DR
-wait 1150
-zhd
-echo ROUND 2 FB1
-nuke 959 540 1150
-wait 30
-seed 3 4
-seed 3 BF1
-wait 20
-seed 3 4
-seed 3 BF1
-wait 1150
-zhd
-echo ROUND 2 FB4
-nuke 959 540 1150
-wait 30
-seed 3 5
-seed 3 BF4
-wait 20
-seed 3 5
-seed 3 BF4
-wait 1150
-status
-zhd
-echo ROUND 2 WISP: clear the grid, then Wisps (bytecode only) and a few DRegs
-nuke 959 540 1150
-wait 30
-seed 5 Wp
-seed 3 DR
-wait 20
-seed 5 Wp
-wait 1150
-zhd
-echo ROUND 3 DREG
-nuke 959 540 1150
-wait 30
-seed 5 2
-seed 5 DR
-wait 20
-seed 5 2
-seed 5 DR
-wait 1150
-zhd
-echo ROUND 3 FB1
-nuke 959 540 1150
-wait 30
-seed 3 4
-seed 3 BF1
-wait 20
-seed 3 4
-seed 3 BF1
-wait 1150
-zhd
-echo ROUND 3 FB4
-nuke 959 540 1150
-wait 30
-seed 3 5
-seed 3 BF4
-wait 20
-seed 3 5
-seed 3 BF4
-wait 1150
-zhd
-echo ROUND 3 WISP: clear the grid, then Wisps (bytecode only) and a few DRegs
-nuke 959 540 1150
-wait 30
-seed 5 Wp
-seed 3 DR
-wait 20
-seed 5 Wp
-wait 1150
 status
 quit close

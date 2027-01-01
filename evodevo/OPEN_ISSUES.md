@@ -93,6 +93,13 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   49821 cycles/event at 1863.6 insns/event (~26.7 per insn), stack
   high water 816 B, code cache 0.01 misses per million events.
 
+- --abort-on-error MISSES A PHYS THAT IS NOT THERE (found 2027-01-01, a
+  mock dry run): `physics NAME` with no such file prints `physics: no
+  file ...` and the usage as an ordinary answer, so the script goes on
+  and the whole experiment runs `default`.  A build that is behind the
+  .cmd does this.  `seed N TYPE` with an unknown type is the same.
+  Want: both count as failed lines, so --abort-on-error ends the run.
+
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
   run_native_tests.sh while two -j8 cross builds ran beside it, two
   tests failed that pass alone, on the same tree and on a clean
@@ -180,7 +187,9 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   is the same code, mix and flash one needless `fit` shorter.  The
   bench (`seed 3 7`) has new patterns: `and`, `shl`, `popcnt`, and
   `modmask`, the old mask: if `mod` is cheaper than an EXT `and`, the
-  compiler should go back to it for masks.
+  compiler should go back to it for masks.  RUN AWAITED: config/
+  experiment.cmd (~31 min, phys soak6): XBits, a new element, checks
+  every op against arithmetic on the EWP (any fault = a wrong bit).
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

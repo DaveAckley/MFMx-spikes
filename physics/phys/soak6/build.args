@@ -1,0 +1,13 @@
+# soak6: soak5 (default's bfb and dreg, and Wisp) plus XBits, the element
+# that checks XULAM's bitwise ops against arithmetic on every event
+# (XBits.xulam; 2027-01-01).  Numbered in order of name, so BFB1 16, BFB4
+# 17, DReg 18, Res 19, Wisp 20 as in soak5, and XBits 21.
+# No start element, as default.
+# xulam arguments, read from this directory (physics/README.md).
+--name soak6
+--no-start
+../bfb
+../dreg
+../soak5
+.
+-I ../../stdlib  # quark Aging (physics/stdlib), found by its name
