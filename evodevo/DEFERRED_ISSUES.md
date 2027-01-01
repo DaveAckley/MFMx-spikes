@@ -162,12 +162,7 @@ t6arc4, the t6pp ping-pong images 1-3 and their hosttests: `git show
   1b19246; bcpasm calls across files since references' slice 3,
   2026-12-10, which xulam uses for quark methods; calling another
   element's methods through a reference is not built).
-- Code cache: packed 64-byte units if small functions waste whole
-  256-byte slots (allocator only: chunks stay up to 256 bytes, one
-  takes as many contiguous units as it needs, so no extra cross-chunk
-  jumps; the cost is fragmentation in the allocator).  Likely after
-  references' slice 3 (quark methods, many small functions), when
-  `.bc` misses climb; Liv 2026-12-10: it can wait.  If deep call
+- Code cache (packed in 64-byte units since 2027-01-01): if deep call
   chains ever show `.bc` scans, have CALL save the caller's slot for
   RET.
 - xulam Int, later slices: arrays of Int (a sign-extending getel),

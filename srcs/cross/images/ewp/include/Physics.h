@@ -25,16 +25,16 @@ namespace MFM {
     xulam::vm::Machine mVM;
 
     // The code chunks in use, copied into fast RAM (ByteCache.h): opcode
-    // fetches cost 2 cycles there against 8+ in L1.  12 slots of 256
-    // bytes, ~3 KB: Liv's hart B budget is ~2 KB stack reserve + ~3 KB
-    // cache (BYTEPHYS.md).  Counts go out as `.bc` every 100,000 events,
-    // with the stack high-water `.sw`.  One slot is re-copied from L1
-    // every CODE_REFRESH_EVENTS events (each slot every 12 x that).
+    // fetches cost 2 cycles there against 8+ in L1.  3 KB, chunks
+    // packed in 64-byte units: Liv's hart B budget is ~2 KB stack reserve
+    // + ~3 KB cache (BYTEPHYS.md).  Counts go out as `.bc` every 100,000 events,
+    // with the stack high-water `.sw`.  One chunk held is re-copied
+    // from L1 every CODE_REFRESH_EVENTS events, in turn.
     enum : u32 {
-      CODE_CACHE_SLOTS = 12,
+      CODE_CACHE_BYTES = 3072,
       CODE_REFRESH_EVENTS = 1024,       //< a power of two
     };
-    xulam::vm::CodeCache<CODE_CACHE_SLOTS> mCodeCache;
+    xulam::vm::CodeCache<CODE_CACHE_BYTES> mCodeCache;
 
     // The opened BCP blobs (xulam/vm.h 'BCP'): the physics (types 16 and
     // up) and the microbenchmark (compiled in, type 7).  The physics is the one

@@ -316,7 +316,7 @@ Physics on the EWP (physics/README.md, physics/BYTEPHYS.md):
   host always draws with the phys the EWPs run; `physics none` (exact)
   runs the compiled-in bfb.
 - Machine: XULAM's xulam/vm.h (verify once at compile time, computed
-  goto); chunk cache ByteCache.h (Physics::mCodeCache, 12 x 256 B in
+  goto); chunk cache ByteCache.h (Physics::mCodeCache, 3 KB in
   hart B fast RAM; namespace xulam::vm, as ByteColor.h); EWP glue
   srcs/cross/images/ewp/src/Physics.cpp.
   Hart B budget (Liv): ~2 KB stack reserve + ~3 KB cache + ~1 KB other;
@@ -412,8 +412,9 @@ gate3); 20261219-011843 measured uniform self at +10% (DReg) to +31%
 Every run's banner says which XULAM its build compiled
 (`XULAM built:`).  The Place refactor and the bitwise EXT ops ran clean
 in 20270101-031432, XULAM's slices b (fat quark refs, virtual calls) and
-c (transients, arrays) in 20270101-081133 (soak7).  Open from that run:
-small functions thrash the code cache (OPEN_ISSUES).  Runs go
+c (transients, arrays) in 20270101-081133 (soak7).  That run's small
+functions thrashed the code cache, which packs them now (not yet on the
+QB; OPEN_ISSUES).  Runs go
 at 1350 MHz by default (`start` does `clock busy`; the shutdown
 idles).  Open now (OPEN_ISSUES): the bolt body checksum (PHASER.h) for
 20261211-115313's torn bolt has two clean day-long runs and wants a

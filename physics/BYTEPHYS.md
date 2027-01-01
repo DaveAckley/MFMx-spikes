@@ -82,7 +82,9 @@ here is MFMx's side:
 
 - THE EWP'S MACHINE: `Physics::mVM`, 932 bytes in hart B fast RAM
   beside the event window (360 in VM 1), and the code cache
-  `Physics::mCodeCache` (ByteCache.h, 12 x 256 B).  Hart B budget
+  `Physics::mCodeCache` (ByteCache.h: 3 KB, chunks packed
+  in 64-byte units since 2027-01-01, before that one to each of 12
+  slots of 256 B).  Hart B budget
   (Liv): ~2 KB stack reserve + ~3 KB cache + ~1 KB other; _BUD.ld.in
   fails the link under 2 KB of stack.  The ARENA is the top 16 KB of
   the L1 phys room (Physics.cpp openImages; the host's T6Image keeps a

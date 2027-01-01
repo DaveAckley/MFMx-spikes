@@ -15,6 +15,10 @@ QB's four chips ran as separate cards.
 Add a line when something important works for the first time
 (DEFINITION OF DONE in CLAUDE.md; Claude suggests, Liv decides).
 
+## 2027-01
+
+- 2027-01-01  First XULAM virtual calls, arrays and transients run on the QB (20270101-081133)
+
 ## 2026-12
 
 - 2026-12-18  First VM supported virtual function call runs on QB (20261218-183759)

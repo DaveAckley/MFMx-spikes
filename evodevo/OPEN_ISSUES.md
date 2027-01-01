@@ -186,19 +186,16 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   slices b (virtual calls) and c (transients, arrays) ran clean
   (CLOSED_ISSUES).
 
-- CODE CACHE: SMALL FUNCTIONS WASTE THEIR SLOTS (found in
-  20270101-081133: 6.9 misses an EVENT; it was ~2 per million events).
-  The cache (ByteCache.h) is 12 slots of 256 B, one chunk each, and a
-  function starts its own chunk, so a 50-byte function takes a whole slot.
-  XVirt's event uses 20 chunks (at most 22) and misses 27.7 times, XStore
-  13.3 (at most 16) and 9.7 (XULAM's xsim built on ByteCache.h; that
-  predicts 29.9 G misses for the run, the QB counted 28.4 G).  XVirt ran at
-  75 cycles/insn against 30 to 39 for the rest; how much of that is misses
-  and how much vcall and addr is not separated.  Slots needed for none:
-  XVirt 24, XStore 32.  Code made of small virtual functions, as
-  Ancestor211's is, will do this everywhere.  Idea (ByteCache.h's header
-  has it): pack chunks in units of 64 bytes in the same 3 KB.  XVirt's 20
-  chunks are ~1 KB together.  No VM, .phys or compiler change.
+- CODE CACHE, PACKED: BUILT 2027-01-01, NOT YET RUN ON THE QB.  A chunk
+  took a whole 256-byte slot of 12, however small, so small functions
+  evicted each other: in 20270101-081133 XVirt missed 27.7 times an event
+  and XStore 9.7 (modeled; the run's total agreed within 6%), and XVirt
+  ran at 75 cycles/insn against 30 to 39 for the rest.  Now chunks are
+  packed in 64-byte units in the same 3 KB (ByteCache.h).  The same model
+  with the new cache: XVirt 0 misses, XStore 2.6 (its code is over 3 KB),
+  the others 0 as before.  AWAITED: config/experiment.cmd (soak7 again,
+  ~18 min): how far XVirt's 48158 cycles/event falls (the rest of its 75
+  is vcall and addr), and that a cache hit costs the same (bench `call`).
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

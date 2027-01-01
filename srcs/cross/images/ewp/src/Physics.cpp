@@ -167,7 +167,7 @@ namespace MFM {
 
   /* Every 100,000 events (hex, LOG and HB):
        `.bc:MISSES:SCANS:REFRESHES:BYTES.`  the chunk cache since the
-         last mark (ByteCache.h; SCANS = hits the slot hint missed, found
+         last mark (ByteCache.h; SCANS = hits the hint missed, found
          by scanning the tags; a hint hit counts nothing, so there is no
          hit count: read misses and scans per 100,000 events); compiled
          types and the bench's F runs use it

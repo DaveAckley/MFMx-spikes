@@ -47,7 +47,9 @@
 #include "ByteCache.h"         // fast-RAM program cache (EWP)
 #include "ByteColor.h"         // getColor on the host
 #include "HostColors.h"        // ... with its shared table
+#include <random>
 #include <string>
+#include <utility>
 
 using namespace MFM;
 
@@ -986,12 +988,139 @@ void testBench() {
   printf("\n");
 }
 
+/* ByteCache.h's ring of 64-byte units, on a made-up image whose chunks
+   have lengths chosen here: packing, hints and scans (two chunks sharing
+   a hint), FIFO eviction, no wrapping inside a chunk, rebinding, and
+   refreshOne (which also repairs a corrupted copy).  Then a long random
+   walk against a plain model of the same ring. */
+void testPacking() {
+  using xulam::vm::BCPView;
+  using xulam::vm::CodeCache;
+  // chunks of 1, 1, 2, 4, 1, 3, 4, 4, 2, 1 units
+  const u32 len[] = {50, 64, 65, 256, 1, 190, 193, 250, 128, 7};
+  constexpr u32 N = sizeof(len) / sizeof(len[0]);
+  std::vector<u8> bytes;
+  std::vector<u16> starts;
+  for (u32 c = 0; c < N; ++c) {
+    starts.push_back((u16) bytes.size());
+    for (u32 i = 0; i < len[c]; ++i) bytes.push_back((u8) (c * 31u + i * 7u));
+  }
+  starts.push_back((u16) bytes.size());
+  BCPView img = g_phys;
+  img.mCode = bytes.data();
+  img.mChunkStart = (decltype(img.mChunkStart)) starts.data();
+  img.mChunkCount = N;
+  auto good = [&](const u8 * p, u32 c) {
+    return memcmp(p, bytes.data() + starts[c], len[c]) == 0;
+  };
+
+  typedef CodeCache<512> Small;         // 8 units
+  Small k{};
+  k.reset();
+  k.refreshOne();
+  check(k.mRefreshes == 0u, "refresh: nothing bound, nothing done");
+  k.bind(img);
+  k.refreshOne();
+  check(k.mRefreshes == 0u, "refresh: nothing held, nothing done");
+  const u8 * p0 = k.chunk(0);           // unit 0
+  const u8 * p1 = k.chunk(1);           // unit 1
+  const u8 * p2 = k.chunk(2);           // units 2, 3
+  const u8 * p4 = k.chunk(4);           // unit 4
+  check(p1 == p0 + 64 && p2 == p0 + 128 && p4 == p0 + 256,
+        "pack: chunks lie one after another, in units of 64 bytes");
+  check(good(p0, 0) && good(p1, 1) && good(p2, 2) && good(p4, 4),
+        "pack: each holds its chunk's bytes");
+  check(k.chunk(0) == p0 && k.chunk(1) == p1 && k.chunk(2) == p2 &&
+        k.chunk(4) == p4 && k.mMisses == 4u && k.mScans == 0u,
+        "hint: hits by hint, nothing counted");
+  const u8 * p3 = k.chunk(3);           // 4 units, 3 left: units 0..3
+  check(p3 == p0 && good(p3, 3) && k.chunk(4) == p4 && k.mMisses == 5u,
+        "ring: a chunk does not wrap, and evicts only what it covers");
+  const u8 * p0b = k.chunk(0);          // unit 4: chunk 4 goes
+  check(p0b == p4 && good(p0b, 0) && k.mMisses == 6u && k.chunk(3) == p3 &&
+        k.mMisses == 6u, "fifo: the next units in turn");
+  k.chunk(4);
+  check(k.mMisses == 7u, "fifo: the evicted one misses again");
+  k.bind(img);
+  check(k.chunk(3) == p3 && k.mMisses == 7u,
+        "bind: the same image keeps the chunks");
+
+  // refreshOne: the chunks held in turn (3, 0, 4), and repairs
+  u8 * q = const_cast<u8 *>(k.chunk(0));
+  q[3] ^= 0x40u;                        // a flipped bit
+  k.refreshOne();
+  check(k.mRefreshes == 1u && !good(q, 0), "refresh: chunk 3 first");
+  k.refreshOne();
+  check(k.mRefreshes == 2u && good(q, 0),
+        "refresh: then chunk 0, its corrupted copy repaired");
+  k.refreshOne();
+  const_cast<u8 *>(p3)[255] ^= 1u;
+  k.refreshOne();
+  check(k.mRefreshes == 4u && good(p3, 3),
+        "refresh: round to chunk 3 again, its last byte too");
+
+  const BCPView other = img;
+  k.bind(other);
+  const u32 m = k.mMisses;
+  check(good(k.chunk(3), 3) && k.mMisses == m + 1u,
+        "bind: another image empties the cache");
+
+  // two chunks sharing a hint entry: a 1-entry hint table
+  CodeCache<512, 1> sh{};
+  sh.reset();
+  sh.bind(img);
+  const u8 * s0 = sh.chunk(0);
+  const u8 * s1 = sh.chunk(1);          // overwrites the hint
+  check(sh.chunk(0) == s0 && sh.mScans == 1u && sh.mMisses == 2u,
+        "hint: a shared entry falls back to a scan hit");
+  check(sh.chunk(0) == s0 && sh.mScans == 1u,
+        "hint: the scan rewrote the hint");
+  check(sh.chunk(1) == s1 && sh.mScans == 2u, "hint: and back");
+
+  // a random walk: the same hits and misses as a model that keeps
+  // (chunk, first unit) pairs, and always the right bytes
+  auto walk = [&](auto & cache, u32 units) {
+    std::vector<std::pair<u32, u32>> held;
+    std::mt19937 rng(units);
+    u32 next = 0u;
+    u32 misses = 0u;
+    cache.reset();
+    cache.bind(img);
+    for (u32 step = 0; step < 50'000u; ++step) {
+      const u32 c = rng() % N;
+      bool hit = false;
+      for (const auto & h : held) hit = hit || h.first == c;
+      if (!hit) {
+        ++misses;
+        const u32 n = (len[c] + 63u) / 64u;
+        const u32 u = next + n <= units ? next : 0u;
+        std::vector<std::pair<u32, u32>> left;
+        for (const auto & h : held) {
+          const u32 e = h.second + (len[h.first] + 63u) / 64u;
+          if (e <= u || h.second >= u + n) left.push_back(h);
+        }
+        held = left;
+        held.push_back({c, u});
+        next = (u + n) % units;
+      }
+      if (!good(cache.chunk(c), c) || cache.mMisses != misses) return false;
+      if (step % 7u == 0u) cache.refreshOne();
+    }
+    return true;
+  };
+  CodeCache<256> w4{};
+  CodeCache<512, 2> w8{};
+  CodeCache<832, 4> w13{};
+  CodeCache<3072> w48{};
+  check(walk(w4, 4u) && walk(w8, 8u) && walk(w13, 13u) && walk(w48, 48u),
+        "walk: the ring keeps, evicts and serves what the model does");
+  check(w48.mMisses == N, "walk: all ten fit in 3 KB, one miss each");
+}
+
 /* ByteCache.h: code run through the chunk cache behaves exactly as in
    place, for the physics (FB1 calls kabam: a second chunk) and for a
-   function split across chunks (the test physics); the slot hint, scans
-   (two chunks sharing a hint), FIFO eviction, rebinding to another
-   image, and refreshOne (which also repairs a corrupted copy) behave
-   and count right.  And the dispatch mask: an opcode byte
+   function split across chunks (the test physics); testPacking checks
+   where chunks go.  And the dispatch mask: an opcode byte
    past OP_COUNT faults BF_OPCODE (unverified code, as only corruption
    could make it). */
 void testCodeCache() {
@@ -1004,7 +1133,7 @@ void testCodeCache() {
   using xulam::vm::OP_HALT1;
   using xulam::vm::BF_OPCODE;
   xulam::vm::Machine vm{};
-  CodeCache<12> cache{};
+  CodeCache<3072> cache{};
   cache.reset();
   const Program * progs[2] = {&PROG_BFB1, &PROG_BFB4};
   for (u32 seed = 1; seed <= 600; ++seed) {
@@ -1037,10 +1166,11 @@ void testCodeCache() {
   check(cache.mMisses <= img.mChunkCount && cache.mMisses >= 2u,
         "cache: each chunk misses once, then hits");
   // the test physics has a function longer than a chunk: run every
-  // test program through a 2-slot cache (evictions mid-call) and in place
+  // test program through the smallest cache (one big chunk or a few
+  // small ones: evictions mid-call) and in place
   {
     namespace T = xulam::vm::Tests;
-    CodeCache<2> two{};
+    CodeCache<xulam::vm::CHUNK_MAX> two{};
     two.reset();
     u32 split = 0u;
     for (u32 f = 0; f < g_tests.mFuncCount; ++f) {
@@ -1065,71 +1195,12 @@ void testCodeCache() {
         try { rb = vm.run(testProg(T::BP_PROG_FUNCS[i]), b, 10'000u, two); }
         catch (const Fault & f) { fbb = f.code; }
         check(fa == fbb && ra == rb && sameWindow(a, b),
-              "cache: a 2-slot cache changes a test program's run");
+              "cache: the smallest cache changes a test program's run");
       }
     }
-    check(two.mMisses > 2u, "cache: the 2-slot cache evicted");
+    check(two.mMisses > 2u, "cache: the smallest cache evicted");
   }
-  // hint, scan and FIFO: chunks through two slots (BP_IMAGE has 3)
-  check(img.mChunkCount >= 3u, "cache: the physics has 3 chunks");
-  CodeCache<2> ff{};
-  ff.reset();
-  ff.bind(img);
-  const u8 * p0 = ff.chunk(0);
-  const u8 * p1 = ff.chunk(1);
-  check(ff.mMisses == 2u && ff.mScans == 0u && p0 != p1,
-        "fifo: two misses fill two slots");
-  check(memcmp(p1, img.mCode + img.mChunkStart[1],
-               xulam::vm::chunkLength(img, 1)) == 0,
-        "fifo: the slot holds the chunk's bytes");
-  check(ff.chunk(0) == p0 && ff.chunk(1) == p1 && ff.mMisses == 2u &&
-        ff.mScans == 0u, "hint: hits by hint, nothing counted");
-  ff.chunk(2);                          // evicts chunk 0 (first in)
-  check(ff.mMisses == 3u && ff.chunk(1) == p1 && ff.mMisses == 3u,
-        "fifo: the second one stayed");
-  ff.chunk(0);
-  check(ff.mMisses == 4u, "fifo: the first one in was evicted");
-  ff.bind(img);
-  check(ff.mMisses == 4u && ff.chunk(0) != nullptr && ff.mMisses == 4u,
-        "bind: the same image keeps the slots");
-  // two chunks sharing a hint entry: a 1-entry hint table
-  CodeCache<2, xulam::vm::CHUNK_MAX, 1> sh{};
-  sh.reset();
-  sh.bind(img);
-  const u8 * s0 = sh.chunk(0);
-  const u8 * s1 = sh.chunk(1);          // overwrites the hint
-  check(sh.chunk(0) == s0 && sh.mScans == 1u && sh.mMisses == 2u,
-        "hint: a shared entry falls back to a scan hit");
-  check(sh.chunk(0) == s0 && sh.mScans == 1u,
-        "hint: the scan rewrote the hint");
-  check(sh.chunk(1) == s1 && sh.mScans == 2u, "hint: and back");
-  // rebinding to another image empties the cache
-  {
-    namespace T = xulam::vm::Tests;
-    ff.bind(g_tests);
-    const u32 m = ff.mMisses;
-    const u8 * t0 = ff.chunk(0);
-    check(ff.mMisses == m + 1u &&
-          memcmp(t0, g_tests.mCode, g_tests.mChunkStart[1]) == 0,
-          "bind: another image empties the cache");
-  }
-  // refreshOne: round robin, repairs a corrupted copy, skips empties
-  CodeCache<2> rf{};
-  rf.reset();
-  rf.refreshOne();                      // slot 0 (the turn advances)
-  check(rf.mRefreshes == 0u, "refresh: nothing bound, nothing done");
-  rf.bind(img);
-  u8 * q = const_cast<u8 *>(rf.chunk(2));
-  q[0] ^= 0x40u;                        // a flipped bit
-  rf.refreshOne();                      // slot 1: empty, skipped
-  rf.refreshOne();                      // slot 0: chunk 2
-  check(rf.mRefreshes == 1u &&
-        memcmp(q, img.mCode + img.mChunkStart[2],
-               xulam::vm::chunkLength(img, 2)) == 0,
-        "refresh: restores a corrupted copy, skips an empty slot");
-  rf.refreshOne();                      // slot 1 again: still empty
-  rf.refreshOne();                      // slot 0 again
-  check(rf.mRefreshes == 2u, "refresh: round robin back to slot 0");
+  testPacking();
   // the dispatch mask: bytes at or past OP_COUNT cannot jump wild
   auto runRaw = [&](std::vector<u8> code) -> u32 {
     Env e(1u, 0);
