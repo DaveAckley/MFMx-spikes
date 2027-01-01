@@ -17,6 +17,7 @@ Add a line when something important works for the first time
 
 ## 2027-01
 
+- 2027-01-01  First Ancestor reproduces on the QB: one diamond copies its code and cuts itself in two (Ancestor211, compiled by xulam)
 - 2027-01-01  First Ancestor grows a diamond on the QB (Ancestor211, compiled by xulam; 20270101-132357)
 - 2027-01-01  First Ancestor (Ancestor211) compiled by xulam grows its diamond in the simulator (XULAM 6341e03)
 - 2027-01-01  First XULAM virtual calls, arrays and transients run on the QB (20270101-081133)
