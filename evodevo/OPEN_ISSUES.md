@@ -53,7 +53,7 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   uncorrected FEC.  Second: 20261214-001859 (Flash, 25.1 h): 158,678
   bolts, 0 timeouts, consensus mean 0.045 s, max 0.124, 0 torn, 0
   BADSUM waits.  Also clean: 20261219-124145 (4 h), 20270101-031432
-  (31 min), 20270101-081133 (30 min).  Then watch a few more
+  (31 min), 20270101-081133 (30 min), 20270101-091519 (17 min).  Then watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
@@ -186,19 +186,18 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   slices b (virtual calls) and c (transients, arrays) ran clean
   (CLOSED_ISSUES).
 
-- PACKED CODE CACHE, AND XULAM'S BCP VERSION 9: BUILT 2027-01-01, NOT YET
-  RUN ON THE QB.  AWAITED: config/experiment.cmd (soak7 again, ~23 min).
-  * The cache: a chunk took a whole 256-byte slot of 12, however small, so
-    small functions evicted each other: in 20270101-081133 XVirt missed
-    27.7 times an event and XStore 9.7 (modeled; the run's total agreed
-    within 6%), and XVirt ran at 75 cycles/insn against 30 to 39 for the
-    rest.  Now chunks are packed in 64-byte units in the same 3 KB
-    (ByteCache.h).  Modeled: XVirt 0 misses, XStore 1.7 (its code is over
-    3 KB).  How far XVirt's 48158 cycles/event falls is the question (the
-    rest of its 75 is vcall and addr), and that a hit costs the same.
-  * BCP version 9 (XULAM VM.md): `bcopy`, atom values at any bit, and a 64
-    KB arena (was 16; T6Image::EWP_ARENA_BYTES).  A 2048-bit copy was
-    25,800 cycles and 685 insns; now 11 insns.
+- XULAM'S BCP VERSION 9: BUILT 2027-01-01, NOT YET RUN ON THE QB (XULAM
+  VM.md): `bcopy`, atom values at any bit, and a 64 KB arena (was 16;
+  T6Image::EWP_ARENA_BYTES).  A 2048-bit copy was 25,800 cycles and 685
+  insns; now 11 insns.  AWAITED: config/experiment.cmd (soak7, ~23 min).
+
+- A CODE CACHE MISS COSTS ~13 CYCLES A BYTE (20270101-081133 against
+  20270101-091519), so it probably copies a byte at a time: chunks start
+  at any byte of the .phys, and memcpy wants aligned words.  Idea: bcpasm
+  starts each chunk on a 4-byte boundary (up to 3 bytes more a chunk), and
+  copyInto copies words; a third or less of the cost, if that is why.
+  It matters for code bigger than the 3 KB cache: XStore now (1.7 to 2.6
+  misses an event), Ancestor211 surely.
 
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).  Left: EMIT ON THE EWP: emit is

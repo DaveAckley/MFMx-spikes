@@ -11,6 +11,31 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2027-01-01  THE CODE CACHE PACKS SMALL FUNCTIONS: XVirt 40% FASTER
+
+- Every chunk took one of 12 slots of 256 bytes, so small functions
+  evicted each other (20270101-081133: 6.9 misses an event).  Since 1dc1358
+  chunks lie in 64-byte units in the same 3 KB (ByteCache.h).
+- 20270101-091519 (1dc1358, XULAM 5c7efe7: only the cache changed), 17 min
+  at 1350, against 20270101-081133:
+
+  | type   | cycles/event     | misses an event (modeled) |
+  |--------|------------------|---------------------------|
+  | XVirt  | 28858 (48158)    | 0 (27.7)                  |
+  | XStore | 107344 (114299)  | 2.6 (9.7)                 |
+  | DReg   | 2095 (2095)      | 0 (0)                     |
+  | Res    | 944 (944)        | 0 (0)                     |
+
+  XVirt is at 44.9 cycles/insn (was 74.9).  The run counted 2.10 G misses;
+  the model predicts 2.16 G, all XStore's.
+- A hit costs the same: bench `call` 49.8 F, `enter` 53.9, `vcall` 76.3, all
+  as before.  0 hint misses.  Stack headroom 2288 B (was 2352).
+- A MISS COSTS ~13 CYCLES A BYTE: XVirt saved 19,300 cycles for 1,438 bytes
+  an event, XStore 6,955 for 548 (OPEN_ISSUES 'A CODE CACHE MISS').
+- Otherwise clean: physics failures none, 636 bolts, 0 timeouts, 0 torn, 0
+  BADSUM, 0 uncorrected FEC, trouble 0.  First run with the time since
+  launch in the prompts; runsum read them.
+
 ## 2027-01-01  VIRTUAL CALLS AND STORED VALUES ARE RIGHT ON THE EWP
 
 - 20270101-081133 (6e963c7, XULAM 5c7efe7, config/experiment.cmd: soak7 =

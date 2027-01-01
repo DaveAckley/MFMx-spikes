@@ -1,36 +1,28 @@
-# EXPERIMENT: the packed code cache and XULAM's BCP version 9 (bcopy, atoms at any bit, a 64 KB arena): soak7 again, DReg with bench atoms 5 min, XVirt, XStore, XCopy1 and XCopy3 5 min each, at 1350, policy bigsnap, shortcut (sAER_HD), ~23 min
-# Why (Liv 2027-01-01): two changes since 20270101-081133, and the phases
-# tell them apart.
+# EXPERIMENT: XULAM's BCP version 9 (bcopy, atoms at any bit, a 64 KB arena): soak7 again, DReg with bench atoms 5 min, XVirt, XStore, XCopy1 and XCopy3 5 min each, at 1350, policy bigsnap, shortcut (sAER_HD), ~23 min
+# Why (Liv 2027-01-01): `bcopy` copies bits in bulk; an atom value may
+# start at any bit; the arena is 64 KB, so a phys has 48 KB less room (of
+# ~962).  XCopy1 and XCopy3 show bcopy; XStore and XVirt check that every
+# answer is still right, now with refs to atoms off a 32-bit word too.
 #
-# THE CODE CACHE packs small functions (ByteCache.h).  XVirt shows it:
-# its bytecode is the same as then.  DReg and Res fitted before: controls.
+#   type    before: cycles, insns   run              now: insns (xsim)
+#   DReg    2095, 53.6              20270101-091519  the same
+#   Res     944, 17.3               20270101-091519  the same
+#   XVirt   28858, 642.6            20270101-091519  the same
+#   XStore  107344, 2933.8          20270101-091519  ~2740
+#   XCopy1  31352, 795.0            20270101-081133  ~120
+#   XCopy3  82956, 2164.0           20270101-081133  ~142
 #
-# BCP VERSION 9: `bcopy` copies bits in bulk; an atom value may start at any
-# bit; the arena is 64 KB, so a phys has 48 KB less room (of ~962).  XCopy1
-# and XCopy3 show bcopy, XStore checks it all.
-#
-#   type    20270101-081133: cycles, insns    now: insns (xsim)
-#   DReg    2095, 53.4                        the same
-#   Res     944, 17.0                         the same
-#   XVirt   48158, 642.7                      the same
-#   XStore  114299, 2933.8                    ~2740
-#   XCopy1  31352, 795.0                      ~120
-#   XCopy3  82956, 2164.0                     ~142
-#
-# 1. HOW MUCH FASTER IS XVirt?  It missed the cache 27.7 times an event;
-#    it should miss 0 times now.
-# 2. WHAT DOES A 2048-BIT COPY COST?  (XCopy3 - XCopy1) / 2 in cycles/event;
+# 1. WHAT DOES A 2048-BIT COPY COST?  (XCopy3 - XCopy1) / 2 in cycles/event;
 #    it was 25,800.  (An `insn` is now also 256 bits of a bcopy.)
-# 3. DOES A CACHE HIT COST THE SAME?  Bench `call` was 57.9 L, 49.8 F, `enter`
-#    62.6, 53.9, `vcall` 87.7, 76.3.  `bcopy` is a new pattern.
+# 2. DID ANYTHING GET SLOWER?  The same bytecode (DReg, Res, XVirt) should
+#    cost the same.  Bench `acopy`-like ops have no pattern; `is` was 58.3 L,
+#    47.9 F, `as` 55.2, 45.1, `vcall` 87.8, 76.3.  `bcopy` is a new pattern.
 #
-# 'physics failures' must be none: XVirt, XStore and the XCopys check every
-# answer, now with refs to atoms off a 32-bit word too.  Cache misses
-# should be far under last time's 6.9 an event; stack headroom ~70 bytes
-# under 2352.
-# Read runsum 'run', 'physics failures', 'physics timing', 'code cache and
-# hart B stack', 'bytecode microbenchmark', 'bolts'.
-# The prompts show the time since launch now: '12:34 mfmx> '.
+# 'physics failures' must be none.  Cache misses: XStore's, ~1.7 an event.
+# Stack headroom was 2288 B.
+# Read runsum 'run' (XULAM built: 3365dad or later), 'physics failures',
+# 'physics timing', 'code cache and hart B stack', 'bytecode
+# microbenchmark', 'bolts'.
 # Expect: `bh0..bh3: OK: busy, running 1350 MHz`; `.bv` LOADED 1;
 # every `seeded` line N/N.  The grid nukes (radius 1150) clear it
 # between phases.
