@@ -795,7 +795,7 @@ class RTMPFeed:
                 try:
                     n = self.scyFn()
                     if n:
-                        scy = f"  scy {n}"
+                        scy = f"  {n}scy"   # as 140hubs, 271Gewc
                 except Exception:
                     pass            # the overlay must never cost the stream
             lines.append((f"LIVE {el}{scy}", dickWidth, liveY, live))
