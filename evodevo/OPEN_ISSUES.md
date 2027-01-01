@@ -103,6 +103,13 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   .cmd does this.  `seed N TYPE` with an unknown type is the same.
   Want: both count as failed lines, so --abort-on-error ends the run.
 
+- --abort-on-error MISSES REFUSALS (found 2027-01-01): a command that
+  answers with a refusal instead of raising counts as a success, so a
+  script runs on.  `physics NAME` with no such file keeps the default phys,
+  and `decay` and `seed` with a type it lacks do nothing: Ancestor211's
+  first try ran `default`, empty.  Wanted: those three (at least) end a
+  script under --abort-on-error.
+
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
   run_native_tests.sh while two -j8 cross builds ran beside it, two
   tests failed that pass alone, on the same tree and on a clean
