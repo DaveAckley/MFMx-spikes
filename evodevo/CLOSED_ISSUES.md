@@ -11,6 +11,35 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2027-01-01  XULAM'S symmap AND EVENT WINDOW RUN RIGHT (BCP VERSION 11)
+
+- 20270101-121700 (531a2a8, XULAM 827d057), soak8, 12 min at 1350: physics
+  failures none, 0 bolt timeouts, 0 torn, 0 BADSUM, 0 uncorrected FEC,
+  trouble 0, every seed batch full.  XSym checked 798 M timed events: every
+  symmetry, coordinates, swaps, class ids, AtomUtils.read.
+- symmap, fast RAM: ~49 cycles; under symmetry 0 ~26, its short cut (bench
+  `symmap` 23.8 and `symmap0` 18.0 an insn, less two pushes and a drop).  The
+  other patterns are as they were.
+- A PHYS THAT CAN CHANGE THE SYMMETRY pays everywhere (DReg and Res never use
+  one; before: 20270101-103542):
+
+  | type | cycles now | before | insns now | before |
+  |------|------------|--------|-----------|--------|
+  | DReg | 2839       | 2170   | 64.6      | 53.6   |
+  | Res  | 1439       | 1004   | 24.3      | 17.3   |
+  | XSym | 120056     |        | 2382.9    |        |
+
+- NOT EXPLAINED: that is ~60 cycles for each added insn.  By the bench the
+  added ones (an alloc and a drop an event, then a push32, a getr of the
+  pool and a symmap a site) come to about half: ~320 of DReg's 669 cycles,
+  ~210 of Res's 435.  The code lies in as many chunks as before.  A guess:
+  handlers the event did not run before, fetched from L1.
+- CODE CACHE: 18.7 misses an event over the run (0.55 in
+  20270101-103542), ~74 bytes each, nearly all XSym's: its many small
+  functions go round more than the 3 KB.  A first look at what bigger physics
+  will meet.
+- Stack headroom 2288 B, as before.
+
 ## 2027-01-01  A CODE CACHE MISS COSTS A QUARTER OF WHAT IT DID
 
 - A miss cost ~13 cycles a byte (20270101-081133 against 20270101-091519):

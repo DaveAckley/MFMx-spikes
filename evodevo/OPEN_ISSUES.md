@@ -54,7 +54,8 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   bolts, 0 timeouts, consensus mean 0.045 s, max 0.124, 0 torn, 0
   BADSUM waits.  Also clean: 20261219-124145 (4 h), 20270101-031432
   (31 min), 20270101-081133 (30 min), 20270101-091519 (17 min),
-  20270101-100617 (22 min), 20270101-103542 (22 min).  Then watch a few more
+  20270101-100617 (22 min), 20270101-103542 (22 min),
+  20270101-121700 (12 min).  Then watch a few more
   (bolt timeouts, any `.sc` off by a bolt).  Also open: the entering
   side does not check the leader arg (< 4) as the exiting side does,
   so a bad one hangs silently instead of FAILing.
@@ -186,13 +187,6 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   20270101-081133 (soak7, XULAM 5c7efe7): 6.07x, 4.54x, --, 4.95x; XULAM's
   slices b (virtual calls) and c (transients, arrays) ran clean
   (CLOSED_ISSUES).
-
-- XULAM'S BCP VERSION 11: BUILT 2027-01-01, NOT YET RUN ON THE QB.  A new
-  instruction, `symmap`: a site number through a point symmetry (XULAM
-  VM.md 5.7; its 287-byte table is in L1, hart B's fast RAM is as it was).
-  soak8 = default + XSym, which checks XULAM's event window and ClassUtils
-  on every event.  AWAITED: config/experiment.cmd (soak8, ~13 min).  Both
-  repos are needed.
 
 - CALL AND RET COST ~4 CYCLES MORE EACH SINCE XULAM'S BCP VERSION 9
   (20270101-100617, bench `call`; 1 to 2% on DReg, Res and XVirt).  The
