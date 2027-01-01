@@ -1,0 +1,14 @@
+# soak8: default's bfb and dreg plus XSym, which checks XULAM's event window
+# (coordinates, swap, symmetries) and what it can ask about classes on every
+# event (2027-01-01; XULAM MASTERPLAN phase 5 f).  Numbered in order of
+# name: BFB1 16, BFB4 17, DReg 18, Res 19, XSym 20.
+# XSym changes the symmetry, so this whole phys goes through one: DReg and
+# Res here against `default`'s or soak7's show what that costs.
+# No start element, as default.
+# xulam arguments, read from this directory (physics/README.md).
+--name soak8
+--no-start
+../bfb
+../dreg
+.
+-I ../../stdlib  # quark Aging (physics/stdlib), found by its name

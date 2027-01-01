@@ -90,5 +90,6 @@ physics_phys(vm2)        # hand bcpasm: XULAM VM 2's pool, IMAGE, classes
 physics_phys(soak5)      # default + Wisp: XULAM phase 5's new things
 physics_phys(soak6)      # soak5 + XBits: the bitwise ops, self-checked
 physics_phys(soak7)      # default + virtual calls, stored values: ditto
+physics_phys(soak8)      # default + symmetries, swap, class ids: ditto
 
 add_custom_target(physics ALL DEPENDS ${PHYSICS_ALL_OUTPUTS})

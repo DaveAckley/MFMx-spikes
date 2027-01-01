@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// XMark.xulam -- XSym's base: something a class can be asked about.
+quark XMark {
+  Unsigned(12) mMark = 5u;
+}

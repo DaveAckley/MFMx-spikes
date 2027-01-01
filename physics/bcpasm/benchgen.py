@@ -129,6 +129,10 @@ PATTERNS = [
     # bcopy (2027-01-01): an atom's 96 bits from the arena to the pool
     # (compare copy; a long copy is what soak7's XCopy1 and XCopy3 time)
     ("bcopy", ["loadl 3", "loadl 2", "bcopy 96"]),
+    # symmap (2027-01-01, BCP version 11): a site number under a symmetry,
+    # by its table, and under symmetry 0, which returns at once
+    ("symmap", ["push 7", "push 3", "symmap", "drop"]),
+    ("symmap0", ["push 7", "push 0", "symmap", "drop"]),
     # the code cache's MISS (2027-01-01): 16 functions of 248 bytes in
     # turn, 4 KB through a 3 KB cache, so in the F column every call misses
     # (and some returns: the caller goes too).  L runs in place: F cyc - L

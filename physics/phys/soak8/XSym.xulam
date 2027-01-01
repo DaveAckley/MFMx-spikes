@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// XSym.xulam -- checks XULAM's event window and its questions about classes
+// ON THE EWP (2027-01-01; XULAM MASTERPLAN phase 5 f).  Each event picks a
+// symmetry and some sites at random, and works each answer out a second
+// way, by arithmetic on coordinates.  ONE WRONG ANSWER FAULTS: wrong()
+// divides by zero, so runsum's 'physics failures' names it (BF_DIVZERO, a
+// ZERO FAIL) and the atom goes.
+// What it looks like: as XVirt, clumps that wander and die back, each atom
+// the color of the last symmetry it used.
+@symbol(XY)
+element XSym : XMark {
+  typedef EventWindow.SiteNum SiteNum;
+  typedef EventWindow.Symmetry Symmetry;
+  typedef ColorUtils.Byte Byte;
+  EventWindow ew;
+  Random random;
+  MDist md;
+  ClassUtils cu;
+  AtomUtils au;
+  Unsigned(3) mSym;
+  Unsigned(8) mHue;
+
+  ARGB getColor(Unsigned s) {
+    ColorUtils colors;
+    return colors.color((Byte) (mSym * 36u), (Byte) mHue, (Byte) 200u);
+  }
+
+  Void wrong() {
+    Unsigned zero = 0u;
+    zero = 1u / zero;
+  }
+
+  Unsigned draw(Unsigned top) {
+    return (Unsigned) random.between(0, (Int) top);
+  }
+
+  // site s, with symmetry y the current one
+  Void checkSite(SiteNum s, Symmetry y) {
+    C2D raw = md.getSiteCoord(s);
+    C2D there = md.symMap(raw, y);          // by arithmetic
+    SiteNum n = md.getSiteNumber(there);    // by table
+    if (ew.getCoord(s) != there) wrong();
+    if (md.symMap(s, y) != n) wrong();
+    if (ew.mapSym(raw) != there) wrong();
+    Atom & a = ew[s];                       // the site itself
+    if (ew.getSiteNumber(a, 0u) != n) wrong();
+    if (ew.getSiteNumber(a) != s) wrong();
+    if (ew.isLive(s)) {                     // and what is there
+      ew.changeSymmetry(0u);
+      Unsigned type = (Unsigned) au.getType(ew[n]);
+      ew.changeSymmetry(y);
+      if ((Unsigned) au.getType(ew[s]) != type) wrong();
+    }
+  }
+
+  // swap two sites under symmetry y, look, and swap them back
+  Void checkSwap(SiteNum s, SiteNum t, Symmetry y) {
+    Bool live = ew.isLive(s) && ew.isLive(t);
+    if (!live) {
+      if (ew.swap(s, t)) wrong();
+      return;
+    }
+    Atom a = ew[s];
+    Atom b = ew[t];
+    if (!ew.swap(s, t)) wrong();
+    if (!same(a, ew[t]) || !same(b, ew[s])) wrong();
+    ew.changeSymmetry(0u);                  // back by where they are
+    ew.swap(md.symMap(md.getSiteCoord(s), y), md.symMap(md.getSiteCoord(t), y));
+    ew.changeSymmetry(y);
+    if (!same(a, ew[s]) || !same(b, ew[t])) wrong();
+  }
+
+  Bool same(Atom & a, Atom & b) {
+    return au.getType(a) == au.getType(b) &&
+      au.read(a, 16u, 32u) == au.read(b, 16u, 32u) &&
+      au.read(a, 48u, 32u) == au.read(b, 48u, 32u) &&
+      au.read(a, 80u, 16u) == au.read(b, 80u, 16u);
+  }
+
+  // the class of the atom at s
+  Void checkClass(SiteNum s) {
+    if (!ew.isLive(s)) return;
+    Atom & a = ew[s];
+    ClassUtils.ClassId id = cu.getClassId(a);
+    if (cu.isBase(id, XMark.classidof) != (a is XMark)) wrong();
+    if (cu.isBase(id, XSym.classidof) != (a is XSym)) wrong();
+    if ((cu.getElementType(id) < 0) != (a is Empty) && id >= 16u) wrong();
+    if (a as XSym) {
+      if (cu.getClassDataSize(id) != 11u || cu.getClassSize(id) != 23u)
+        wrong();
+      Unsigned at = (Unsigned) cu.getClassDataPosition(XMark.classidof,
+                                                       (Int) id);
+      if ((Unsigned) au.read(a.atomof, AtomUtils.cFIRST_STATE_BIT + at, 12u)
+          != a.mMark) wrong();
+    }
+  }
+
+  Void behave() {
+    Symmetry y = (Symmetry) draw(7u);
+    SiteNum s = (SiteNum) draw(40u);
+    SiteNum t = (SiteNum) (draw(39u) + 1u);
+    SiteNum u = (SiteNum) (draw(39u) + 1u);
+    mSym = y;
+    if (ew.getSymmetry() != 0u) wrong();    // the last event's is gone
+    if (ew.changeSymmetry(y) != 0u || ew.getSymmetry() != y) wrong();
+    checkSite(s, y);
+    checkSwap(t, u, y);
+    checkClass(t);
+
+    // wander, still under y: which way is east depends on it
+    SiteNum n = (SiteNum) random.between(1, 4);
+    if (!ew.isAccessible(n)) return;
+    Atom a = ew[n];
+    if (a is Empty) {
+      mMark = (Unsigned(12)) draw(4095u);
+      if (random.oneIn(4)) {
+        ew.swap(0u, n);                     // move
+        return;
+      }
+      ew[n] = self.atomof;                  // spread
+      return;
+    }
+    if (random.oneIn(40)) mHue = (Unsigned(8)) draw(255u);
+    if (random.oneIn(6)) ew[n] = Empty.instanceof;  // thin the crowd
+  }
+}

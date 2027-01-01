@@ -1809,6 +1809,13 @@ void testStorage() {
                 OP_HALT1}}, e) == (0xdead0000u | BF_REF),
           "storage: atomin wants the pool or the arena");
   }
+  // SYMMAP (BCP version 11): east (4) turned is south (3); symmetry 0, and
+  // a site number that is none, as they are; no symmetry 8
+  check(top({P8, 4, P8, 1, OP_SYMMAP, OP_HALT1}) == 3u &&
+        top({P8, 4, P8, 0, OP_SYMMAP, OP_HALT1}) == 4u &&
+        top({P8, 41, P8, 7, OP_SYMMAP, OP_HALT1}) == 41u &&
+        top({P8, 4, P8, 8, OP_SYMMAP, OP_HALT1}) == (0xdead0000u | BF_INDEX),
+        "symmap");
   // verify: 0 bytes, or more than the pool holds (the arena holds any)
   check(top({OP_ALLOC, 0, 0, OP_HALT1}) == (0xdead0000u | BF_ALLOC) &&
         top({OP_ALLOC, 129, 0, OP_HALT1}) == (0xdead0000u | BF_ALLOC) &&

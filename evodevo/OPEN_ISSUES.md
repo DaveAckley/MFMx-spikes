@@ -187,6 +187,13 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   slices b (virtual calls) and c (transients, arrays) ran clean
   (CLOSED_ISSUES).
 
+- XULAM'S BCP VERSION 11: BUILT 2027-01-01, NOT YET RUN ON THE QB.  A new
+  instruction, `symmap`: a site number through a point symmetry (XULAM
+  VM.md 5.7; its 287-byte table is in L1, hart B's fast RAM is as it was).
+  soak8 = default + XSym, which checks XULAM's event window and ClassUtils
+  on every event.  AWAITED: config/experiment.cmd (soak8, ~13 min).  Both
+  repos are needed.
+
 - CALL AND RET COST ~4 CYCLES MORE EACH SINCE XULAM'S BCP VERSION 9
   (20270101-100617, bench `call`; 1 to 2% on DReg, Res and XVirt).  The
   likely cause: the arena's bump pointer is kept in bytes and saved in

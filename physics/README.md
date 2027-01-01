@@ -66,6 +66,10 @@ the tag old-xulam (7ed810d).
                        transients and arrays the same way, and XCopy1
                        and XCopy3 (20, 21), which time copying 2048 bits
                        (2027-01-01)
+        soak8/         default's (16..19) plus XSym (20), which checks
+                       XULAM's event window (coordinates, swap,
+                       symmetries) and ClassUtils the same way; the whole
+                       phys goes through a symmetry (2027-01-01)
         vm2/           V2, W2 (types 16, 17), hand-written bcpasm that
                        runs XULAM VM 2's pool, atom values, IMAGE
                        constants, classes, vcall, is and as on the EWP
