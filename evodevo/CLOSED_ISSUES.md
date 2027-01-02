@@ -13,7 +13,8 @@ read any with `git show pre-cleanup:PATH`.
 
 ## 2027-01-01  THE FIRST MULTICELLULAR RUN: A LITTLEDI GROWS UP ON THE QB
 
-- One S of ancestor211 (XULAM 2132020), seeded ~20:58 UTC, recorded to the
+- 20270101-135555 (324238f, XULAM 2132020), 7.20 h at 1350: one S of
+  ancestor211, seeded ~20:58 UTC, recorded to the
   end, ~8510 scy (7.2 h; Liv's 2027-01-01+205623UTC.flv).  Liv: a thundering amazing
   success, overall.  Its species is MCLittleDi: a germline of two splits, four
   founders, each to become one body of four joined diamonds.
@@ -32,8 +33,19 @@ read any with `git show pre-cleanup:PATH`.
   EEE's other daughter, EEW, and, where corners touched, the other body, EWE
   and EWW: five diamonds in ~35 s.  Inside a diamond MCKiller takes any grid
   cell it sees, whoever's it is.
-- Nothing seen points at the compiler or the engine; a video cannot rule them
-  out.  Hence ancestor211u: one cell, splitting for good, a stuck one dies
+- THE ENGINE: 8,511 supercycles, 0 bolt timeouts, 0 torn, 0 uncorrected FEC,
+  consensus mean 0.019 s, max 0.079; cards at 44 to 47 C.  530 M events.
+  Cycles and insns an event (before the optimizer): Antenna 800,035 and
+  16,890; HardCellG 1,537,890 and 28,046; MBase 616,561 and 12,113; EdgeHG
+  1,372,074 and 25,573; RootHardCellG 1,751,744 and 33,288.  294 code cache
+  misses an event.  Headroom 1472 B.
+- PHYSICS FAILURES: 14, all ZERO, all in an EdgeHG: one of Ancestor's own
+  `fail(__FILE__,__LINE__)` checks by the look of it (our Fail divides by 0);
+  the cell goes and heals.  Which line is not known: that build had no prints.
+- TWELVE MORE S, `seed 12 S` at 22 min: none grew (OPEN_ISSUES 'SEEDS IN
+  CACHED BANDS').
+- Nothing seen points at the compiler or the engine; that is not proof.
+  Hence ancestor211u: one cell, splitting for good, a stuck one dies
   alone.
 - NOT KNOWN: why the cutters, both at the root, did not cut once the BodyModel
   was gone.  It could stop a unicellular diamond too.

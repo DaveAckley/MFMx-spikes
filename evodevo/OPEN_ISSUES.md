@@ -112,7 +112,8 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   seed): 0 events committed, no physics failures, no bolt trouble, so the S
   never ran an event.  20270101-132357 fits: of 13 seeds, 4 on sites in no
   band and 9 in bands, 8 grew.  Not proven to be why.  Only ~28% of sites are in no band
-  (HubGeometry.hub_uncached_rect), so `seed N` loses some too.  Wanted: `seed
+  (HubGeometry.hub_uncached_rect), so `seed N` loses some too.  AGAIN in
+  20270101-135555: `seed 12 S`, all 12 in bands, 12/12 ok, none grew.  Wanted: `seed
   at` says when a site is in a band; maybe `seed N` picks only uncached ones.
 
 - TESTS FLAKY UNDER LOAD (found 2026-12-16): in one full
@@ -214,6 +215,10 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
   whose root is killed goes alone.  A bite of radius 7 out of the top heals
   within 50 events a site; one of radius 4 through a loop leaves it broken
   (2 tries of 3; no codon is ever rewritten).
+
+- WHICH CHECK FAILS IN ANCESTOR'S EdgeHG (20270101-135555: 14 in 7.2 h, all
+  ZERO)?  Since 1588ae6 a fail's file and line print: read 'prints' in the
+  next run.
 
 - A DIAMOND THAT LOSES ITS BODYMODEL NEVER SPLITS (Ancestor211's WE,
   CLOSED_ISSUES 2027-01-01 'THE FIRST MULTICELLULAR RUN'): both cutter
