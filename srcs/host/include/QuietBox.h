@@ -233,6 +233,7 @@ namespace MFM {
     std::array<u8,4> mBHNumbers = {0,1,2,3};
 
     bool mDrawGrid;
+    bool mGridLabels = true;    //< with mDrawGrid: each hub's tag too
 
     /* The crosses at the hub origins, drawn INTO the picture every frame
        (EWControl::renderGraphicsGridWindowToImage): light with grid on,
@@ -300,6 +301,7 @@ namespace MFM {
       qb.def("__str__",&QuietBox::to_string);
       qb.def("__repr__",&QuietBox::to_repr);
       qb.def_readwrite("mDrawGrid",&QuietBox::mDrawGrid);
+      qb.def_readwrite("mGridLabels",&QuietBox::mGridLabels);
       qb.def_readwrite("mGridCross",&QuietBox::mGridCross);
       qb.def("setColorSelector",&QuietBox::setColorSelector,
              py::call_guard<py::gil_scoped_release>());

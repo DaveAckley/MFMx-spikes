@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+transient UniDiState : BodyModelState { }
+
+/** UniDi. A unicellular organism: one diamond, no junctions, no
+    largest size, and both its daughters are what it is.  (Made from
+    MCLittleDi's DiSeq#8, its germline, for the phys ancestor211u.)
+
+    \symbol U1
+    \color #8f5
+ */
+element UniDi : BodyModel
+  + QDiamondStance
+  + DeployableInit
+{
+
+  //// DeployableInit API
+  @Override
+  virtual Void initDeployable() {
+    mDiSequence = 1u; //< the only one there is
+  }
+
+  //// Intender API
+  @Override
+  virtual ClassId getIntentionClass() {
+    UniDiState s; // Ensure concrete
+    return s.classidof;
+  }
+
+  //// QDiamondStance API
+  @Override
+  virtual Bool isStanceSink() { return mIsDeployed && mIsHead; }
+
+  typedef BodyPlanStg(1u) UniDiBodyPlan;
+  constant UniDiBodyPlan cUNIDI_BODYPLAN = {
+    .mDiSeqInfoMap = {
+      // DiSeq#1 no junctions
+      { .mEdgeSJCs =
+        { .mEdgeSJCArray = { {.mET = 0u}, // NW
+                             {.mET = 0u}, // NE
+                             {.mET = 0u}, // SE
+                             {.mET = 0u}  // SW
+          } },
+        .mDVec = {.x = 0, .y = 0},        // DiSeq#1 no drift
+        .mLifePlan = "jkwwww",            // DiSeq#1 W to clear a bit
+        .mKidDiSeqs = { 1u, 1u },         // DiSeq#1 two more of me
+      },
+    }
+  };
+
+  //// BodyModel API
+  @Override
+  virtual DiSequence getMaxEmbodiedDiSeq() {
+    return cUNIDI_BODYPLAN.cDISEQ_COUNT;
+  }
+
+  @Override
+  virtual DiSeqInfo getDiSeqInfo(DiSequence diseq) {
+    UniDiBodyPlan bp = cUNIDI_BODYPLAN;
+    return bp.getDiSeqInfo(diseq);
+  }
+
+}

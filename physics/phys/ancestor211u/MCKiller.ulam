@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/** In place of ancestor211's MCKiller, which spreads to every grid cell
+    it sees, a neighbor's too.  The root's two watchdogs put one of these
+    where the root was, and it just goes: with no root, this Di alone
+    falls apart (as life plan op 'd' does).
+
+    \symbol Mk
+    \color #000
+*/
+element MCKiller {
+  Void behave() {
+    EventWindow ew;
+    ew[0] = Empty.instanceof;
+  }
+}

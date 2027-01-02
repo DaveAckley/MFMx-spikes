@@ -208,6 +208,17 @@ them in DEFERRED_ISSUES.md or CLOSED_ISSUES.md, or in an old copy
 - VM 2 ON MFMx: DONE, the gate passed in 20261218-200209
   (CLOSED_ISSUES; XULAM phase 4).
 
+- ANCESTOR211U (unicellular) has not run on the QB yet: experiment.cmd
+  (75 min), then openended.cmd (until `q c`).  In the simulator: 4 tries of
+  4, one S makes four diamonds by 10,400 events a site, 0 faults; a diamond
+  whose root is killed goes alone.  A bite of radius 7 out of the top heals
+  within 50 events a site; one of radius 4 through a loop leaves it broken
+  (2 tries of 3; no codon is ever rewritten).
+
+- A DIAMOND THAT LOSES ITS BODYMODEL NEVER SPLITS (Ancestor211's WE,
+  CLOSED_ISSUES 2027-01-01 'THE FIRST MULTICELLULAR RUN'): both cutter
+  keys wait at the root.  Why is not known.  ancestor211u may meet it.
+
 - PRINTS FROM THE EWPS (`.em`, 2027-01-01) have not run on the QB yet:
   experiment.cmd's Ancestor211 prints as each S starts and at each
   division (ROOT SPLIT).

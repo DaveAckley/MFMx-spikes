@@ -1,0 +1,22 @@
+# ancestor211u: Ancestor211 as a unicellular creature (Liv 2027-01-01, after
+# the first multicellular run on the QB).  One S grows a diamond; each
+# diamond grows, copies its loop and splits in two, for good.
+# What differs from ../ancestor211, where all the rest is found by name:
+#   Ancestor.ulam  SPECIES is UniDi, not MCLittleDi (one line)
+#   UniDi.ulam     a body plan of one: no junctions, two kids like itself
+#   MCKiller.ulam  a stuck root's diamond dies alone; the original kills
+#                  every diamond it touches
+# Only the elements it uses are in, so the type numbers are not
+# ancestor211's.
+# xulam arguments, read from this directory (physics/README.md).
+--name ancestor211u
+--ulam5
+--start S       # what a run seeds unless decay says
+../../stdlib/ulam5
+../ancestor211/S.ulam
+../ancestor211/BodyPlan.ulam     # (these four hold classes not
+../ancestor211/LoopOps.ulam
+../ancestor211/Junctor.ulam      # named as their files are, so
+../ancestor211/QLXDeployer.ulam  # -I cannot find them)
+.
+-I ../ancestor211

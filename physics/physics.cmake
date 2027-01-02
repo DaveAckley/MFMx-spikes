@@ -92,5 +92,6 @@ physics_phys(soak6)      # soak5 + XBits: the bitwise ops, self-checked
 physics_phys(soak7)      # default + virtual calls, stored values: ditto
 physics_phys(soak8)      # default + symmetries, swap, class ids: ditto
 physics_phys(ancestor211)  # Liv's Ancestor211, ulam 5
+physics_phys(ancestor211u) # the same as a unicellular creature
 
 add_custom_target(physics ALL DEPENDS ${PHYSICS_ALL_OUTPUTS})

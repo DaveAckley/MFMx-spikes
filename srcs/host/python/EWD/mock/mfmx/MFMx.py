@@ -701,6 +701,7 @@ class _QBCore:
         self.chips = {}
         self.phasers = {}
         self.mDrawGrid = False
+        self.mGridLabels = True
         self.mGridCross = 10            # QuietBox.h GRID_CROSS_FULL (not drawn here)
         self._inited = False
         self._closed = False

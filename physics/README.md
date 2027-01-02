@@ -76,6 +76,10 @@ the tag old-xulam (7ed810d).
                        one S grows a diamond.  Uses stdlib/ulam5, the few
                        classes of ulam's library XULAM's own lacks
                        (2027-01-01)
+        ancestor211u/  Ancestor211 as a unicellular creature: every
+                       diamond grows, copies its loop and splits, for
+                       good; a stuck one dies alone.  Three files of its
+                       own, the rest found in ancestor211 (2027-01-01)
         vm2/           V2, W2 (types 16, 17), hand-written bcpasm that
                        runs XULAM VM 2's pool, atom values, IMAGE
                        constants, classes, vcall, is and as on the EWP

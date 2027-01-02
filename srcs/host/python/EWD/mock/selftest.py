@@ -830,6 +830,13 @@ def scenario_abbrev_args():
           "unknown grid crosses 'x'; one of: full, tiny, dot, none" in out
           and
           "mDrawGrid False, grid crosses full" in out, out[-900:])
+    rc, out = run("boot\ngrid la\ngrid off\ngrid la off\ngrid on\ngrid la\ngrid la x\n"
+                  "quit\n")
+    check("args: grid labels on (default), off; junk refused",
+          "grid labels on" in out and
+          "grid labels off (not drawn: grid off)" in out and
+          "grid labels off\n" in out and
+          "unknown grid labels 'x'" in out, out[-900:])
     rc, out = run("boot\nbolt di of\nbolt di ON\nbolt di x\nquit\n")
     check("args: bolt diagnose on|off abbreviated, case blind, junk refused",
           "diagnose-on-timeout False" in out and "diagnose-on-timeout True" in out
@@ -1267,7 +1274,7 @@ def scenario_settings():
               "bolt diagnose off\nbolt dump lamers\nzoom 3\nzoom shrink off\n"
               "grid edges on\nnotch hold on\nzhd restart off\nfeed off\n"
               "tick slowscan on\ntick sensors period 120\nboot\ngrid off\n"
-              "grid crosses tiny\nprints off\n"
+              "grid labels off\ngrid crosses tiny\nprints off\n"
               "autonuke on 10 20 50 60\ncycle holdat NEW_LEADER 5\n")
     rc, out = run(change + "settings\n" + f"settings {f}\nquit\n")
     first = out.split("mfmx> settings\n")[1].split("mfmx> ")[0]
@@ -1280,7 +1287,8 @@ def scenario_settings():
               "bolt dump lamers", "zoom 3", "zoom shrink off",
               "grid edges on", "notch hold on", "zhd restart off",
               "feed off", "tick slowscan on", "tick sensors period 120",
-              "grid off", "grid crosses tiny", "prints off",
+              "grid off", "grid labels off",
+              "grid crosses tiny", "prints off",
               "autonuke on 10 20 50 60")), first)
     check("settings: start-time ones first, state as a comment",
           first.index("physics dreg") < first.index("# any time:")

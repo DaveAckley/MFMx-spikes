@@ -304,7 +304,8 @@ Physics on the EWP (physics/README.md, physics/BYTEPHYS.md):
   into the EWP; dreg: 16, 17 = DReg, Res; mix: 16, 17 = Mixer,
   MixerU; elements numbered from 16 by name, always; 0..15 are the
   EWP's internal types (natives, 7 Bench; Liv 2026-12-18);
-  tests (bytephys_test only); bench; ancestor211, Liv's, in ulam 5).
+  tests (bytephys_test only); bench; ancestor211, Liv's, in ulam 5;
+  ancestor211u, the same but unicellular).
   .xulam -> XULAM's xulam ->
   NAME.phys (a BCP blob) + a C++ header (bfb: BytePrograms.h, BP_BCP,
   namespace xulam::vm).  Each in-tree phys keeps its arguments in

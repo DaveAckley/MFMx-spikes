@@ -271,7 +271,7 @@ namespace MFM {
             U16C gridc(t6i.mT6GridOrigin.x + ar.mCoord.x,
                        t6i.mT6GridOrigin.y + ar.mCoord.y);
 
-            if (qb.mDrawGrid) {
+            if (qb.mDrawGrid && qb.mGridLabels) {
               U16C nocacheo = o + U16C(4,4); // hub origin (rings are cropped from the image), (4,4) to get into EW center range
               RGBPix fg(255,255,255), bg(0,0,0);
               /*

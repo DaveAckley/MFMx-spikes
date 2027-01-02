@@ -11,6 +11,33 @@ and their hosttests, e1order/13, t6arc1-3, t6arcrun1-3, expts10-15, seam5-20
 and seamcycle1to3/23/ns .cmd, nu1010/nu1011/mpmd18) are gone from the tree;
 read any with `git show pre-cleanup:PATH`.
 
+## 2027-01-01  THE FIRST MULTICELLULAR RUN: A LITTLEDI GROWS UP ON THE QB
+
+- One S of ancestor211 (XULAM 2132020), seeded ~20:58 UTC, recorded to the
+  end, ~8510 scy (7.2 h; Liv's 2027-01-01+205623UTC.flv).  Liv: a thundering amazing
+  success, overall.  Its species is MCLittleDi: a germline of two splits, four
+  founders, each to become one body of four joined diamonds.
+- NAMES: the way to get there; EW is the west daughter of the east daughter.
+- SPLITS, in scy, off the screen (+- 3): the first 552, E 910, W 1898, EE 2348,
+  WW 2761, EW 3213; then WWE and EEE, both 5222 to 5319; WWW 5617 to 5715.
+- ONE WHOLE BODY, WW's: its four closed into the 2x2 about 7000 scy, and it
+  was whole when Liv nuked it at ~8508.  By its plan it splits no more.
+- WE, a founder, DIED WITHOUT SPLITTING.  ~2990 scy: its BodyModel vanished,
+  the grid around it stuck halfway through a move for 17 s or more (it fits
+  BodyModel's init watchdog, 'EM CAN'T INIT DYING').  Then both cutter keys
+  came to the root and waited there.  ~5105: an MCKiller (`Mk` on the HUD)
+  spread from the root; the root's movement watchdog fits.
+- THE EAST DIED AT ONCE, ~6300: MCKiller began in EEE's east daughter, whose
+  partner EEW never split to make (likely the missing-edges timeout), took
+  EEE's other daughter, EEW, and, where corners touched, the other body, EWE
+  and EWW: five diamonds in ~35 s.  Inside a diamond MCKiller takes any grid
+  cell it sees, whoever's it is.
+- Nothing seen points at the compiler or the engine; a video cannot rule them
+  out.  Hence ancestor211u: one cell, splitting for good, a stuck one dies
+  alone.
+- NOT KNOWN: why the cutters, both at the root, did not cut once the BodyModel
+  was gone.  It could stop a unicellular diamond too.
+
 ## 2027-01-01  ANCESTOR211 GROWS ON THE QB, THEN FREEZES: OUR COMPILER'S BUG
 
 - 20270101-132357 (f1e1228, XULAM 39e8002, ancestor211.phys: 263 KB, 197 KB

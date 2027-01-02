@@ -249,7 +249,8 @@ def grid_crosses_name(arm):
 
 def c_grid(ctx, a):
     m = ctx.m
-    sub = kw(a[0], ("on", "off", "edges", "crosses"), "grid") if a else None
+    sub = kw(a[0], ("on", "off", "edges", "crosses", "labels"),
+             "grid") if a else None
     if sub == "crosses":
         # the crosses drawn into the picture at the hub origins (Liv
         # 2026-12-11): full as always, tiny, a single dot, or none
@@ -259,6 +260,14 @@ def c_grid(ctx, a):
             m.qb.mGridCross = GRID_CROSSES[style]
         return (f"grid crosses {grid_crosses_name(m.qb.mGridCross)} (at the "
                 f"hub origins, {'light: grid on' if m.qb.mDrawGrid else 'black: grid off'})")
+    if sub == "labels":
+        # the hub tags `grid on` draws; off leaves its crosses alone (Liv
+        # 2027-01-01).  One already drawn stays until its sites change.
+        m.need_booted()
+        if len(a) > 1:
+            m.qb.mGridLabels = kw(a[1], ("on", "off"), "grid labels") == "on"
+        return (f"grid labels {'on' if m.qb.mGridLabels else 'off'}"
+                f"{'' if m.qb.mDrawGrid else ' (not drawn: grid off)'}")
     if sub == "edges":
         # display overlay only (ewoverlay.py): no chips needed
         if len(a) > 1:
@@ -604,6 +613,8 @@ def register(ctx):
                "the picture at every hub origin, light with grid on, black "
                "with it off (full: arms of 10 pixels, as always; tiny: 2; "
                "dot: one pixel; none: not drawn); "
+               "grid labels [on|off]: with grid on, the hubs' tags too "
+               "(just dots: grid labels off, grid crosses dot, grid on); "
                "grid edges [on|off]: white single-pixel hub ownership "
                "edges over the picture (zig-zag under policy ewsnap/bigsnap)")
     sh.command("colors", partial(c_colors, ctx),
