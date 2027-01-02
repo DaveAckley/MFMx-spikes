@@ -273,6 +273,31 @@ check("cost:" in z.status_long(), "status_long carries the cost line")
 z.apply(img)                     # scan=True default, no callback
 check(z.cost["scan"][0] == 2, "scan runs again by default")
 
+# --- zoom inset: the whole grid, small, top right -------------------------------
+if zoomview.cv2 is not None:
+    z = ZoomView()
+    z.set_mode("auto")
+    img = blank()
+    img[440:520, 860:960] = (250, 250, 250)
+    before = img.copy()
+    plain = z.apply(img).copy()
+    z.set_inset(True)
+    out = z.apply(img)
+    k = zoomview.INSET_SHRINK
+    left = 1920 - 1920 // k - 16
+    check((img == before).all(), "the inset never touches the grid's picture")
+    same = (out == plain).all(2)
+    same[16:16 + 1080 // k + 26, left:] = True
+    check(bool(same.all()), "the inset changes only its corner")
+    check((out[16 + 480 // k, left + 910 // k] == 255).all(), "atoms white")
+    check((out[16 + 900 // k, left + 210 // k] == (5, 10, 15)).all(), "empty")
+    x0, y0, vw, vh = z.view_rect(*z.cur)
+    check((out[16 + int(y0 / k), left + int((x0 + vw / 2) / k)]
+           == (0, 220, 255)).all(), "the part shown is boxed")
+    whole = img.copy()
+    z.draw_inset(whole, img, 960, 540, 1.0)
+    check((whole == img).all(), "no inset on the whole grid")
+
 # --- timing: a full fractional-zoom frame ---------------------------------------
 z = ZoomView()
 z.set_mode("auto")

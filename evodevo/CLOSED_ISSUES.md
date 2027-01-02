@@ -42,13 +42,26 @@ read any with `git show pre-cleanup:PATH`.
 - PHYSICS FAILURES: 14, all ZERO, all in an EdgeHG: one of Ancestor's own
   `fail(__FILE__,__LINE__)` checks by the look of it (our Fail divides by 0);
   the cell goes and heals.  Which line is not known: that build had no prints.
-- TWELVE MORE S, `seed 12 S` at 22 min: none grew (OPEN_ISSUES 'SEEDS IN
-  CACHED BANDS').
+- TWELVE MORE S, `seed 12 S` at 22 min: none grew: none was on a
+  hidden site (the next entry).
 - Nothing seen points at the compiler or the engine; that is not proof.
   Hence ancestor211u: one cell, splitting for good, a stuck one dies
   alone.
 - NOT KNOWN: why the cutters, both at the root, did not cut once the BodyModel
   was gone.  It could stop a unicellular diamond too.
+
+## 2027-01-01  SEEDS VANISHED OUTSIDE THE HIDDEN SITES (PROVISIONAL)
+
+- The host writes a seed into its own hub's T6Grid only, so a neighbor that
+  has the site cached can save its old Empty over it.  HIDDEN SITES (Liv: the
+  ones never in cache traffic, 28 or more from a hub's edge, ~28% of all;
+  HubGeometry.hub_uncached_rect) are safe.
+- SEEN: 20270101-131551, `seed at 959 540 S`, a corner of four hubs: no event
+  ever.  20270101-132357: 13 seeds, 4 on hidden sites, 8 grew.
+  20270101-135555: `seed 12 S`, none on hidden sites, '12/12', none grew.
+  The mechanism itself was never watched.
+- NOW: `seed N` picks hidden sites only; `seed at` elsewhere still seeds, but
+  warns and names the nearest hidden site.  Autoseeding is not changed.
 
 ## 2027-01-01  ANCESTOR211 GROWS ON THE QB, THEN FREEZES: OUR COMPILER'S BUG
 

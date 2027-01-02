@@ -91,12 +91,17 @@ def c_zoom(ctx, a):
         if on not in ("on", "off"):
             return "usage: zoom shrink [on|off]"
         return z.set_shrink(on == "on")
+    if w == "inset":
+        on = (a[1].lower() if len(a) > 1 else "on")
+        if on not in ("on", "off"):
+            return "usage: zoom inset [on|off]"
+        return z.set_inset(on == "on")
     if w in ("off", "auto"):
         return z.set_mode(w)
     try:
         return z.set_mode("fixed", float(w))
     except ValueError as e:
-        return f"usage: zoom [off|auto|reset|shrink on/off|SCALE|status]  ({e})"
+        return f"usage: zoom [off|auto|reset|shrink on/off|inset on/off|SCALE|status]  ({e})"
 
 
 def c_feed(ctx, a):
@@ -150,11 +155,13 @@ def register(ctx):
     sh.command("zoom", partial(c_zoom, ctx),
         "zoom [off|auto|reset|map|specks [R] [refresh] (also who for each; "
         "refresh asks the hubs to re-report them)|region X0 Y0 X1 Y1|shrink "
-        "on/off|SCALE|status]: crop and scale the video (status shows per-stage "
+        "on/off|inset on/off|SCALE|status]: crop and scale the video (status shows per-stage "
         "cost); auto fits the box of every occupied site ever seen, by atom "
         "type (not Empty, not Inaccessible; from the census pass, so a black "
         "atom counts; the pixels until the first pass) (shrink on: of the "
         "last ~5 s instead, so it zooms back in), SCALE (1..64) is fixed; "
+        "inset on: while zoomed in, a small map of the whole grid, top right, "
+        "the part shown in yellow, and the grid site at its middle; "
         "auto by default")
     sh.command("feed", partial(c_feed, ctx),
         "feed [on|off|status]: start/stop sending graphics frames (RTMP feed, "

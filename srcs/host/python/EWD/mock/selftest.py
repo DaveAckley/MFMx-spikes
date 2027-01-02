@@ -869,6 +869,17 @@ def scenario_abbrev_args():
           and out.count("usage: seed [COUNT") == 1, out[-900:])
     sys.path.insert(0, EWD)
     import HubGeometry as HG
+    import re as _re
+    rc, out = run("boot\ndecay 7\nstart\nseed 200\nseed at 68 54\n"
+                  "seed at 5 54\n" + "seed\n" * 30 + "quit\n")
+    at = [(int(x), int(y)) for x, y in _re.findall(r"^Seed@(\d+),(\d+)", out,
+                                                   _re.M)]
+    safe = [28 <= x % 137 < 109 and 28 <= y % 108 < 80 for x, y in at]
+    check("args: seed N only on hidden sites; seed at warns of others, "
+          "and names the nearest hidden one",
+          "seeded 200/200" in out and len(at) == 32 and safe[0] and
+          not safe[1] and all(safe[2:]) and out.count("WARNING: not a hidden") == 1
+          and "seed at 28 54" in out, out[-900:])
     check("geometry: hub_self_rect/hub_uncached_rect follow DG (chip 3 tlbi 139)",
           HG.hub_self_rect(3, 139) == (1781, 972, 137, 108)
           and HG.hub_uncached_rect(0, 15) == (28, 28, 81, 52), "")
@@ -1272,6 +1283,7 @@ def scenario_settings():
               "elide off\nptrace on\npolicy bigsnap\nclock busy\ndwell 1 5\n"
               "cycle repeat on\ncycle first 3\nbolt timeout RUN_EVENTS 7\n"
               "bolt diagnose off\nbolt dump lamers\nzoom 3\nzoom shrink off\n"
+              "zoom inset on\n"
               "grid edges on\nnotch hold on\nzhd restart off\nfeed off\n"
               "tick slowscan on\ntick sensors period 120\nboot\ngrid off\n"
               "grid labels off\ngrid crosses tiny\nprints off\n"
@@ -1285,6 +1297,7 @@ def scenario_settings():
               "dwell 1 5", "cycle repeat on", "cycle first 3",
               "bolt timeout RUN_EVENTS 7", "bolt diagnose off",
               "bolt dump lamers", "zoom 3", "zoom shrink off",
+              "zoom inset on",
               "grid edges on", "notch hold on", "zhd restart off",
               "feed off", "tick slowscan on", "tick sensors period 120",
               "grid off", "grid labels off",

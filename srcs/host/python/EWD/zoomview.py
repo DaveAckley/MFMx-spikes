@@ -48,6 +48,8 @@ W, H = 1920, 1080
 EMPTY_MAX = 24                  # brightest channel of an empty site is 15
 INACCESSIBLE_BGR = (80, 64, 48)
 EMPTY_BGR = (5, 10, 15)
+INSET_SHRINK = 8                # `zoom inset`: the whole grid at 1/8, 240 x 135
+INSET_EVERY = 5                 # its atoms are looked at every 5th frame
 OUTSIDE_BGR = (20, 4, 12)       # beyond the grid: very very dark purple (RGB 12,4,20)
 
 
@@ -84,6 +86,10 @@ class ZoomView:
         # host's atom grid.  None, or [0], falls back to the pixels.
         self.box_fn = None
         self.box_source = None            # "type" or "pixels", last scan
+        # `zoom inset on` (Liv 2027-01-01): where on the grid is this?
+        self.inset = False
+        self.inset_map = None             # the small map, without the view
+        self.inset_age = 0                # frames since it was made
 
     def note_cost(self, what, t0):
         """Record the time since t0 (perf_counter) under `what`."""
@@ -125,6 +131,12 @@ class ZoomView:
         if not self.shrink:
             pass                          # ever-seen box resumes from the current one
         return self.status()
+
+    def set_inset(self, on):
+        self.inset = bool(on)
+        self.inset_map = None
+        return f"zoom inset {'on' if self.inset else 'off'}" + (
+            "" if cv2 is not None else " (not drawn: no cv2)")
 
     def reset_box(self):
         self.box, self.cur, self.goal, self.anim = None, None, None, None
@@ -415,6 +427,37 @@ class ZoomView:
         return cv2.warpAffine(up, m, (self.w, self.h), flags=cv2.INTER_LINEAR,
                               borderMode=cv2.BORDER_CONSTANT, borderValue=bg)
 
+    def draw_inset(self, out, img, cx, cy, s):
+        """The whole grid, small, in out's top right corner: hub borders
+        gray, atoms white, the part shown boxed in yellow, and the grid
+        site at its middle.  Nothing when the picture is the whole grid."""
+        if cv2 is None or s <= 1.0001:
+            return
+        k = INSET_SHRINK
+        w, h = self.w // k, self.h // k
+        if self.inset_map is None or self.inset_age >= INSET_EVERY:
+            self.inset_age = 0
+            small = cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA)
+            seen = (small.astype(np.int16) > np.array(EMPTY_BGR) + 3).any(2)
+            m = np.empty((h, w, 3), np.uint8)
+            m[:] = EMPTY_BGR
+            bw, bh = self.hub_base
+            m[[y // k for y in range(0, self.h, bh) if y // k < h]] = 45
+            m[:, [x // k for x in range(0, self.w, bw) if x // k < w]] = 45
+            m[seen] = 255
+            self.inset_map = m
+        self.inset_age += 1
+        x0, y0, vw, vh = self.view_rect(cx, cy, s)
+        m = self.inset_map.copy()
+        cv2.rectangle(m, (int(x0 / k), int(y0 / k)),
+                      (int((x0 + vw) / k), int((y0 + vh) / k)), (0, 220, 255))
+        cv2.rectangle(m, (0, 0), (w - 1, h - 1), (120, 120, 120))
+        left, top = self.w - w - 16, 16
+        out[top:top + h, left:left + w] = m
+        cv2.putText(out, f"{cx:.0f},{cy:.0f}", (left, top + h + 18),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 220, 255), 1,
+                    cv2.LINE_AA)
+
     def apply(self, img, between=None, scan=True, show=None):
         """img: (h,w,3) uint8.  Returns the frame to send (img itself when off).
         between: called after each stage (the one thread's chance to notice a
@@ -444,5 +487,7 @@ class ZoomView:
             return show
         t0 = time.perf_counter()
         out = self.render(show, *v)
+        if self.inset:
+            self.draw_inset(out, img, *v)
         self.note_cost("render", t0)
         return out

@@ -449,8 +449,42 @@ def _seed_cell(m, chip):
     return tuple(h["cell"][name]["size"])
 
 
+def _hidden_rects(m):
+    """Every HUB tile's hidden sites (never in cache traffic, whatever the
+    policy), as (x0, y0, w, h)."""
+    import HubGeometry as HG
+    return [HG.hub_uncached_rect(bh.getChipNumber(), t,
+                                 _seed_cell(m, bh.getChipNumber()))
+            for bh in m.bhs
+            for t in range(HG.QUIETBOX_T6_WIDTH * HG.QUIETBOX_T6_HEIGHT)
+            if bh.getTLBIImageName(t) == "HUB"]
+
+
+def _hidden_sites(m, n):
+    """n random hidden sites, on any hub; None without hubs."""
+    import random
+    rects = _hidden_rects(m)
+    if not rects:
+        return None
+    return [(random.randrange(x0, x0 + w), random.randrange(y0, y0 + h))
+            for x0, y0, w, h in (random.choice(rects) for _ in range(n))]
+
+
+def _seed_risk(m, x, y):
+    """'' if (x, y) is a hidden site; else a warning, and the nearest one.  The host writes a seed into its own hub's grid only, and a
+    neighbor that has the site cached saves its old atom over it (Liv's
+    20270101-135555: 12 of 12 such seeds never grew)."""
+    near = [(max(x0, min(x, x0 + w - 1)), max(y0, min(y, y0 + h - 1)))
+            for x0, y0, w, h in _hidden_rects(m)]
+    if not near or (x, y) in near:
+        return ""
+    nx, ny = min(near, key=lambda p: max(abs(p[0] - x), abs(p[1] - y)))
+    return (f"\n  WARNING: not a hidden site: a neighbor hub may have it "
+            f"cached and wipe the seed out; the nearest hidden one: seed at {nx} {ny}")
+
+
 def _seed_hub_sites(m, tag, n):
-    """n random sites no policy caches, on the hub tile named by tag (log
+    """n random hidden sites on the hub tile named by tag (log
     style, at023); refuses a tile that does not run the HUB image."""
     import random
     import HubGeometry as HG
@@ -515,6 +549,8 @@ def c_seed(ctx, a):
         return f"seed: {e}"
     if not 0 < t < 511:
         return "seed type must be 1..510"
+    if where is None:
+        where = _hidden_sites(m, n)
     res = []
     for i in range(n):
         r = m.ewc.doSeed(t) if where is None else m.ewc.doSeedAt(t, *where[i])
@@ -524,7 +560,8 @@ def c_seed(ctx, a):
               ("why", None if at else r))
         res.append(r)
     if n == 1:
-        return res[0]
+        return res[0] + (_seed_risk(m, *where[0]) if where and
+                         res[0].startswith("Seed@") else "")
     bad = [r for r in res if r.startswith("Bad")]
     return f"seeded {n - len(bad)}/{n} type {t}" + (f"; failed: {bad[:3]}" if bad else "")
 

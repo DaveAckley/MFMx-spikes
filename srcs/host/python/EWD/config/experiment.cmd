@@ -44,6 +44,8 @@ start
 feed on
 zoom auto
 zoom shrink on
+# a small map of the whole grid, top right
+zoom inset on
 zhd
 cycle repeat on
 cycle start

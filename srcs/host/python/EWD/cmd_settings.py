@@ -64,6 +64,7 @@ def settings_lines(ctx):
     z = m.zoom
     out.append(f"zoom {z.fixed:g}" if z.mode == "fixed" else f"zoom {z.mode}")
     out.append(f"zoom shrink {'on' if z.shrink else 'off'}")
+    out.append(f"zoom inset {'on' if z.inset else 'off'}")
     out.append(f"grid edges {'on' if m.edges.on else 'off'}")
     out.append(f"notch {'on' if m.notch.on else 'off'}")
     out.append(f"notch hold {'on' if m.notch.hold else 'off'}")

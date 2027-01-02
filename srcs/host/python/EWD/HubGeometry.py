@@ -51,7 +51,8 @@ def hub_self_rect(chip, tlbi, cell=(2, 2)):
 
 
 def hub_uncached_rect(chip, tlbi, cell=(2, 2)):
-    """hub_self_rect shrunk by the T6Grid overlap on every side: sites no
+    """hub_self_rect shrunk by the T6Grid overlap on every side: the
+    HIDDEN sites, which no
     caching policy ever lends or borrows (no band is wider than the
     overlap ring), so an atom put there is touched only by its own
     hub's events until it moves."""

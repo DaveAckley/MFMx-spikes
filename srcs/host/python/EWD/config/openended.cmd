@@ -16,9 +16,9 @@ tick slowscan off
 policy bigsnap
 events shortcut
 elide on
-# just a dot at every hub corner, so you can see who is moving
+# a small light cross at every hub corner, so you can see who is moving
 grid labels off
-grid crosses dot
+grid crosses tiny
 grid on
 autoseed off
 physics ancestor211u
@@ -29,6 +29,8 @@ start
 feed on
 zoom auto
 zoom shrink on
+# a small map of the whole grid, top right
+zoom inset on
 zhd
 cycle repeat on
 cycle start
